@@ -19,14 +19,18 @@ applies_to: source registries; not release acceptance
 
 # Release notes
 
-Generated from `docs/project_ledger.md`'s own Stage sections - **356** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. For the full detail behind any entry, including what was verified and how, read the ledger itself.
+Generated from `docs/project_ledger.md`'s own Stage sections - **358** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. For the full detail behind any entry, including what was verified and how, read the ledger itself.
 
 Newest first. Earlier entries continue on:
 
-- [Part 2](release-notes-2.md) - 2026-09-09 to 2026-10-22
-- [Part 3](release-notes-3.md) - 2026-07-27 to 2026-09-08
+- [Part 2](release-notes-2.md) - 2026-09-11 to 2026-10-23
+- [Part 3](release-notes-3.md) - 2026-07-27 to 2026-09-09
 
 ## 2026-11-28
+
+**"Read all the logs see what error came in minn fix it all" - minn's logs read; System Status no longer says backups and drills are missing** *(engines/ + internal/server/ + public/ + deploy/ + guides, ask 330; 330.1; not committed)*
+
+**"Read the telegram folder and fix the template for minn" - minn's jewellery tag barcode ends before the fold** *(minn data through Guide, ask 328; 328.1; no code)*
 
 **"build next 20 untouched items to build" - 13 defects found with Guide on a local copy of HEAD; 11 fixed, 2 wait on the owner** *(engines/ + public/ + admin guide, ask 319; 319.1-319.13; not committed)*
 
@@ -561,8 +565,4 @@ The user asked to build everything open that needs no decision. The run was reco
 From the user's Releases screenshot: the note said only "Release.cmd 1356183 from 0.11.0 (d5d7668)". `deploy/deploy.ps1` now builds the note from the commits since the live build (`Get-ReleaseSummary`: Release.cmd's "- " title lines, hand feature/fix subjects, stage numbers dropped, one line each) and sends it base64-encoded, because the old sanitiser stripped every comma, colon and dash; `remote_deploy.sh` decodes it; `Invoke-Deploy.ps1` no longer passes its own note. The column is **What changed**, one line per change. Verified against all ten past release ranges; first live row at the next deploy. Detail: micro_checklist 90.5.
 
 **Stage 134 — The five open decisions taken and built: security groups, sticker bugs, client branding, Railway staging** *(code + docs, NOT COMMITTED)*
-
-**Stage 136 — Transaction tables audit** *(audit + one-line fix)*
-
-The user asked whether every transaction's table is built and working, whether the pending checklist missed a table, and which upcoming items need one. Every migration in the working tree was applied to an empty scratch database, and the result was compared with every table and record type the Go code and screens use. Nothing is missing. The local client schemas match `tenant_default`, and both halves of the open checklist were swept by two subagents. The full suite on copies of that database turned up one real miss: Stage 134.3's `inbound_webhook_receipts` was never classified for the Stage 91 data reset (fixed, 136.2). The storage that the 73.4.x and other open items will need is listed in 136.1. A read-only production check was handed to the user, because the classifier keeps production reads with the user. Detail: **micro_checklist.md Stage 136**.
 

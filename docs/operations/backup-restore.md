@@ -231,7 +231,7 @@ A run whose row could not be written (for example, the 56.9 migration not yet ap
 
 Prove a backup actually restores:
 
-This is the Linux counterpart of `manage.ps1 restore-drill`, which only ever existed on the Windows dev machine. It verifies the sha256 sidecar, restores the newest whole-database backup into a **throwaway** database, compares row counts against live, and drops the scratch database. It never writes to the live database.
+This is the Linux counterpart of `manage.ps1 restore-drill`, which only ever existed on the Windows dev machine. It verifies the sha256 sidecar, restores the newest whole-database backup into a **throwaway** database, compares row counts against live, and drops the scratch database. It never changes live data: it adds one row with its result to `public.ops_run_log`, which **Settings → System Status** and the go-live backup line read (330.1).
 
 The invocation this file used to give — `sudo -u erp /bin/bash -c 'source /etc/erp/erp.env && restore_drill.sh'` — **cannot work on production and never could.** The `erp` role is correctly least-privileged (`rolcreatedb=false`, `rolsuper=false`), so it cannot create the scratch database, and the drill dies on `permission denied to create database` before restoring anything. Granting `erp` CREATEDB would weaken the running system in order to test a backup. Use the `DRILL_ADMIN_URL` override instead, with the newest backup staged where the `postgres` user can read it (`/opt/erp` is `drwxr-x--- erp:erp`, which `postgres` cannot traverse):
 

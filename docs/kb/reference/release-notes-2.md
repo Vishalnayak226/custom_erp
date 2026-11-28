@@ -2,7 +2,7 @@
 title: Release notes (part 2)
 section: Reference
 order: 26
-summary: Earlier releases, 2026-09-09 to 2026-10-22, continued from the release notes.
+summary: Earlier releases, 2026-09-11 to 2026-10-23, continued from the release notes.
 audience: everyone
 last_verified: 2026-09-10
 owner: documentation-maintainer
@@ -19,9 +19,15 @@ applies_to: source registries; not release acceptance
 
 # Release notes (part 2)
 
-This page continues the [release notes](release-notes.md) with **103** earlier entries, 2026-09-09 to 2026-10-22.
+This page continues the [release notes](release-notes.md) with **102** earlier entries, 2026-09-11 to 2026-10-23.
 
 Older still: [part 3](release-notes-3.md).
+
+## 2026-10-23
+
+**Stage 136 — Transaction tables audit** *(audit + one-line fix)*
+
+The user asked whether every transaction's table is built and working, whether the pending checklist missed a table, and which upcoming items need one. Every migration in the working tree was applied to an empty scratch database, and the result was compared with every table and record type the Go code and screens use. Nothing is missing. The local client schemas match `tenant_default`, and both halves of the open checklist were swept by two subagents. The full suite on copies of that database turned up one real miss: Stage 134.3's `inbound_webhook_receipts` was never classified for the Stage 91 data reset (fixed, 136.2). The storage that the 73.4.x and other open items will need is listed in 136.1. A read-only production check was handed to the user, because the classifier keeps production reads with the user. Detail: **micro_checklist.md Stage 136**.
 
 ## 2026-10-22
 
@@ -444,14 +450,4 @@ Built the least-privilege split `engines/tenant_lifecycle.go`'s own `db-privileg
 **Stage 49.6 — Data classification, privacy, cryptography, keys and secrets** *(code + schema + tests + docs)*
 
 Built a data-flow classification registry extending 47.1.3's sensitive-field policy (`engines/data_classification.go`); a reusable rotation-capable AES-256-GCM keyring (`engines/secret_keyring.go`, generalizing Stage 29.8's JWT-rotation pattern) applied to connector credentials, closing risk register R-03's missing rotation path with an operator command (`tenantctl reencrypt-channel-credentials`); a telemetry redaction choke point (`engines/telemetry_redaction.go`) for Stage 49.11's future event pipeline; and a Customer-scoped data-subject request lifecycle (`engines/privacy_rights.go`, new `data_subject_requests` table, new admin API) with maker-checker approval and legal-hold refusal mirroring `PurgeTenant`'s shape.
-
-## 2026-09-09
-
-**Stage 47.5 + 47.7 — the two decision-blocked audit findings, closed** *(code + schema + tests)*
-
-Both items had sat open on a *decision* rather than on effort, and both decisions were taken by the user this session from measured evidence rather than in the abstract.
-
-**Stage 49.2.4 — Closed: recovery-destination reauthentication, and dual-control helpdesk password reset** *(code + schema + tests + docs)*
-
-49.2.4 (recovery cannot bypass authentication) is now fully closed — the two clauses 49.2.2's session left open. Full detail is in `docs/micro_checklist.md`'s own 49.2.4 entry; this is the index.
 

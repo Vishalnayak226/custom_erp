@@ -582,9 +582,25 @@ type opsRun struct {
 	Env      string
 }
 
+// HostRunLogSQL (330.1) is every backup and restore-drill run a host has
+// recorded, from both places hosts write them: public.ops_run_log (manage.ps1
+// on a Windows host, deploy/restore_drill.sh) and public.backup_runs
+// (deploy/backup.sh on the Linux host, Stage 56.9). Reading only ops_run_log
+// told the droplet's clients "no backup, recovery point breached" while the
+// nightly ran every night. A whole-database backup_runs row reads as run_type
+// 'backup', a tenant export as 'tenant_export'; its outcome ('Success' /
+// 'Failed') as status 'success' / 'failed', and its host as the environment.
+// Use it as a table: FROM ` + HostRunLogSQL + ` r.
+const HostRunLogSQL = `(
+	SELECT run_type, environment, status, detail, started_at, finished_at FROM public.ops_run_log
+	UNION ALL
+	SELECT CASE scope WHEN 'database' THEN 'backup' ELSE 'tenant_export' END, COALESCE(host, ''), lower(outcome),
+	       COALESCE(detail, file_name, ''), COALESCE(started_at, finished_at), finished_at
+	FROM public.backup_runs WHERE scope IN ('database', 'tenant'))`
+
 func lastOpsRun(runType string) (*opsRun, error) {
 	var r opsRun
-	err := db.DB.QueryRow(`SELECT finished_at, started_at, environment FROM public.ops_run_log
+	err := db.DB.QueryRow(`SELECT finished_at, started_at, environment FROM `+HostRunLogSQL+` r
 		WHERE run_type = $1 AND status = 'success' ORDER BY finished_at DESC LIMIT 1`, runType).Scan(&r.Finished, &r.Started, &r.Env)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -805,7 +821,7 @@ func checkCutExceptions(c *goLiveCtx) lineResult {
 }
 
 func checkBackupRestore(c *goLiveCtx) lineResult {
-	const src = "Host log (ops_run_log)"
+	const src = "Host log (ops_run_log, backup_runs)"
 	backup, err := lastOpsRun("backup")
 	if err != nil {
 		return errLine(src, err)

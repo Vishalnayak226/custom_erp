@@ -2575,12 +2575,12 @@ async function renderSystemStatusView(container) {
           ${(backupData.history || []).length === 0 ? '<tr><td colspan="6" class="s-306094">No backup/restore runs recorded yet. Backups are driven by the deployment scripts &mdash; see the Admin Guide.</td></tr>' : backupData.history.map(o => `
             <tr>
               <td class="s-6fedee">${(o.run_type || '').replace('_', ' ')}</td>
-              <td class="s-6fedee">${o.environment}</td>
+              <td class="s-6fedee">${escapeHTMLText(o.environment || '')}</td>
               <td>
-                <span class="badge ${o.status === 'success' ? 'badge-success' : o.status === 'failed' ? 'badge-danger' : 'badge-secondary'}">${o.status}</span>
-                ${o.code ? `<div class="s-292a21">${o.code}: ${o.message}</div>` : ''}
+                <span class="badge ${o.status === 'success' ? 'badge-success' : o.status === 'failed' ? 'badge-danger' : 'badge-secondary'}">${escapeHTMLText(o.status || '')}</span>
+                ${o.code ? `<div class="s-292a21">${escapeHTMLText(o.code)}: ${escapeHTMLText(o.message || '')}</div>` : ''}
               </td>
-              <td class="s-8cadba">${o.detail || ''}</td>
+              <td class="s-8cadba">${escapeHTMLText(o.detail || '')}</td>
               <td class="s-73e1c9">${o.started_at || ''}</td>
               <td class="s-73e1c9">${o.finished_at || ''}</td>
             </tr>

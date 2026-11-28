@@ -2,7 +2,7 @@
 title: Release notes (part 3)
 section: Reference
 order: 27
-summary: Earlier releases, 2026-07-27 to 2026-09-08, continued from the release notes.
+summary: Earlier releases, 2026-07-27 to 2026-09-09, continued from the release notes.
 audience: everyone
 last_verified: 2026-09-10
 owner: documentation-maintainer
@@ -19,7 +19,17 @@ applies_to: source registries; not release acceptance
 
 # Release notes (part 3)
 
-This page continues the [release notes](release-notes.md) with **78** earlier entries, 2026-07-27 to 2026-09-08.
+This page continues the [release notes](release-notes.md) with **80** earlier entries, 2026-07-27 to 2026-09-09.
+
+## 2026-09-09
+
+**Stage 47.5 + 47.7 — the two decision-blocked audit findings, closed** *(code + schema + tests)*
+
+Both items had sat open on a *decision* rather than on effort, and both decisions were taken by the user this session from measured evidence rather than in the abstract.
+
+**Stage 49.2.4 — Closed: recovery-destination reauthentication, and dual-control helpdesk password reset** *(code + schema + tests + docs)*
+
+49.2.4 (recovery cannot bypass authentication) is now fully closed — the two clauses 49.2.2's session left open. Full detail is in `docs/micro_checklist.md`'s own 49.2.4 entry; this is the index.
 
 ## 2026-09-08
 

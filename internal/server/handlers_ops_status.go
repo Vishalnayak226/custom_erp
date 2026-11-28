@@ -109,9 +109,11 @@ func handleBackupStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 330.1: the host's run log is both tables (engines.HostRunLogSQL) - the
+	// Linux host's nightly writes public.backup_runs, not ops_run_log.
 	rows, err := db.DB.Query(`
 		SELECT run_type, environment, status, detail, started_at::text, finished_at::text
-		FROM public.ops_run_log
+		FROM ` + engines.HostRunLogSQL + ` r
 		WHERE run_type IN ('backup', 'restore', 'restore_drill', 'tenant_export')
 		ORDER BY finished_at DESC LIMIT 100`)
 	if err != nil {
@@ -160,7 +162,7 @@ func handleBackupStatus(w http.ResponseWriter, r *http.Request) {
 			MAX(finished_at) FILTER (WHERE run_type = 'restore_drill' AND status = 'success')::text,
 			MAX(finished_at) FILTER (WHERE run_type = 'restore_drill' AND status = 'success') < now() - interval '35 days'
 			OR MAX(finished_at) FILTER (WHERE run_type = 'restore_drill' AND status = 'success') IS NULL
-		FROM public.ops_run_log`).Scan(&lastBackupAt, &backupOverdue, &lastDrillAt, &drillOverdue)
+		FROM `+engines.HostRunLogSQL+` r`).Scan(&lastBackupAt, &backupOverdue, &lastDrillAt, &drillOverdue)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusInternalServerError, err.Error())
 		return

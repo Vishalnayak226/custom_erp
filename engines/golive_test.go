@@ -357,3 +357,28 @@ func TestStage47123FinanceReconciliationAcceptanceNeedsATiedBook(t *testing.T) {
 		t.Errorf("accepting untied books: %v", err)
 	}
 }
+
+// 330.1: the Linux host's nightly (deploy/backup.sh) records in
+// public.backup_runs, not ops_run_log. The go-live backup line must count it,
+// and a failed or tenant-only run must not stand in for a good nightly.
+func TestHostRunLogCountsTheLinuxNightly(t *testing.T) {
+	db.InitDB(testConnStr())
+	const host = "test-329-1-host"
+	clean := func() { db.DB.Exec(`DELETE FROM public.backup_runs WHERE host = $1`, host) }
+	clean()
+	defer clean()
+	at := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
+	if _, err := db.DB.Exec(`INSERT INTO public.backup_runs (scope, outcome, file_name, host, started_at, finished_at)
+		VALUES ('database', 'Success', 'custom_erp_test.dump.enc', $1, $2, $2),
+		       ('database', 'Failed', NULL, $1, $3, $3),
+		       ('tenant', 'Success', 'tenant_x.enc', $1, $3, $3)`, host, at, at.Add(time.Hour)); err != nil {
+		t.Fatalf("seed backup_runs: %v", err)
+	}
+	run, err := lastOpsRun("backup")
+	if err != nil {
+		t.Fatalf("lastOpsRun: %v", err)
+	}
+	if run == nil || !run.Finished.Equal(at) || run.Env != host {
+		t.Fatalf("the newest good whole-database nightly must be the backup run, got %+v", run)
+	}
+}

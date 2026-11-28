@@ -9,8 +9,9 @@
 #
 #   sudo -u erp /bin/bash -c 'source /etc/erp/erp.env && /opt/erp/deploy/restore_drill.sh'
 #
-# It never writes to the live database. The only destructive act is dropping
-# its own scratch database, whose name it also creates.
+# It never changes the live database's data; it only adds one row with its
+# own result to public.ops_run_log (330.1). The only destructive act is
+# dropping its own scratch database, whose name it also creates.
 set -euo pipefail
 
 : "${DATABASE_URL:?set DATABASE_URL (source /etc/erp/erp.env)}"
@@ -38,6 +39,22 @@ record_evidence() {
   else
     echo "WARNING: could not write $DRILL_EVIDENCE_FILE - the release gate will not see this run." >&2
   fi
+  record_run_log
+}
+# 330.1: the System Status screen and the go-live check read drills from
+# public.ops_run_log; this script used to leave only the file above, so every
+# client was told its restore drill was overdue. The URL goes last (psql built
+# without GNU argument reordering ignores options after it).
+DRILL_STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+record_run_log() {
+  local status=failed
+  [ "$DRILL_RESULT" = pass ] && status=success
+  psql -X -q -v ON_ERROR_STOP=1 -v status="$status" -v detail="$(json_safe "$DRILL_NOTE")" \
+      -v env="${ENV:-production}" -v started="$DRILL_STARTED" "$DATABASE_URL" >/dev/null 2>&1 <<'SQL' \
+    || echo "WARNING: could not record this drill in public.ops_run_log - System Status will not see it." >&2
+INSERT INTO public.ops_run_log (run_type, environment, status, detail, started_at)
+VALUES ('restore_drill', :'env', :'status', :'detail', :'started'::timestamptz);
+SQL
 }
 trap record_evidence EXIT
 

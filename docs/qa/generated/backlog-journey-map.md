@@ -7,7 +7,7 @@
 > **Generated 2026-09-10.** This page is produced from `docs/micro_checklist.md` open items, `docs/product/erp-build-checklist.md` JRN table, for this source revision.
 > It is not release or tenant assurance. Hand edits are lost on the next run - change the source instead.
 
-BLD-002: the 205 open checklist items reconciled into the business journeys they serve. Acceptance environment for every journey: Chromium at three viewports, en-IN, tenant tiers Small / Mid / Large (BLD-002 §9). Reference configurations: REF-RETAIL-IN (PIM, OMS, CRM) and REF-WAREHOUSE-IN (WMS, procurement, OMS); a journey in neither is deferred until a customer needs it, which is its exclusion rationale. Item IDs are kept as they are in the checklist.
+BLD-002: the 210 open checklist items reconciled into the business journeys they serve. Acceptance environment for every journey: Chromium at three viewports, en-IN, tenant tiers Small / Mid / Large (BLD-002 §9). Reference configurations: REF-RETAIL-IN (PIM, OMS, CRM) and REF-WAREHOUSE-IN (WMS, procurement, OMS); a journey in neither is deferred until a customer needs it, which is its exclusion rationale. Item IDs are kept as they are in the checklist.
 
 | Journey | Reference configuration | Owner | Open | Needs decision | Blocked |
 |---|---|---|---:|---:|---:|
@@ -36,9 +36,9 @@ BLD-002: the 205 open checklist items reconciled into the business journeys they
 | JRN-23 knowledge/implementation | REF-RETAIL-IN, REF-WAREHOUSE-IN | Documentation/implementation; Stage 39/47.15/48.7 | 5 | 0 | 5 |
 | Cross-journey acceptance and audits | - | - | 38 | 1 | 28 |
 | Engineering housekeeping | - | - | 1 | 0 | 1 |
-| Unmapped - place these stages | - | - | 97 | 13 | 20 |
+| Unmapped - place these stages | - | - | 102 | 12 | 20 |
 
-**Unmapped:** Stage 143 (2), Stage 146 (5), Stage 154 (2), Stage 162 (1), Stage 176 (1), Stage 177 (2), Stage 184 (1), Stage 185 (1), Stage 194 (1), Stage 203 (2), Stage 212 (1), Stage 213 (2), Stage 214 (1), Stage 234 (1), Stage 251 (1), Stage 254 (1), Stage 255 (1), Stage 258 (1), Stage 264 (3), Stage 265 (1), Stage 267 (4), Stage 269 (1), Stage 275 (2), Stage 276 (2), Stage 277 (1), Stage 285 (1), Stage 286 (1), Stage 289 (1), Stage 290 (1), Stage 292 (4), Stage 295 (2), Stage 297 (2), Stage 310 (2), Stage 313 (1), Stage 315 (1), Stage 316 (4), Stage 319 (2), Stage 320 (2), Stage 323 (29), Stage 325 (2), Stage 327 (1) - add each to `stageJourney` in `cmd/gendocs/journeys.go`.
+**Unmapped:** Stage 143 (2), Stage 146 (5), Stage 154 (2), Stage 162 (1), Stage 176 (1), Stage 177 (2), Stage 184 (1), Stage 185 (1), Stage 194 (1), Stage 203 (2), Stage 212 (1), Stage 213 (2), Stage 214 (1), Stage 234 (1), Stage 251 (1), Stage 254 (1), Stage 255 (1), Stage 258 (1), Stage 264 (3), Stage 265 (1), Stage 267 (4), Stage 269 (1), Stage 275 (2), Stage 276 (2), Stage 277 (1), Stage 285 (1), Stage 286 (1), Stage 289 (1), Stage 290 (1), Stage 292 (4), Stage 295 (2), Stage 297 (2), Stage 310 (2), Stage 313 (1), Stage 315 (1), Stage 316 (4), Stage 319 (2), Stage 320 (2), Stage 323 (28), Stage 325 (2), Stage 327 (1), Stage 328 (1), Stage 329 (3), Stage 330 (1), Stage 333 (1) - add each to `stageJourney` in `cmd/gendocs/journeys.go`.
 
 ## JRN-01 POS/store
 
@@ -200,7 +200,6 @@ BLD-002: the 205 open checklist items reconciled into the business journeys they
 - **323.7** Cross-entity transfer guard
 - **323.9** Piece barcode is the serial
 - **323.24** Stock health grades
-- **323.2** Owner decisions for the planning plan *(decision)*
 - **323.10** Planning policies by level
 - **323.11** Network planning run
 - **323.12** Proposal trace and review states
@@ -229,6 +228,7 @@ BLD-002: the 205 open checklist items reconciled into the business journeys they
 - **176.7** Finite capacity scheduling *(blocked)*
 - **143.6** Barcode print sorted: select the GRN and print *(blocked)*
 - **286.1** Premium print on the LD0801: darker, crisper strokes *(blocked)*
+- **328.1** minn's jewellery tag: barcode must end before the fold line
 - **267.5** Device and provider acceptance round *(blocked)*
 - **154.2** Fix: roll held straight, then Printer preset on Jewellery *(blocked)*
 - **154.5** Printer preset: Turn (°) - straighten a print that comes out tilted on the tag *(blocked)*
@@ -257,6 +257,9 @@ BLD-002: the 205 open checklist items reconciled into the business journeys they
 - **319.3** OMS and WMS actions do not check the user's stores *(decision)*
 - **267.7** Keep speed while the 267 items land
 - **297.5** 1 lakh users
+- **329.1** The tenant check in the load run
+- **329.2** An import during sales
+- **329.3** The full run on this laptop
 - **313.4** Grow the server only where the load test points *(blocked)*
 - **276.20** Look-and-feel direction ("aesthetic and futuristic") *(decision)*
 - **177.3** Deploy waits for the GitHub run *(blocked)*
@@ -266,8 +269,10 @@ BLD-002: the 205 open checklist items reconciled into the business journeys they
 - **285.2** G8 runs `node --check` on every script in `public/`
 - **265.8** G13 tries a refused push three times
 - **327.1** Release, push and deploy once every session is done; fix what the gates find
+- **333.1** Urgent release of everything finished, with ask 330's minn fix; hold the partly built;...
 - **267.6** One evidence pack for what runs where *(blocked)*
 - **290.2** Point-in-time recovery: archive the write-ahead log *(blocked)*
+- **330.1** minn's logs read; System Status said backups and drills were missing when they were not
 - **292.2** Last task: tidy every folder and the root *(decision)*
 - **292.3** Last task: code hygiene
 - **292.4** Three check rounds, then close

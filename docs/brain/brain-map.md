@@ -9,13 +9,13 @@ Every part of this system, grouped into brain regions, wired by the call graph g
 
 | | |
 |---|---|
-| Graph built from commit | `acc8603a` |
-| Brain redrawn | source graph acc8603a |
+| Graph built from commit | `88637ef0` |
+| Brain redrawn | source graph 88637ef0 |
 | Regions / lobes | 38 / 8 |
-| Files in the working tree | 3302 (2501 of them parsed into the graph) |
+| Files in the working tree | 3303 (2526 of them parsed into the graph) |
 | Files claimed by a region | **100.0%** |
-| Symbols in the graph | 29455 |
-| Cross-region relationships | 12262 extracted (95% inferred) + 8 declared by hand |
+| Symbols in the graph | 29828 |
+| Cross-region relationships | 12336 extracted (95% inferred) + 8 declared by hand |
 
 **Interactive version: [brain.html](brain.html)** — open it in a browser and click any region.
 
@@ -34,21 +34,21 @@ Every part of this system, grouped into brain regions, wired by the call graph g
 
 ```mermaid
 flowchart LR
-  n_cortex["Cortex — Interface<br/><small>184 files · 2987 symbols</small>"]
-  n_brainstem["Brainstem — Kernel<br/><small>767 files · 2825 symbols</small>"]
-  n_business["Functional Lobes — Business Operations<br/><small>666 files · 8114 symbols</small>"]
-  n_peripheral["Peripheral Nerves — Integrations<br/><small>100 files · 1680 symbols</small>"]
+  n_cortex["Cortex — Interface<br/><small>184 files · 3043 symbols</small>"]
+  n_brainstem["Brainstem — Kernel<br/><small>767 files · 2902 symbols</small>"]
+  n_business["Functional Lobes — Business Operations<br/><small>666 files · 8199 symbols</small>"]
+  n_peripheral["Peripheral Nerves — Integrations<br/><small>100 files · 1687 symbols</small>"]
   n_autonomic["Autonomic — Background & Reflexes<br/><small>25 files · 313 symbols</small>"]
-  n_memory["Hippocampus — Written Memory<br/><small>516 files · 6108 symbols</small>"]
+  n_memory["Hippocampus — Written Memory<br/><small>516 files · 6169 symbols</small>"]
   n_motor["Motor Cortex — Build & Delivery<br/><small>77 files · 374 symbols</small>"]
-  n_verification["Cerebellum — Verification<br/><small>967 files · 4755 symbols</small>"]
-  n_business -->|4277| n_brainstem
-  n_business -->|645| n_autonomic
-  n_brainstem -->|586| n_business
-  n_peripheral -->|550| n_brainstem
-  n_peripheral -->|303| n_business
+  n_verification["Cerebellum — Verification<br/><small>968 files · 4807 symbols</small>"]
+  n_business -->|4325| n_brainstem
+  n_business -->|650| n_autonomic
+  n_brainstem -->|588| n_business
+  n_peripheral -->|547| n_brainstem
+  n_peripheral -->|305| n_business
+  n_business -->|215| n_peripheral
   n_brainstem -->|213| n_autonomic
-  n_business -->|213| n_peripheral
   n_autonomic -->|148| n_brainstem
   n_peripheral -->|92| n_autonomic
   n_cortex -->|91| n_brainstem
@@ -65,7 +65,7 @@ flowchart LR
   n_brainstem -->|11| n_memory
   n_motor -->|11| n_memory
   n_memory -->|9| n_motor
-  n_peripheral -.->|8| n_cortex
+  n_peripheral -.->|9| n_cortex
   n_brainstem -.->|5| n_cortex
   n_memory -.->|5| n_business
   n_business -.->|4| n_motor
@@ -98,14 +98,14 @@ flowchart LR
 
 | Lobe | What it is | Regions | Files | Symbols | Wiring inside the lobe |
 |---|---|---:|---:|---:|---:|
-| **Cortex — Interface** | What the user sees and touches. Every business intent enters here. | 4 | 184 | 2987 | 6 |
-| **Brainstem — Kernel** | Involuntary and non-negotiable. Every single request passes through here, whatever it is asking for. | 9 | 767 | 2825 | 1114 |
-| **Functional Lobes — Business Operations** | The specialised areas. Each one owns a domain and can be licensed on its own. | 16 | 666 | 8114 | 3330 |
-| **Peripheral Nerves — Integrations** | Contact with the outside world: storefronts, payment terminals, marketing clouds, third-party extensions. | 3 | 100 | 1680 | 8 |
+| **Cortex — Interface** | What the user sees and touches. Every business intent enters here. | 4 | 184 | 3043 | 6 |
+| **Brainstem — Kernel** | Involuntary and non-negotiable. Every single request passes through here, whatever it is asking for. | 9 | 767 | 2902 | 1109 |
+| **Functional Lobes — Business Operations** | The specialised areas. Each one owns a domain and can be licensed on its own. | 16 | 666 | 8199 | 3348 |
+| **Peripheral Nerves — Integrations** | Contact with the outside world: storefronts, payment terminals, marketing clouds, third-party extensions. | 3 | 100 | 1687 | 8 |
 | **Autonomic — Background & Reflexes** | Runs without anyone asking it to: outbox drain, pollers, alerting, scheduled sweeps. | 2 | 25 | 313 | 36 |
-| **Hippocampus — Written Memory** | What this project knows about itself: the backlog, the ledger, the guides, the handover note. | 2 | 516 | 6108 | 293 |
+| **Hippocampus — Written Memory** | What this project knows about itself: the backlog, the ledger, the guides, the handover note. | 2 | 516 | 6169 | 297 |
 | **Motor Cortex — Build & Delivery** | How the system actually moves: build, migrate, promote, back up, restore. | 1 | 77 | 374 | 0 |
-| **Cerebellum — Verification** | Balance and correction. Kept out of the wiring diagrams on purpose — tests touch everything, so drawing them would grey out every real edge. | 1 | 967 | 4755 | 0 |
+| **Cerebellum — Verification** | Balance and correction. Kept out of the wiring diagrams on purpose — tests touch everything, so drawing them would grey out every real edge. | 1 | 968 | 4807 | 0 |
 
 ## 2. Region map
 
@@ -115,33 +115,33 @@ Every region, grouped by lobe, with the connections of weight **12 or more**. Th
 flowchart LR
   subgraph n_g_cortex ["Cortex — Interface"]
     direction TB
-    n_ui_shell["SPA Shell<br/><small>149 files · 2743 symbols</small>"]
+    n_ui_shell["SPA Shell<br/><small>149 files · 2799 symbols</small>"]
     n_ui_offline["Offline Store & Device I/O<br/><small>1 file · 2 symbols</small>"]
     n_store_app["Store App (PWA)<br/><small>24 files · 242 symbols</small>"]
     n_industry_profiles["Industry Profiles<br/><small>10 files · 0 symbols</small>"]
   end
   subgraph n_g_brainstem ["Brainstem — Kernel"]
     direction TB
-    n_http_edge["HTTP Edge & Middleware<br/><small>16 files · 135 symbols</small>"]
-    n_api_errors["Error & Message Catalog<br/><small>7 files · 33 symbols</small>"]
-    n_doc_kernel["Document Kernel<br/><small>36 files · 389 symbols</small>"]
+    n_http_edge["HTTP Edge & Middleware<br/><small>16 files · 138 symbols</small>"]
+    n_api_errors["Error & Message Catalog<br/><small>7 files · 34 symbols</small>"]
+    n_doc_kernel["Document Kernel<br/><small>36 files · 394 symbols</small>"]
     n_identity["Identity, RBAC & MFA<br/><small>49 files · 491 symbols</small>"]
-    n_tenancy["Tenancy, Packaging & Settings<br/><small>94 files · 1064 symbols</small>"]
+    n_tenancy["Tenancy, Packaging & Settings<br/><small>94 files · 1120 symbols</small>"]
     n_approval["Approval Engine (maker-checker)<br/><small>8 files · 63 symbols</small>"]
     n_persistence["Persistence & Migrations<br/><small>496 files · 59 symbols</small>"]
     n_mixed_handlers["Cross-module API Handlers<br/><small>3 files · 84 symbols</small>"]
-    n_security_program["Security Baseline & Attack Surface<br/><small>58 files · 507 symbols</small>"]
+    n_security_program["Security Baseline & Attack Surface<br/><small>58 files · 519 symbols</small>"]
   end
   subgraph n_g_business ["Functional Lobes — Business Operations"]
     direction TB
     n_finance["Finance & General Ledger<br/><small>79 files · 994 symbols</small>"]
     n_tax["Tax & Statutory<br/><small>23 files · 371 symbols</small>"]
-    n_procurement["Procurement & Vendors<br/><small>61 files · 930 symbols</small>"]
-    n_inventory["Inventory & Planning<br/><small>57 files · 686 symbols</small>"]
-    n_wms["Warehouse Management (WMS)<br/><small>64 files · 671 symbols</small>"]
+    n_procurement["Procurement & Vendors<br/><small>61 files · 947 symbols</small>"]
+    n_inventory["Inventory & Planning<br/><small>57 files · 740 symbols</small>"]
+    n_wms["Warehouse Management (WMS)<br/><small>64 files · 672 symbols</small>"]
     n_oms["Orders & Fulfillment (OMS)<br/><small>50 files · 506 symbols</small>"]
-    n_pos["Point of Sale<br/><small>45 files · 492 symbols</small>"]
-    n_pim["Product Information (PIM)<br/><small>83 files · 889 symbols</small>"]
+    n_pos["Point of Sale<br/><small>45 files · 495 symbols</small>"]
+    n_pim["Product Information (PIM)<br/><small>83 files · 890 symbols</small>"]
     n_crm["CRM & Loyalty<br/><small>58 files · 714 symbols</small>"]
     n_hr["HR & Payroll<br/><small>21 files · 160 symbols</small>"]
     n_manufacturing["Manufacturing & MRP<br/><small>8 files · 126 symbols</small>"]
@@ -149,12 +149,12 @@ flowchart LR
     n_expenses["Expense Management<br/><small>10 files · 86 symbols</small>"]
     n_reports["Reporting Engine<br/><small>45 files · 635 symbols</small>"]
     n_logistics["Shipping & Logistics<br/><small>7 files · 117 symbols</small>"]
-    n_data_io["Bulk Data I/O<br/><small>25 files · 432 symbols</small>"]
+    n_data_io["Bulk Data I/O<br/><small>25 files · 441 symbols</small>"]
   end
   subgraph n_g_peripheral ["Peripheral Nerves — Integrations"]
     direction TB
-    n_connectors["Channel Connectors<br/><small>30 files · 478 symbols</small>"]
-    n_printing["Device Printing (PrintBridge)<br/><small>36 files · 746 symbols</small>"]
+    n_connectors["Channel Connectors<br/><small>30 files · 480 symbols</small>"]
+    n_printing["Device Printing (PrintBridge)<br/><small>36 files · 751 symbols</small>"]
     n_extensions["Extension Platform<br/><small>34 files · 456 symbols</small>"]
   end
   subgraph n_g_autonomic ["Autonomic — Background & Reflexes"]
@@ -164,83 +164,83 @@ flowchart LR
   end
   subgraph n_g_memory ["Hippocampus — Written Memory"]
     direction TB
-    n_docs_memory["Project Documentation<br/><small>509 files · 5988 symbols</small>"]
+    n_docs_memory["Project Documentation<br/><small>509 files · 6049 symbols</small>"]
     n_brain["The Brain Map (this)<br/><small>7 files · 120 symbols</small>"]
   end
   subgraph n_g_motor ["Motor Cortex — Build & Delivery"]
     direction TB
     n_ops_tooling["Build, Deploy & Operate<br/><small>77 files · 374 symbols</small>"]
   end
-  n_brain -->|290| n_docs_memory
-  n_procurement -->|258| n_doc_kernel
+  n_brain -->|294| n_docs_memory
+  n_procurement -->|259| n_doc_kernel
   n_wms -.->|205| n_persistence
   n_finance -.->|176| n_persistence
   n_pim -.->|169| n_persistence
   n_finance -.->|150| n_doc_kernel
   n_finance -->|147| n_procurement
+  n_inventory -.->|137| n_persistence
   n_pos -->|134| n_finance
-  n_procurement -->|131| n_finance
+  n_procurement -->|132| n_finance
   n_wms -.->|131| n_api_errors
-  n_inventory -.->|129| n_persistence
+  n_inventory -.->|127| n_api_errors
   n_procurement -.->|125| n_persistence
   n_procurement -.->|123| n_wms
-  n_inventory -->|117| n_procurement
-  n_inventory -.->|112| n_api_errors
-  n_inventory -.->|109| n_doc_kernel
+  n_inventory -->|120| n_procurement
+  n_inventory -->|119| n_doc_kernel
   n_mixed_handlers -.->|107| n_api_errors
   n_pim -.->|106| n_api_errors
   n_oms -.->|103| n_doc_kernel
-  n_procurement -.->|102| n_api_errors
-  n_procurement -->|100| n_tax
+  n_procurement -.->|103| n_api_errors
+  n_procurement -->|101| n_tax
   n_pim -.->|99| n_doc_kernel
   n_oms -.->|98| n_persistence
   n_crm -.->|97| n_doc_kernel
   n_finance -.->|96| n_api_errors
   n_pos -.->|96| n_persistence
   n_oms -.->|94| n_api_errors
+  n_doc_kernel -.->|91| n_persistence
   n_finance -.->|91| n_wms
-  n_doc_kernel -.->|90| n_persistence
   n_identity -.->|87| n_api_errors
   n_identity -.->|85| n_persistence
+  n_procurement -->|83| n_data_io
   n_wms -.->|83| n_observability
-  n_procurement -->|79| n_data_io
   n_printing -->|77| n_procurement
   n_extensions -.->|75| n_api_errors
   n_finance -.->|75| n_observability
   n_connectors -.->|74| n_api_errors
+  n_inventory -.->|73| n_finance
+  n_inventory -->|73| n_wms
   n_procurement -.->|73| n_observability
-  n_inventory -->|72| n_wms
-  n_inventory -.->|70| n_finance
   n_reports -.->|68| n_persistence
   n_crm -->|67| n_tenancy
   n_tenancy -.->|67| n_persistence
   n_assets -->|66| n_finance
   n_extensions -.->|66| n_persistence
+  n_procurement -.->|64| n_tenancy
   n_data_io -->|62| n_doc_kernel
+  n_procurement -.->|62| n_inventory
   n_connectors -.->|61| n_persistence
-  n_procurement -.->|61| n_inventory
-  n_procurement -.->|61| n_tenancy
   n_identity -.->|60| n_observability
   n_wms -.->|59| n_doc_kernel
   n_assets -.->|58| n_procurement
   n_oms -->|57| n_finance
   n_assets -.->|56| n_persistence
   n_doc_kernel -.->|56| n_procurement
+  n_oms -->|56| n_inventory
   n_wms -->|55| n_inventory
-  n_oms -->|54| n_inventory
+  n_inventory -->|54| n_tenancy
   n_security_program -->|54| n_observability
   n_assets -.->|53| n_api_errors
   n_oms -->|53| n_procurement
   n_tenancy -.->|53| n_api_errors
   n_assets -.->|51| n_doc_kernel
   n_crm -.->|51| n_persistence
+  n_inventory -.->|51| n_observability
   n_observability -.->|51| n_api_errors
   n_security_program -.->|51| n_persistence
-  n_inventory -->|50| n_tenancy
-  n_inventory -.->|48| n_observability
+  n_pos -.->|49| n_doc_kernel
+  n_finance -.->|48| n_inventory
   n_mixed_handlers -->|48| n_pos
-  n_pos -.->|48| n_doc_kernel
-  n_finance -.->|47| n_inventory
   n_pim -->|47| n_tenancy
   n_oms -.->|46| n_observability
   n_oms -->|46| n_wms
@@ -248,20 +248,19 @@ flowchart LR
   n_printing -.->|45| n_doc_kernel
   n_tax -->|45| n_procurement
   n_crm -.->|44| n_procurement
+  n_procurement -.->|44| n_pim
   n_doc_kernel -.->|43| n_api_errors
   n_finance -.->|43| n_pim
   n_inventory -.->|43| n_pim
   n_pos -->|43| n_tax
-  n_procurement -.->|43| n_pim
   n_reports -->|43| n_procurement
   n_security_program -.->|43| n_api_errors
   n_hr -.->|42| n_persistence
   n_reports -.->|42| n_finance
   n_tax -.->|42| n_persistence
   n_identity -.->|41| n_tenancy
-  n_security_program -->|41| n_tenancy
-  n_oms -->|40| n_tenancy
   n_data_io -.->|39| n_api_errors
+  n_oms -->|39| n_tenancy
   n_tax -->|39| n_doc_kernel
   n_tax -.->|39| n_finance
   n_data_io -.->|38| n_persistence
@@ -278,18 +277,19 @@ flowchart LR
   n_reports -->|33| n_identity
   n_finance -->|32| n_tax
   n_printing -.->|32| n_tax
+  n_security_program -->|32| n_tenancy
   n_tax -.->|32| n_api_errors
   n_finance -->|31| n_reports
   n_pim -->|31| n_data_io
   n_printing -.->|31| n_persistence
   n_wms -->|31| n_procurement
-  n_connectors -.->|30| n_tenancy
   n_crm -.->|30| n_api_errors
   n_data_io -->|30| n_identity
   n_doc_kernel -.->|30| n_identity
   n_hr -.->|30| n_api_errors
   n_hr -.->|30| n_doc_kernel
   n_reports -.->|30| n_api_errors
+  n_connectors -.->|29| n_tenancy
   n_doc_kernel -.->|29| n_wms
   n_identity -.->|29| n_security_program
   n_manufacturing -.->|29| n_api_errors
@@ -302,6 +302,7 @@ flowchart LR
   n_pos -->|28| n_oms
   n_crm -->|27| n_finance
   n_doc_kernel -.->|27| n_pim
+  n_inventory -.->|27| n_approval
   n_manufacturing -->|27| n_inventory
   n_pos -.->|27| n_crm
   n_procurement -->|27| n_oms
@@ -321,7 +322,7 @@ flowchart LR
   n_data_io -->|24| n_printing
   n_doc_kernel -->|24| n_tenancy
   n_finance -->|24| n_tenancy
-  n_inventory -.->|24| n_approval
+  n_inventory -.->|24| n_identity
   n_inventory -->|24| n_pos
   n_manufacturing -->|24| n_procurement
   n_pim -->|24| n_connectors
@@ -333,14 +334,12 @@ flowchart LR
   n_data_io -->|23| n_tenancy
   n_extensions -.->|23| n_observability
   n_pos -->|23| n_tenancy
-  n_reports -->|23| n_tenancy
   n_assets -.->|22| n_inventory
+  n_connectors -->|22| n_procurement
   n_finance -->|22| n_pos
-  n_inventory -.->|22| n_identity
   n_oms -->|22| n_pos
-  n_connectors -->|21| n_procurement
+  n_reports -->|22| n_tenancy
   n_crm -.->|21| n_tax
-  n_extensions -.->|21| n_tenancy
   n_hr -.->|21| n_wms
   n_pim -.->|21| n_finance
   n_printing -->|21| n_pim
@@ -352,8 +351,10 @@ flowchart LR
   n_outbox -.->|20| n_tenancy
   n_store_app -->|20| n_identity
   n_expenses -.->|19| n_api_errors
+  n_extensions -.->|19| n_tenancy
   n_tax -.->|19| n_observability
   n_tax -->|19| n_printing
+  n_tenancy -.->|19| n_http_edge
   n_tenancy -.->|19| n_observability
   n_connectors -->|18| n_oms
   n_crm -->|18| n_approval
@@ -368,14 +369,13 @@ flowchart LR
   n_procurement -.->|17| n_reports
   n_store_app -.->|17| n_procurement
   n_tax -.->|17| n_tenancy
-  n_tenancy -.->|17| n_http_edge
   n_crm -->|16| n_reports
   n_extensions -.->|16| n_outbox
+  n_http_edge -.->|16| n_api_errors
   n_tenancy -.->|16| n_finance
   n_wms -->|16| n_tenancy
   n_assets -->|15| n_outbox
   n_finance -.->|15| n_approval
-  n_http_edge -.->|15| n_api_errors
   n_http_edge -.->|15| n_security_program
   n_inventory -->|15| n_reports
   n_logistics -.->|15| n_observability
@@ -442,31 +442,31 @@ flowchart LR
 flowchart LR
   subgraph n_g_cortex ["Cortex — Interface"]
     direction TB
-    n_ui_shell["SPA Shell<br/><small>149 files · 2743 symbols</small>"]
+    n_ui_shell["SPA Shell<br/><small>149 files · 2799 symbols</small>"]
     n_ui_offline["Offline Store & Device I/O<br/><small>1 file · 2 symbols</small>"]
     n_store_app["Store App (PWA)<br/><small>24 files · 242 symbols</small>"]
     n_industry_profiles["Industry Profiles<br/><small>10 files · 0 symbols</small>"]
   end
   subgraph n_g_brainstem ["Brainstem — Kernel"]
     direction TB
-    n_http_edge["HTTP Edge & Middleware<br/><small>16 files · 135 symbols</small>"]
-    n_doc_kernel["Document Kernel<br/><small>36 files · 389 symbols</small>"]
+    n_http_edge["HTTP Edge & Middleware<br/><small>16 files · 138 symbols</small>"]
+    n_doc_kernel["Document Kernel<br/><small>36 files · 394 symbols</small>"]
     n_identity["Identity, RBAC & MFA<br/><small>49 files · 491 symbols</small>"]
-    n_tenancy["Tenancy, Packaging & Settings<br/><small>94 files · 1064 symbols</small>"]
+    n_tenancy["Tenancy, Packaging & Settings<br/><small>94 files · 1120 symbols</small>"]
     n_approval["Approval Engine (maker-checker)<br/><small>8 files · 63 symbols</small>"]
     n_mixed_handlers["Cross-module API Handlers<br/><small>3 files · 84 symbols</small>"]
-    n_security_program["Security Baseline & Attack Surface<br/><small>58 files · 507 symbols</small>"]
+    n_security_program["Security Baseline & Attack Surface<br/><small>58 files · 519 symbols</small>"]
   end
   subgraph n_g_business ["Functional Lobes — Business Operations"]
     direction TB
     n_finance["Finance & General Ledger<br/><small>79 files · 994 symbols</small>"]
     n_tax["Tax & Statutory<br/><small>23 files · 371 symbols</small>"]
-    n_procurement["Procurement & Vendors<br/><small>61 files · 930 symbols</small>"]
-    n_inventory["Inventory & Planning<br/><small>57 files · 686 symbols</small>"]
-    n_wms["Warehouse Management (WMS)<br/><small>64 files · 671 symbols</small>"]
+    n_procurement["Procurement & Vendors<br/><small>61 files · 947 symbols</small>"]
+    n_inventory["Inventory & Planning<br/><small>57 files · 740 symbols</small>"]
+    n_wms["Warehouse Management (WMS)<br/><small>64 files · 672 symbols</small>"]
     n_oms["Orders & Fulfillment (OMS)<br/><small>50 files · 506 symbols</small>"]
-    n_pos["Point of Sale<br/><small>45 files · 492 symbols</small>"]
-    n_pim["Product Information (PIM)<br/><small>83 files · 889 symbols</small>"]
+    n_pos["Point of Sale<br/><small>45 files · 495 symbols</small>"]
+    n_pim["Product Information (PIM)<br/><small>83 files · 890 symbols</small>"]
     n_crm["CRM & Loyalty<br/><small>58 files · 714 symbols</small>"]
     n_hr["HR & Payroll<br/><small>21 files · 160 symbols</small>"]
     n_manufacturing["Manufacturing & MRP<br/><small>8 files · 126 symbols</small>"]
@@ -474,12 +474,12 @@ flowchart LR
     n_expenses["Expense Management<br/><small>10 files · 86 symbols</small>"]
     n_reports["Reporting Engine<br/><small>45 files · 635 symbols</small>"]
     n_logistics["Shipping & Logistics<br/><small>7 files · 117 symbols</small>"]
-    n_data_io["Bulk Data I/O<br/><small>25 files · 432 symbols</small>"]
+    n_data_io["Bulk Data I/O<br/><small>25 files · 441 symbols</small>"]
   end
   subgraph n_g_peripheral ["Peripheral Nerves — Integrations"]
     direction TB
-    n_connectors["Channel Connectors<br/><small>30 files · 478 symbols</small>"]
-    n_printing["Device Printing (PrintBridge)<br/><small>36 files · 746 symbols</small>"]
+    n_connectors["Channel Connectors<br/><small>30 files · 480 symbols</small>"]
+    n_printing["Device Printing (PrintBridge)<br/><small>36 files · 751 symbols</small>"]
     n_extensions["Extension Platform<br/><small>34 files · 456 symbols</small>"]
   end
   subgraph n_g_autonomic ["Autonomic — Background & Reflexes"]
@@ -488,62 +488,61 @@ flowchart LR
   end
   subgraph n_g_memory ["Hippocampus — Written Memory"]
     direction TB
-    n_docs_memory["Project Documentation<br/><small>509 files · 5988 symbols</small>"]
+    n_docs_memory["Project Documentation<br/><small>509 files · 6049 symbols</small>"]
     n_brain["The Brain Map (this)<br/><small>7 files · 120 symbols</small>"]
   end
   subgraph n_g_motor ["Motor Cortex — Build & Delivery"]
     direction TB
     n_ops_tooling["Build, Deploy & Operate<br/><small>77 files · 374 symbols</small>"]
   end
-  n_brain -->|290| n_docs_memory
-  n_procurement -->|258| n_doc_kernel
+  n_brain -->|294| n_docs_memory
+  n_procurement -->|259| n_doc_kernel
   n_finance -.->|150| n_doc_kernel
   n_finance -->|147| n_procurement
   n_pos -->|134| n_finance
-  n_procurement -->|131| n_finance
+  n_procurement -->|132| n_finance
   n_procurement -.->|123| n_wms
-  n_inventory -->|117| n_procurement
-  n_inventory -.->|109| n_doc_kernel
+  n_inventory -->|120| n_procurement
+  n_inventory -->|119| n_doc_kernel
   n_oms -.->|103| n_doc_kernel
-  n_procurement -->|100| n_tax
+  n_procurement -->|101| n_tax
   n_pim -.->|99| n_doc_kernel
   n_crm -.->|97| n_doc_kernel
   n_finance -.->|91| n_wms
-  n_procurement -->|79| n_data_io
+  n_procurement -->|83| n_data_io
   n_printing -->|77| n_procurement
-  n_inventory -->|72| n_wms
-  n_inventory -.->|70| n_finance
+  n_inventory -.->|73| n_finance
+  n_inventory -->|73| n_wms
   n_crm -->|67| n_tenancy
   n_assets -->|66| n_finance
+  n_procurement -.->|64| n_tenancy
   n_data_io -->|62| n_doc_kernel
-  n_procurement -.->|61| n_inventory
-  n_procurement -.->|61| n_tenancy
+  n_procurement -.->|62| n_inventory
   n_wms -.->|59| n_doc_kernel
   n_assets -.->|58| n_procurement
   n_oms -->|57| n_finance
   n_doc_kernel -.->|56| n_procurement
+  n_oms -->|56| n_inventory
   n_wms -->|55| n_inventory
-  n_oms -->|54| n_inventory
+  n_inventory -->|54| n_tenancy
   n_oms -->|53| n_procurement
   n_assets -.->|51| n_doc_kernel
-  n_inventory -->|50| n_tenancy
+  n_pos -.->|49| n_doc_kernel
+  n_finance -.->|48| n_inventory
   n_mixed_handlers -->|48| n_pos
-  n_pos -.->|48| n_doc_kernel
-  n_finance -.->|47| n_inventory
   n_pim -->|47| n_tenancy
   n_oms -->|46| n_wms
   n_printing -.->|45| n_doc_kernel
   n_tax -->|45| n_procurement
   n_crm -.->|44| n_procurement
+  n_procurement -.->|44| n_pim
   n_finance -.->|43| n_pim
   n_inventory -.->|43| n_pim
   n_pos -->|43| n_tax
-  n_procurement -.->|43| n_pim
   n_reports -->|43| n_procurement
   n_reports -.->|42| n_finance
   n_identity -.->|41| n_tenancy
-  n_security_program -->|41| n_tenancy
-  n_oms -->|40| n_tenancy
+  n_oms -->|39| n_tenancy
   n_tax -->|39| n_doc_kernel
   n_tax -.->|39| n_finance
   n_pos -->|38| n_inventory
@@ -558,13 +557,14 @@ flowchart LR
   n_reports -->|33| n_identity
   n_finance -->|32| n_tax
   n_printing -.->|32| n_tax
+  n_security_program -->|32| n_tenancy
   n_finance -->|31| n_reports
   n_pim -->|31| n_data_io
   n_wms -->|31| n_procurement
-  n_connectors -.->|30| n_tenancy
   n_data_io -->|30| n_identity
   n_doc_kernel -.->|30| n_identity
   n_hr -.->|30| n_doc_kernel
+  n_connectors -.->|29| n_tenancy
   n_doc_kernel -.->|29| n_wms
   n_identity -.->|29| n_security_program
   n_oms -->|29| n_tax
@@ -575,6 +575,7 @@ flowchart LR
   n_pos -->|28| n_oms
   n_crm -->|27| n_finance
   n_doc_kernel -.->|27| n_pim
+  n_inventory -.->|27| n_approval
   n_manufacturing -->|27| n_inventory
   n_pos -.->|27| n_crm
   n_procurement -->|27| n_oms
@@ -589,7 +590,7 @@ flowchart LR
   n_data_io -->|24| n_printing
   n_doc_kernel -->|24| n_tenancy
   n_finance -->|24| n_tenancy
-  n_inventory -.->|24| n_approval
+  n_inventory -.->|24| n_identity
   n_inventory -->|24| n_pos
   n_manufacturing -->|24| n_procurement
   n_pim -->|24| n_connectors
@@ -599,14 +600,12 @@ flowchart LR
   n_connectors -->|23| n_outbox
   n_data_io -->|23| n_tenancy
   n_pos -->|23| n_tenancy
-  n_reports -->|23| n_tenancy
   n_assets -.->|22| n_inventory
+  n_connectors -->|22| n_procurement
   n_finance -->|22| n_pos
-  n_inventory -.->|22| n_identity
   n_oms -->|22| n_pos
-  n_connectors -->|21| n_procurement
+  n_reports -->|22| n_tenancy
   n_crm -.->|21| n_tax
-  n_extensions -.->|21| n_tenancy
   n_hr -.->|21| n_wms
   n_pim -.->|21| n_finance
   n_printing -->|21| n_pim
@@ -615,7 +614,9 @@ flowchart LR
   n_http_edge -.->|20| n_tenancy
   n_outbox -.->|20| n_tenancy
   n_store_app -->|20| n_identity
+  n_extensions -.->|19| n_tenancy
   n_tax -->|19| n_printing
+  n_tenancy -.->|19| n_http_edge
   n_connectors -->|18| n_oms
   n_crm -->|18| n_approval
   n_crm -.->|18| n_wms
@@ -625,7 +626,6 @@ flowchart LR
   n_procurement -.->|17| n_reports
   n_store_app -.->|17| n_procurement
   n_tax -.->|17| n_tenancy
-  n_tenancy -.->|17| n_http_edge
   n_crm -->|16| n_reports
   n_extensions -.->|16| n_outbox
   n_tenancy -.->|16| n_finance
@@ -660,6 +660,7 @@ flowchart LR
   n_printing -.->|12| n_tenancy
   n_reports -.->|12| n_doc_kernel
   n_approval -.->|11| n_procurement
+  n_connectors -.->|11| n_pim
   n_crm -.->|11| n_printing
   n_data_io -.->|11| n_procurement
   n_doc_kernel -.->|11| n_pos
@@ -668,6 +669,7 @@ flowchart LR
   n_extensions -.->|11| n_http_edge
   n_finance -.->|11| n_assets
   n_hr -.->|11| n_tax
+  n_inventory -.->|11| n_outbox
   n_manufacturing -.->|11| n_tenancy
   n_mixed_handlers -.->|11| n_approval
   n_oms -->|11| n_crm
@@ -681,7 +683,6 @@ flowchart LR
   n_tenancy -->|11| n_procurement
   n_tenancy -->|11| n_security_program
   n_approval -.->|10| n_finance
-  n_connectors -.->|10| n_pim
   n_connectors -.->|10| n_security_program
   n_doc_kernel -.->|10| n_approval
   n_docs_memory -->|10| n_security_program
@@ -695,10 +696,10 @@ flowchart LR
   n_doc_kernel -.->|9| n_hr
   n_http_edge -.->|9| n_finance
   n_http_edge -.->|9| n_pim
-  n_inventory -.->|9| n_outbox
   n_manufacturing -.->|9| n_tax
   n_mixed_handlers -->|9| n_data_io
   n_pim -.->|9| n_printing
+  n_printing -.->|9| n_ui_shell
   n_store_app -.->|9| n_inventory
   n_assets -->|8| n_identity
   n_assets -.->|8| n_reports
@@ -722,7 +723,6 @@ flowchart LR
   n_pos -.->|8| n_pim
   n_pos -.->|8| n_procurement
   n_pos -.->|8| n_reports
-  n_printing -.->|8| n_ui_shell
   n_store_app -->|8| n_doc_kernel
   n_store_app -.->|8| n_finance
   n_tenancy -.->|8| n_outbox
@@ -762,6 +762,7 @@ flowchart LR
   n_outbox -.->|6| n_security_program
   n_pim -.->|6| n_wms
   n_printing -.->|6| n_oms
+  n_procurement -.->|6| n_http_edge
   n_reports -.->|6| n_crm
   n_security_program -.->|6| n_http_edge
   n_tax -.->|6| n_inventory
@@ -791,11 +792,11 @@ flowchart LR
   n_pim -.->|5| n_extensions
   n_pim -.->|5| n_pos
   n_pim -.->|5| n_security_program
-  n_procurement -.->|5| n_http_edge
   n_reports -.->|5| n_extensions
   n_reports -.->|5| n_pim
   n_reports -.->|5| n_pos
   n_reports -.->|5| n_security_program
+  n_security_program -->|5| n_reports
   n_tax -.->|5| n_connectors
   n_tenancy -.->|5| n_connectors
   n_wms -->|5| n_identity
@@ -810,7 +811,9 @@ flowchart LR
   n_expenses -->|4| n_identity
   n_extensions -.->|4| n_security_program
   n_hr -.->|4| n_reports
+  n_http_edge -.->|4| n_inventory
   n_http_edge -.->|4| n_procurement
+  n_inventory -.->|4| n_extensions
   n_mixed_handlers -.->|4| n_doc_kernel
   n_outbox -.->|4| n_printing
   n_outbox -.->|4| n_reports
@@ -822,7 +825,6 @@ flowchart LR
   n_reports -.->|4| n_wms
   n_security_program -.->|4| n_data_io
   n_security_program -.->|4| n_pim
-  n_security_program -->|4| n_reports
   n_tax -.->|4| n_approval
   n_tax -.->|4| n_pim
   n_tax -.->|4| n_reports
@@ -843,7 +845,6 @@ flowchart LR
   n_expenses -.->|3| n_reports
   n_hr -.->|3| n_pos
   n_http_edge -.->|3| n_crm
-  n_http_edge -.->|3| n_inventory
   n_http_edge -.->|3| n_oms
   n_identity -.->|3| n_extensions
   n_inventory -.->|3| n_manufacturing
@@ -863,6 +864,7 @@ flowchart LR
   n_procurement -.->|3| n_crm
   n_procurement -.->|3| n_docs_memory
   n_procurement -.->|3| n_pos
+  n_reports -.->|3| n_http_edge
   n_security_program -.->|3| n_connectors
   n_security_program -.->|3| n_doc_kernel
   n_store_app -.->|3| n_printing
@@ -899,7 +901,7 @@ flowchart LR
   class n_ops_tooling n_motor;
 ```
 
-*Showing every non-hub connection of weight 3 or more (382 of them).*
+*Showing every non-hub connection of weight 3 or more (384 of them).*
 
 ### 2c. Declared connections
 
@@ -1012,26 +1014,26 @@ flowchart LR
 
 | Region | Lobe | Files | Symbols | Busiest connection |
 |---|---|---:|---:|---|
-| [SPA Shell](#spa-shell) | Cortex — Interface | 149 | 2743 | → Device Printing (PrintBridge) (14) |
+| [SPA Shell](#spa-shell) | Cortex — Interface | 149 | 2799 | → Device Printing (PrintBridge) (14) |
 | [Offline Store & Device I/O](#offline-store--device-io) | Cortex — Interface | 1 | 2 | — |
 | [Store App (PWA)](#store-app-pwa) | Cortex — Interface | 24 | 242 | → Persistence & Migrations (25) |
 | [Industry Profiles](#industry-profiles) | Cortex — Interface | 10 | 0 | — |
-| [HTTP Edge & Middleware](#http-edge--middleware) | Brainstem — Kernel | 16 | 135 | → Tenancy, Packaging & Settings (20) |
-| [Error & Message Catalog](#error--message-catalog) | Brainstem — Kernel | 7 | 33 | ← Warehouse Management (WMS) (131) |
-| [Document Kernel](#document-kernel) | Brainstem — Kernel | 36 | 389 | ← Procurement & Vendors (258) |
+| [HTTP Edge & Middleware](#http-edge--middleware) | Brainstem — Kernel | 16 | 138 | → Tenancy, Packaging & Settings (20) |
+| [Error & Message Catalog](#error--message-catalog) | Brainstem — Kernel | 7 | 34 | ← Warehouse Management (WMS) (131) |
+| [Document Kernel](#document-kernel) | Brainstem — Kernel | 36 | 394 | ← Procurement & Vendors (259) |
 | [Identity, RBAC & MFA](#identity-rbac--mfa) | Brainstem — Kernel | 49 | 491 | → Error & Message Catalog (87) |
-| [Tenancy, Packaging & Settings](#tenancy-packaging--settings) | Brainstem — Kernel | 94 | 1064 | ← CRM & Loyalty (67) |
-| [Approval Engine (maker-checker)](#approval-engine-maker-checker) | Brainstem — Kernel | 8 | 63 | ← Inventory & Planning (24) |
+| [Tenancy, Packaging & Settings](#tenancy-packaging--settings) | Brainstem — Kernel | 94 | 1120 | ← CRM & Loyalty (67) |
+| [Approval Engine (maker-checker)](#approval-engine-maker-checker) | Brainstem — Kernel | 8 | 63 | ← Inventory & Planning (27) |
 | [Persistence & Migrations](#persistence--migrations) | Brainstem — Kernel | 496 | 59 | ← Warehouse Management (WMS) (205) |
 | [Cross-module API Handlers](#cross-module-api-handlers) | Brainstem — Kernel | 3 | 84 | → Error & Message Catalog (107) |
 | [Finance & General Ledger](#finance--general-ledger) | Functional Lobes — Business Operations | 79 | 994 | → Persistence & Migrations (176) |
-| [Tax & Statutory](#tax--statutory) | Functional Lobes — Business Operations | 23 | 371 | ← Procurement & Vendors (100) |
-| [Procurement & Vendors](#procurement--vendors) | Functional Lobes — Business Operations | 61 | 930 | → Document Kernel (258) |
-| [Inventory & Planning](#inventory--planning) | Functional Lobes — Business Operations | 57 | 686 | → Persistence & Migrations (129) |
-| [Warehouse Management (WMS)](#warehouse-management-wms) | Functional Lobes — Business Operations | 64 | 671 | → Persistence & Migrations (205) |
+| [Tax & Statutory](#tax--statutory) | Functional Lobes — Business Operations | 23 | 371 | ← Procurement & Vendors (101) |
+| [Procurement & Vendors](#procurement--vendors) | Functional Lobes — Business Operations | 61 | 947 | → Document Kernel (259) |
+| [Inventory & Planning](#inventory--planning) | Functional Lobes — Business Operations | 57 | 740 | → Persistence & Migrations (137) |
+| [Warehouse Management (WMS)](#warehouse-management-wms) | Functional Lobes — Business Operations | 64 | 672 | → Persistence & Migrations (205) |
 | [Orders & Fulfillment (OMS)](#orders--fulfillment-oms) | Functional Lobes — Business Operations | 50 | 506 | → Document Kernel (103) |
-| [Point of Sale](#point-of-sale) | Functional Lobes — Business Operations | 45 | 492 | → Finance & General Ledger (134) |
-| [Product Information (PIM)](#product-information-pim) | Functional Lobes — Business Operations | 83 | 889 | → Persistence & Migrations (169) |
+| [Point of Sale](#point-of-sale) | Functional Lobes — Business Operations | 45 | 495 | → Finance & General Ledger (134) |
+| [Product Information (PIM)](#product-information-pim) | Functional Lobes — Business Operations | 83 | 890 | → Persistence & Migrations (169) |
 | [CRM & Loyalty](#crm--loyalty) | Functional Lobes — Business Operations | 58 | 714 | → Document Kernel (97) |
 | [HR & Payroll](#hr--payroll) | Functional Lobes — Business Operations | 21 | 160 | → Persistence & Migrations (42) |
 | [Manufacturing & MRP](#manufacturing--mrp) | Functional Lobes — Business Operations | 8 | 126 | → Error & Message Catalog (29) |
@@ -1039,17 +1041,17 @@ flowchart LR
 | [Expense Management](#expense-management) | Functional Lobes — Business Operations | 10 | 86 | → Error & Message Catalog (19) |
 | [Reporting Engine](#reporting-engine) | Functional Lobes — Business Operations | 45 | 635 | → Persistence & Migrations (68) |
 | [Shipping & Logistics](#shipping--logistics) | Functional Lobes — Business Operations | 7 | 117 | → Logging, Alerting & Notifications (15) |
-| [Bulk Data I/O](#bulk-data-io) | Functional Lobes — Business Operations | 25 | 432 | ← Procurement & Vendors (79) |
-| [Channel Connectors](#channel-connectors) | Peripheral Nerves — Integrations | 30 | 478 | → Error & Message Catalog (74) |
-| [Device Printing (PrintBridge)](#device-printing-printbridge) | Peripheral Nerves — Integrations | 36 | 746 | → Procurement & Vendors (77) |
+| [Bulk Data I/O](#bulk-data-io) | Functional Lobes — Business Operations | 25 | 441 | ← Procurement & Vendors (83) |
+| [Channel Connectors](#channel-connectors) | Peripheral Nerves — Integrations | 30 | 480 | → Error & Message Catalog (74) |
+| [Device Printing (PrintBridge)](#device-printing-printbridge) | Peripheral Nerves — Integrations | 36 | 751 | → Procurement & Vendors (77) |
 | [Extension Platform](#extension-platform) | Peripheral Nerves — Integrations | 34 | 456 | → Error & Message Catalog (75) |
 | [Event Outbox & Async Job Runner](#event-outbox--async-job-runner) | Autonomic — Background & Reflexes | 12 | 130 | ← Product Information (PIM) (29) |
 | [Logging, Alerting & Notifications](#logging-alerting--notifications) | Autonomic — Background & Reflexes | 13 | 183 | ← Warehouse Management (WMS) (83) |
-| [Project Documentation](#project-documentation) | Hippocampus — Written Memory | 509 | 5988 | ← The Brain Map (this) (290) |
-| [The Brain Map (this)](#the-brain-map-this) | Hippocampus — Written Memory | 7 | 120 | → Project Documentation (290) |
+| [Project Documentation](#project-documentation) | Hippocampus — Written Memory | 509 | 6049 | ← The Brain Map (this) (294) |
+| [The Brain Map (this)](#the-brain-map-this) | Hippocampus — Written Memory | 7 | 120 | → Project Documentation (294) |
 | [Build, Deploy & Operate](#build-deploy--operate) | Motor Cortex — Build & Delivery | 77 | 374 | → Identity, RBAC & MFA (14) |
-| [Security Baseline & Attack Surface](#security-baseline--attack-surface) | Brainstem — Kernel | 58 | 507 | → Logging, Alerting & Notifications (54) |
-| [Test Suite](#test-suite) | Cerebellum — Verification | 967 | 4755 | — |
+| [Security Baseline & Attack Surface](#security-baseline--attack-surface) | Brainstem — Kernel | 58 | 519 | → Logging, Alerting & Notifications (54) |
+| [Test Suite](#test-suite) | Cerebellum — Verification | 968 | 4807 | — |
 
 ## 5. Region detail
 
@@ -1064,11 +1066,11 @@ The whole frontend: one hand-written vanilla-JS single-page app, no framework an
 **Most connected symbols**
 
 - `renderPOComposer()` — [public/view-procurement.js](../../public/view-procurement.js#L895) · degree 26
-- `apiFetch()` — [public/app.js](../../public/app.js#L1233) · degree 25
+- `apiFetch()` — [public/app.js](../../public/app.js#L1239) · degree 25
 - `renderShip()` — [public/view-oms-steps.js](../../public/view-oms-steps.js#L826) · degree 23
-- `init()` — [public/app.js](../../public/app.js#L3989) · degree 22
+- `init()` — [public/app.js](../../public/app.js#L4004) · degree 22
 - `renderPick()` — [public/view-oms-steps.js](../../public/view-oms-steps.js#L413) · degree 22
-- `renderView()` — [public/app.js](../../public/app.js#L6401) · degree 22
+- `renderView()` — [public/app.js](../../public/app.js#L6443) · degree 22
 
 **Wired to**
 
@@ -1076,7 +1078,7 @@ The whole frontend: one hand-written vanilla-JS single-page app, no framework an
 - → **Store App (PWA)** — 3 relationships, 3 inferred
 - → **CRM & Loyalty** — 1 relationship, 1 inferred
 - → **HTTP Edge & Middleware** — declared: HTTP/JSON
-- ← **Device Printing (PrintBridge)** — 8 relationships, 8 inferred
+- ← **Device Printing (PrintBridge)** — 9 relationships, 9 inferred
 - ← **Store App (PWA)** — 3 relationships, 3 inferred
 - ← **Document Kernel** — 1 relationship, 1 inferred
 - ← **Identity, RBAC & MFA** — 1 relationship, 1 inferred
@@ -1347,31 +1349,31 @@ The one door in. apiMiddleware does CORS allowlist, route-aware request envelope
 
 **Most connected symbols**
 
-- `apiMiddleware()` — [internal/server/middleware.go](../../internal/server/middleware.go#L1147) · degree 183
-- `Run()` — [internal/server/routes.go](../../internal/server/routes.go#L24) · degree 67
+- `apiMiddleware()` — [internal/server/middleware.go](../../internal/server/middleware.go#L1147) · degree 184
+- `Run()` — [internal/server/routes.go](../../internal/server/routes.go#L24) · degree 68
 - `.Stat()` — [internal/webasset/served_files.go](../../internal/webasset/served_files.go#L90) · degree 61
-- `.close()` — [internal/server/middleware_compress.go](../../internal/server/middleware_compress.go#L137) · degree 34
-- `registerRoutes()` — [internal/server/routes.go](../../internal/server/routes.go#L299) · degree 26
+- `.close()` — [internal/server/middleware_compress.go](../../internal/server/middleware_compress.go#L137) · degree 37
+- `registerRoutes()` — [internal/server/routes.go](../../internal/server/routes.go#L301) · degree 26
 - `attachmentDisposition()` — [internal/server/attachment_disposition.go](../../internal/server/attachment_disposition.go#L10) · degree 23
 
 **Wired to**
 
 - → **Tenancy, Packaging & Settings** — 20 relationships, 20 inferred
 - → **Identity, RBAC & MFA** — 18 relationships, 18 inferred
-- → **Error & Message Catalog** — 15 relationships, 15 inferred
+- → **Error & Message Catalog** — 16 relationships, 16 inferred
 - → **Security Baseline & Attack Surface** — 15 relationships, 15 inferred
 - → **Logging, Alerting & Notifications** — 11 relationships, 11 inferred
 - → **Extension Platform** — 10 relationships, 10 inferred
 - → **Persistence & Migrations** — 10 relationships, 10 inferred
 - → **Finance & General Ledger** — 9 relationships, 9 inferred
-- ← **Tenancy, Packaging & Settings** — 17 relationships, 17 inferred
+- ← **Tenancy, Packaging & Settings** — 19 relationships, 19 inferred
 - ← **Extension Platform** — 11 relationships, 11 inferred
 - ← **Channel Connectors** — 8 relationships, 8 inferred
 - ← **Product Information (PIM)** — 8 relationships, 8 inferred
+- ← **Procurement & Vendors** — 6 relationships, 6 inferred
 - ← **Security Baseline & Attack Surface** — 6 relationships, 6 inferred
 - ← **Document Kernel** — 5 relationships, 5 inferred
 - ← **Identity, RBAC & MFA** — 5 relationships, 5 inferred
-- ← **Cross-module API Handlers** — 5 relationships, 5 inferred
 
 <details><summary>16 files</summary>
 
@@ -1400,12 +1402,12 @@ The 300+ code standard message catalog and the writeAPIError/writeAPIErrorGeneri
 
 **Most connected symbols**
 
-- `writeAPIErrorGeneric()` — [internal/server/apierror.go](../../internal/server/apierror.go#L421) · degree 838
-- `writeEngineError()` — [internal/server/apierror.go](../../internal/server/apierror.go#L311) · degree 558
-- `writeAPIError()` — [internal/server/apierror.go](../../internal/server/apierror.go#L242) · degree 138
+- `writeAPIErrorGeneric()` — [internal/server/apierror.go](../../internal/server/apierror.go#L429) · degree 848
+- `writeEngineError()` — [internal/server/apierror.go](../../internal/server/apierror.go#L311) · degree 563
+- `writeAPIError()` — [internal/server/apierror.go](../../internal/server/apierror.go#L242) · degree 139
 - `writeAPIErrorDetail()` — [internal/server/apierror.go](../../internal/server/apierror.go#L256) · degree 54
+- `DuplicateKeyRefusal()` — [engines/duplicate_key_refusal.go](../../engines/duplicate_key_refusal.go#L64) · degree 11
 - `logForEntry()` — [internal/server/apierror.go](../../internal/server/apierror.go#L197) · degree 11
-- `DuplicateKeyRefusal()` — [engines/duplicate_key_refusal.go](../../engines/duplicate_key_refusal.go#L64) · degree 10
 
 **Wired to**
 
@@ -1417,10 +1419,10 @@ The 300+ code standard message catalog and the writeAPIError/writeAPIErrorGeneri
 - → **Reporting Engine** — 1 relationship, 1 inferred
 - → **SPA Shell** — declared: error envelope
 - ← **Warehouse Management (WMS)** — 131 relationships, 131 inferred
-- ← **Inventory & Planning** — 112 relationships, 112 inferred
+- ← **Inventory & Planning** — 127 relationships, 127 inferred
 - ← **Cross-module API Handlers** — 107 relationships, 107 inferred
 - ← **Product Information (PIM)** — 106 relationships, 106 inferred
-- ← **Procurement & Vendors** — 102 relationships, 102 inferred
+- ← **Procurement & Vendors** — 103 relationships, 103 inferred
 - ← **Finance & General Ledger** — 96 relationships, 96 inferred
 - ← **Orders & Fulfillment (OMS)** — 94 relationships, 94 inferred
 - ← **Identity, RBAC & MFA** — 87 relationships, 87 inferred
@@ -1443,16 +1445,16 @@ The metadata-driven Record Type engine — one generic documents table per tenan
 
 **Most connected symbols**
 
-- `strField()` — [engines/master_data_validation.go](../../engines/master_data_validation.go#L338) · degree 807
+- `strField()` — [engines/master_data_validation.go](../../engines/master_data_validation.go#L338) · degree 808
 - `NewDocID()` — [engines/docid.go](../../engines/docid.go#L93) · degree 176
 - `handleGenericDocInner()` — [internal/server/handlers_core_doc_engine.go](../../internal/server/handlers_core_doc_engine.go#L105) · degree 138
-- `ValidateTransactionalRules()` — [engines/transactional_validation.go](../../engines/transactional_validation.go#L21) · degree 85
-- `checkPermission()` — [internal/server/handlers_core_doc_engine.go](../../internal/server/handlers_core_doc_engine.go#L1980) · degree 83
+- `ValidateTransactionalRules()` — [engines/transactional_validation.go](../../engines/transactional_validation.go#L21) · degree 86
+- `checkPermission()` — [internal/server/handlers_core_doc_engine.go](../../internal/server/handlers_core_doc_engine.go#L2001) · degree 85
 - `GetDocTypeMeta()` — [engines/doctype.go](../../engines/doctype.go#L75) · degree 58
 
 **Wired to**
 
-- → **Persistence & Migrations** — 90 relationships, 90 inferred
+- → **Persistence & Migrations** — 91 relationships, 91 inferred
 - → **Procurement & Vendors** — 56 relationships, 56 inferred
 - → **Error & Message Catalog** — 43 relationships, 43 inferred
 - → **Identity, RBAC & MFA** — 30 relationships, 30 inferred
@@ -1460,9 +1462,9 @@ The metadata-driven Record Type engine — one generic documents table per tenan
 - → **Product Information (PIM)** — 27 relationships, 27 inferred
 - → **Inventory & Planning** — 26 relationships, 23 inferred
 - → **Tenancy, Packaging & Settings** — 24 relationships, 23 inferred
-- ← **Procurement & Vendors** — 258 relationships, 256 inferred
+- ← **Procurement & Vendors** — 259 relationships, 257 inferred
 - ← **Finance & General Ledger** — 150 relationships, 150 inferred
-- ← **Inventory & Planning** — 109 relationships, 109 inferred
+- ← **Inventory & Planning** — 119 relationships, 118 inferred
 - ← **Orders & Fulfillment (OMS)** — 103 relationships, 103 inferred
 - ← **Product Information (PIM)** — 99 relationships, 99 inferred
 - ← **CRM & Loyalty** — 97 relationships, 97 inferred
@@ -1516,8 +1518,8 @@ Login, JWT issue/verify, per-role permissions, TOTP MFA for privileged roles, MF
 
 **Most connected symbols**
 
-- `HasFullAccess()` — [engines/roles.go](../../engines/roles.go#L64) · degree 128
-- `SignToken()` — [engines/auth.go](../../engines/auth.go#L235) · degree 111
+- `HasFullAccess()` — [engines/roles.go](../../engines/roles.go#L64) · degree 130
+- `SignToken()` — [engines/auth.go](../../engines/auth.go#L235) · degree 113
 - `requireHRAdmin()` — [internal/server/handlers_admin_identity.go](../../internal/server/handlers_admin_identity.go#L44) · degree 72
 - `ResetLiveUserStateCache()` — [engines/auth_livestate.go](../../engines/auth_livestate.go#L222) · degree 54
 - `handleLogin()` — [internal/server/handlers_auth.go](../../internal/server/handlers_auth.go#L20) · degree 34
@@ -1540,7 +1542,7 @@ Login, JWT issue/verify, per-role permissions, TOTP MFA for privileged roles, MF
 - ← **Bulk Data I/O** — 30 relationships, 28 inferred
 - ← **Document Kernel** — 30 relationships, 30 inferred
 - ← **Channel Connectors** — 28 relationships, 28 inferred
-- ← **Tenancy, Packaging & Settings** — 24 relationships, 24 inferred
+- ← **Inventory & Planning** — 24 relationships, 24 inferred
 
 <details><summary>49 files</summary>
 
@@ -1602,12 +1604,12 @@ Schema-per-tenant provisioning, the sellable product packages (PIM/WMS/OMS/HR/�
 
 **Most connected symbols**
 
-- `ProvisionTenantSchema()` — [engines/saas.go](../../engines/saas.go#L64) · degree 233
-- `SetSetting()` — [engines/settings_registry.go](../../engines/settings_registry.go#L278) · degree 221
-- `GetSettingBool()` — [engines/settings_registry.go](../../engines/settings_registry.go#L201) · degree 117
-- `GetSettingInt()` — [engines/settings_registry.go](../../engines/settings_registry.go#L157) · degree 117
-- `RegisterSetting()` — [engines/settings_registry.go](../../engines/settings_registry.go#L77) · degree 73
-- `GetSettingString()` — [engines/settings_registry.go](../../engines/settings_registry.go#L152) · degree 61
+- `ProvisionTenantSchema()` — [engines/saas.go](../../engines/saas.go#L64) · degree 234
+- `SetSetting()` — [engines/settings_registry.go](../../engines/settings_registry.go#L278) · degree 223
+- `GetSettingBool()` — [engines/settings_registry.go](../../engines/settings_registry.go#L201) · degree 118
+- `GetSettingInt()` — [engines/settings_registry.go](../../engines/settings_registry.go#L157) · degree 118
+- `RegisterSetting()` — [engines/settings_registry.go](../../engines/settings_registry.go#L77) · degree 74
+- `GetSettingString()` — [engines/settings_registry.go](../../engines/settings_registry.go#L152) · degree 62
 
 **Wired to**
 
@@ -1615,18 +1617,18 @@ Schema-per-tenant provisioning, the sellable product packages (PIM/WMS/OMS/HR/�
 - → **Error & Message Catalog** — 53 relationships, 53 inferred
 - → **Document Kernel** — 25 relationships, 20 inferred
 - → **Identity, RBAC & MFA** — 24 relationships, 24 inferred
+- → **HTTP Edge & Middleware** — 19 relationships, 19 inferred
 - → **Logging, Alerting & Notifications** — 19 relationships, 19 inferred
-- → **HTTP Edge & Middleware** — 17 relationships, 17 inferred
 - → **Finance & General Ledger** — 16 relationships, 16 inferred
 - → **Tax & Statutory** — 13 relationships, 13 inferred
 - ← **CRM & Loyalty** — 67 relationships, 64 inferred
-- ← **Procurement & Vendors** — 61 relationships, 61 inferred
-- ← **Inventory & Planning** — 50 relationships, 46 inferred
+- ← **Procurement & Vendors** — 64 relationships, 64 inferred
+- ← **Inventory & Planning** — 54 relationships, 50 inferred
 - ← **Product Information (PIM)** — 47 relationships, 45 inferred
 - ← **Identity, RBAC & MFA** — 41 relationships, 41 inferred
-- ← **Security Baseline & Attack Surface** — 41 relationships, 34 inferred
-- ← **Orders & Fulfillment (OMS)** — 40 relationships, 38 inferred
-- ← **Channel Connectors** — 30 relationships, 30 inferred
+- ← **Orders & Fulfillment (OMS)** — 39 relationships, 37 inferred
+- ← **Security Baseline & Attack Surface** — 32 relationships, 25 inferred
+- ← **Channel Connectors** — 29 relationships, 29 inferred
 
 <details><summary>94 files</summary>
 
@@ -1733,11 +1735,11 @@ Amount-banded approval rules, submit → decide → log, bulk decisions, and res
 
 **Most connected symbols**
 
-- `DecideApproval()` — [engines/approval.go](../../engines/approval.go#L436) · degree 113
+- `DecideApproval()` — [engines/approval.go](../../engines/approval.go#L436) · degree 115
 - `SubmitForApproval()` — [engines/approval.go](../../engines/approval.go#L278) · degree 89
 - `ListTaskInbox()` — [engines/task_inbox.go](../../engines/task_inbox.go#L62) · degree 27
 - `RegisterApprovalDecisionHook()` — [engines/approval_hooks.go](../../engines/approval_hooks.go#L21) · degree 24
-- `fetchDocument()` — [engines/approval.go](../../engines/approval.go#L205) · degree 20
+- `fetchDocument()` — [engines/approval.go](../../engines/approval.go#L205) · degree 21
 - `IsApprovalGated()` — [engines/approval.go](../../engines/approval.go#L195) · degree 18
 
 **Wired to**
@@ -1750,7 +1752,7 @@ Amount-banded approval rules, submit → decide → log, bulk decisions, and res
 - → **CRM & Loyalty** — 4 relationships, 4 inferred
 - → **Identity, RBAC & MFA** — 4 relationships, 4 inferred
 - → **Logging, Alerting & Notifications** — 4 relationships, 4 inferred
-- ← **Inventory & Planning** — 24 relationships, 24 inferred
+- ← **Inventory & Planning** — 27 relationships, 27 inferred
 - ← **Procurement & Vendors** — 24 relationships, 24 inferred
 - ← **CRM & Loyalty** — 18 relationships, 16 inferred
 - ← **Finance & General Ledger** — 15 relationships, 15 inferred
@@ -1778,8 +1780,8 @@ The Postgres connection, GetTenantSchema/SetSearchPath (the tenant boundary, enf
 
 **Most connected symbols**
 
-- `GetTenantSchema()` — [db/db.go](../../db/db.go#L149) · degree 2200
-- `InitDB()` — [db/db.go](../../db/db.go#L55) · degree 947
+- `GetTenantSchema()` — [db/db.go](../../db/db.go#L149) · degree 2213
+- `InitDB()` — [db/db.go](../../db/db.go#L55) · degree 954
 - `SetSearchPath()` — [db/db.go](../../db/db.go#L233) · degree 110
 - `SyncTenantSchemaTx()` — [db/tenant_schema_sync.go](../../db/tenant_schema_sync.go#L194) · degree 16
 - `ConnStringFromEnv()` — [db/db.go](../../db/db.go#L38) · degree 10
@@ -1792,11 +1794,11 @@ The Postgres connection, GetTenantSchema/SetSearchPath (the tenant boundary, enf
 - ← **Warehouse Management (WMS)** — 205 relationships, 205 inferred
 - ← **Finance & General Ledger** — 176 relationships, 176 inferred
 - ← **Product Information (PIM)** — 169 relationships, 169 inferred
-- ← **Inventory & Planning** — 129 relationships, 129 inferred
+- ← **Inventory & Planning** — 137 relationships, 137 inferred
 - ← **Procurement & Vendors** — 125 relationships, 125 inferred
 - ← **Orders & Fulfillment (OMS)** — 98 relationships, 98 inferred
 - ← **Point of Sale** — 96 relationships, 96 inferred
-- ← **Document Kernel** — 90 relationships, 90 inferred
+- ← **Document Kernel** — 91 relationships, 91 inferred
 
 <details><summary>496 files</summary>
 
@@ -2353,11 +2355,11 @@ Stage 49's security program spine. security_baseline.go is the fail-fast startup
 - → **Logging, Alerting & Notifications** — 54 relationships, 53 inferred
 - → **Persistence & Migrations** — 51 relationships, 51 inferred
 - → **Error & Message Catalog** — 43 relationships, 43 inferred
-- → **Tenancy, Packaging & Settings** — 41 relationships, 34 inferred
 - → **Identity, RBAC & MFA** — 36 relationships, 34 inferred
+- → **Tenancy, Packaging & Settings** — 32 relationships, 25 inferred
 - → **Event Outbox & Async Job Runner** — 13 relationships, 13 inferred
 - → **HTTP Edge & Middleware** — 6 relationships, 6 inferred
-- → **Bulk Data I/O** — 4 relationships, 4 inferred
+- → **Reporting Engine** — 5 relationships, 4 inferred
 - ← **Identity, RBAC & MFA** — 29 relationships, 29 inferred
 - ← **HTTP Edge & Middleware** — 15 relationships, 15 inferred
 - ← **Tenancy, Packaging & Settings** — 11 relationships, 10 inferred
@@ -2440,7 +2442,7 @@ Balanced double-entry posting (PostDoubleEntry), chart of accounts, journal vouc
 
 **Most connected symbols**
 
-- `BusinessToday()` — [engines/business_day.go](../../engines/business_day.go#L34) · degree 234
+- `BusinessToday()` — [engines/business_day.go](../../engines/business_day.go#L34) · degree 237
 - `PaiseToRupees()` — [engines/finance.go](../../engines/finance.go#L24) · degree 228
 - `RupeesToPaise()` — [engines/finance.go](../../engines/finance.go#L20) · degree 165
 - `PostDoubleEntryTx()` — [engines/finance.go](../../engines/finance.go#L169) · degree 113
@@ -2455,11 +2457,11 @@ Balanced double-entry posting (PostDoubleEntry), chart of accounts, journal vouc
 - → **Error & Message Catalog** — 96 relationships, 96 inferred
 - → **Warehouse Management (WMS)** — 91 relationships, 91 inferred
 - → **Logging, Alerting & Notifications** — 75 relationships, 75 inferred
-- → **Inventory & Planning** — 47 relationships, 47 inferred
+- → **Inventory & Planning** — 48 relationships, 48 inferred
 - → **Product Information (PIM)** — 43 relationships, 43 inferred
 - ← **Point of Sale** — 134 relationships, 132 inferred
-- ← **Procurement & Vendors** — 131 relationships, 125 inferred
-- ← **Inventory & Planning** — 70 relationships, 70 inferred
+- ← **Procurement & Vendors** — 132 relationships, 126 inferred
+- ← **Inventory & Planning** — 73 relationships, 73 inferred
 - ← **Fixed Assets, Service & Quality Management** — 66 relationships, 65 inferred
 - ← **Orders & Fulfillment (OMS)** — 57 relationships, 55 inferred
 - ← **Reporting Engine** — 42 relationships, 42 inferred
@@ -2573,7 +2575,7 @@ GST computation and enforcement (CGST/SGST/IGST, place-of-supply), TDS, and e-in
 - → **Logging, Alerting & Notifications** — 19 relationships, 19 inferred
 - → **Device Printing (PrintBridge)** — 19 relationships, 14 inferred
 - → **Tenancy, Packaging & Settings** — 17 relationships, 17 inferred
-- ← **Procurement & Vendors** — 100 relationships, 96 inferred
+- ← **Procurement & Vendors** — 101 relationships, 97 inferred
 - ← **Point of Sale** — 43 relationships, 40 inferred
 - ← **Finance & General Ledger** — 32 relationships, 26 inferred
 - ← **Device Printing (PrintBridge)** — 32 relationships, 32 inferred
@@ -2616,25 +2618,25 @@ Purchase Requisition → RFQ and vendor-quote comparison → Purchase Order → 
 
 **Most connected symbols**
 
-- `firstNonEmpty()` — [engines/purchase_order.go](../../engines/purchase_order.go#L439) · degree 351
-- `fetchDocData()` — [engines/purchase_order.go](../../engines/purchase_order.go#L325) · degree 252
+- `firstNonEmpty()` — [engines/purchase_order.go](../../engines/purchase_order.go#L439) · degree 352
+- `fetchDocData()` — [engines/purchase_order.go](../../engines/purchase_order.go#L325) · degree 254
 - `GetGRNStepView()` — [engines/grn_steps.go](../../engines/grn_steps.go#L1552) · degree 61
 - `requireDocPermission()` — [internal/server/handlers_po_design.go](../../internal/server/handlers_po_design.go#L18) · degree 53
-- `bpRun` — [internal/server/bulk_purchase.go](../../internal/server/bulk_purchase.go#L532) · degree 50
+- `bpRun` — [internal/server/bulk_purchase.go](../../internal/server/bulk_purchase.go#L543) · degree 50
 - `PostPurchaseReturn()` — [engines/purchase_return.go](../../engines/purchase_return.go#L442) · degree 45
 
 **Wired to**
 
-- → **Document Kernel** — 258 relationships, 256 inferred
-- → **Finance & General Ledger** — 131 relationships, 125 inferred
+- → **Document Kernel** — 259 relationships, 257 inferred
+- → **Finance & General Ledger** — 132 relationships, 126 inferred
 - → **Persistence & Migrations** — 125 relationships, 125 inferred
 - → **Warehouse Management (WMS)** — 123 relationships, 123 inferred
-- → **Error & Message Catalog** — 102 relationships, 102 inferred
-- → **Tax & Statutory** — 100 relationships, 96 inferred
-- → **Bulk Data I/O** — 79 relationships, 73 inferred
+- → **Error & Message Catalog** — 103 relationships, 103 inferred
+- → **Tax & Statutory** — 101 relationships, 97 inferred
+- → **Bulk Data I/O** — 83 relationships, 77 inferred
 - → **Logging, Alerting & Notifications** — 73 relationships, 73 inferred
 - ← **Finance & General Ledger** — 147 relationships, 118 inferred
-- ← **Inventory & Planning** — 117 relationships, 105 inferred
+- ← **Inventory & Planning** — 120 relationships, 108 inferred
 - ← **Device Printing (PrintBridge)** — 77 relationships, 74 inferred
 - ← **Fixed Assets, Service & Quality Management** — 58 relationships, 58 inferred
 - ← **Document Kernel** — 56 relationships, 56 inferred
@@ -2723,18 +2725,18 @@ Stock ledger and Available-to-Sell read model (Available − Reserved − Safety
 
 **Wired to**
 
-- → **Persistence & Migrations** — 129 relationships, 129 inferred
-- → **Procurement & Vendors** — 117 relationships, 105 inferred
-- → **Error & Message Catalog** — 112 relationships, 112 inferred
-- → **Document Kernel** — 109 relationships, 109 inferred
-- → **Warehouse Management (WMS)** — 72 relationships, 68 inferred
-- → **Finance & General Ledger** — 70 relationships, 70 inferred
-- → **Tenancy, Packaging & Settings** — 50 relationships, 46 inferred
-- → **Logging, Alerting & Notifications** — 48 relationships, 48 inferred
-- ← **Procurement & Vendors** — 61 relationships, 61 inferred
+- → **Persistence & Migrations** — 137 relationships, 137 inferred
+- → **Error & Message Catalog** — 127 relationships, 127 inferred
+- → **Procurement & Vendors** — 120 relationships, 108 inferred
+- → **Document Kernel** — 119 relationships, 118 inferred
+- → **Finance & General Ledger** — 73 relationships, 73 inferred
+- → **Warehouse Management (WMS)** — 73 relationships, 69 inferred
+- → **Tenancy, Packaging & Settings** — 54 relationships, 50 inferred
+- → **Logging, Alerting & Notifications** — 51 relationships, 51 inferred
+- ← **Procurement & Vendors** — 62 relationships, 62 inferred
+- ← **Orders & Fulfillment (OMS)** — 56 relationships, 51 inferred
 - ← **Warehouse Management (WMS)** — 55 relationships, 49 inferred
-- ← **Orders & Fulfillment (OMS)** — 54 relationships, 49 inferred
-- ← **Finance & General Ledger** — 47 relationships, 47 inferred
+- ← **Finance & General Ledger** — 48 relationships, 48 inferred
 - ← **Point of Sale** — 38 relationships, 30 inferred
 - ← **Manufacturing & MRP** — 27 relationships, 24 inferred
 - ← **Document Kernel** — 26 relationships, 23 inferred
@@ -2808,7 +2810,7 @@ Receiving, put-away, slotting, picking, pack counts, 3PL billing, productivity t
 
 **Most connected symbols**
 
-- `numFromInterface()` — [engines/wms.go](../../engines/wms.go#L868) · degree 535
+- `numFromInterface()` — [engines/wms.go](../../engines/wms.go#L868) · degree 537
 - `postGRNReceiptPartTx()` — [engines/wms_receiving.go](../../engines/wms_receiving.go#L119) · degree 30
 - `PostGRNReceiptWithQC()` — [engines/wms_receiving.go](../../engines/wms_receiving.go#L41) · degree 28
 - `PutawayToBin()` — [engines/wms.go](../../engines/wms.go#L27) · degree 26
@@ -2827,7 +2829,7 @@ Receiving, put-away, slotting, picking, pack counts, 3PL billing, productivity t
 - → **Tenancy, Packaging & Settings** — 16 relationships, 15 inferred
 - ← **Procurement & Vendors** — 123 relationships, 123 inferred
 - ← **Finance & General Ledger** — 91 relationships, 91 inferred
-- ← **Inventory & Planning** — 72 relationships, 68 inferred
+- ← **Inventory & Planning** — 73 relationships, 69 inferred
 - ← **Orders & Fulfillment (OMS)** — 46 relationships, 45 inferred
 - ← **Fixed Assets, Service & Quality Management** — 36 relationships, 36 inferred
 - ← **Document Kernel** — 29 relationships, 29 inferred
@@ -2922,7 +2924,7 @@ The order lifecycle: capture, allocation and sourcing, reservation, store/wareho
 - → **Persistence & Migrations** — 98 relationships, 98 inferred
 - → **Error & Message Catalog** — 94 relationships, 94 inferred
 - → **Finance & General Ledger** — 57 relationships, 55 inferred
-- → **Inventory & Planning** — 54 relationships, 49 inferred
+- → **Inventory & Planning** — 56 relationships, 51 inferred
 - → **Procurement & Vendors** — 53 relationships, 51 inferred
 - → **Logging, Alerting & Notifications** — 46 relationships, 46 inferred
 - → **Warehouse Management (WMS)** — 46 relationships, 45 inferred
@@ -3007,7 +3009,7 @@ Cart → offer evaluation → GST → tender → GL posting → loyalty accrual,
 
 - → **Finance & General Ledger** — 134 relationships, 132 inferred
 - → **Persistence & Migrations** — 96 relationships, 96 inferred
-- → **Document Kernel** — 48 relationships, 48 inferred
+- → **Document Kernel** — 49 relationships, 49 inferred
 - → **Tax & Statutory** — 43 relationships, 40 inferred
 - → **Error & Message Catalog** — 38 relationships, 38 inferred
 - → **Inventory & Planning** — 38 relationships, 30 inferred
@@ -3095,9 +3097,9 @@ Family/attribute framework, taxonomy, approval-gated content with versions and r
 - → **Procurement & Vendors** — 37 relationships, 37 inferred
 - → **Bulk Data I/O** — 31 relationships, 27 inferred
 - → **Event Outbox & Async Job Runner** — 29 relationships, 28 inferred
+- ← **Procurement & Vendors** — 44 relationships, 44 inferred
 - ← **Finance & General Ledger** — 43 relationships, 43 inferred
 - ← **Inventory & Planning** — 43 relationships, 43 inferred
-- ← **Procurement & Vendors** — 43 relationships, 43 inferred
 - ← **Cross-module API Handlers** — 35 relationships, 34 inferred
 - ← **Document Kernel** — 27 relationships, 27 inferred
 - ← **Device Printing (PrintBridge)** — 21 relationships, 16 inferred
@@ -3523,7 +3525,7 @@ The ReportDefinition/RegisterReport framework, the report registry and column pr
 - → **Finance & General Ledger** — 42 relationships, 42 inferred
 - → **Identity, RBAC & MFA** — 33 relationships, 26 inferred
 - → **Error & Message Catalog** — 30 relationships, 30 inferred
-- → **Tenancy, Packaging & Settings** — 23 relationships, 22 inferred
+- → **Tenancy, Packaging & Settings** — 22 relationships, 21 inferred
 - → **Event Outbox & Async Job Runner** — 15 relationships, 15 inferred
 - → **Document Kernel** — 12 relationships, 12 inferred
 - ← **Warehouse Management (WMS)** — 34 relationships, 34 inferred
@@ -3631,12 +3633,12 @@ BulkImportCSV — the shared CSV import path (validation, error rows, formula-in
 
 **Most connected symbols**
 
-- `swNorm()` — [internal/server/setup_workbook.go](../../internal/server/setup_workbook.go#L97) · degree 43
-- `importBatch()` — [engines/import.go](../../engines/import.go#L811) · degree 40
-- `BulkImportCSV()` — [engines/import.go](../../engines/import.go#L137) · degree 33
+- `swNorm()` — [internal/server/setup_workbook.go](../../internal/server/setup_workbook.go#L97) · degree 45
+- `importBatch()` — [engines/import.go](../../engines/import.go#L795) · degree 40
+- `BulkImportCSV()` — [engines/import.go](../../engines/import.go#L137) · degree 34
 - `ImportResult` — [engines/import.go](../../engines/import.go#L21) · degree 28
+- `ImportBatchView` — [engines/import_staging.go](../../engines/import_staging.go#L180) · degree 26
 - `swRun` — [internal/server/setup_workbook.go](../../internal/server/setup_workbook.go#L442) · degree 26
-- `swText()` — [internal/server/setup_workbook.go](../../internal/server/setup_workbook.go#L142) · degree 25
 
 **Wired to**
 
@@ -3648,7 +3650,7 @@ BulkImportCSV — the shared CSV import path (validation, error rows, formula-in
 - → **Tenancy, Packaging & Settings** — 23 relationships, 20 inferred
 - → **Logging, Alerting & Notifications** — 14 relationships, 14 inferred
 - → **Product Information (PIM)** — 14 relationships, 14 inferred
-- ← **Procurement & Vendors** — 79 relationships, 73 inferred
+- ← **Procurement & Vendors** — 83 relationships, 77 inferred
 - ← **Finance & General Ledger** — 37 relationships, 36 inferred
 - ← **Product Information (PIM)** — 31 relationships, 27 inferred
 - ← **Cross-module API Handlers** — 9 relationships, 8 inferred
@@ -3700,19 +3702,19 @@ Channel connector SDK and operations: public-contract Amazon, Flipkart and WooCo
 - `doConnectorRequest()` — [engines/connector_http.go](../../engines/connector_http.go#L30) · degree 37
 - `connectorJSONRequest()` — [engines/connector_sdk.go](../../engines/connector_sdk.go#L146) · degree 24
 - `LoadShopifyChannel()` — [engines/shopify_sync.go](../../engines/shopify_sync.go#L78) · degree 23
+- `shopifySDKConnector` — [engines/connector_shopify_sdk.go](../../engines/connector_shopify_sdk.go#L27) · degree 23
 - `getChannelCredential()` — [engines/channel_credentials.go](../../engines/channel_credentials.go#L101) · degree 22
-- `shopifySDKConnector` — [engines/connector_shopify_sdk.go](../../engines/connector_shopify_sdk.go#L27) · degree 22
-- `ImportChannelSalesOrder()` — [engines/channel_orders.go](../../engines/channel_orders.go#L87) · degree 21
+- `publishShopifyOne()` — [engines/shopify_sync.go](../../engines/shopify_sync.go#L448) · degree 22
 
 **Wired to**
 
 - → **Error & Message Catalog** — 74 relationships, 74 inferred
 - → **Persistence & Migrations** — 61 relationships, 61 inferred
-- → **Tenancy, Packaging & Settings** — 30 relationships, 30 inferred
+- → **Tenancy, Packaging & Settings** — 29 relationships, 29 inferred
 - → **Identity, RBAC & MFA** — 28 relationships, 28 inferred
 - → **Logging, Alerting & Notifications** — 24 relationships, 24 inferred
 - → **Event Outbox & Async Job Runner** — 23 relationships, 22 inferred
-- → **Procurement & Vendors** — 21 relationships, 20 inferred
+- → **Procurement & Vendors** — 22 relationships, 21 inferred
 - → **Orders & Fulfillment (OMS)** — 18 relationships, 16 inferred
 - ← **Product Information (PIM)** — 24 relationships, 19 inferred
 - ← **Shipping & Logistics** — 12 relationships, 12 inferred
@@ -3837,8 +3839,8 @@ Scoped external identities: read-only extension tokens plus durable digest-only 
 
 **Most connected symbols**
 
-- `tenantIDForSchema()` — [engines/patchintake.go](../../engines/patchintake.go#L163) · degree 49
-- `publicAPIMiddleware()` — [internal/server/middleware_public_api.go](../../internal/server/middleware_public_api.go#L102) · degree 38
+- `tenantIDForSchema()` — [engines/patchintake.go](../../engines/patchintake.go#L163) · degree 50
+- `publicAPIMiddleware()` — [internal/server/middleware_public_api.go](../../internal/server/middleware_public_api.go#L102) · degree 37
 - `apiAccessActor()` — [internal/server/handlers_api_access.go](../../internal/server/handlers_api_access.go#L19) · degree 26
 - `apiAccessOwnKey()` — [internal/server/handlers_api_access.go](../../internal/server/handlers_api_access.go#L33) · degree 24
 - `apiAccessJSON()` — [internal/server/handlers_api_access.go](../../internal/server/handlers_api_access.go#L25) · degree 21
@@ -3850,7 +3852,7 @@ Scoped external identities: read-only extension tokens plus durable digest-only 
 - → **Persistence & Migrations** — 66 relationships, 66 inferred
 - → **Identity, RBAC & MFA** — 35 relationships, 33 inferred
 - → **Logging, Alerting & Notifications** — 23 relationships, 23 inferred
-- → **Tenancy, Packaging & Settings** — 21 relationships, 21 inferred
+- → **Tenancy, Packaging & Settings** — 19 relationships, 19 inferred
 - → **Event Outbox & Async Job Runner** — 16 relationships, 16 inferred
 - → **Reporting Engine** — 13 relationships, 10 inferred
 - → **HTTP Edge & Middleware** — 11 relationships, 11 inferred
@@ -3912,8 +3914,8 @@ The reason a slow third party can never hang a checkout: business writes publish
 
 **Most connected symbols**
 
-- `IsSchedulerLeader()` — [engines/scheduler_leader.go](../../engines/scheduler_leader.go#L42) · degree 55
-- `sweepTenantSchemas()` — [engines/worker_sweep.go](../../engines/worker_sweep.go#L66) · degree 46
+- `IsSchedulerLeader()` — [engines/scheduler_leader.go](../../engines/scheduler_leader.go#L42) · degree 56
+- `sweepTenantSchemas()` — [engines/worker_sweep.go](../../engines/worker_sweep.go#L66) · degree 47
 - `RegisterJobHandler()` — [engines/jobrunner.go](../../engines/jobrunner.go#L81) · degree 25
 - `PublishEvent()` — [engines/outbox.go](../../engines/outbox.go#L17) · degree 20
 - `EnqueueJob()` — [engines/jobrunner.go](../../engines/jobrunner.go#L182) · degree 17
@@ -3961,7 +3963,7 @@ Audit log, system error log (a PANIC alerts immediately), the ops alert monitor 
 
 **Most connected symbols**
 
-- `LogAuditEvent()` — [engines/logs.go](../../engines/logs.go#L64) · degree 500
+- `LogAuditEvent()` — [engines/logs.go](../../engines/logs.go#L64) · degree 503
 - `LogSystemError()` — [engines/logs.go](../../engines/logs.go#L286) · degree 154
 - `LogAuditEventCtx()` — [engines/logs.go](../../engines/logs.go#L73) · degree 60
 - `DispatchNotification()` — [engines/notifications.go](../../engines/notifications.go#L76) · degree 35
@@ -3983,7 +3985,7 @@ Audit log, system error log (a PANIC alerts immediately), the ops alert monitor 
 - ← **Procurement & Vendors** — 73 relationships, 73 inferred
 - ← **Identity, RBAC & MFA** — 60 relationships, 60 inferred
 - ← **Security Baseline & Attack Surface** — 54 relationships, 53 inferred
-- ← **Inventory & Planning** — 48 relationships, 48 inferred
+- ← **Inventory & Planning** — 51 relationships, 51 inferred
 - ← **Orders & Fulfillment (OMS)** — 46 relationships, 46 inferred
 - ← **Product Information (PIM)** — 45 relationships, 45 inferred
 
@@ -4015,7 +4017,7 @@ The big 3 (micro_checklist / project_ledger / ai_handover) plus the guides, SOPs
 
 **Most connected symbols**
 
-- `Index` — [internal/kb/build.go](../../internal/kb/build.go#L85) · degree 49
+- `Index` — [internal/kb/build.go](../../internal/kb/build.go#L85) · degree 50
 - `Build()` — [internal/kb/build.go](../../internal/kb/build.go#L293) · degree 34
 - `inspect()` — [cmd/doclint/main.go](../../cmd/doclint/main.go#L175) · degree 26
 - `DriftGuards()` — [internal/kb/drift.go](../../internal/kb/drift.go#L88) · degree 22
@@ -4032,7 +4034,7 @@ The big 3 (micro_checklist / project_ledger / ai_handover) plus the guides, SOPs
 - → **Extension Platform** — 2 relationships, all extracted
 - → **Reporting Engine** — 2 relationships, 2 inferred
 - → **Expense Management** — 1 relationship, 1 inferred
-- ← **The Brain Map (this)** — 290 relationships, 1 inferred
+- ← **The Brain Map (this)** — 294 relationships, 1 inferred
 - ← **Build, Deploy & Operate** — 11 relationships, 9 inferred
 - ← **Error & Message Catalog** — 3 relationships, 3 inferred
 - ← **Bulk Data I/O** — 3 relationships, 3 inferred
@@ -4570,7 +4572,7 @@ The map you are reading and the generator that draws it. brain.map.json is the o
 
 **Wired to**
 
-- → **Project Documentation** — 290 relationships, 1 inferred
+- → **Project Documentation** — 294 relationships, 1 inferred
 - → **Build, Deploy & Operate** — 3 relationships, all extracted
 - → **Extension Platform** — 1 relationship, all extracted
 - → **HTTP Edge & Middleware** — 1 relationship, 1 inferred
@@ -4715,14 +4717,14 @@ Every *_test.go in the tree plus the shared test-DB fixture. Deliberately exclud
 
 **Most connected symbols**
 
-- `testConnStr()` — [engines/testdb_test.go](../../engines/testdb_test.go#L24) · degree 731
-- `dropLifecycleTenant()` — [engines/tenant_lifecycle_test.go](../../engines/tenant_lifecycle_test.go#L24) · degree 205
-- `uniqueLifecycleTenant()` — [engines/tenant_lifecycle_test.go](../../engines/tenant_lifecycle_test.go#L18) · degree 203
-- `testConnStr()` — [internal/server/testdb_test.go](../../internal/server/testdb_test.go#L15) · degree 202
+- `testConnStr()` — [engines/testdb_test.go](../../engines/testdb_test.go#L24) · degree 735
+- `dropLifecycleTenant()` — [engines/tenant_lifecycle_test.go](../../engines/tenant_lifecycle_test.go#L24) · degree 206
+- `testConnStr()` — [internal/server/testdb_test.go](../../internal/server/testdb_test.go#L15) · degree 205
+- `uniqueLifecycleTenant()` — [engines/tenant_lifecycle_test.go](../../engines/tenant_lifecycle_test.go#L18) · degree 204
 - `newMC1481()` — [engines/moving_cost_test.go](../../engines/moving_cost_test.go#L26) · degree 111
-- `stage140Tenant()` — [engines/guide_enhancement_till_close_test.go](../../engines/guide_enhancement_till_close_test.go#L12) · degree 72
+- `stage140Tenant()` — [engines/guide_enhancement_till_close_test.go](../../engines/guide_enhancement_till_close_test.go#L12) · degree 73
 
-<details><summary>967 files</summary>
+<details><summary>968 files</summary>
 
 - [cmd/doclint/capabilities_test.go](../../cmd/doclint/capabilities_test.go)
 - [cmd/doclint/external_test.go](../../cmd/doclint/external_test.go)
@@ -5565,6 +5567,7 @@ Every *_test.go in the tree plus the shared test-DB fixture. Deliberately exclud
 - [internal/server/handlers_environment_sandbox_test.go](../../internal/server/handlers_environment_sandbox_test.go)
 - [internal/server/handlers_golive_test.go](../../internal/server/handlers_golive_test.go)
 - [internal/server/handlers_import_staging_test.go](../../internal/server/handlers_import_staging_test.go)
+- [internal/server/handlers_ops_status_test.go](../../internal/server/handlers_ops_status_test.go)
 - [internal/server/handlers_public_media_test.go](../../internal/server/handlers_public_media_test.go)
 - [internal/server/handlers_saas_billing_test.go](../../internal/server/handlers_saas_billing_test.go)
 - [internal/server/handlers_security_notify_test.go](../../internal/server/handlers_security_notify_test.go)
@@ -5696,10 +5699,10 @@ Every *_test.go in the tree plus the shared test-DB fixture. Deliberately exclud
 
 ## 6. What the brain does not know yet
 
-Nothing — every one of the 3302 files in the working tree is claimed by a region (100.0% coverage). When that stops being true, the unclaimed files get listed here and `update-brain.ps1 -Check` fails, which is the signal to add a `match` pattern (or a whole new region) to `brain.map.json`.
+Nothing — every one of the 3303 files in the working tree is claimed by a region (100.0% coverage). When that stops being true, the unclaimed files get listed here and `update-brain.ps1 -Check` fails, which is the signal to add a `match` pattern (or a whole new region) to `brain.map.json`.
 
 Two other things the brain is honest about not seeing:
 
-- **2501 of 3302 files are parsed into the call graph.** The rest — `.sql` migrations, JSON industry profiles, PowerShell, CI config, Markdown — are filed into regions by path, but contribute no symbols or edges, because graphify has no extractor for them. A region can therefore be substantial and still show few symbols.
-- **2299 graph nodes are external type references** (`sql.Tx`, `context.Context` and friends) with no source file of their own. They belong to no region by design.
+- **2526 of 3303 files are parsed into the call graph.** The rest — `.sql` migrations, JSON industry profiles, PowerShell, CI config, Markdown — are filed into regions by path, but contribute no symbols or edges, because graphify has no extractor for them. A region can therefore be substantial and still show few symbols.
+- **2334 graph nodes are external type references** (`sql.Tx`, `context.Context` and friends) with no source file of their own. They belong to no region by design.
 

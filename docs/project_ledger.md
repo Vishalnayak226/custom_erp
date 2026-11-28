@@ -44,6 +44,19 @@ Started as a static, client-side HTML dashboard. Brand/Style data lived in a moc
 > This file carries the project genesis/architecture sections plus SS 63 onward.
 > Append new Stage sections here as usual.
 
+## 486. "Read all the logs see what error came in minn fix it all" - minn's logs read; System Status no longer says backups and drills are missing (2026-11-28, engines/ + internal/server/ + public/ + deploy/ + guides, ask 330; 330.1; not committed)
+
+- **Read:** every log minn has, through Guide on minn (read only; SSH log reads are refused). Nothing open in System Errors, no failed job, no dead-lettered job, a clean audit chain; three refusals in 3,000 audit rows. Detail in 330.1.
+- **Defect fixed:** minn's System Status showed *Recovery-point target is breached* and *Restore drill is overdue* while the droplet backed up every night and a drill passed on 26-Nov. The droplet records backups in `public.backup_runs` and drills only in a file; the screen and the go-live backup line read `public.ops_run_log`. One shared table expression (`engines.HostRunLogSQL`) now serves both, and `restore_drill.sh` records its result in `ops_run_log`.
+- **Setup, for the owner:** 19 print jobs on 27-28 Nov named a printer Windows did not have (all prints since have worked); the alert webhook is still unset (26.2.2); one threshold-split review on vendor V00004.
+- **Verified:** `TestBackupStatusReadsTheLinuxNightly` and `TestHostRunLogCountsTheLinuxNightly` pass; the drill's new record tested with a stub `psql`; `node --check`. Live check waits for the next deploy and one drill.
+
+## 485. "Read the telegram folder and fix the template for minn" - minn's jewellery tag barcode ends before the fold (2026-11-28, minn data through Guide, ask 328; 328.1; no code)
+
+- **Found:** minn's prints use template SEZNIK-V3. On the photo the fold sits at 33.0 mm and the bars ran 5-35.8 mm. A two-dot barcode (the scan floor) cannot end before 33 mm from 5 mm, so MINN moved to the right end as the owner allowed.
+- **Changed on minn only:** MINN at 60.8 mm turned 90°, barcode and MRP from 1.0 mm (bars 1.0-31.8), details and name 2.5 mm left. Saved by Guide (version 4 to 5, read back identical). Built-in Seznik designs unchanged; *Use built-in layout* would bring the old layout back.
+- **Verified:** rendered with the real engine at 203 dpi: two dots a bar, no ink within 0.8 mm of the fold. Waits on one printed tag.
+
 ## 484. "build next 20 untouched items to build" - 13 defects found with Guide on a local copy of HEAD; 11 fixed, 2 wait on the owner (2026-11-28, engines/ + public/ + admin guide, ask 319; 319.1-319.13; not committed)
 
 - **Taken as:** asks 245 and 246 read the same words. No open item was both untouched and buildable, so Guide hunted bugs on a local scratch copy of HEAD (`walk`, `sidebar`, `orgcycle`, `reportpager`, `columns`), and each real defect became an item in the sub-module a user would look under. Nothing touched production; no release.

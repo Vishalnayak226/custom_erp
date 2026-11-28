@@ -469,7 +469,7 @@
     },
     {
       "path": "internal/kb/content/articles/release-notes-2.html",
-      "sha256": "1d3f0fa37c5f05fd514d1192f27c887ec4937e39e3487558b1796599ad26dabb",
+      "sha256": "fd31aee0eec70ea0bdf1e94a74fd74bc2eda7deecbb794a6e208fdac0c1e7835",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -478,7 +478,7 @@
     },
     {
       "path": "internal/kb/content/articles/release-notes-3.html",
-      "sha256": "31889489106525c0eff99c053e421ffe61e952c7c7cec03f098d1561cf0eabd8",
+      "sha256": "7c005ba17027ac92d569eab418c39c803ed1869249a88313e4edb4552698afba",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -487,7 +487,7 @@
     },
     {
       "path": "internal/kb/content/articles/release-notes.html",
-      "sha256": "abf5c85473885e4db106c56d60d9e6dfbda6328f2e9d071815583adef431505b",
+      "sha256": "cdb1d809ca328a0ef957642ce46f203e4e736d728363ca4f10cc80fa98072f10",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -838,7 +838,7 @@
     },
     {
       "path": "internal/kb/content/index.json",
-      "sha256": "db57f446fe7fa0f349c8fd1c4565e31bf5755bb2537456943585fc6cc81ac557",
+      "sha256": "8d6fa28fdb7eddf9d2789d895ff23b6773dad999f35003b53436fb6360c31f39",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -847,7 +847,7 @@
     },
     {
       "path": "internal/kb/content/search.json",
-      "sha256": "c6d287c6db426e2286e9ed7ebd76ad23766699bdfbee5a7483d81ce2e4bc4a5d",
+      "sha256": "9b8b7b258c614f2223e053d2a84742a4f27831111473e513d05213382e4e8cfb",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
