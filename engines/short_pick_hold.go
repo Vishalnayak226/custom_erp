@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 )
 
 // Stage 146.1.5: a short pick keeps the missing pieces out of sale until a
@@ -69,8 +70,13 @@ func holdNotFoundTx(tx *sql.Tx, schema, reason, sku, location string, qty int, u
 	if err != nil {
 		_, _ = tx.Exec("ROLLBACK TO SAVEPOINT short_pick_hold")
 		// Best effort, but never silent: the stock stays on sale without it.
-		LogSystemError(schemaToTenantID(schema), "", "Medium", "Warehouse / Holds",
-			fmt.Sprintf("[332.4] %s: hold for %d x %s at %s not placed: %v", reason, qty, sku, location, err), "")
+		// A schema with no client is logged here, never filed under the default one.
+		msg := fmt.Sprintf("[332.4] %s: hold for %d x %s at %s not placed: %v", reason, qty, sku, location, err)
+		if tenantID := schemaToTenantID(schema); tenantID != "" {
+			LogSystemError(tenantID, "", "Medium", "Warehouse / Holds", msg, "")
+		} else {
+			log.Printf("%s (schema %s has no client)", msg, schema)
+		}
 		return "", nil
 	}
 	return id, nil

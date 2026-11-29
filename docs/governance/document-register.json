@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source_commit": "77a4e234f0698decc77a64bbae9c19457d1db92d",
+  "source_commit": "6066ff18b8b5f9db80f07d058fdf52a2f87d4d77",
   "captured_on": "2026-11-29",
   "scope": "working tree; provisional owners; not a release approval or pre-migration baseline",
   "documents": [
@@ -11795,10 +11795,10 @@
       "authority": "canonical",
       "confidentiality": "internal",
       "disposition": "keep",
-      "last_commit": "77a4e23 2026-11-29",
+      "last_commit": "6066ff1 2026-11-29",
       "worktree_status": "modified",
       "bytes": 75229,
-      "sha256": "a07336b8353da5f4f8fee155f477d133f2996e891c90bc991a19c0ce3a958a49",
+      "sha256": "02eb2c9b40605af818ebfa9e3596c45e48ccc54aae7c23126fa400ada392e764",
       "inbound_links": [
         "docs/brain/brain-map.md"
       ]

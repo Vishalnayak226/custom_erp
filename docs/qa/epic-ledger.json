@@ -2227,8 +2227,8 @@
     {
       "id": "release-0.32.0",
       "label": "release 0.32.0",
-      "recorded_at": "2026-11-29T02:13:05Z",
-      "commit": "77a4e234f0698decc77a64bbae9c19457d1db92d",
+      "recorded_at": "2026-11-29T02:29:59Z",
+      "commit": "6066ff18b8b5f9db80f07d058fdf52a2f87d4d77",
       "root": ".",
       "metrics": {
         "backup.seconds_to_verified_restore": {
@@ -2267,13 +2267,13 @@
           "note": "directory does not exist in this environment"
         },
         "budget.binary_stripped_bytes": {
-          "value": 39719072,
+          "value": 39723168,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
         },
         "budget.cold_core_gzip_bytes": {
-          "value": 112778,
+          "value": 112779,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
@@ -2382,7 +2382,7 @@
           "status": "measured"
         },
         "static.public_gzip_bytes": {
-          "value": 4453093,
+          "value": 4453094,
           "unit": "bytes",
           "source": "each file gzipped on its own, summed (what a browser downloads)",
           "status": "measured"
