@@ -518,7 +518,7 @@ func rejectedStores(q healQuerier, schema, orderID string) (map[string]bool, err
 	rows, err := q.Query(fmt.Sprintf(`
 		SELECT DISTINCT COALESCE(data->>'location_code', '') FROM %s.documents
 		WHERE doctype = 'FulfillmentTask' AND deleted_at IS NULL AND status = 'Rejected' AND data->>'order_id' = $1
-		  AND COALESCE(data->>'reject_reason', '') <> '`+HopReasonMoved+`'`, schema), orderID)
+		  AND COALESCE(data->>'reject_reason', '') <> $2`, schema), orderID, HopReasonMoved)
 	if err != nil {
 		return nil, err
 	}
