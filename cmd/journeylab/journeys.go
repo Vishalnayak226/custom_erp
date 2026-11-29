@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -114,7 +115,7 @@ func (r *Runner) JourneyP2P() JourneyRecord {
 		s.Check(m.Status < 300, "match: %d %s", m.Status, trunc(string(m.Body), 160))
 		p := s.Call("jl-ap", "POST", "/api/v1/procurement/vendor-invoice/pay", map[string]string{"invoice_id": goodInv})
 		s.Check(p.Status < 300, "pay: %d %s", p.Status, trunc(string(p.Body), 200))
-		g := s.SetupCall("jl-ap", "GET", "/api/v1/doc/VendorInvoice/"+goodInv, nil)
+		g := s.SetupCall("jl-ap", "GET", "/api/v1/doc/VendorInvoice/"+url.PathEscape(goodInv), nil)
 		s.Check(jstr(g.JSON, "status") == "Paid", "invoice status Paid (got %q)", jstr(g.JSON, "status"))
 		return nil
 	})
@@ -241,7 +242,7 @@ func (r *Runner) JourneyO2C() JourneyRecord {
 		return nil
 	})
 	j.Step("release to fulfilment", "admin", func(s *StepCtx) error {
-		rl := s.Call("admin", "POST", "/api/v1/orders/"+order+"/release-to-fulfillment", map[string]interface{}{})
+		rl := s.Call("admin", "POST", "/api/v1/orders/"+url.PathEscape(order)+"/release-to-fulfillment", map[string]interface{}{})
 		if ids, ok := rl.JSON["task_ids"].([]interface{}); ok && len(ids) > 0 {
 			task, _ = ids[0].(string)
 		}
@@ -263,7 +264,7 @@ func (r *Runner) JourneyO2C() JourneyRecord {
 		pk := s.Call("jl-wh", "POST", "/api/v1/oms/shipping-packages", map[string]string{"fulfillment_task_id": task})
 		pkg = jstr(pk.JSON, "package_id")
 		s.Check(pk.Status < 300 && pkg != "", "package: %d %s", pk.Status, trunc(string(pk.Body), 160))
-		in := s.Call("jl-wh", "POST", "/api/v1/oms/shipping-packages/"+pkg+"/invoice", map[string]interface{}{})
+		in := s.Call("jl-wh", "POST", "/api/v1/oms/shipping-packages/"+url.PathEscape(pkg)+"/invoice", map[string]interface{}{})
 		bill = jstr(in.JSON, "bill_id")
 		s.Check(in.Status < 300 && bill != "", "invoice: %d %s", in.Status, trunc(string(in.Body), 160))
 		return nil
@@ -282,19 +283,19 @@ func (r *Runner) JourneyO2C() JourneyRecord {
 		s.Check(m.Status < 300 && manifest != "", "manifest: %d %s", m.Status, trunc(string(m.Body), 200))
 		h := s.Call("jl-wh", "POST", "/api/v1/marketplace/logistics/manifest/handover", map[string]string{"manifest_id": manifest})
 		s.Check(h.Status < 300, "handover: %d %s", h.Status, trunc(string(h.Body), 160))
-		pk := s.SetupCall("jl-wh", "GET", "/api/v1/doc/ShippingPackage/"+pkg, nil)
+		pk := s.SetupCall("jl-wh", "GET", "/api/v1/doc/ShippingPackage/"+url.PathEscape(pkg), nil)
 		sinv = jstr(pk.JSON, "sales_invoice_id")
 		s.Check(sinv != "", "ERP sales invoice raised at handover")
 		return nil
 	})
 	j.Step("receive the customer payment", "jl-acct", func(s *StepCtx) error {
-		g := s.SetupCall("admin", "GET", "/api/v1/doc/SalesInvoice/"+sinv, nil)
+		g := s.SetupCall("admin", "GET", "/api/v1/doc/SalesInvoice/"+url.PathEscape(sinv), nil)
 		total := jnum(g.JSON, "total_amount")
 		s.Check(total > 0, "invoice total (got %v)", total)
 		half := float64(int(total / 2))
-		a := s.Call("jl-acct", "POST", "/api/v1/finance/sales-invoice/"+sinv+"/settle", map[string]interface{}{"reference": fmt.Sprintf("JLR-%d-1", time.Now().UnixNano()), "amount": half})
+		a := s.Call("jl-acct", "POST", "/api/v1/finance/sales-invoice/"+url.PathEscape(sinv)+"/settle", map[string]interface{}{"reference": fmt.Sprintf("JLR-%d-1", time.Now().UnixNano()), "amount": half})
 		s.Check(a.Status < 300 && jnum(a.JSON, "outstanding_amount") > 0, "part receipt leaves a balance: %d %s", a.Status, trunc(string(a.Body), 160))
-		b := s.Call("jl-acct", "POST", "/api/v1/finance/sales-invoice/"+sinv+"/settle", map[string]interface{}{"reference": fmt.Sprintf("JLR-%d-2", time.Now().UnixNano()), "amount": total - half})
+		b := s.Call("jl-acct", "POST", "/api/v1/finance/sales-invoice/"+url.PathEscape(sinv)+"/settle", map[string]interface{}{"reference": fmt.Sprintf("JLR-%d-2", time.Now().UnixNano()), "amount": total - half})
 		s.Check(b.Status < 300 && jnum(b.JSON, "outstanding_amount") == 0 && jstr(b.JSON, "status") == "Paid", "full receipt clears it: %d %s", b.Status, trunc(string(b.Body), 160))
 		return nil
 	})
@@ -327,7 +328,7 @@ func (r *Runner) JourneyWarehouse() JourneyRecord {
 			"shipping_address": "2 Test Road", "shipping_city": "Bengaluru", "shipping_state": "Karnataka", "shipping_pincode": "560001",
 			"payment_status": "Confirmed", "lines": []map[string]interface{}{{"sku": skuMain, "qty": qty, "unit_price": 500}}})
 		order = jstr(o.JSON, "order_id")
-		rl := s.Call("admin", "POST", "/api/v1/orders/"+order+"/release-to-fulfillment", map[string]interface{}{})
+		rl := s.Call("admin", "POST", "/api/v1/orders/"+url.PathEscape(order)+"/release-to-fulfillment", map[string]interface{}{})
 		if ids, ok := rl.JSON["task_ids"].([]interface{}); ok && len(ids) > 0 {
 			task, _ = ids[0].(string)
 		}

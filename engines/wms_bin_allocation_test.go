@@ -3,6 +3,7 @@ package engines
 import (
 	"custom_erp/db"
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -366,8 +367,8 @@ func TestBinCodeSharedAcrossBinRecords(t *testing.T) {
 		t.Fatalf("allocation = %v short %d; want B3 1 (it holds 1), B4 2 (blocked only at the other store), short 2 of 5", bins, short)
 	}
 
-	// 319.7: one code per store. A new duplicate at the store is refused; the
-	// same code at another store, and an edit of an older duplicate, are not.
+	// 319.7, 342.1: one code in the business. A new duplicate is refused at the
+	// same store and at any other; an edit of an older duplicate is not.
 	save := func(docID, code, loc string) error {
 		return ValidateMasterDataRules(tenantID, docID, "Bin", map[string]interface{}{"bin_code": code, "location": loc, "status": "Active"})
 	}
@@ -377,8 +378,14 @@ func TestBinCodeSharedAcrossBinRecords(t *testing.T) {
 	if err := save("BIN-BSC-1", "BSC-B3", s2); err == nil {
 		t.Fatalf("moving a bin to a store that already has its code must be refused")
 	}
-	if err := save("", "BSC-B3", "BSC-S3"); err != nil {
-		t.Fatalf("the same code at another store: %v", err)
+	if ve, ok := save("", "BSC-B3", "BSC-S3").(*ValidationError); !ok || ve.Code != "GLOBAL-0003" {
+		t.Fatalf("the same code at another store must be refused with GLOBAL-0003 (342.1), got %v", ve)
+	}
+	if ve, ok := save("", "BSC-B4", s2).(*ValidationError); !ok || ve.Code != "GLOBAL-0003" || !strings.Contains(ve.Message, s1) {
+		t.Fatalf("BSC-B4 at %s, used at %s, must be refused naming %s, got %v", s2, s1, s1, ve)
+	}
+	if err := save("", "BSC-B5", s2); err != nil {
+		t.Fatalf("a code no bin uses: %v", err)
 	}
 	if err := save("BIN-BSC-3", "BSC-B3", s2); err != nil {
 		t.Fatalf("an older duplicate must stay editable: %v", err)

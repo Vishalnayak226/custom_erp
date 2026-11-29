@@ -2430,8 +2430,8 @@
     {
       "id": "release-0.33.0",
       "label": "release 0.33.0",
-      "recorded_at": "2026-11-29T04:46:15Z",
-      "commit": "b50da5895017dd261ca79c43179a9c43dff72a11",
+      "recorded_at": "2026-11-29T05:45:58Z",
+      "commit": "c1a25a9efe3f75f1ecd7a1cc704ee882fcf1c866",
       "root": ".",
       "metrics": {
         "backup.seconds_to_verified_restore": {
@@ -2482,7 +2482,7 @@
           "status": "measured"
         },
         "budget.embedded_kb_raw_bytes": {
-          "value": 1961140,
+          "value": 1961616,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
@@ -2585,7 +2585,7 @@
           "status": "measured"
         },
         "static.public_gzip_bytes": {
-          "value": 4461208,
+          "value": 4461209,
           "unit": "bytes",
           "source": "each file gzipped on its own, summed (what a browser downloads)",
           "status": "measured"

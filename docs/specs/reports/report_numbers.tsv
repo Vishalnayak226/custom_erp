@@ -519,3 +519,6 @@ R2062	open-to-buy	Open-to-buy	Procurement
 R3106	season-buy	Season buy	Inventory
 R3107	policy-simulator	Policy simulator	Inventory
 R3108	lost-sales	Lost sales at the till	Inventory
+R6078	hop-report	Hop report	OMS
+R6079	store-scorecard	Store scorecard	OMS
+R1036	discount-types	Discounts by type	Sales

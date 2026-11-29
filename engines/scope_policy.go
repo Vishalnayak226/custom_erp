@@ -204,6 +204,7 @@ var doctypeScopes = map[string]DoctypeScope{
 	"TaskDispatchStrategy":  locScope("location_code", false),
 	"WaveTemplate":          locScope("location_code", false),
 	"Zone":                  locScope("location", false),
+	"ForecastOverride":      locScope("location_code", false), // 323.22: blank = every location
 
 	// Stage 73.1.4: the store a redemption was asked at (blank = not store-specific).
 	"LoyaltyRedemptionRequest": locScope("location", false),
@@ -292,7 +293,7 @@ var selfScopeExemptions = map[string]map[string]bool{
 		"ExpenseClaim": true, "Grievance": true, "Leave": true, "Timesheet": true,
 		"OnboardingChecklist": true, "ShiftAssignment": true,
 		"TrainingRecord": true,
-		"TravelRequest": true, // 176.2: the manager approves the store's trips
+		"TravelRequest":  true, // 176.2: the manager approves the store's trips
 	},
 	// 170.30 / 170.31: an Accountant pays every employee's advance and reads
 	// timesheets to cost projects. 176.2 / 176.3: and reads every trip and

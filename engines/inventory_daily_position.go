@@ -79,8 +79,8 @@ func QueueDailyPositionRebuild(tenantID, userID string, in RebuildPositionInput)
 
 // rebuildDailyPosition fills the history of one location ("" = all) from the
 // stock ledger. It returns the rows written.
-func rebuildDailyPosition(schema, location string, days int) (int64, error) {
-	res, err := db.DB.Exec(fmt.Sprintf(`
+func rebuildDailyPosition(ctx context.Context, schema, location string, days int) (int64, error) {
+	res, err := db.DB.ExecContext(ctx, fmt.Sprintf(`
 		WITH moves AS (
 			SELECT data->>'item_id' AS sku, data->>'warehouse_id' AS loc,
 			       public.erp_local_date(created_at) AS day,
@@ -125,7 +125,7 @@ func init() {
 		if days <= 0 {
 			days = planningDefaultHistoryDays
 		}
-		n, err := rebuildDailyPosition(schema, loc, days)
+		n, err := rebuildDailyPosition(ctx, schema, loc, days)
 		if err != nil {
 			return nil, err
 		}

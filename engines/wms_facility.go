@@ -6,7 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
+
+	"github.com/lib/pq"
 )
 
 // Stage 42.5.6/42.5.7/42.5.8: facility hierarchy (Location.parent/level),
@@ -282,6 +285,32 @@ func CopyFacilityConfig(tenantID, sourceLocation, targetLocation, userID string)
 	binRows.Close()
 	if err := binRows.Err(); err != nil {
 		return zonesCopied, 0, err
+	}
+	// 342.1: a bin code names one bin in the business, so a derived code
+	// another store's bin already has stops the copy before anything lands.
+	var newBinCodes []string
+	for _, bd := range binDatas {
+		if oldCode, _ := bd["bin_code"].(string); oldCode != "" {
+			newBinCodes = append(newBinCodes, deriveCode(oldCode))
+		}
+	}
+	if len(newBinCodes) > 0 {
+		var taken []string
+		if err := tx.QueryRow(fmt.Sprintf(
+			`SELECT COALESCE(array_agg(DISTINCT data->>'bin_code' || ' (' || COALESCE(data->>'location', '') || ')'), '{}')
+			   FROM %s.documents WHERE doctype = 'Bin' AND deleted_at IS NULL AND data->>'bin_code' = ANY($1)`, schema),
+			pq.Array(newBinCodes)).Scan(pq.Array(&taken)); err != nil {
+			return zonesCopied, 0, err
+		}
+		if len(taken) > 0 {
+			sort.Strings(taken)
+			more := ""
+			if len(taken) > 5 {
+				more, taken = fmt.Sprintf(" and %d more", len(taken)-5), taken[:5]
+			}
+			return 0, 0, &ValidationError{Code: "GLOBAL-0003", SubFor: "Bin Code",
+				Message: fmt.Sprintf("bin code already used: %s%s; a bin code names one bin in the business", strings.Join(taken, ", "), more)}
+		}
 	}
 
 	for _, bd := range binDatas {

@@ -3,6 +3,7 @@ package engines
 import (
 	"custom_erp/db"
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -271,6 +272,23 @@ func TestStage42_5InventoryControlDepth(t *testing.T) {
 			t.Fatalf("failed to seed Zone: %v", err)
 		}
 		seedBin("FAC-ROOT-TEST-B1", root, "FAC-ROOT-TEST-Z1", "PickFace")
+
+		// 342.1: the copy's derived code FAC-TARGET-TEST-B1 is already a bin
+		// at another store, so the copy stops and nothing lands at the target.
+		blocker, _ := json.Marshal(map[string]interface{}{"bin_code": "FAC-TARGET-TEST-B1", "location": child, "status": "Active"})
+		if _, err := db.DB.Exec("INSERT INTO "+schema+".documents (id, doctype, data, status, created_by) VALUES ('FAC-BLOCK-TEST-B1', 'Bin', $1, 'Active', 'system') ON CONFLICT (id) DO UPDATE SET data = $1, deleted_at = NULL", blocker); err != nil {
+			t.Fatalf("seed blocking bin: %v", err)
+		}
+		_, _, err = CopyFacilityConfig(tenantID, root, target, "system")
+		db.DB.Exec("DELETE FROM " + schema + ".documents WHERE id = 'FAC-BLOCK-TEST-B1'")
+		if ve, ok := err.(*ValidationError); !ok || ve.Code != "GLOBAL-0003" || !strings.Contains(ve.Message, "FAC-TARGET-TEST-B1 ("+child+")") {
+			t.Fatalf("copy onto a code another store's bin has: %v, want GLOBAL-0003 naming FAC-TARGET-TEST-B1 (%s)", err, child)
+		}
+		var landed int
+		db.DB.QueryRow("SELECT COUNT(*) FROM "+schema+".documents WHERE doctype IN ('Zone','Bin') AND data->>'location' = $1", target).Scan(&landed)
+		if landed != 0 {
+			t.Fatalf("a refused copy left %d zone/bin record(s) at %s", landed, target)
+		}
 
 		zonesCopied, binsCopied, err := CopyFacilityConfig(tenantID, root, target, "system")
 		if err != nil {

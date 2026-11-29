@@ -665,13 +665,15 @@ func validateZoneMasterRules(tenantID, docID string, payload map[string]interfac
 	return nil
 }
 
-// validateBinCodeAtStore (319.7): one bin code per store. Stock is kept by store
-// and bin code, so two Bin records with one code at one store are two masters for
-// one shelf. Another store may use the same code. A duplicate saved before this
-// rule can still be edited: only a new code or a new store is checked.
+// validateBinCodeAtStore (319.7, 342.1): one bin code names one bin in the
+// business. Bin stock is keyed by bin code, item and condition, not by store, so
+// two Bin records with one code - at one store or at two - would be two masters
+// for one stock row. A duplicate saved before this rule can still be edited:
+// only a new code or a new store is checked, and the bin-code Heal (342.2)
+// renames the duplicates.
 func validateBinCodeAtStore(tenantID, docID string, payload map[string]interface{}) error {
 	code, loc := strField(payload, "bin_code"), strField(payload, "location")
-	if code == "" || loc == "" {
+	if code == "" {
 		return nil
 	}
 	schema, err := db.GetTenantSchema(tenantID)
@@ -686,17 +688,17 @@ func validateBinCodeAtStore(tenantID, docID string, payload map[string]interface
 	} else if err != nil && err != sql.ErrNoRows {
 		return err
 	}
-	var other string
-	err = db.DB.QueryRow(fmt.Sprintf(`SELECT id FROM %s.documents
-		 WHERE doctype = 'Bin' AND deleted_at IS NULL AND data->>'bin_code' = $1 AND data->>'location' = $2 AND id <> $3
-		 ORDER BY id LIMIT 1`, schema), code, loc, docID).Scan(&other)
+	var other, otherLoc string
+	err = db.DB.QueryRow(fmt.Sprintf(`SELECT id, COALESCE(data->>'location', '') FROM %s.documents
+		 WHERE doctype = 'Bin' AND deleted_at IS NULL AND data->>'bin_code' = $1 AND id <> $2
+		 ORDER BY (COALESCE(data->>'location', '') = $3) DESC, id LIMIT 1`, schema), code, docID, loc).Scan(&other, &otherLoc)
 	if err == sql.ErrNoRows {
 		return nil
 	} else if err != nil {
 		return err
 	}
 	return &ValidationError{Code: "GLOBAL-0003", SubFor: "Bin Code",
-		Message: fmt.Sprintf("bin %s already exists at %s (%s)", code, loc, other)}
+		Message: fmt.Sprintf("bin %s already exists at %s (%s); a bin code names one bin in the business", code, otherLoc, other)}
 }
 
 // validateBinMasterRules (Stage 42.2.5) is new with this item - Bin had no

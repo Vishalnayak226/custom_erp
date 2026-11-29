@@ -1,6 +1,7 @@
 package engines
 
 import (
+	"context"
 	"custom_erp/db"
 	"encoding/json"
 	"fmt"
@@ -383,7 +384,7 @@ func TestPlanningRunScenarios(t *testing.T) {
 		back("SLE-H-1", "PH", 10, 6)
 		back("SLE-H-2", "PH", -3, 1)
 		back("SLE-H-3", "PM", 5, 6) // the book says 9: this pair is not rebuilt
-		n, err := rebuildDailyPosition(schema, h1, 30)
+		n, err := rebuildDailyPosition(context.Background(), schema, h1, 30)
 		if err != nil || n == 0 {
 			t.Fatalf("rebuild wrote %d rows: %v", n, err)
 		}
@@ -397,7 +398,7 @@ func TestPlanningRunScenarios(t *testing.T) {
 		if err := db.DB.QueryRow("SELECT COUNT(*) FROM "+schema+".inventory_daily_position WHERE sku = 'PM' AND location_code = $1", h1).Scan(&pm); err != nil || pm != 0 {
 			t.Fatalf("PM has %d rebuilt days (%v), want none: its ledger disagrees with the book", pm, err)
 		}
-		if again, err := rebuildDailyPosition(schema, h1, 30); err != nil || again != 0 {
+		if again, err := rebuildDailyPosition(context.Background(), schema, h1, 30); err != nil || again != 0 {
 			t.Fatalf("a second rebuild wrote %d rows (%v), want 0", again, err)
 		}
 		if _, err := snapshotDailyPosition(schema); err != nil {

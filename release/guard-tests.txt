@@ -33,3 +33,7 @@ internal/securityscan TestOnlyTheGuardBuildsAnHTTPClient - an HTTP client built 
 internal/server TestStage4947IdempotencyAuditIsCurrent - a route or handler changed without regenerating docs/security/idempotency-audit.md (stopped 0.30.0's first GitHub run in shard 12, ask 289)
 internal/server TestPublicTypeScale - a font size off the type scale in a public/ stylesheet (stopped 0.30.0's first GitHub run in shard 8, ask 289)
 internal/securityscan TestNoUnreviewedSQLSplice - a SQL string built with a spliced value not in the reviewed list (stopped 0.32.0's first GitHub run, ask 333)
+engines TestAPIAccessEveryDoctypeClassed - a doctype with no API access class (stopped 0.33.0's first GitHub run, ask 335)
+engines TestTenantResetClassifiesEveryTable - a client table neither kept nor cleared by a data reset, which blocks every reset (stopped 0.33.0's first GitHub run in five shards, ask 335)
+engines TestDoctypeScopeRegistryMatchesTheSeeds - a doctype with a location field and no scope entry (stopped 0.33.0's first GitHub run, ask 335)
+engines TestStage4986EveryJobHandlerWatchesItsContext - a background job handler that ignores its context, so a stop cannot end it (stopped 0.33.0's first GitHub run, ask 335)

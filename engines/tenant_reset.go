@@ -219,6 +219,16 @@ var tenantResetClear = map[string]string{
 	"bank_match_parts":         "bank statement part-matches (170.2)",
 	"payment_bank_response":    "banks' responses to payment files (170.4)",
 	"production_confirmations": "production operation confirmations (170.10)",
+	// Ask 331 inventory planning (323.4): worked out from the client's stock and sales.
+	"inventory_daily_position": "daily stock positions",
+	"planning_backtest":        "planning forecast checks",
+	"planning_demand_daily":    "planning daily demand",
+	"planning_exclusions":      "items left out of planning",
+	"planning_forecast":        "planning forecasts",
+	"planning_override_days":   "planning forecast overrides by day",
+	"planning_runs":            "planning runs",
+	"planning_targets":         "planning stock targets",
+	"pos_lost_sales":           "sales lost at the till for want of stock",
 }
 
 // tenantResetSeedDoctypes are the reference records the app ships into every

@@ -1105,4 +1105,7 @@ var reportNumbers = map[string]string{
 	"season-buy":                                               "R3106",
 	"policy-simulator":                                         "R3107",
 	"lost-sales":                                               "R3108",
+	"hop-report":                                               "R6078",
+	"store-scorecard":                                          "R6079",
+	"discount-types":                                           "R1036",
 }
