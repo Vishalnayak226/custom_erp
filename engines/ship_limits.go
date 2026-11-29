@@ -26,6 +26,7 @@ import (
 type sourceScope struct {
 	channel  string
 	orderPin string
+	exclude  map[string]bool // 332.1: stores a hop skips (nil: none)
 }
 
 func newSourceScope(channel, shippingAddress string) *sourceScope {

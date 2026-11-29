@@ -238,7 +238,10 @@ func RunReconciliationChecks(tenantID string, force bool) ([]ReconciliationResul
 	}
 	sort.Strings(ids)
 	for _, id := range ids {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		// 329.7: the check reads like an export, up to maxReportRunRows, not the
+		// on-screen setting. The sales register has no dates, so at 5,000 a shop
+		// selling 170 a day stopped being checked within a month.
+		ctx, cancel := context.WithTimeout(withReportExport(context.Background()), 2*time.Minute)
 		def, _, _, c, err := RunReportWithControlTotals(ctx, tenantID, id, RoleSuperAdmin, "system", reconciliationParams(id, now))
 		cancel()
 		label := id

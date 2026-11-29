@@ -52,6 +52,7 @@ type HealState struct {
 	FieldLabel string   `json:"field_label"`
 	Doctypes   []string `json:"doctypes"`
 	MaxLen     int      `json:"max_len,omitempty"`
+	ReadOnly   bool     `json:"read_only,omitempty"` // 332.10: the list takes no typed value
 	Status     string   `json:"status"`
 	Count      int      `json:"count"`
 	DoneAt     string   `json:"done_at,omitempty"`
@@ -77,6 +78,7 @@ type healDef struct {
 	ID, Item, Title, FieldLabel string
 	Doctypes                    []string
 	MaxLen                      int
+	ReadOnly                    bool // the screen shows current and proposed as text, nothing to type
 	// count is how many records still need the heal.
 	count func(q healQuerier, schema string) (int, error)
 	// records lists up to limit of them with the value each would get.
@@ -90,7 +92,7 @@ type healDef struct {
 }
 
 func dataHeals() []healDef {
-	return []healDef{itemAliasHeal(), printerNameHeal()}
+	return []healDef{itemAliasHeal(), printerNameHeal(), orderRouteHeal()}
 }
 
 func findHeal(id string) (healDef, bool) {
@@ -110,7 +112,7 @@ func dataHealDocID(tenantID, healID string) string {
 }
 
 func (h healDef) state() HealState {
-	return HealState{ID: h.ID, Item: h.Item, Title: h.Title, FieldLabel: h.FieldLabel, Doctypes: h.Doctypes, MaxLen: h.MaxLen}
+	return HealState{ID: h.ID, Item: h.Item, Title: h.Title, FieldLabel: h.FieldLabel, Doctypes: h.Doctypes, MaxLen: h.MaxLen, ReadOnly: h.ReadOnly}
 }
 
 // readHealDone fills st from the heal's DataHeal record; false when it has none.

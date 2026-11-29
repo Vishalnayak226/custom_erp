@@ -2227,8 +2227,8 @@
     {
       "id": "release-0.32.0",
       "label": "release 0.32.0",
-      "recorded_at": "2026-11-28T17:55:16Z",
-      "commit": "4f37a65421049a14d1135fe5ad862e84132cdfec",
+      "recorded_at": "2026-11-29T02:00:43Z",
+      "commit": "c37bcd93a468e4845b1b315107731174de18b5d8",
       "root": ".",
       "metrics": {
         "backup.seconds_to_verified_restore": {
@@ -2267,31 +2267,31 @@
           "note": "directory does not exist in this environment"
         },
         "budget.binary_stripped_bytes": {
-          "value": 39628960,
+          "value": 39719072,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
         },
         "budget.cold_core_gzip_bytes": {
-          "value": 112777,
+          "value": 112778,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
         },
         "budget.embedded_kb_raw_bytes": {
-          "value": 1931079,
+          "value": 1933188,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
         },
         "budget.initial_js_gzip_bytes": {
-          "value": 68593,
+          "value": 68594,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
         },
         "budget.initial_js_plus_first_screen_gzip_bytes": {
-          "value": 87096,
+          "value": 87097,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
@@ -2309,7 +2309,7 @@
           "status": "measured"
         },
         "budget.kb_search_index_raw_bytes": {
-          "value": 215577,
+          "value": 215655,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
@@ -2370,7 +2370,7 @@
           "note": "no -journeys evidence given"
         },
         "static.public_bytes": {
-          "value": 8219006,
+          "value": 8222152,
           "unit": "bytes",
           "source": "files under public/",
           "status": "measured"
@@ -2382,7 +2382,7 @@
           "status": "measured"
         },
         "static.public_gzip_bytes": {
-          "value": 4452144,
+          "value": 4453093,
           "unit": "bytes",
           "source": "each file gzipped on its own, summed (what a browser downloads)",
           "status": "measured"

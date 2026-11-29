@@ -19,14 +19,26 @@ applies_to: source registries; not release acceptance
 
 # Release notes
 
-Generated from `docs/project_ledger.md`'s own Stage sections - **358** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. For the full detail behind any entry, including what was verified and how, read the ledger itself.
+Generated from `docs/project_ledger.md`'s own Stage sections - **362** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. For the full detail behind any entry, including what was verified and how, read the ledger itself.
 
 Newest first. Earlier entries continue on:
 
 - [Part 2](release-notes-2.md) - 2026-09-11 to 2026-10-23
-- [Part 3](release-notes-3.md) - 2026-07-27 to 2026-09-09
+- [Part 3](release-notes-3.md) - 2026-07-27 to 2026-09-11
 
 ## 2026-11-28
+
+**"Do all in this laptop and same server" / "But test it out" - many tenants on one server tested on this laptop: 200 users pass, 480 and 2,000 fail on query planning** *(cmd/journeylab + engines + db/migrations + docs, ask 329; 329.1-329.8; not committed)*
+
+## 2026-11-29
+
+**"All recommended approved & Builldall of above" - inventory planning built: one nightly network run with forecast, safety stock, redistribution and the planning pages** *(engines/ + internal/server/ + db/migrations/ + public/ + guides, ask 331 on ask 323's plan; 323.3-323.7, 323.10-323.29; not committed, held)*
+
+**"read and pln & Build all of above" - OMS hopping engine, phase 1: a store's reject moves the order through the allocation rules** *(engines/ + internal/server/ + public/ + guides, asks 325 and 332; 332.1-332.11, 325.1-325.2; not committed)*
+
+## 2026-11-28
+
+**"How can i get notification in mobile once relese done?" - Release and Deploy message the owner's phone on Telegram** *(release/, ask 334; 334.1; not committed)*
 
 **"Read all the logs see what error came in minn fix it all" - minn's logs read; System Status no longer says backups and drills are missing** *(engines/ + internal/server/ + public/ + deploy/ + guides, ask 330; 330.1; not committed)*
 
@@ -38,11 +50,11 @@ Newest first. Earlier entries continue on:
 
 **"All recommended approved, build 297.5 and 297.8" - the report catalog answers 304, and journeylab sizes the server for 1 lakh users** *(internal/server/ + public/ + cmd/journeylab/ + guides, ask 318; 297.5, 297.8; not committed)*
 
-**"Need a UI where store wh can request in in ui & accept order & proces & dispatch it. or auto trigger" / "Order means inventory request for any case, I need submenu of request reason or can be text like advance order..." - stock requests between locations and a sourcing engine** *(engines + server + public + guides, ask 324; 324.1-324.4; not committed)*
+**"Need a UI where store wh can request in in ui & accept order & proces & dispatch it. or auto trigger" / "Order means inventory request for any case, I need submenu of request reason or can be text like advance order..." - stock requests between locations and a sourcing engine** *(engines + server + public + guides, ask 324; 324.1-324.4; released in 0.32.0, c37bcd9)*
 
 **"Now we have plan throughly the inv planning. I have a recomendation & books to gather knowledge & build this." - the inventory planning plan** *(docs only, ask 323; 323.1-323.30)*
 
-**"How to avoid this kind of things? clash" / "Fix it" - a sidebar menu and a page's drop-down list are never open together** *(public/app.js + user guide, ask 326; 326.1; not committed)*
+**"How to avoid this kind of things? clash" / "Fix it" - a sidebar menu and a page's drop-down list are never open together** *(public/app.js + user guide, ask 326; 326.1; release 0.32.0, c37bcd9)*
 
 **"see if anything helpful to build" / "Build it" - a reel's 19-point security list, checked against the ERP; the one gap, a guard on SQL built from text, is built** *(internal/securityscan/ + docs, ask 322; 322.1; not committed)*
 
@@ -557,12 +569,4 @@ The user found 0.13.0's automatic note too long and the older rows unchanged. Th
 **"Build all" run, first slice** *(session erp-f9; paused for a release)*
 
 The user asked to build everything open that needs no decision. The run was recorded at the top of the checklist and stopped after its first four items when the user asked to release what was done. **132.10** fixed the eight bugs Guide found. Two error codes reached users as "Unexpected error occurred"; a new test now fails on any engine or handler code without a catalog row. Soft-deleted masters still counted as Active, which blocked new setup and let deleted credentials, offers and campaigns keep working; 82 queries now exclude them, and restoring a record re-runs its rules. Other fixes: a wrong "barcode" headline on every other duplicate (new MASTER-1321), a crash on an empty integration log, operator-only screens in a client's menu, and New offered on record types the generic save refuses. **135.2-135.4** brought thirteen KB handbooks in line with the screens that exist now (one subagent swept nine of them), put a dated-baseline note on the 2026-10-04 plan, and gave the capability register a label with no version number. **135.3** corrected the publish worker's "stub" comment. The sweep found a real bug (Book Pickup always fails) and two doc gaps, recorded as 135.11-135.13. Details: checklist 132.10, 135.2-135.4.
-
-## 2026-10-23
-
-**Stage 90.5 — The Control Panel's Releases table says what changed** *(deploy script + Control Panel, NOT COMMITTED)*
-
-From the user's Releases screenshot: the note said only "Release.cmd 1356183 from 0.11.0 (d5d7668)". `deploy/deploy.ps1` now builds the note from the commits since the live build (`Get-ReleaseSummary`: Release.cmd's "- " title lines, hand feature/fix subjects, stage numbers dropped, one line each) and sends it base64-encoded, because the old sanitiser stripped every comma, colon and dash; `remote_deploy.sh` decodes it; `Invoke-Deploy.ps1` no longer passes its own note. The column is **What changed**, one line per change. Verified against all ten past release ranges; first live row at the next deploy. Detail: micro_checklist 90.5.
-
-**Stage 134 — The five open decisions taken and built: security groups, sticker bugs, client branding, Railway staging** *(code + docs, NOT COMMITTED)*
 

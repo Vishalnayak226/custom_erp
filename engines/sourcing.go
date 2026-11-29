@@ -32,6 +32,13 @@ func FindBestFulfillmentNode(tenantID string, items []map[string]interface{}) (s
 // coveringFulfillmentNode is the store with the highest ATS that covers
 // every item, or "" when none does.
 func coveringFulfillmentNode(tenantID string, items []map[string]interface{}) (string, error) {
+	return coveringFulfillmentNodeExcept(tenantID, items, nil)
+}
+
+// coveringFulfillmentNodeExcept is coveringFulfillmentNode without the stores
+// in exclude (332.1: a hop never returns to a store that rejected the order).
+// Ties go to the lower location code.
+func coveringFulfillmentNodeExcept(tenantID string, items []map[string]interface{}, exclude map[string]bool) (string, error) {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return "", err
@@ -45,7 +52,7 @@ func coveringFulfillmentNode(tenantID string, items []map[string]interface{}) (s
 	// Query unique locations
 	rows, err := db.DB.Query(fmt.Sprintf(`
 		SELECT DISTINCT location_code 
-		FROM %s.inventory_availability`, schema))
+		FROM %s.inventory_availability ORDER BY location_code`, schema))
 	if err != nil {
 		return "", err
 	}
@@ -65,6 +72,9 @@ func coveringFulfillmentNode(tenantID string, items []map[string]interface{}) (s
 
 	// 2. Evaluate each location node
 	for _, loc := range locations {
+		if exclude[loc] {
+			continue
+		}
 		hasAllItems := true
 		totalATS := 0
 
@@ -139,14 +149,15 @@ func qualifyingLocations(schema string, items []map[string]interface{}) ([]candi
 // qualifyingLocationsFor is qualifyingLocations plus the Stage 146.4.4 ship-from
 // limits for the order in sc (nil: none, today's behaviour).
 func qualifyingLocationsFor(schema string, items []map[string]interface{}, sc *sourceScope) ([]candidateLocation, error) {
-	rows, err := db.DB.Query(fmt.Sprintf(`SELECT DISTINCT location_code FROM %s.inventory_availability`, schema))
+	// 332.1: ordered, so equal candidates always resolve to the lower code.
+	rows, err := db.DB.Query(fmt.Sprintf(`SELECT DISTINCT location_code FROM %s.inventory_availability ORDER BY location_code`, schema))
 	if err != nil {
 		return nil, err
 	}
 	var locs []string
 	for rows.Next() {
 		var loc string
-		if err := rows.Scan(&loc); err == nil {
+		if err := rows.Scan(&loc); err == nil && (sc == nil || !sc.exclude[loc]) {
 			locs = append(locs, loc)
 		}
 	}
@@ -421,6 +432,13 @@ func uniformPlan(location, strategy string, n int) *AllocationPlan {
 // separate table needed, same "reuse the doctype list view" precedent Stage
 // 26.12.1's hold routing and 26.12.7's planned exception dashboard both use.
 func ResolveAllocationPlan(tenantID, channel, shippingAddress string, lines []SalesOrderLineInput) (*AllocationPlan, error) {
+	return resolveAllocationPlanScoped(tenantID, channel, shippingAddress, lines, nil)
+}
+
+// resolveAllocationPlanScoped is ResolveAllocationPlan without the stores in
+// exclude (332.1). Placement, a hop and the route preview all run it, so one
+// rule chain and one set of ship-from limits decide every store choice.
+func resolveAllocationPlanScoped(tenantID, channel, shippingAddress string, lines []SalesOrderLineInput, exclude map[string]bool) (*AllocationPlan, error) {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return nil, err
@@ -455,6 +473,7 @@ func ResolveAllocationPlan(tenantID, channel, shippingAddress string, lines []Sa
 	}
 
 	sc := newSourceScope(channel, shippingAddress)
+	sc.exclude = exclude
 	for _, strategy := range strategies {
 		switch strategy {
 		case "Manual":
@@ -498,7 +517,7 @@ func ResolveAllocationPlan(tenantID, channel, shippingAddress string, lines []Sa
 		// 73.4.2.2: when no store covers the order it waits for stock
 		// (ALLOCATION_FAILED, a backorder) rather than being sent to HO and
 		// refused there at reservation.
-		loc, err := coveringFulfillmentNode(tenantID, items)
+		loc, err := coveringFulfillmentNodeExcept(tenantID, items, exclude)
 		if err != nil || loc == "" {
 			return nil, err
 		}

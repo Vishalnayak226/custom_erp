@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"math/rand"
 	"net"
@@ -83,6 +84,39 @@ func TestLoadXFFDistinctAndNotTrusted(t *testing.T) {
 			t.Fatalf("user %d: %q repeats", i, s)
 		}
 		seen[s] = true
+	}
+}
+
+// Eight tenants of 250 users: each process's setup address is in the range,
+// clear of every user's address and of the other processes' (329.3).
+func TestLoadSetupXFF(t *testing.T) {
+	_, bench, _ := net.ParseCIDR("198.18.0.0/15")
+	users := map[string]bool{}
+	for i := 0; i < 2000; i++ {
+		users[loadXFF(i)] = true
+	}
+	setup := map[string]bool{}
+	for k := 0; k < 8; k++ {
+		s := loadSetupXFF(k * 250)
+		if ip := net.ParseIP(s); ip == nil || !bench.Contains(ip) {
+			t.Fatalf("block %d: %q is not in 198.18.0.0/15", k, s)
+		}
+		if users[s] || setup[s] {
+			t.Fatalf("block %d: %q is shared", k, s)
+		}
+		setup[s] = true
+	}
+}
+
+func TestRetryAfter(t *testing.T) {
+	for in, want := range map[string]time.Duration{"5": 5 * time.Second, "": 62 * time.Second, "x": 62 * time.Second, "999": 120 * time.Second} {
+		h := http.Header{}
+		if in != "" {
+			h.Set("Retry-After", in)
+		}
+		if got := retryAfter(h); got != want {
+			t.Errorf("Retry-After %q: %v, want %v", in, got, want)
+		}
 	}
 }
 
@@ -248,5 +282,149 @@ func TestLoadCallHeadersAndRelogin(t *testing.T) {
 	}
 	if failed(answer{status: 304}, 304) != "" || failed(answer{status: 304}) != "304" {
 		t.Fatal("304 is a success only where the page allows it")
+	}
+}
+
+// Each tenant has its own marker, and an answer that holds another
+// tenant's marker is caught, even when one tenant id starts another (329.1).
+func TestLoadMarker(t *testing.T) {
+	if m := loadMarker("acme-2"); m != "JLMK-ACME2-" {
+		t.Fatalf("marker %q", m)
+	}
+	own := loadMarker("t1")
+	for _, c := range []struct {
+		body string
+		leak bool
+	}{
+		{`[]`, false},
+		{`{"q":"marker","rows":[{"id":"JLMK-T1-","code":"JLMK-T1-","name":"JL marker t1"}]}`, false},
+		{`[{"id":"JLMK-T1-"},{"id":"JLMK-T1X-"}]`, true},
+		{`[{"id":"JLMK-T10-"}]`, true},
+	} {
+		if got := otherTenant([]byte(c.body), own); got != c.leak {
+			t.Errorf("%s: leak %v, want %v", c.body, got, c.leak)
+		}
+	}
+}
+
+// A load call whose answer holds another tenant's row is a failure and counted.
+func TestLoadCallCatchesAnotherTenantsRow(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("q") == "mine" {
+			_, _ = w.Write([]byte(`[{"id":"JLMK-T1-"}]`))
+			return
+		}
+		_, _ = w.Write([]byte(`[{"id":"JLMK-T1-"},{"id":"JLMK-T2-"}]`))
+	}))
+	defer srv.Close()
+	L := &loadRun{base: srv.URL, tenant: "t1", marker: loadMarker("t1"), hc: srv.Client(), res: &LoadResult{Pages: map[string]*PageStat{}}}
+	u := &loadUser{name: "jl-load-00001", xff: loadXFF(0), token: "t"}
+	if why := failed(L.call(u, "GET", "/api/v1/doc/Item?q=mine", nil, nil)); why != "" || L.leaks.Load() != 0 {
+		t.Fatalf("own rows only: %q, leaks %d", why, L.leaks.Load())
+	}
+	if why := failed(L.call(u, "GET", "/api/v1/doc/Item?q=all", nil, nil)); why != "another tenant's row" || L.leaks.Load() != 1 {
+		t.Fatalf("another tenant's row: %q, leaks %d", why, L.leaks.Load())
+	}
+	if L.ownMarker.Load() != 2 {
+		t.Fatalf("own marker seen in %d answers, want 2", L.ownMarker.Load())
+	}
+}
+
+// A leak or an import that did not write every row once fails the run (329.1, 329.2).
+func TestLoadJudgeTenantsAndImport(t *testing.T) {
+	r := loadResultWith(1000, 0, 120, 300)
+	r.Leaks = 1
+	if r.judge(); r.Verdict != "fail" {
+		t.Fatal("an answer with another tenant's row must fail")
+	}
+	r = loadResultWith(1000, 0, 120, 300)
+	r.Imports = []LoadImport{{Tenant: "t1", Pass: true}}
+	if r.judge(); r.Verdict != "pass" {
+		t.Fatalf("a whole import passes: %v", r.Reasons)
+	}
+	r.Imports[0].Pass = false
+	if r.judge(); r.Verdict != "fail" {
+		t.Fatal("an import that did not write every row once must fail")
+	}
+}
+
+// Generators on one machine share its cores: their CPU adds up per machine,
+// and the busiest machine counts. Each tenant's books keep its name.
+func TestMergeLoadTenants(t *testing.T) {
+	var rs []*LoadResult
+	for i, h := range []string{"laptop", "laptop", "laptop", "other"} {
+		r := loadResultWith(100, 0, 100, 200)
+		r.Host, r.Tenant, r.Tenants, r.Generators = h, fmt.Sprintf("t%d", i), []string{fmt.Sprintf("t%d", i)}, []string{h}
+		r.Generator.AvgPct, r.Generator.PeakPct = 10, 20
+		rs = append(rs, r)
+	}
+	rs[1].Leaks, rs[2].OwnMarker = 2, 5
+	rs[0].Imports = []LoadImport{{Tenant: "t0", Pass: true}}
+	m := mergeLoad(rs)
+	if m.Generator.AvgPct != 30 || m.Generator.PeakPct != 60 {
+		t.Fatalf("generator CPU %.0f%% avg, %.0f%% peak; want the laptop's sum 30 and 60", m.Generator.AvgPct, m.Generator.PeakPct)
+	}
+	if len(m.Tenants) != 4 || m.Leaks != 2 || m.OwnMarker != 5 || len(m.Imports) != 1 || m.Verdict != "fail" {
+		t.Fatalf("tenants %v leaks %d imports %d verdict %s", m.Tenants, m.Leaks, len(m.Imports), m.Verdict)
+	}
+	if len(m.Recon) != 4 || m.Recon[2].Name != "t2: stock" {
+		t.Fatalf("books %+v", m.Recon)
+	}
+}
+
+// An import is whole only when every valid row was written once, with its
+// quantity, under one ImportJob, and the reconcile balances (329.2, 313.3).
+func TestImportWhole(t *testing.T) {
+	v := map[string]interface{}{"stage": "reconciled", "reconcile": map[string]interface{}{"balanced": true},
+		"counts": map[string]interface{}{"committed": 10.0, "failed": 0.0}}
+	if !importWhole(v, 10, 40, 10, 40, 1) {
+		t.Fatal("a whole import")
+	}
+	for name, ok := range map[string]bool{
+		"two ImportJobs":  importWhole(v, 10, 40, 10, 40, 2),
+		"a row missing":   importWhole(v, 10, 40, 9, 36, 1),
+		"a row twice":     importWhole(v, 10, 40, 11, 44, 1),
+		"quantity off":    importWhole(v, 10, 40, 10, 41, 1),
+		"more valid rows": importWhole(v, 11, 44, 10, 40, 1),
+	} {
+		if ok {
+			t.Errorf("%s passed", name)
+		}
+	}
+	v["stage"] = "committed"
+	if importWhole(v, 10, 40, 10, 40, 1) {
+		t.Error("not yet reconciled passed")
+	}
+}
+
+// A setup step the server turns away as busy (503) runs again; any other
+// failure comes back at once (329.3).
+func TestSetupBusyRetry(t *testing.T) {
+	calls := 0
+	err := setupBusyRetry(func() error {
+		calls++
+		if calls < 3 {
+			return fmt.Errorf("till for jl-load-00001: open 503 {\"code\":\"GLOBAL-0010\"}; current 503 {}")
+		}
+		return nil
+	}, time.Millisecond)
+	if err != nil || calls != 3 {
+		t.Fatalf("busy then ok: err %v after %d calls, want nil after 3", err, calls)
+	}
+	calls = 0
+	err = setupBusyRetry(func() error {
+		calls++
+		return fmt.Errorf("create jl-load-00001: 422 {}")
+	}, time.Millisecond)
+	if err == nil || calls != 1 {
+		t.Fatalf("422: err %v after %d calls, want the error after 1", err, calls)
+	}
+	calls = 0
+	err = setupBusyRetry(func() error {
+		calls++
+		return fmt.Errorf("sign-in jl-load-00001: 503 {}")
+	}, time.Microsecond)
+	if err == nil || calls != 10 {
+		t.Fatalf("always busy: err %v after %d calls, want the error after 10", err, calls)
 	}
 }

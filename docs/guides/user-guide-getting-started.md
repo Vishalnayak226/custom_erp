@@ -341,6 +341,13 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Stock | `ALC` | Transfer Allocation |
 | Stock | `SRQ` | Stock Requests |
 | Stock | `SRF` | Requests to Fulfil |
+| Stock | `PLN` | Planning |
+| Stock | `PLP` | Planning Proposals |
+| Stock | `PLR` | Planning Runs |
+| Stock | `PLD` | Planning Readiness |
+| Stock | `PPL` | Planning Policies |
+| Stock | `PLE` | Planning Events |
+| Stock | `FCO` | Forecast Overrides |
 | Stock | `SA` | Stock Adjustment |
 | Stock | `MRP` | MRP Change |
 | Stock | `MI` | Material Issue |

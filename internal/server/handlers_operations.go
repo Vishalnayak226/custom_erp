@@ -395,6 +395,8 @@ func handleFulfillmentTaskTransition(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		TaskID string `json:"task_id"`
 		Status string `json:"status"` // "Picking", "Packed", "Dispatched", "Rejected"
+		Reason string `json:"reason"` // Rejected only (332.4): not_found, damaged, no_staff, closed, other
+		Note   string `json:"note"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -404,6 +406,21 @@ func handleFulfillmentTaskTransition(w http.ResponseWriter, r *http.Request) {
 
 	if req.TaskID == "" || req.Status == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'task_id' and 'status' are required")
+		return
+	}
+
+	// 332.2/332.4: a reject hops the task through the routing engine and says
+	// where the order went.
+	if req.Status == "Rejected" {
+		res, err := engines.RejectFulfillmentTask(tenantID, req.TaskID, req.Reason, req.Note, r.Header.Get("Resolved-User-ID"))
+		if err != nil {
+			writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"status": "transitioned", "task_id": req.TaskID, "new_status": "Rejected",
+			"hop": res, "message": res.Message,
+		})
 		return
 	}
 

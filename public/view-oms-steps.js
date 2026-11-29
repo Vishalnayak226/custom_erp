@@ -436,7 +436,7 @@ async function renderPick(container) {
           : `<button type="button" class="btn btn-primary btn-sm" data-pick-act="scan" data-id="${esc(t.code)}">Pick</button>
              <button type="button" class="action-btn" data-pick-act="print" data-id="${esc(t.code)}">Pick list</button>
              <button type="button" class="action-btn action-btn-danger" data-pick-act="reject" data-id="${esc(t.code)}">Reject</button>`;
-        return `<tr><td>${t.priority === 'Expedite' ? '<div class="badge badge-warning">Expedite</div>' : ''}${orderCell(t.order_id, orders[t.order_id], t.code)}</td><td>${esc(t.location_code || '—')}</td>
+        return `<tr><td>${t.priority === 'Expedite' ? '<div class="badge badge-warning">Expedite</div>' : ''}${num(t.hop_no) > 0 ? `<div class="badge badge-secondary">Hop ${num(t.hop_no)}</div>` : ''}${t.routed_by === 'move' ? '<div class="badge badge-secondary">Moved</div>' : ''}${orderCell(t.order_id, orders[t.order_id], t.code)}</td><td>${esc(t.location_code || '—')}</td>
           <td class="num">${left} / ${total}</td><td><span class="badge ${t.status === 'Picking' ? 'badge-warning' : 'badge-secondary'}">${esc(t.status)}</span></td>
           <td>${esc(ageText(t.created_at))}</td><td class="oms-step-actions">${actions}</td></tr>`;
       }).join('')}</tbody>
@@ -454,12 +454,20 @@ async function renderPick(container) {
   if (remembered && open.some(t => t.code === remembered)) await showScanPanel('pick', scanHost, remembered, orders);
 }
 
+// 332.4: the values are the engine's HopReason codes (engines/oms_hop.go).
+const REJECT_REASONS = [['not_found', 'Not on shelf'], ['damaged', 'Damaged'], ['no_staff', 'No staff'], ['closed', 'Store closed'], ['other', 'Other']];
+
 async function rejectTask(id) {
-  const ok = await showCustomConfirm(`Reject task ${id}? Its lines are routed to another location that has the stock, or the order waits for stock.`, 'Reject task');
-  if (!ok) return;
-  const r = await post('/api/v1/fulfillment/task/transition', { task_id: id, status: 'Rejected' });
+  const { posFormDialog } = await import('./view-pos-extras.js' + Q);
+  const picked = await posFormDialog('Reject task', '',
+    '<div class="form-group"><label class="form-label" for="rj-reason">Reason</label><select id="rj-reason" class="form-select">'
+    + REJECT_REASONS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('') + '</select></div>'
+    + '<div class="form-group"><label class="form-label" for="rj-note">Note</label><input id="rj-note" class="form-input" maxlength="200" autocomplete="off"></div>',
+    (el) => ({ reason: el.querySelector('#rj-reason').value, note: el.querySelector('#rj-note').value.trim() }));
+  if (!picked) return;
+  const r = await post('/api/v1/fulfillment/task/transition', { task_id: id, status: 'Rejected', reason: picked.reason, note: picked.note });
   if (r.error) { await showCustomAlert(r.error, 'Reject task'); return; }
-  showToast(`Task ${id} rejected.`, { variant: 'success' });
+  showToast(r.message || `Task ${id} rejected.`, { variant: 'success' });
   again('pick');
 }
 

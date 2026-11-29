@@ -34,6 +34,8 @@ function Stop-Deploy([string]$why) {
     $report.Add(''); $report.Add("**Stopped:** $why")
     $report | Set-Content -LiteralPath $reportPath -Encoding utf8
     Write-Host "Report: $reportPath"
+    # 334.1: -Check is read-only and short, and "not confirmed" was typed by someone at the screen.
+    if (-not $Check -and $why -ne 'not confirmed') { Send-PhoneNotice "ERP deploy STOPPED at $($script:GateName): $why" | Out-Null }
     exit 1
 }
 function Invoke-Git([string[]]$a) { Invoke-Native -Exe 'git' -Arguments (@('-C', $repo) + $a) }
@@ -277,6 +279,7 @@ if ($Check) {
 if ($serious.Count -and -not $Yes) {
     Write-Host ''
     Write-Host "The deploy will make the $($serious.Count) change(s) above to app and minn data." -ForegroundColor Yellow
+    Send-PhoneNotice "ERP deploy of $short is waiting for you to type YES: $($serious.Count) change(s) to app and minn data" | Out-Null
     $answer = Read-Host 'Type YES to deploy, anything else to stop'
     if ($answer -cne 'YES') { Stop-Deploy 'not confirmed' }
     Note 'data changes confirmed (YES)'
@@ -397,6 +400,7 @@ Invoke-Native -Exe 'git' -Arguments @('-C', $repo, 'worktree', 'remove', '--forc
 Write-Host ''
 Write-Host "DEPLOYED $short to $($cfg.hosts -join ', ')" -ForegroundColor Green
 Write-Host "Report: $reportPath"
+Send-PhoneNotice "ERP $($v.version) DEPLOYED ($short) - live on $($cfg.hosts -join ', ')" | Out-Null
 exit 0
 } catch {
     Stop-Deploy "$($_.Exception.Message)"

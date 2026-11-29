@@ -13,7 +13,7 @@ last_verified: 2026-11-28
 review_by: 2027-02-10
 supersedes: none
 superseded_by: none
-verification_scope: journeys, a 15-minute soak and an epic compare run on a scratch copy on 2026-11-10 (erp-5c); a 200-user load run on a scratch copy on 2026-11-28 (erp-59); the 24-hour soak and the rented full load run not run
+verification_scope: journeys, a 15-minute soak and an epic compare run on a scratch copy on 2026-11-10 (erp-5c); a 200-user load run on a scratch copy on 2026-11-28 (erp-59); 8-tenant load runs of 200, 480 and 2,000 users with a 60,000-row import on a scratch copy on 2026-11-28 (ask 329); the 24-hour soak not run
 ---
 
 # Journey lab, soak run and epic ledger
@@ -71,7 +71,8 @@ journeylab soak -duration 24h -server-bin <server.exe> -pg-bin <postgres bin> -o
 ```
 journeylab load -base-url <server> -db-url <scratch url> -server-pid <pid> -out <folder> \
   [-users 200] [-ramp 1m] [-duration 5m] [-every-min 10s] [-every-max 30s] \
-  [-timeout 30s] [-seed 1] [-xff=true] [-generator <name>]
+  [-timeout 30s] [-seed 1] [-xff=true] [-generator <name>] [-tenant <id>] \
+  [-addr-from 0] [-start-at <RFC 3339 time>] [-import-rows 0] [-setup-only]
 journeylab load -merge a.json,b.json -out <folder>
 ```
 
@@ -88,9 +89,11 @@ journeylab load -merge a.json,b.json -out <folder>
 - **Fixed schedule.** A user's next page is due a set pause after the last one was *due*, whatever the reply took. A slow server therefore meets the same traffic and cannot slow the test down. Time is counted from when a page was due, so queueing shows. A page that starts over a second late counts as late.
 - **No retries.** A call is never retried on a 429 or a 5xx; it counts as failed under its code. After a 401 the user signs in again once.
 - **Own address per user.** Each user sends its own address in `X-Forwarded-For`, from the 198.18.0.0/15 test range, so the real login limiter sees 200 people, not one. Start the server with `TRUST_PROXY=1`; without it every sign-in after the fifth gets a 429 and the lab stops and says so. A generator on the same machine or a private network is already a trusted hop. One that reaches the server over a public address must also be listed in `TRUSTED_PROXY_CIDRS`.
-- **Cost per request.** With `-server-pid`, the lab reads the server's CPU ms per request over the steady part (sign-in is counted on its own). It reads database ms per request from `pg_stat_statements`.
+- **Cost per request.** With `-server-pid`, the lab reads the server's CPU ms per request over the steady part (sign-in is counted on its own). It reads database ms per request from `pg_stat_statements`. With `pg_stat_statements.track_planning = on` that time includes query planning, and the report says how much of it was planning; without it the report says the figure is execution only. `cluster up` turns it on. On 2026-11-28 planning was most of the database's time (329.3, 329.5).
 - **Sizing.** From those costs it works out the cores needed at 500 and 1,000 requests a second, and for 10,000 users at the run's pace, so a machine runs at 60%: cores = requests a second × ms ÷ 1,000 ÷ 0.6.
 - **Books.** After the run it reconciles the books and checks that the shops' stock fell by exactly the units sold. A sale that got no answer may or may not have posted. Each one widens the allowed range by one unit and is listed as unknown.
+- **Tenant check (329.1).** At setup the lab adds one item to the tenant whose code only that tenant has (`JLMK-<tenant>-`, for example `JLMK-T1-`). The item search also looks for "marker", so the search finds it. An answer that holds any other tenant's marker counts as a failed page ("another tenant's row") and fails the run. After the run the lab checks that the tenant's own schema holds its marker once and no other tenant's. Give tenants ids that differ in their letters or digits; `t-1` and `t1` share a marker.
+- **Import during sales (329.2).** With `-import-rows N`, once everyone has signed in the admin sends an N-row file (`POSCostingGap`, the soak's import file: every 97th row is invalid and the last repeats the first). It goes up as a resumable upload and is checked, approved and committed while the tills sell. It passes when every valid row is written once with its quantity, there is one ImportJob, and the reconcile balances. The sale page's times while it runs are kept apart, so the report shows what an import does to the tills. The import's server work falls in the steady window, so it raises the cost per request a little. The server keeps the upload under `MEDIA_STORE_DIR` (default `media_store` in its working folder), so start it where it may write; on Windows a fresh `server.exe` may not write under `Documents`.
 
 **Output:** `load-<stamp>.json` and `.md` in `-out`.
 
@@ -114,15 +117,32 @@ journeylab load -merge a.json,b.json -out <folder>
 **Several generators**
 
 - Run `load` on each machine with its own `-generator` name and a different `-seed`, against one server.
-- Copy the JSON files to one place and run `-merge`. The merge adds the pages and histograms bucket by bucket, so the percentiles are those of all requests together. It takes the server's CPU and database time once, as the largest any generator measured.
+- Copy the JSON files to one place and run `-merge`. The merge adds the pages and histograms bucket by bucket, so the percentiles are those of all requests together. It takes the server's CPU and database time once, as the largest any generator measured. Generators on one machine share its cores, so their own CPU is added up per machine and the busiest machine is judged.
+
+**Many tenants on one server (329.1)**
+
+- Provision each tenant with `tenantctl provision -tenant <id> -yes -reason "..."`. The lab signs in as the tenant's admin with a minted token, so the admin's MFA does not stop it.
+- Run one `load` per tenant with `-tenant <id>`, its own `-seed` and `-generator`, and `-addr-from` set to its block of addresses (0, 250, 500 ... for 250 users each), so no two users share an address.
+- Set the tenants up first with `-setup-only` and the same `-users` and `-duration`. The setups can run at the same time: each process signs its role users in from its own address, counted down from the top of the range by `-addr-from`, so each has its own login limit. When the server turns a setup call away as busy (a 503 from its concurrency cap), the lab waits and tries again; it never does that for a load page.
+- Then start all of them with the same `-start-at`. Each process signs its users in again and finds its tills first, and the login limit lets five through a minute, so set it at least two and a half minutes ahead for one tenant and about 10 minutes ahead for 8 tenants of 250 (their setups took up to 7.5 minutes on the laptop). Each waits after its setup and they run together. One that ends its setup after that time stops with exit 2.
+- Give one of them `-import-rows 60000`.
+- Merge the JSON files. Each tenant's book checks keep the tenant's name.
 - Each percentile is read from a log histogram. It is at most 5% above the exact value, never below it.
 
-**The full run (owner's decision, 297.5)**
+**The full run on this laptop (owner's decision, 329.3)**
 
-- Two rented machines: one server and database, one or two generators. The server runs with `TRUST_PROXY=1` and the generators' addresses in `TRUSTED_PROXY_CIDRS`.
-- 30-60 minutes at the full user count, with a morning login spike, an import during sales, and many tenant schemas.
-- It passes on the same budgets, plus no posting missing or doubled and no row from another tenant.
-- The laptop run checks only one tenant. The cross-tenant check and the many-schema run belong to that full run.
+- The owner chose this laptop and one server and database over a rental. The run passes on the same budgets, plus no posting missing or doubled and no row from another tenant.
+- Results on 2026-11-28, 8 tenants on a scratch copy:
+
+  | Users | Verdict | Pages failed | Reads p95 | Writes p95 | Import |
+  |---|---|---|---|---|---|
+  | 2,000 (8×250) | FAIL | 57-58% (503, busy) | 2.8-3.0 s | 5.9-6.5 s | upload refused |
+  | 480 (8×60) | FAIL | 2.83% | 1.6 s | 5.6 s | pass, 169 s |
+  | 200 (8×25) | PASS | 0 | 97 ms | 363 ms | pass, 69 s |
+
+- In every run no answer held another tenant's rows, stock fell by exactly the units sold, and every voucher balanced.
+- **Why it failed:** query planning. Each tenant's `documents` table carries 89 indexes, and the driver plans every query afresh. At 200 users a request cost the database 52 ms, 42 ms of it planning. The fix is the owner's decision (329.6).
+- Evidence: `docs/qa/journeylab/load-20261128-200943.md`, `-210555`, `-214048` and `-220940`.
 
 ## Epic ledger
 

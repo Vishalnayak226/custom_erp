@@ -44,7 +44,8 @@ release\
     Invoke-Release.ps1                   gates G0-G13
     Invoke-Deploy.ps1                    the deploy click (calls deploy\deploy.ps1)
     Invoke-Cleanup.ps1                   runs deploy/server_cleanup.sh on the server now
-    ReleaseCommon.ps1                    shared: config, the client-data scan
+    ReleaseCommon.ps1                    shared: config, the client-data scan, the phone notice
+    Set-PhoneNotice.ps1                  sets up the phone notices (below)
   exceptions.json  gate-policy.json      open defects and their approvals; which release-candidate checks block
   evidence\                              dated proof of backup, outbox, rollback, budget and journey runs
 ```
@@ -74,6 +75,26 @@ pwsh release\scripts\Invoke-Cleanup.ps1 -Deep -DryRun # the same with the deep p
 Add the paths of unfinished work to `hold.txt`, one per line (globs work; a
 trailing `/` holds a whole folder; `#` starts a reason). Release leaves those
 paths out and lists them in its report. Remove the lines when the work is done.
+
+## Phone notices (item 334.1)
+
+Release and Deploy send one Telegram message to your phone when they finish, when
+they stop (with the gate and the reason), and when Deploy waits for you to type YES.
+This works whoever starts the click. Release with `-Wait` sends its message after the
+GitHub run, so a failed run on GitHub reaches the phone too. `Deploy -Check` sends nothing.
+
+One-time setup on this laptop:
+
+1. In Telegram, open **@BotFather**, send `/newbot`, answer its two questions and copy the token.
+2. Send your new bot any message.
+3. Run `pwsh release\scripts\Set-PhoneNotice.ps1` and paste the token. It finds your chat,
+   saves both in `.local\phone-notice.json` (git-ignored, so never in the repo) and sends a
+   test message. Not Windows user variables: the Store build of pwsh keeps those in its own
+   copy of the registry, where a click started any other way never sees them.
+
+`Set-PhoneNotice.ps1 -Test` sends a test message; `-Off` stops the notices. With nothing set
+up, the clicks send nothing. A message that cannot be sent is one line in the click's
+output and never stops a release or a deploy.
 
 ## Where the tests run (item 177)
 

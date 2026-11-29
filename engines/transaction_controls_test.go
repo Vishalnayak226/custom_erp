@@ -1,6 +1,8 @@
 package engines
 
 import (
+	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -57,5 +59,41 @@ func TestReconciliationFlagsStockDrift(t *testing.T) {
 	exec(`UPDATE {s}.bin_stock SET qty = 9 WHERE bin_code = 'BIN-2502' AND sku = $1`, sku)
 	if ok, detail := tied("bin-stock", checkBinStock); ok || !strings.Contains(detail, sku+"@"+loc) {
 		t.Fatalf("bins over their store: tied=%v detail=%q, want flagged naming %s@%s", ok, detail, sku, loc)
+	}
+}
+
+// 329.7: the nightly reconciliation reads a report the way an export does, so
+// a sales register past the on-screen row limit is still checked instead of
+// "could not run". The register has no dates: it counts every sale ever made.
+func TestReconciliationReadsPastTheScreenLimit(t *testing.T) {
+	tenantID, schema := cancellationTestTenant(t)
+	if err := SetSetting(tenantID, "platform.max_sync_report_rows", "100", "test"); err != nil {
+		t.Fatalf("SetSetting: %v", err)
+	}
+	if _, err := db.DB.Exec(fmt.Sprintf(`INSERT INTO %s.documents (id, doctype, data, status, created_by)
+		SELECT 'CART-3297-'||g, 'POSCart', jsonb_build_object('location','WH3297','payment_mode','Cash','total',0), 'Paid', 'test'
+		FROM generate_series(1,150) g`, schema)); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	// The screen's limit still holds for an unpaged run of the register.
+	if _, _, _, err := RunReportContext(context.Background(), tenantID, "sales-register", RoleSuperAdmin, "u1", nil); err == nil {
+		t.Fatal("an unpaged run over the on-screen limit must still be refused")
+	}
+	results, err := RunReconciliationChecks(tenantID, true)
+	if err != nil {
+		t.Fatalf("RunReconciliationChecks: %v", err)
+	}
+	found := false
+	for _, r := range results {
+		if r.CheckID != "sales-register" {
+			continue
+		}
+		found = true
+		if strings.HasPrefix(r.Detail, "could not run") {
+			t.Fatalf("a register over the screen limit was not checked: %s", r.Detail)
+		}
+	}
+	if !found {
+		t.Fatal("no sales-register result")
 	}
 }

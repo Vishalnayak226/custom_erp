@@ -78,7 +78,7 @@ func (c Cluster) Up() error {
 	if err := os.WriteFile(filepath.Join(c.Dir, clusterMarker), []byte("created by journeylab\n"), 0o644); err != nil {
 		return err
 	}
-	conf := fmt.Sprintf("\nport = %d\nlisten_addresses = '127.0.0.1'\nshared_preload_libraries = 'pg_stat_statements'\nfsync = on\nmax_connections = 100\ntimezone = 'Asia/Calcutta'\n", c.Port)
+	conf := fmt.Sprintf("\nport = %d\nlisten_addresses = '127.0.0.1'\nshared_preload_libraries = 'pg_stat_statements'\npg_stat_statements.track_planning = on\nfsync = on\nmax_connections = 100\ntimezone = 'Asia/Calcutta'\n", c.Port)
 	f, err := os.OpenFile(filepath.Join(c.Dir, "postgresql.conf"), os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err

@@ -487,6 +487,12 @@ func GetOrderConsoleDetail(tenantID, orderID string) (map[string]interface{}, er
 	// step the engines will accept next (engines/oms_exception_queues.go).
 	var createdAt time.Time
 	_ = db.DB.QueryRow(`SELECT created_at AT TIME ZONE current_setting('TimeZone') FROM `+schema+`.documents WHERE id = $1 AND doctype = 'SalesOrder'`, orderID).Scan(&createdAt)
+	// 332.8: each hop, and where each open task would go if rejected now.
+	if route, err := OrderRoute(tenantID, orderID); err == nil {
+		detail["route"] = route
+	} else {
+		LogSystemError(tenantID, "", "Medium", "Omnichannel / OMS", fmt.Sprintf("[332.8] route for order %s: %v", orderID, err), "")
+	}
 	detail["timeline"] = buildOrderTimeline(orderID, createdAt, detail)
 	detail["next_actions"] = orderNextActions(detail)
 

@@ -42,6 +42,12 @@ const FulfillmentTaskCancelled = "Cancelled"
 // decides whether a task already being picked may be stopped (cancel: yes,
 // the picker puts the units back; line edit: no, the cutoff has passed).
 func cancelOpenPickTasksTx(tx *sql.Tx, schema, orderID, reason, userID string, allowPicking bool) ([]string, error) {
+	// 332.2: the order row first, then the tasks - the hop's lock order - so a
+	// cancel and a store's reject on the same order wait for each other.
+	if _, err := tx.Exec(fmt.Sprintf(
+		`SELECT 1 FROM %s.documents WHERE id = $1 AND doctype = 'SalesOrder' FOR UPDATE`, schema), orderID); err != nil {
+		return nil, err
+	}
 	rows, err := tx.Query(fmt.Sprintf(
 		`SELECT id, status FROM %s.documents WHERE doctype = 'FulfillmentTask' AND data->>'order_id' = $1 AND deleted_at IS NULL FOR UPDATE`, schema), orderID)
 	if err != nil {

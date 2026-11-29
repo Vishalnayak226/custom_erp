@@ -68,12 +68,13 @@ func orderMutationAllowed(tenantID, orderStatus, mutation string) error {
 // releasedOrderBlockedMutations are the changes that would leave a released
 // order's pick tasks picking the wrong lines or location (FA-20261005-03).
 // Edit (address/contact) and Set Priority stay allowed - the picker reads
-// priority live. A StatusTransitionRule row still overrides either way.
+// priority live. Switch Facility is allowed since 332.7: on a released order it
+// moves the open pick tasks themselves. A StatusTransitionRule row still
+// overrides either way.
 var releasedOrderBlockedMutations = map[string]bool{
-	"Switch Facility": true,
-	"Split":           true,
-	"Hold Line":       true,
-	"Hold":            true,
+	"Split":     true,
+	"Hold Line": true,
+	"Hold":      true,
 }
 
 // fetchOrderLine reads one SalesOrderLine and the order it belongs to.
@@ -421,6 +422,12 @@ func SwitchOrderFacility(tenantID, orderID, targetLocation, userID string) (int,
 	orderStatus, _ := orderData["order_status"].(string)
 	if err := orderMutationAllowed(tenantID, orderStatus, "Switch Facility"); err != nil {
 		return 0, err
+	}
+	// 332.7: once released, the order's stock sits on its pick tasks, so the
+	// switch moves the open tasks (locked re-check, recorded) instead of the
+	// lines. Reallocate (an empty target) stays closed: rejecting is the re-plan.
+	if orderStatus == OrderStatusReleased {
+		return moveReleasedOrderTasks(tenantID, schema, orderID, targetLocation, userID)
 	}
 
 	rows, err := db.DB.Query(fmt.Sprintf(

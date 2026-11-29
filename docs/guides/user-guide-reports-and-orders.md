@@ -166,8 +166,8 @@ Across the top of that page is the action bar:
 | **Release hold** | Clears a hold and re-allocates. Only shown while the order is On Hold. |
 | **Hold** | Stops the order. Asks for an active Hold reason code, which is recorded. |
 | **Edit** | Change the customer, phone, shipping/billing address or payment status (leave billing blank when it is the shipping address). **Saving re-runs the same checks a new order goes through** — so if your edit leaves the order unfulfillable (an address with no PIN code, say) the order is placed On Hold with the reason, rather than saved silently broken. |
-| **Reallocate** | Re-runs allocation for lines that haven't been picked yet, letting the engine pick the best location again. |
-| **Switch facility** | Same, but you name the location. Lines already dispatched, cancelled or returned are left alone — the goods have physically moved. |
+| **Reallocate** | Re-runs allocation for lines that haven't been picked yet, letting the engine pick the best location again. Not on a **Released** order: reject its pick task instead. |
+| **Switch facility** | Same, but you name the location. Lines already dispatched, cancelled or returned are left alone — the goods have physically moved. On a **Released** order it moves the open pick tasks to that store, which must have the stock (an owner's order: the owner's own stock). The move is shown under **Route**. |
 | **Expedite / Set Normal** | Flags the order as urgent. Expedited orders sort to the top of this queue **and** to the top of the warehouse's picking worklist. |
 | **Split selected lines** | Tick **split** next to the lines you want fulfilled separately, then click this. They become an independent fulfilment group, picked and shipped on their own. It stays **one order** — one order id for the customer, one invoice chain. You can't split every line out; at least one has to stay. |
 | **Cancel order** | Asks for a cancellation reason code. Not offered once an order is Shipped, Delivered, Closed or Cancelled. |
@@ -176,9 +176,11 @@ Across the top of that page is the action bar:
 
 If an action is greyed out, the order has reached a status that closes it (Shipped, Delivered, Closed, Cancelled). An administrator can reopen any of these by configuring a Status Transition Rule.
 
-**Once an order is Released**, the warehouse is already picking it, so **Hold**, **Hold line**, **Switch facility** and **Split** are refused with a message saying so. **Edit** (address, contact) and **Expedite** still work. **Cancel order** still works until anything is packed: the open pick tasks are stopped (they leave **Pick** — put back anything already picked) and the reserved stock is released. Once a task is **Packed**, cancel is refused — let it ship and raise a return, or mark the shipment RTO. **Edit lines** is described in §9A.7. If the location cannot fulfil it, **Reject** the task on **Pick**; the system re-routes it to the next best location with stock.
+**Once an order is Released**, the warehouse is already picking it, so **Hold**, **Hold line**, **Reallocate** and **Split** are refused with a message saying so. **Edit** (address, contact) and **Expedite** still work. **Switch facility** moves the open pick tasks to the store you name. **Cancel order** still works until anything is packed: the open pick tasks are stopped (they leave **Pick** — put back anything already picked) and the reserved stock is released. Once a task is **Packed**, cancel is refused — let it ship and raise a return, or mark the shipment RTO. **Edit lines** is described in §9A.7. If the location cannot fulfil it, **Reject** the task on **Pick**; the system re-routes it to the next store the allocation rules choose.
 
 **Acting on many orders at once:** tick the checkboxes in the Orders table — the header checkbox selects the whole page — and a bar appears with **Release Hold**, **Hold** and **Cancel**. Each order is still checked individually, so a mixed selection does what it can and tells you exactly which orders refused and why (an order that has already shipped can't be cancelled, and says so).
+
+**Route.** Once a store rejected a pick task or someone moved it, the order page shows **Route**: each move (when, from, to, why, by), where each open task would go if it were rejected now, and why each other store was passed over.
 
 ### 9A.4 The full order-to-cash walkthrough
 
@@ -300,7 +302,7 @@ To answer many at once, tick them — the header box ticks the page — and use 
 3. If the rest of a line cannot be found, **Short-pick** it with a reason. Its reserved stock is released. If your business holds short picks (Admin Guide, Settings → Warehouse), the missing pieces also go under a *NOT-FOUND* hold, out of sale, and a **Count** task for that bin appears in the Warehouse Cockpit; the count result (Cycle Count, no difference or the approved difference) releases the hold and closes the task.
 4. When every line is picked or short-picked, **Go to Pack** takes you to the same task on Pack.
 
-**Reject** sends the task to another store that has the stock (or the order waits for stock). A task in a WMS wave shows its wave instead; pick it on **Mobile Picking** (the button at the top, shown where WMS is in use). **Close** shuts the scan panel; it comes back on its own if you refresh while it is open.
+**Reject** asks why: **Not on shelf**, **Damaged**, **No staff**, **Store closed** or **Other**, with an optional note. The task moves to the next store the allocation rules choose, never back to a store that rejected the order, and the message says where it went. If no store has the stock, the order waits for stock on **Pending Orders** (**Retry** there, or the automatic retry, sends it back to Pick). After two moves (an administrator can change this) it waits for a person. **Not on shelf** and **Damaged** also hold that quantity at your store, out of sale, and raise a **Count** task; the count releases it. A moved task shows **Hop 1**, **Hop 2** (or **Moved** when a person moved it). A task in a WMS wave shows its wave instead; pick it on **Mobile Picking** (the button at the top, shown where WMS is in use). **Close** shuts the scan panel; it comes back on its own if you refresh while it is open.
 
 ### 9A.10 Pack — and the two bills
 

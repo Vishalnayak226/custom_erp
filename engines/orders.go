@@ -650,6 +650,14 @@ func releaseOrderHold(tenantID, orderID string, viaMargin bool) error {
 }
 
 func releaseOrderHoldBy(tenantID, orderID string, viaMargin bool, by string) error {
+	return releaseOrderHoldWith(tenantID, orderID, viaMargin, by, false)
+}
+
+// releaseOrderHoldWith is the release. auto is true only for the automatic
+// retry of orders waiting for stock (332.3): it never places the order at a
+// store that rejected it. A person's release may choose any store and clears
+// the "waiting for a person" mark a hop left.
+func releaseOrderHoldWith(tenantID, orderID string, viaMargin bool, by string, auto bool) error {
 	schema, orderData, err := fetchSalesOrder(tenantID, orderID)
 	if err != nil {
 		return err
@@ -662,6 +670,18 @@ func releaseOrderHoldBy(tenantID, orderID string, viaMargin bool, by string) err
 	}
 	if !viaMargin && strField(orderData, "hold_reason") == HoldMargin {
 		return errMarginHold // 148.26: a Store Manager releases it, with a reason
+	}
+	// Only an order a store's reject put on hold goes back to Pick by itself;
+	// any other hold (an edit's payment hold, say) waits for its release.
+	hopHeld := orderData["hop_held"] == true
+	var exclude map[string]bool
+	if auto {
+		if exclude, err = rejectedStores(db.DB, schema, orderID); err != nil {
+			return err
+		}
+	} else {
+		delete(orderData, "route_by_person")
+		delete(orderData, "route_note")
 	}
 
 	rows, err := db.DB.Query(fmt.Sprintf(
@@ -762,7 +782,7 @@ func releaseOrderHoldBy(tenantID, orderID string, viaMargin bool, by string) err
 
 	if len(pendingLines) > 0 {
 		channel, _ := orderData["channel"].(string)
-		plan, err := ResolveAllocationPlan(tenantID, channel, shippingAddress, pendingLines)
+		plan, err := resolveAllocationPlanScoped(tenantID, channel, shippingAddress, pendingLines, exclude)
 		if err != nil {
 			return err
 		}
@@ -808,14 +828,24 @@ func releaseOrderHoldBy(tenantID, orderID string, viaMargin bool, by string) err
 	orderData["hold_reason"] = ""
 	orderData["hold_owner"] = ""
 	orderData["hold_since"] = ""
+	delete(orderData, "hop_held")
 	marshaled, err := json.Marshal(orderData)
 	if err != nil {
 		return err
 	}
-	_, err = db.DB.Exec(fmt.Sprintf(
+	if _, err = db.DB.Exec(fmt.Sprintf(
 		`UPDATE %s.documents SET data = $1, status = 'Reserved', updated_at = CURRENT_TIMESTAMP WHERE doctype = 'SalesOrder' AND id = $2`, schema),
-		marshaled, orderID)
-	return err
+		marshaled, orderID); err != nil {
+		return err
+	}
+	// 332.9: an order that was already with Pick (a store rejected it and it
+	// waited for stock) goes straight back to Pick.
+	if hopHeld {
+		if _, _, err := ReleaseOrderToFulfillment(tenantID, orderID, firstNonEmpty(by, "system")); err != nil {
+			LogSystemError(tenantID, "", "Medium", "Omnichannel / OMS", fmt.Sprintf("[332.9] order %s placed again but not sent back to pick: %v", orderID, err), "")
+		}
+	}
+	return nil
 }
 
 // CancelOrder is the stage-gated cancellation matrix's enforcement point

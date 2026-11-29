@@ -118,7 +118,9 @@ type DBSnap struct {
 	BlksHit       int64
 	ActiveTimeMS  float64 // pg_stat_database.active_time (PG14+)
 	StmtCalls     int64   // pg_stat_statements only
-	StmtTimeMS    float64 // pg_stat_statements only
+	StmtTimeMS    float64 // pg_stat_statements only: execution plus planning
+	PlanTimeMS    float64 // pg_stat_statements total_plan_time; 0 while planning is not tracked
+	Planning      bool    // pg_stat_statements.track_planning is on
 	AuditRows     int64
 	OutboxRows    int64
 	OutboxPending int64
@@ -126,23 +128,28 @@ type DBSnap struct {
 
 // DBDelta is what changed between two snapshots.
 type DBDelta struct {
-	Source        string  `json:"source"`
-	QueryCount    int64   `json:"query_count"` // pg_stat_statements calls; 0 when the source cannot count queries
-	QueryCountOK  bool    `json:"query_count_available"`
-	DBTimeMS      float64 `json:"db_time_ms"` // statements total time, else pg_stat_database active_time
-	Transactions  int64   `json:"transactions"`
-	Rollbacks     int64   `json:"rollbacks"`
-	TupInserted   int64   `json:"tuples_inserted"`
-	TupUpdated    int64   `json:"tuples_updated"`
-	TupDeleted    int64   `json:"tuples_deleted"`
-	BlksRead      int64   `json:"blocks_read"`
-	BlksHit       int64   `json:"blocks_hit"`
-	DBGrowthBytes int64   `json:"db_growth_bytes"`
-	HeapGrowth    int64   `json:"heap_growth_bytes"`
-	IndexGrowth   int64   `json:"index_growth_bytes"`
-	WALBytes      int64   `json:"wal_bytes"`
-	AuditRows     int64   `json:"audit_rows_added"`
-	OutboxRows    int64   `json:"outbox_rows_added"`
+	Source       string  `json:"source"`
+	QueryCount   int64   `json:"query_count"` // pg_stat_statements calls; 0 when the source cannot count queries
+	QueryCountOK bool    `json:"query_count_available"`
+	DBTimeMS     float64 `json:"db_time_ms"` // statements total time, else pg_stat_database active_time
+	// PlanTimeMS is the planning part of DBTimeMS. Planning a query on a wide
+	// table can cost far more than running it (329.3), so it is counted when
+	// pg_stat_statements.track_planning is on and PlanningCounted says so.
+	PlanTimeMS      float64 `json:"plan_time_ms"`
+	PlanningCounted bool    `json:"planning_counted"`
+	Transactions    int64   `json:"transactions"`
+	Rollbacks       int64   `json:"rollbacks"`
+	TupInserted     int64   `json:"tuples_inserted"`
+	TupUpdated      int64   `json:"tuples_updated"`
+	TupDeleted      int64   `json:"tuples_deleted"`
+	BlksRead        int64   `json:"blocks_read"`
+	BlksHit         int64   `json:"blocks_hit"`
+	DBGrowthBytes   int64   `json:"db_growth_bytes"`
+	HeapGrowth      int64   `json:"heap_growth_bytes"`
+	IndexGrowth     int64   `json:"index_growth_bytes"`
+	WALBytes        int64   `json:"wal_bytes"`
+	AuditRows       int64   `json:"audit_rows_added"`
+	OutboxRows      int64   `json:"outbox_rows_added"`
 }
 
 // Delta subtracts two snapshots. A counter that went backwards (a stats reset
@@ -176,6 +183,12 @@ func Delta(a, b DBSnap) DBDelta {
 		} else {
 			d.DBTimeMS = round2(b.StmtTimeMS)
 		}
+		if b.PlanTimeMS >= a.PlanTimeMS {
+			d.PlanTimeMS = round2(b.PlanTimeMS - a.PlanTimeMS)
+		} else {
+			d.PlanTimeMS = round2(b.PlanTimeMS)
+		}
+		d.PlanningCounted = b.Planning
 	} else if b.ActiveTimeMS >= a.ActiveTimeMS {
 		d.DBTimeMS = round2(b.ActiveTimeMS - a.ActiveTimeMS)
 	} else {
@@ -189,6 +202,8 @@ func AddDelta(a, b DBDelta) DBDelta {
 	a.QueryCount += b.QueryCount
 	a.QueryCountOK = a.QueryCountOK || b.QueryCountOK
 	a.DBTimeMS = round2(a.DBTimeMS + b.DBTimeMS)
+	a.PlanTimeMS = round2(a.PlanTimeMS + b.PlanTimeMS)
+	a.PlanningCounted = a.PlanningCounted || b.PlanningCounted
 	a.Transactions += b.Transactions
 	a.Rollbacks += b.Rollbacks
 	a.TupInserted += b.TupInserted

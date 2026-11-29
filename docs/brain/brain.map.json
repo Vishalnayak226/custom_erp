@@ -594,7 +594,7 @@
       "id": "inventory",
       "lobe": "business",
       "name": "Inventory & Planning",
-      "role": "Stock ledger and Available-to-Sell read model (Available − Reserved − Safety Stock − Channel Holds), item lookup by SKU/barcode, location masters, transfer orders, the replenishment/velocity/demand-forecast engines, and planning depth (trend-weighted forecasting, per-item reorder-point config, demand/supply pegging, and a report wired onto the existing production capacity scheduler). The item master asked once (Stage 89): org item defaults, kinds of item, where each field is asked (Item / PO / GRN), attributes mapped to the type, and the admin's treatment correction after stock moves. Stage 88.5: the Inventory module's dashboard, its ledger page, the stock adjustment (InventoryAdjustment, stock + GL) and the MRP Change. Stage 145: Stock on Hand by design (Design No, the short Item Name, attribute columns) at the top-bar store. Ask 324: stock requests between locations (ask, accept, pack, dispatch, receive; daily auto requests) and the engine that ranks which locations should send.",
+      "role": "Stock ledger and Available-to-Sell read model (Available − Reserved − Safety Stock − Channel Holds), item lookup by SKU/barcode, location masters, transfer orders, the replenishment/velocity/demand-forecast engines, and planning depth (trend-weighted forecasting, per-item reorder-point config, demand/supply pegging, and a report wired onto the existing production capacity scheduler). The item master asked once (Stage 89): org item defaults, kinds of item, where each field is asked (Item / PO / GRN), attributes mapped to the type, and the admin's treatment correction after stock moves. Stage 88.5: the Inventory module's dashboard, its ledger page, the stock adjustment (InventoryAdjustment, stock + GL) and the MRP Change. Stage 145: Stock on Hand by design (Design No, the short Item Name, attribute columns) at the top-bar store. Ask 324: stock requests between locations (ask, accept, pack, dispatch, receive; daily auto requests) and the engine that ranks which locations should send. Asks 323/331: the network planning run (forecast, safety stock, allocation across locations, proposals reviewed and approved into POs and stock requests, readiness checks, daily stock history, transfer lanes and vendor lead times).",
       "match": [
         "engines/memo_stock.go",
         "engines/piece_hold_stage148_41.go",
@@ -646,6 +646,14 @@
         "engines/supply_proposals.go",
         "engines/inventory_rebalance.go",
         "internal/server/handlers_supply_proposals.go",
+        "engines/planning_*.go",
+        "engines/inventory_daily_position.go",
+        "engines/inventory_stock_health*.go",
+        "engines/inventory_entity_guard.go",
+        "engines/inventory_transfer_lanes.go",
+        "engines/procurement_vendor_lead_time.go",
+        "engines/procurement_open_to_buy.go",
+        "internal/server/handlers_inventory_planning.go",
         "engines/delivery_challan.go",
         "engines/material_issue.go",
         "engines/inventory_adjustment_ext.go",
@@ -734,6 +742,7 @@
         "internal/server/handlers_returns.go",
         "internal/server/handlers_settlement_reconciliation.go",
         "engines/oms_backorder.go",
+        "engines/oms_hop.go",
         "engines/oms_freight.go",
         "engines/oms_payment_events.go",
         "engines/oms_risk_hold.go",
@@ -794,7 +803,9 @@
         "internal/server/handlers_pos_held.go",
         "engines/store_credit.go",
         "engines/pos_bill_cancel.go",
-        "engines/pos_upi_qr.go"
+        "engines/pos_upi_qr.go",
+        "engines/pos_lost_sales.go",
+        "internal/server/pos_lost_sales.go"
       ]
     },
     {

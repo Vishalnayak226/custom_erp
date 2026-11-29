@@ -44,6 +44,57 @@ Started as a static, client-side HTML dashboard. Brand/Style data lived in a moc
 > This file carries the project genesis/architecture sections plus SS 63 onward.
 > Append new Stage sections here as usual.
 
+## 490. "Do all in this laptop and same server" / "But test it out" - many tenants on one server tested on this laptop: 200 users pass, 480 and 2,000 fail on query planning (2026-11-28, cmd/journeylab + engines + db/migrations + docs, ask 329; 329.1-329.8; not committed)
+
+- **Asked:** build 297.5's tenant check and an import during sales, and run the full test on this laptop against one server and database instead of a rental: 8 tenant schemas of 250 users, a 10-minute sign-in, 30 minutes of work, a 60,000-row import during sales.
+- **Built:** per-tenant `load` processes with marker items, `-start-at` and `-addr-from` (329.1); `-import-rows N` (329.2); the lab now counts query planning in database time (329.5); an index for a document's ledger lines (329.4, `migrations_stage329_4_gl_postings_document_index.sql`); the nightly reconciliation reads its reports like an export, up to 20,000 rows, so busy shops' sales stay checked (329.7).
+- **Result:** 2,000 users FAIL (57-58% of pages refused as busy), 480 users FAIL (2.83% failed, writes p95 5.6 s), 200 users across 8 tenants PASS (0 failed, reads p95 97 ms, writes p95 363 ms, import 69 s). In every run: no row from another tenant, stock fell by the units sold, vouchers balanced.
+- **Cause, measured:** query planning on each tenant's `documents` table (89 indexes, 86 partial; the driver reuses no plans). A request cost the database 52 ms, 42 ms of it planning. 297.5's "6 database cores for 10,000 users" counted execution only; with planning it is about 60.
+- **Waiting on the owner:** 329.6 (how to cut planning; recommended: keep idle connections and prepare the cross-tenant sweep once, then trim unused partial indexes) and 329.8 (sum reconciliation totals in SQL). The 2,000-user pass waits on 329.6.
+- **Verified:** vet and the journeylab tests; `TestReconciliationReadsPastTheScreenLimit` fails without 329.7 and passes with it; four runs on a scratch copy with 8 tenants. Evidence: `docs/qa/journeylab/load-20261128-*.md`. Written up in the runbook (*Many tenants on one server*) and admin guide (sizing, report size).
+
+## 489. "All recommended approved & Builldall of above" - inventory planning built: one nightly network run with forecast, safety stock, redistribution and the planning pages (2026-11-29, engines/ + internal/server/ + db/migrations/ + public/ + guides, ask 331 on ask 323's plan; 323.3-323.7, 323.10-323.29; not committed, held)
+
+- **Asked:** approve D1-D13 of `docs/product/inventory-planning-plan-2026-11-28.md` as recommended and build all of it. Anything the owner has not given yet (pilot names, what one tag marks, budgets, lane costs, ages, targets) is a client setting with a default under Settings › Inventory, not a guess. Two items wait on the owner: 323.8 (Finance's treatment of stock moving between entities) and 323.9 (D3, what one tag marks). 323.30 (an optimal allocator) is not built; 323.26's outcome report is the measure that would justify it.
+- **Phase 0, the data:** planning readiness holds a location or item whose book differs from the ledger, has no entity, a stale feed or (when a tag marks a piece) serials that differ from on hand. Also: a daily stock position table, rebuilt by an admin job and never at deploy; measured vendor lead time and transfer lanes; and a cross-entity guard (Warn by default, Refuse later).
+- **Phases 1-2, the run:** `planning_run.go` is one nightly run (off by default) plus Run now. It shares the calculation that Supply Proposals, rebalance and ask 324 read (D5).
+  - Policies are resolved by level: store × item > location > cluster > family > category > entity > all.
+  - Demand history is cleaned: stockout days are unknown rather than zero, and event and outlier days are flagged.
+  - The forecast uses eight methods in plain Go. Each is back-tested against seasonal naive and used only where it beats it. Events, overrides and launch ramps adjust the forecast.
+  - Safety stock is computed only where a policy asks (D8).
+  - Every line carries its trace: Proposed > Reviewed > Approved > Draft PO / TO / 324 request, under one idempotency key.
+- **Phases 3-4:**
+  - Stock health and an exit list (dead stock is never transferred).
+  - Redistribution before buying, over one stock ledger.
+  - Planning KPIs and the redistribution outcome.
+  - An open-to-buy gate on Approved category budgets.
+  - A service target from cost, and the season buy by critical ratio.
+  - A policy simulator.
+  - "Asked, not in stock" at the till, per store and off by default.
+- **Reports and screens:** 15 new reports, R3096-R3108 and R2061-R2062. The planning pages under Inventory are Home, Proposals, Runs and Readiness, plus the Policy, Event and Forecast Override lists. One migration (`migrations_stage323_4_inventory_planning.sql`) and 12 routes. User guide §4.6 and §7.9; admin guide §B.3.12.
+- **Verified:**
+  - `TestPlanningRunScenarios` covers the blueprint's scenarios 1, 2, 4, 6, 9, 10 and 11: one ledger, firm supply, entities apart, dead stock to the exit list, stale feed, units and value reconcile, wrong tenant, two approvers, crash retry, no reorder, the daily position, KPIs and outcome.
+  - Hand-worked figures: `TestForecastMethodsByHand`, `TestDemandOutliersAndSafetyStock`, `TestForecastEventsOverridesLaunches` and `TestPlanningHistoryFromTheDatabase` (lead time, lanes, demand history, entity guard).
+  - Also passing: the open-to-buy, season buy, simulator, lost sales and stock health tests, and the report-number and route tests.
+  - Guide on a local copy of the working tree: a walk of the six Planning screens had 0 findings, and a run's urgent purchase line showed on Proposals with Why and Review.
+  - Not yet done: the till prompt (323.17) has not been clicked in a browser.
+- **Held:** every file is listed in `release/hold.txt` (ask 331 block). A peer session asked for no commit or push until its deploy is confirmed.
+
+## 488. "read and pln & Build all of above" - OMS hopping engine, phase 1: a store's reject moves the order through the allocation rules (2026-11-29, engines/ + internal/server/ + public/ + guides, asks 325 and 332; 332.1-332.11, 325.1-325.2; not committed)
+
+- **Asked:** "Does hopping work in oms" / "If one store doesnt have inv it should hop to another store", then the owner's *OMS Facility Hopping Architecture* PDF with "I need hopping engine, best of best engine used in market" and "I need oms better than unicommerce". No questions asked: each decision is recorded with its recommended answer (D1-D8) in `docs/product/oms-hopping-engine-plan-2026-11-28.md`.
+- **Found:** the old reject path ignored the rule chain and ship-from limits, stranded the order when the rejecting store still showed the most stock, reserved at HO with no stock there, did not lock the next store's stock and recorded nothing.
+- **Built (phase 1):** one routing engine for placement, hop and preview (`resolveAllocationPlanScoped`, `sourceScope.exclude`, ties to the lower code); `RejectFulfillmentTask` in `engines/oms_hop.go` (order, task, then stock locked; next store re-checked under the lock; no store: waits for stock, never HO); rejecting stores skipped, a hop limit and per-channel person routing; reject reasons with a stock hold and Count task; an acceptance timer (off); **Switch facility** moves a released order's pick tasks; **Route** on the order page and *Hop n* / *Moved* chips on Pick; release skips lines already on a task, and an order the hop held returns to pick when stock lands; a read-only heal for orders the old reject stranded. Five settings, no migration, no new route.
+- **Decisions waiting on the owner:** D7 store opening hours (332.15), D8 store pickup (332.16). Phase 2 (332.12-332.14) not started; 332.18 blocked on Shopify and Unicommerce access.
+- **Verified:** build and vet clean; the 11 `TestOMSHop*` tests and 72 related engine tests pass (`-p 1`, on a worktree of HEAD c37bcd9 plus these files, because the shared tree's vet fails on another session's `currency.go`). Live on a scratch server of the working tree with the local database: an order placed at WH02 and rejected *No staff* moved to WH01 (hop 1, quantity only, reserved at WH01, `ORDER_HOPPED` logged); in Edge the Pick row shows *Hop 1*, Reject lists the five reasons and the order page shows the route. One bug found and fixed: the return to Pick first caught an edit's payment hold too, so it now needs the `hop_held` flag that only the reject and the heal set. The test order was cancelled afterwards.
+
+## 487. "How can i get notification in mobile once relese done?" - Release and Deploy message the owner's phone on Telegram (2026-11-28, release/, ask 334; 334.1; not committed)
+
+- **Built:** `Send-PhoneNotice` in `release/scripts/ReleaseCommon.ps1` sends one line through a Telegram bot. Release sends it when it stops (gate and reason), when it passes (after the GitHub run with `-Wait`) and when a dry run passes; a script-level trap covers errors no gate caught. Deploy sends it when it stops, when it waits for YES and when it is live. `-Check` and a typed "no" send nothing.
+- **Setup:** `release/scripts/Set-PhoneNotice.ps1` asks for the bot token, finds the owner's chat from their message to the bot, saves both in the git-ignored `.local\phone-notice.json` and sends a test (`-Test`, `-Off`). Nothing is in the repo; no file means nothing is sent, and a failed send never stops a click. README section "Phone notices".
+- **Bug found:** the first version saved Windows user variables. The owner's setup and test worked, but my check from another process sent nothing: this laptop's pwsh is the Store build, which keeps user-variable writes in its own copy of the registry. Hence the file. The owner then shared the bot's key file ("set it up for me"), and setup ran from it.
+- **Verified:** the four scripts parse; the no-file, bad-file, wrong-token, trap and `-Test` paths behave (detail in 334.1); the setup line and a `-Test` from a fresh pwsh both reached the owner's phone. Written while ask 333's release ran; the trackers were edited only after its G11 commit, since an edit before that would have stopped it.
+
 ## 486. "Read all the logs see what error came in minn fix it all" - minn's logs read; System Status no longer says backups and drills are missing (2026-11-28, engines/ + internal/server/ + public/ + deploy/ + guides, ask 330; 330.1; not committed)
 
 - **Read:** every log minn has, through Guide on minn (read only; SSH log reads are refused). Nothing open in System Errors, no failed job, no dead-lettered job, a clean audit chain; three refusals in 3,000 audit rows. Detail in 330.1.
@@ -91,7 +142,7 @@ Started as a static, client-side HTML dashboard. Brand/Style data lived in a moc
   - Evidence: `docs/qa/journeylab/load-20261128-042044.md`. Runbook § Load and admin guide C.2 updated. The user guide is unchanged, because this is an operator tool.
 - **Left for the owner (297.5, Blocked):** approve the many-tenant check, which is not built yet, then rent two machines for the full 10,000-user run. The recommended answers are in 297.5.
 
-## 481. "Need a UI where store wh can request in in ui & accept order & proces & dispatch it. or auto trigger" / "Order means inventory request for any case, I need submenu of request reason or can be text like advance order..." - stock requests between locations and a sourcing engine (2026-11-28, engines + server + public + guides, ask 324; 324.1-324.4; not committed)
+## 481. "Need a UI where store wh can request in in ui & accept order & proces & dispatch it. or auto trigger" / "Order means inventory request for any case, I need submenu of request reason or can be text like advance order..." - stock requests between locations and a sourcing engine (2026-11-28, engines + server + public + guides, ask 324; 324.1-324.4; released in 0.32.0, c37bcd9)
 
 - **Taken as:** a pull flow on the existing TransferOrder. A store or warehouse asks; the engine ranks which locations should send; each sending location gets its own transfer, all sharing one request number. The sender accepts (all or less), rejects, packs and dispatches; the asker receives. A reason comes from a list (master category *Stock Request*) or is typed, such as "Advance order". No new document type and no second approval path: Accept is the TransferOrder approval rule (`DecideApproval`).
 - **Built:** `engines/inventory_stock_requests.go` (ask, accept, accept less, reject, cancel, the daily auto run) and `engines/inventory_request_sourcing.go` (score out of 100: fill 40, distance 25 by PIN code latitude and longitude or same city/state, cover 20, warehouse 15 or HO 5, +15 to keep a line with a source already sending; a location keeps its own reorder level and stock already promised). `internal/server/handlers_stock_requests.go` (7 routes with capability entries; STOCKT-0494 when the approval rule is missing and the direct limit is 0). Migration `migrations_stage324_1_stock_requests.sql` (reason category; Location field *Auto Stock Requests*). Screens in `public/view-stock-requests.js`: Inventory › Stock Requests (`SRQ`) and Requests to Fulfil (`SRF`). The daily run reads `inventory.stock_request_auto_hour` (default 6) and asks for what each opted-in store's reorder calculation says it needs, skipping SKUs already on an open transfer. User Guide §7.8, Admin Guide B.3.9, keyboard shortcuts.
@@ -106,7 +157,7 @@ Started as a static, client-side HTML dashboard. Brand/Style data lived in a moc
 - **Overlap:** ask 324 (stock requests and a sourcing engine, another session, building) reads the same reorder calculation. The plan upgrades that calculation in place and hands approved transfers to 324's requests (D5); phase 1 waits for 324 to ship.
 - **Verified:** `doclint` shows only the new file's register entry, which the release's G7 rewrites, and its missing inbound link, which the brain redraw adds. `update-checklist-map` passed. `update-brain` stopped on ask 324's two new files, which no region claims yet (another session's, still building), so the redraw waits for that session. Waits on the owner's decisions (323.2).
 
-## 479. "How to avoid this kind of things? clash" / "Fix it" - a sidebar menu and a page's drop-down list are never open together (2026-11-28, public/app.js + user guide, ask 326; 326.1; not committed)
+## 479. "How to avoid this kind of things? clash" / "Fix it" - a sidebar menu and a page's drop-down list are never open together (2026-11-28, public/app.js + user guide, ask 326; 326.1; release 0.32.0, c37bcd9)
 
 - **Seen:** on Data Console (0.31.0) the Settings › Platform menus sat open over the page while the Table drop-down list was open.
 - **Cause:** while a native list is open the browser still sends pointer moves to the page, so sweeping across the sidebar hover-opened a menu beside the list. Menus also closed only on `click`, which a list takes on the press.

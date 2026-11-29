@@ -33,32 +33,19 @@ func ReleaseBackorders(tenantID, actor string) (released, waiting int, err error
 	if err != nil {
 		return 0, 0, err
 	}
-	rows, err := db.DB.Query(fmt.Sprintf(`SELECT id FROM %s.documents
-		WHERE doctype = 'SalesOrder' AND deleted_at IS NULL
-		  AND data->>'order_status' = 'On Hold' AND data->>'hold_reason' = $1
-		ORDER BY created_at, id LIMIT 500`, schema), HoldAllocationFailed)
+	ids, err := backorderIDs(schema)
 	if err != nil {
 		return 0, 0, err
 	}
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return 0, 0, err
-		}
-		ids = append(ids, id)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return 0, 0, err
-	}
 	for _, id := range ids {
-		if err := ReleaseOrderHold(tenantID, id); err != nil {
+		// 332.3: the automatic retry never places an order at a store that
+		// rejected it.
+		if err := releaseOrderHoldWith(tenantID, id, false, "", true); err != nil {
 			waiting++
 			continue
 		}
-		if status, _, err := GetOrderStatus(tenantID, id); err == nil && status == "Reserved" {
+		// Released: it was with Pick before a store rejected it and went back.
+		if status, _, err := GetOrderStatus(tenantID, id); err == nil && (status == "Reserved" || status == OrderStatusReleased) {
 			released++
 			LogAuditEvent(tenantID, actor, "ORDER_BACKORDER_RELEASED", "SUCCESS", id)
 			continue
@@ -66,6 +53,30 @@ func ReleaseBackorders(tenantID, actor string) (released, waiting int, err error
 		waiting++
 	}
 	return released, waiting, nil
+}
+
+// backorderIDs is every order waiting for stock that the automatic retry may
+// take, oldest first. An order a hop handed to a person (332.3) waits for that
+// person's Retry instead.
+func backorderIDs(schema string) ([]string, error) {
+	rows, err := db.DB.Query(fmt.Sprintf(`SELECT id FROM %s.documents
+		WHERE doctype = 'SalesOrder' AND deleted_at IS NULL
+		  AND data->>'order_status' = 'On Hold' AND data->>'hold_reason' = $1
+		  AND COALESCE(data->>'route_by_person', '') <> 'true'
+		ORDER BY created_at, id LIMIT 500`, schema), HoldAllocationFailed)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 // StartBackorderReleaser runs ReleaseBackorders for every tenant that has the

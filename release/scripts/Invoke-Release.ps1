@@ -34,6 +34,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\ReleaseCommon.ps1"
+# 334.1: an error no gate caught still reaches the phone; break then ends the click as before.
+trap { Send-PhoneNotice "ERP release FAILED at $($script:GateName): $($_.Exception.Message)" | Out-Null; break }
 
 $cfg = Get-ReleaseConfig
 $onGitHub = -not $LocalTests -and "$($cfg.testsOn)" -ne 'local'
@@ -71,6 +73,7 @@ function Stop-Release([string]$why) {
     if (Test-Path $wt) { $report.Add("Worktree kept for inspection: $wt") }
     Save-Report
     Write-Host "Report: $reportPath"
+    Send-PhoneNotice "ERP release $(if ($script:releaseVersion) { "$($script:releaseVersion) " })STOPPED at $($script:GateName): $why" | Out-Null
     exit 1
 }
 function Invoke-Git([string[]]$a, [string]$dir = $repo, [switch]$AllowFail) { Invoke-Native -Exe 'git' -Arguments (@('-C', $dir) + $a) -AllowFail:$AllowFail }
@@ -1054,6 +1057,7 @@ if ($DryRun) {
     Write-Host "DRY RUN PASSED - every gate green; nothing committed. $($files.Count) file(s) would ship." -ForegroundColor Green
     Write-Host "Worktree: $wt"
     Write-Host "Report:   $reportPath"
+    Send-PhoneNotice "ERP release $releaseVersion dry run passed: every gate green, $($files.Count) file(s) would ship" | Out-Null
     exit 0
 }
 
@@ -1235,12 +1239,14 @@ if (-not $KeepWorktree) {
     Note "code map redraw started in the background ($BrainRedrawDir)"
 }
 Write-Host ''
-if ($onGitHub -and $state.status -ne 'passed') {
-    Write-Host "RELEASED $($newCommit.Substring(0,7)) to $($state.candidate) - GitHub tests it now; Deploy.cmd waits for that run" -ForegroundColor Green
+$done = if ($onGitHub -and $state.status -ne 'passed') {
+    "RELEASED $($newCommit.Substring(0,7)) to $($state.candidate) - GitHub tests it now; Deploy.cmd waits for that run"
 } else {
-    Write-Host "RELEASED $($newCommit.Substring(0,7)) - next: Deploy.cmd" -ForegroundColor Green
+    "RELEASED $($newCommit.Substring(0,7)) - next: Deploy.cmd"
 }
+Write-Host $done -ForegroundColor Green
 Write-Host "Report: $reportPath"
+Send-PhoneNotice "ERP $releaseVersion $done" | Out-Null
 exit 0
 } catch {
     Stop-Release "$($_.Exception.Message)"

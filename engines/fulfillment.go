@@ -154,6 +154,37 @@ func ReleaseOrderToFulfillment(tenantID, orderID, actor string) (taskIDs []strin
 		return nil, false, &ValidationError{Code: "GLOBAL-0019", Message: fmt.Sprintf("only a Reserved order can be released to fulfillment; order %s is %s", orderID, status)}
 	}
 
+	// 332.9: a line already on an open pick task (part of a split order that
+	// kept its store while the rest waited for stock) is not picked twice.
+	onTask := map[string]bool{}
+	var liveTasks []string
+	trows, err := tx.Query(fmt.Sprintf(`
+		SELECT id, COALESCE(item->>'line_id', '') FROM %s.documents
+		LEFT JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(data->'items') = 'array' THEN data->'items' ELSE '[]'::jsonb END) item ON true
+		WHERE doctype = 'FulfillmentTask' AND data->>'order_id' = $1 AND deleted_at IS NULL
+		  AND status NOT IN ('Dispatched', 'Rejected', $2)
+		ORDER BY created_at, id`, schema), orderID, FulfillmentTaskCancelled)
+	if err != nil {
+		return nil, false, err
+	}
+	for trows.Next() {
+		var tid, lid string
+		if err := trows.Scan(&tid, &lid); err != nil {
+			trows.Close()
+			return nil, false, err
+		}
+		if len(liveTasks) == 0 || liveTasks[len(liveTasks)-1] != tid {
+			liveTasks = append(liveTasks, tid)
+		}
+		if lid != "" {
+			onTask[lid] = true
+		}
+	}
+	trows.Close()
+	if err := trows.Err(); err != nil {
+		return nil, false, err
+	}
+
 	rows, err := tx.Query(fmt.Sprintf(
 		`SELECT id, data FROM %s.documents WHERE doctype = 'SalesOrderLine' AND data->>'order_id' = $1 AND deleted_at IS NULL ORDER BY id`, schema), orderID)
 	if err != nil {
@@ -172,8 +203,8 @@ func ReleaseOrderToFulfillment(tenantID, orderID, actor string) (taskIDs []strin
 			rows.Close()
 			return nil, false, err
 		}
-		if ls, _ := line["line_status"].(string); ls != "Reserved" {
-			continue // held, cancelled or already moved lines are not picked
+		if ls, _ := line["line_status"].(string); ls != "Reserved" || onTask[lineID] {
+			continue // held, cancelled, already moved or already on a pick task
 		}
 		loc, _ := line["location_code"].(string)
 		if loc == "" {
@@ -191,7 +222,7 @@ func ReleaseOrderToFulfillment(tenantID, orderID, actor string) (taskIDs []strin
 	if err := rows.Err(); err != nil {
 		return nil, false, err
 	}
-	if len(locations) == 0 {
+	if len(locations) == 0 && len(liveTasks) == 0 {
 		return nil, false, &ValidationError{Code: "GLOBAL-0019", Message: fmt.Sprintf("order %s has no reserved lines to release", orderID)}
 	}
 
@@ -218,6 +249,10 @@ func ReleaseOrderToFulfillment(tenantID, orderID, actor string) (taskIDs []strin
 		}
 		taskIDs = append(taskIDs, taskID)
 	}
+	created = len(taskIDs) > 0
+	if !created {
+		taskIDs = liveTasks // every line was already on a pick task
+	}
 
 	order["order_status"] = OrderStatusReleased
 	order["released_at"] = time.Now().UTC().Format(time.RFC3339)
@@ -236,7 +271,7 @@ func ReleaseOrderToFulfillment(tenantID, orderID, actor string) (taskIDs []strin
 	}
 	LogAuditEvent(tenantID, actor, "ORDER_RELEASED_TO_FULFILLMENT", "SUCCESS",
 		fmt.Sprintf("Order %s released: %d pick task(s) %v", orderID, len(taskIDs), taskIDs))
-	return taskIDs, true, nil
+	return taskIDs, created, nil
 }
 
 // taskItemQty reads one task item's quantity whatever JSON number type it
@@ -268,10 +303,15 @@ func itemStandardCostRupees(tenantID, sku string) float64 {
 //     later release a second time), marks the line Dispatched, posts COGS
 //     (Dr 5100 / Cr 1200 at the moving-average cost, standard cost as the
 //     fallback) in the same transaction, and writes the stock ledger.
-//   - Rejected re-reserves at the next node ATTRIBUTED to the order line and
-//     moves the line there; it used to create an unattributed row the sweeper
-//     dropped at TTL while the order still needed the stock.
+//   - Rejected goes through the hopping engine (332.2, RejectFulfillmentTask in
+//     oms_hop.go): the same rule chain as placement, the next store's stock
+//     re-checked under a lock, and no store means the order waits for stock -
+//     never HO, never a stranded order.
 func TransitionTaskStatus(tenantID string, taskID string, newStatus string) error {
+	if newStatus == "Rejected" {
+		_, err := RejectFulfillmentTask(tenantID, taskID, "", "", "system")
+		return err
+	}
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return err
@@ -319,85 +359,7 @@ func TransitionTaskStatus(tenantID string, taskID string, newStatus string) erro
 
 	var ledgerLines []PostedStockLine
 
-	if newStatus == "Rejected" {
-		// A. Release this node's hold: the availability count and, for an
-		// attributed line, its reservation row.
-		var sourcingItems []map[string]interface{}
-		for _, itemVal := range itemsRaw {
-			item, ok := itemVal.(map[string]interface{})
-			if !ok {
-				continue
-			}
-			sku, _ := item["sku"].(string)
-			qty := taskItemQty(item)
-			lineID, _ := item["line_id"].(string)
-			delete(item, "serial_nos") // Stage 148.1: the next node has its own pieces
-
-			if _, err = tx.Exec(fmt.Sprintf(`
-				UPDATE %s.inventory_availability
-				SET reserved = GREATEST(0, reserved - $1), updated_at = CURRENT_TIMESTAMP
-				WHERE sku = $2 AND location_code = $3`, schema), qty, sku, locationCode); err != nil {
-				return err
-			}
-			if lineID != "" {
-				if _, err := tx.Exec(fmt.Sprintf(
-					`DELETE FROM %s.inventory_reservation WHERE line_id = $1 AND location_code = $2`, schema), lineID, locationCode); err != nil {
-					return err
-				}
-			}
-			sourcingItems = append(sourcingItems, map[string]interface{}{"sku": sku, "qty": qty, "line_id": lineID})
-		}
-
-		// B. Trigger re-routing rules to find next best node
-		nextLocation, errRoute := FindBestFulfillmentNode(tenantID, sourcingItems)
-		if errRoute == nil && nextLocation != "" && nextLocation != locationCode {
-			expiresAt := time.Now().Add(time.Duration(GetSettingInt(tenantID, "inventory.reservation_ttl_seconds")) * time.Second)
-			for _, item := range sourcingItems {
-				sku := item["sku"].(string)
-				qty := item["qty"].(int)
-				lineID, _ := item["line_id"].(string)
-				// Inline rather than via CreateReservation because this runs
-				// inside this transaction; attributed to the order line when
-				// there is one, so the sweeper keeps it while the line lives.
-				if _, errRes := tx.Exec(fmt.Sprintf(`
-					INSERT INTO %s.inventory_reservation (sku, location_code, quantity, reservation_type, expires_at, order_id, line_id)
-					VALUES ($1, $2, $3, 'Online', $4, NULLIF($5, ''), NULLIF($6, ''))`, schema),
-					sku, nextLocation, qty, expiresAt, orderID, lineID); errRes != nil {
-					return errRes
-				}
-				if _, errResAvail := tx.Exec(fmt.Sprintf(`
-					INSERT INTO %s.inventory_availability (sku, location_code, on_hand, available, reserved)
-					VALUES ($1, $2, 0, 0, $3)
-					ON CONFLICT (sku, location_code) DO UPDATE SET
-						reserved = %s.inventory_availability.reserved + EXCLUDED.reserved,
-						updated_at = CURRENT_TIMESTAMP`, schema, schema), sku, nextLocation, qty); errResAvail != nil {
-					return errResAvail
-				}
-				if lineID != "" {
-					if err := setLine(lineID, map[string]interface{}{"location_code": nextLocation}, ""); err != nil {
-						return err
-					}
-				}
-			}
-
-			// Spawn a new pick task for the target store node
-			newTaskID := NewDocID("TSK")
-			newDocData := map[string]interface{}{
-				"code":          newTaskID,
-				"order_id":      orderID,
-				"location_code": nextLocation,
-				"status":        "Pending",
-				"items":         itemsRaw,
-			}
-			newMarshaled, _ := json.Marshal(newDocData)
-			if _, errTask := tx.Exec(fmt.Sprintf(`
-				INSERT INTO %s.documents (id, doctype, data, status, created_by)
-				VALUES ($1, 'FulfillmentTask', $2, 'Pending', 'system')`, schema), newTaskID, newMarshaled); errTask != nil {
-				return errTask
-			}
-		}
-
-	} else if newStatus == "Dispatched" {
+	if newStatus == "Dispatched" {
 		var cogsPaise int64
 		var namedPieces []saleCostLine // Stage 148.1: only the lines naming a piece
 		for _, itemVal := range itemsRaw {
@@ -486,10 +448,9 @@ func TransitionTaskStatus(tenantID string, taskID string, newStatus string) erro
 		}
 	}
 
-	// Stage 59.1: a dispatched or rejected task holds no bin stock any more -
-	// whatever it still had reserved goes back (a rejection's new task at the
-	// next node reserves its own when it is picked).
-	if newStatus == "Dispatched" || newStatus == "Rejected" {
+	// Stage 59.1: a dispatched task holds no bin stock any more - whatever it
+	// still had reserved goes back (a rejected one releases its own in the hop).
+	if newStatus == "Dispatched" {
 		if err := ReleaseTaskBinStockTx(tx, schema, taskID, ""); err != nil {
 			return err
 		}

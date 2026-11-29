@@ -2469,7 +2469,7 @@ Settings → Configuration renders the settings registry by module, through the 
 | Manufacturing | 6 |
 | Navigation | 2 |
 | Notifications | 1 |
-| OMS | 10 |
+| OMS | 15 |
 | Orders | 11 |
 | PIM | 8 |
 | PIM / PIMS | 2 |

@@ -1,5 +1,5 @@
-# release/scripts/ReleaseCommon.ps1 - shared by Invoke-Release.ps1, Invoke-Deploy.ps1 and
-# Invoke-Cleanup.ps1 (Stage 109). Dot-source it: . "$PSScriptRoot\ReleaseCommon.ps1"
+# release/scripts/ReleaseCommon.ps1 - shared by Invoke-Release.ps1, Invoke-Deploy.ps1,
+# Invoke-Cleanup.ps1 (Stage 109) and Set-PhoneNotice.ps1. Dot-source it: . "$PSScriptRoot\ReleaseCommon.ps1"
 $script:ReleaseDir = Split-Path $PSScriptRoot -Parent      # release\ - the clicks, config.json, hold.txt, reports\
 $script:RepoRoot = Split-Path $script:ReleaseDir -Parent   # the repository
 # GitHub's Linux runners have no TEMP, and Invoke-GuardTests / Invoke-TestShard load
@@ -18,9 +18,42 @@ function Get-ReleaseConfig {
 # Each gate heading carries the time since the click, so a slow gate shows in
 # the report and can be tuned (Stage 109.9).
 $script:GateClock = [Diagnostics.Stopwatch]::StartNew()
+$script:GateName = 'start'
 function Write-Gate([string]$name) {
+    $script:GateName = $name
     Write-Host ''
     Write-Host ("== [{0:mm\:ss}] {1}" -f $script:GateClock.Elapsed, $name) -ForegroundColor Cyan
+}
+
+# 334.1: when a click ends, or waits for YES, one line goes to the owner's phone through
+# a Telegram bot. The bot token and chat id are in .local/phone-notice.json (git-ignored;
+# Set-PhoneNotice.ps1 writes it). Not Windows user variables: this laptop's pwsh is the
+# Store build, which keeps its user-variable writes in its own copy of the registry, so a
+# click started any other way never saw them. No file means no message. A message that
+# cannot be sent is only a line on screen: it never changes the click's result.
+$script:PhoneNoticeFile = Join-Path (Join-Path $script:RepoRoot '.local') 'phone-notice.json'
+function Get-PhoneNoticeSettings {
+    if (-not (Test-Path -LiteralPath $script:PhoneNoticeFile)) { return $null }
+    try { $s = Get-Content -LiteralPath $script:PhoneNoticeFile -Raw | ConvertFrom-Json } catch { $s = $null }
+    if (-not $s -or -not $s.token -or -not $s.chat_id) { Write-Host "   phone notice not sent: $($script:PhoneNoticeFile) is unreadable - run release\scripts\Set-PhoneNotice.ps1"; return $null }
+    return $s
+}
+function Send-PhoneNotice([string]$Text, [switch]$NoTime) {
+    $s = Get-PhoneNoticeSettings
+    if (-not $s) { return $false }
+    $token = [string]$s.token
+    $chat = [string]$s.chat_id
+    $line = "$($Text -replace '\s+', ' ')".Trim()
+    if ($line.Length -gt 300) { $line = $line.Substring(0, 297) + '...' }
+    if (-not $NoTime) { $line += " ({0} min)" -f [int][Math]::Ceiling($script:GateClock.Elapsed.TotalMinutes) }
+    try {
+        Invoke-RestMethod -Method Post -Uri "https://api.telegram.org/bot$token/sendMessage" -Body @{ chat_id = $chat; text = $line } -TimeoutSec 15 -ErrorAction Stop | Out-Null
+        Write-Host '   phone notice sent'
+        return $true
+    } catch {
+        Write-Host "   phone notice not sent: $("$($_.Exception.Message)".Replace($token, '<token>'))"
+        return $false
+    }
 }
 
 # Invoke-Native runs a program, returns its output lines, and throws with the

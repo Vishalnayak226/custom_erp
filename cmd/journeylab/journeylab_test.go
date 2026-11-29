@@ -70,6 +70,22 @@ func TestDeltaCountersAndBackwards(t *testing.T) {
 	if sum.Transactions != 60 || sum.HeapGrowth != 400 {
 		t.Fatalf("AddDelta wrong: %+v", sum)
 	}
+	// with track_planning on, database time includes planning and says so (329.3)
+	pa := DBSnap{Source: "pg_stat_statements", StmtTimeMS: 100, PlanTimeMS: 80, Planning: true}
+	pb := DBSnap{Source: "pg_stat_statements", StmtTimeMS: 300, PlanTimeMS: 250, Planning: true}
+	pd := Delta(pa, pb)
+	if pd.DBTimeMS != 200 || pd.PlanTimeMS != 170 || !pd.PlanningCounted {
+		t.Fatalf("planning not carried: %+v", pd)
+	}
+	if ps := AddDelta(pd, d); ps.PlanTimeMS != 170 || !ps.PlanningCounted {
+		t.Fatalf("AddDelta lost planning: %+v", ps)
+	}
+	if s := dbTimeSource(pd, 1.5); !strings.Contains(s, "1.50 ms of it planning") {
+		t.Fatalf("source line %q", s)
+	}
+	if s := dbTimeSource(d, 0); !strings.Contains(s, "execution only") {
+		t.Fatalf("untracked planning not named: %q", s)
+	}
 }
 
 func TestPer1kAndProjection(t *testing.T) {

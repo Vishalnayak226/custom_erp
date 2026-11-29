@@ -206,6 +206,30 @@ async function renderOMSSettingsView(container) {
 // Stage 73.2.14 - stuck payment, carrier, return/refund and settlement work.
 // Each button carries its live count; a row names the order, why it is stuck,
 // for how long, and the step the engines will accept next.
+// 332.8: each store move of the order, and where each open pick task would go
+// if its store rejected it now, with why every other store was passed over.
+function omsRouteSection(route) {
+  if (!route || (!(route.hops || []).length && !(route.next || []).length)) return '';
+  const e = escapeHTMLText;
+  const hops = route.hops || [];
+  const next = route.next || [];
+  const passed = next.flatMap(n => (n.stores || []).map(s => ({ task: n.task, ...s })));
+  const more = next.reduce((sum, n) => sum + (Number(n.more) || 0), 0);
+  return `<h4 class="oms-detail-heading">Route</h4>
+        ${hops.length ? `<div class="table-wrapper"><table>
+          <thead><tr><th>When</th><th>From</th><th>To</th><th>Why</th><th>By</th></tr></thead>
+          <tbody>${hops.map(h => `<tr><td>${e(omsWhen(h.at))}</td><td>${e(h.from || '—')}</td><td>${e(h.to || 'Waiting')}</td><td>${e(h.why || '')}${h.note ? `<div class="text-muted">${e(h.note)}</div>` : ''}</td><td>${e(h.by || '')}</td></tr>`).join('')}</tbody>
+        </table></div>` : ''}
+        ${next.length ? `<div class="table-wrapper"><table>
+          <thead><tr><th>Task</th><th>At</th><th>If rejected now</th></tr></thead>
+          <tbody>${next.map(n => `<tr><td>${e(n.task || '')}</td><td>${e(n.store || '—')}</td><td>${e(n.next || n.why || '—')}</td></tr>`).join('')}</tbody>
+        </table></div>` : ''}
+        ${passed.length ? `<details class="oms-related-docs"><summary>Stores passed over (${passed.length}${more ? ` + ${more}` : ''})</summary><div class="table-wrapper"><table>
+          <thead><tr><th>Task</th><th>Store</th><th>Why</th></tr></thead>
+          <tbody>${passed.map(s => `<tr><td>${e(s.task || '')}</td><td>${e(s.store || '')}</td><td>${e(s.why || '')}</td></tr>`).join('')}</tbody>
+        </table></div></details>` : ''}`;
+}
+
 function omsWhen(value) {
   if (!value) return '—';
   const d = new Date(value);
@@ -792,7 +816,7 @@ window.openOMSOrderDetail = async function(orderID) {
           ${['Confirmed', 'Refunded'].includes(order.payment_status) && order.chargeback_status !== 'Open' ? `<button class="btn btn-outline btn-sm" data-action="pay-chargeback" title="The bank reversed this payment">Chargeback</button>` : ''}
           ${order.chargeback_status === 'Open' ? `<button class="btn btn-outline btn-sm" data-action="pay-chargeback_won">Chargeback won</button><button class="btn btn-outline btn-sm" data-action="pay-chargeback_lost">Chargeback lost</button>` : ''}
           ${(d.shipments || []).some(s => s.status !== 'Cancelled') && canCreateDoctype('CarrierClaim') ? `<button class="btn btn-outline btn-sm" data-action="claim" title="Lost, damaged or short in transit">Carrier claim</button>` : ''}
-          <button class="btn btn-outline btn-sm" data-action="reallocate"${terminal ? ' disabled' : ''}>Reallocate</button>
+          <button class="btn btn-outline btn-sm" data-action="reallocate"${terminal || status === 'Released' ? ' disabled' : ''}${status === 'Released' ? ' title="With Pick: reject its pick task"' : ''}>Reallocate</button>
           <button class="btn btn-outline btn-sm" data-action="switch"${terminal ? ' disabled' : ''}>Switch facility</button>
           <button class="btn btn-outline btn-sm" data-action="priority"${terminal ? ' disabled' : ''}>${order.priority === 'Expedite' ? 'Set Normal' : 'Expedite'}</button>
           <button class="btn btn-outline btn-sm" data-action="split"${terminal ? ' disabled' : ''}>Split selected lines</button>
@@ -807,6 +831,7 @@ window.openOMSOrderDetail = async function(orderID) {
         </table></div>
 
         ${section('Reservations', d.reservations || [], [{ key: 'sku', label: 'SKU' }, { key: 'location_code', label: 'Location' }, { key: 'quantity', label: 'Qty' }, { key: 'reservation_type', label: 'Type' }, { key: 'expires_at', label: 'Expires' }])}
+        ${omsRouteSection(d.route)}
         <h4 class="oms-detail-heading">Timeline <span class="text-muted">(${timeline.length})</span></h4>
         <div class="table-wrapper"><table>
           <thead><tr><th>When</th><th>What</th><th>Status</th><th>Document / by</th></tr></thead>

@@ -178,14 +178,15 @@ async function renderHealDetail(container, h, c) {
   const recs = j.records || [];
   const st = j.heal || h;
   const max = st.max_len ? ` maxlength="${Number(st.max_len)}"` : '';
+  const ro = !!st.read_only; // 332.10: a list to look at, nothing to type
   const panel = document.createElement('div');
   panel.innerHTML = `<div class="page-section-bar"><h1 class="page-title">${esc(st.title)}</h1>
       <span class="text-muted">${num(st.count)} to heal${recs.length < st.count ? ` · first ${num(recs.length)} shown` : ''}</span>
       <span class="page-section-actions"><button type="button" class="btn btn-secondary" data-heal-back>Back</button>
       ${c.can_run ? '<button type="button" class="btn btn-primary" data-heal-go>Run heal</button>' : ''}</span></div>
-    <div class="table-panel"><div class="table-wrapper"><table><thead><tr><th>Type</th><th>Record</th><th>${esc(st.field_label)}</th></tr></thead>
+    <div class="table-panel"><div class="table-wrapper"><table><thead><tr><th>Type</th><th>Record</th><th>${esc(ro ? 'Now' : st.field_label)}</th>${ro ? `<th>${esc(st.field_label)}</th>` : ''}</tr></thead>
       <tbody>${recs.map((r, i) => `<tr><td>${esc(r.doctype === 'ItemName' ? 'Item name' : r.doctype)}</td><td>${esc(r.label)}</td>
-        <td><input type="text" class="form-input heal-alias-input" data-heal-rec="${i}" value="${esc(r.proposed)}"${max}${c.can_run ? '' : ' disabled'} aria-label="${esc(st.field_label)}"></td></tr>`).join('')}</tbody></table></div></div>`;
+        ${ro ? `<td>${esc(r.current)}</td><td>${esc(r.proposed)}</td>` : `<td><input type="text" class="form-input heal-alias-input" data-heal-rec="${i}" value="${esc(r.proposed)}"${max}${c.can_run ? '' : ' disabled'} aria-label="${esc(st.field_label)}"></td>`}</tr>`).join('')}</tbody></table></div></div>`;
   panel.addEventListener('click', async (e) => {
     if (e.target.closest('[data-heal-back]')) { openHealer(''); return; }
     const b = e.target.closest('[data-heal-go]');
@@ -196,7 +197,7 @@ async function renderHealDetail(container, h, c) {
       const v = inp.value.trim();
       if (v && v !== r.proposed) typed[r.doctype + '/' + r.id] = v;
     });
-    if (!await showCustomConfirm(`Give ${num(st.count)} records their ${st.field_label}? It runs once.`, 'Run heal')) return;
+    if (!await showCustomConfirm(ro ? `Heal ${num(st.count)} records? It runs once.` : `Give ${num(st.count)} records their ${st.field_label}? It runs once.`, 'Run heal')) return;
     b.disabled = true;
     if (await runHeal(st, typed)) openHealer(''); else b.disabled = false;
   });

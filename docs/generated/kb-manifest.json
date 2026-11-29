@@ -307,7 +307,7 @@
     },
     {
       "path": "internal/kb/content/articles/keyboard-shortcuts.html",
-      "sha256": "32f344184a7b88c03b592361e1d8f5216e702c5eebdda60a9ca217753a138cc8",
+      "sha256": "5fd6ec30dbeee2e24d9ee35f7410a299630af8cdb2d878c7c9ad28dd660baf23",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -469,7 +469,7 @@
     },
     {
       "path": "internal/kb/content/articles/release-notes-2.html",
-      "sha256": "fd31aee0eec70ea0bdf1e94a74fd74bc2eda7deecbb794a6e208fdac0c1e7835",
+      "sha256": "17eb0d2fb7d851eb45ae1bbbbf7d65dba6ba5f2e8a16314efc29742187d51746",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -478,7 +478,7 @@
     },
     {
       "path": "internal/kb/content/articles/release-notes-3.html",
-      "sha256": "7c005ba17027ac92d569eab418c39c803ed1869249a88313e4edb4552698afba",
+      "sha256": "32a36a9d0457deb1f7c0644ad25e42fb18b697950a0c804ac46616b347dc3000",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -487,7 +487,7 @@
     },
     {
       "path": "internal/kb/content/articles/release-notes.html",
-      "sha256": "cdb1d809ca328a0ef957642ce46f203e4e736d728363ca4f10cc80fa98072f10",
+      "sha256": "5d5361719ee4481ce42ba0b63b39aabaff46baad3dcc191bcfb87cb41f89d7a2",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -838,7 +838,7 @@
     },
     {
       "path": "internal/kb/content/index.json",
-      "sha256": "8d6fa28fdb7eddf9d2789d895ff23b6773dad999f35003b53436fb6360c31f39",
+      "sha256": "1caf6d44ae4578f04141150aed91ebc6efab039ef8908e920ea214b9af32c88a",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -847,7 +847,7 @@
     },
     {
       "path": "internal/kb/content/search.json",
-      "sha256": "9b8b7b258c614f2223e053d2a84742a4f27831111473e513d05213382e4e8cfb",
+      "sha256": "72ec7de02ff778041a5312190c22ee6085b753f0afa6ed5a01068723f16ab071",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",

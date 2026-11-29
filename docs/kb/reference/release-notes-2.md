@@ -19,11 +19,17 @@ applies_to: source registries; not release acceptance
 
 # Release notes (part 2)
 
-This page continues the [release notes](release-notes.md) with **102** earlier entries, 2026-09-11 to 2026-10-23.
+This page continues the [release notes](release-notes.md) with **103** earlier entries, 2026-09-11 to 2026-10-23.
 
 Older still: [part 3](release-notes-3.md).
 
 ## 2026-10-23
+
+**Stage 90.5 — The Control Panel's Releases table says what changed** *(deploy script + Control Panel, NOT COMMITTED)*
+
+From the user's Releases screenshot: the note said only "Release.cmd 1356183 from 0.11.0 (d5d7668)". `deploy/deploy.ps1` now builds the note from the commits since the live build (`Get-ReleaseSummary`: Release.cmd's "- " title lines, hand feature/fix subjects, stage numbers dropped, one line each) and sends it base64-encoded, because the old sanitiser stripped every comma, colon and dash; `remote_deploy.sh` decodes it; `Invoke-Deploy.ps1` no longer passes its own note. The column is **What changed**, one line per change. Verified against all ten past release ranges; first live row at the next deploy. Detail: micro_checklist 90.5.
+
+**Stage 134 — The five open decisions taken and built: security groups, sticker bugs, client branding, Railway staging** *(code + docs, NOT COMMITTED)*
 
 **Stage 136 — Transaction tables audit** *(audit + one-line fix)*
 
@@ -446,8 +452,4 @@ Built the CI-only assurance layer 49.9 asks for, with zero mandatory runtime dep
 **Stage 49.7 — Database, host, network and deployment hardening** *(code + schema + tests + docs)*
 
 Built the least-privilege split `engines/tenant_lifecycle.go`'s own `db-privilege` reporter had only been able to name, not fix: `deploy/postgres_harden.sql` splits the shared `erp` role into `erp_app`(DML)/`erp_migrate`(schema owner)/`erp_backup`(SELECT), verified end-to-end against an isolated scratch database and fully cleaned up afterward. Added a SHA-256 migration-ledger checksum system (`db/migrate.go`, SB-024) and a static scanner proving every migration in the tree is additive-only. Hardened `deploy/erp.service` (capability/namespace/kernel isolation, explicit `ReadWritePaths` instead of all of `/opt`).
-
-**Stage 49.6 — Data classification, privacy, cryptography, keys and secrets** *(code + schema + tests + docs)*
-
-Built a data-flow classification registry extending 47.1.3's sensitive-field policy (`engines/data_classification.go`); a reusable rotation-capable AES-256-GCM keyring (`engines/secret_keyring.go`, generalizing Stage 29.8's JWT-rotation pattern) applied to connector credentials, closing risk register R-03's missing rotation path with an operator command (`tenantctl reencrypt-channel-credentials`); a telemetry redaction choke point (`engines/telemetry_redaction.go`) for Stage 49.11's future event pipeline; and a Customer-scoped data-subject request lifecycle (`engines/privacy_rights.go`, new `data_subject_requests` table, new admin API) with maker-checker approval and legal-hold refusal mirroring `PurgeTenant`'s shape.
 

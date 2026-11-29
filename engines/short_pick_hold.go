@@ -31,6 +31,13 @@ func init() {
 // is no stock record to hold against or the hold code is switched off - a
 // short pick must never fail because of its hold.
 func holdShortPickTx(tx *sql.Tx, schema, taskID, sku, location string, qty int, userID string) (string, error) {
+	return holdNotFoundTx(tx, schema, "Short pick on "+taskID, sku, location, qty, userID)
+}
+
+// holdNotFoundTx is the NOT-FOUND hold itself, with reason as its label. A
+// short pick and a store's "Not on shelf" or "Damaged" reject (332.4) both
+// place it; the count of that stock releases it.
+func holdNotFoundTx(tx *sql.Tx, schema, reason, sku, location string, qty int, userID string) (string, error) {
 	if qty <= 0 || location == "" {
 		return "", nil
 	}
@@ -58,9 +65,12 @@ func holdShortPickTx(tx *sql.Tx, schema, taskID, sku, location string, qty int, 
 	if _, err := tx.Exec("SAVEPOINT short_pick_hold"); err != nil {
 		return "", err
 	}
-	id, err := placeHoldTx(tx, schema, NotFoundHoldCode, sku, location, "", qty, "Short pick on "+taskID, userID)
+	id, err := placeHoldTx(tx, schema, NotFoundHoldCode, sku, location, "", qty, reason, userID)
 	if err != nil {
 		_, _ = tx.Exec("ROLLBACK TO SAVEPOINT short_pick_hold")
+		// Best effort, but never silent: the stock stays on sale without it.
+		LogSystemError(schemaToTenantID(schema), "", "Medium", "Warehouse / Holds",
+			fmt.Sprintf("[332.4] %s: hold for %d x %s at %s not placed: %v", reason, qty, sku, location, err), "")
 		return "", nil
 	}
 	return id, nil
@@ -69,12 +79,18 @@ func holdShortPickTx(tx *sql.Tx, schema, taskID, sku, location string, qty int, 
 // raiseShortPickCount opens the count task for the bin the pieces went
 // missing from. Best effort: the hold already protects the stock.
 func raiseShortPickCount(tenantID, holdID, taskID, sku, location, bin string, qty int, userID string) {
+	raiseNotFoundCount(tenantID, holdID, location, bin, sku, qty,
+		fmt.Sprintf("Short pick on %s: %d not found - count this bin", taskID, qty), userID)
+}
+
+// raiseNotFoundCount opens the count task for a NOT-FOUND hold (a short pick
+// or a store's reject, 332.4). Best effort: the hold already protects the stock.
+func raiseNotFoundCount(tenantID, holdID, location, bin, sku string, qty int, notes, userID string) {
 	if _, err := CreateWarehouseTask(tenantID, NewWarehouseTask{
 		TaskType: "Count", Priority: 1, LocationCode: location, FromBin: bin, Item: sku, Qty: float64(qty),
-		SourceDocType: "Hold", SourceDocID: holdID,
-		Notes: fmt.Sprintf("Short pick on %s: %d not found - count this bin", taskID, qty),
+		SourceDocType: "Hold", SourceDocID: holdID, Notes: notes,
 	}, userID); err != nil {
-		LogSystemError(tenantID, "", "WARN", "ShortPickLine", fmt.Sprintf("count task for short pick %s: %v", taskID, err), "")
+		LogSystemError(tenantID, "", "WARN", "ShortPickLine", fmt.Sprintf("count task for hold %s: %v", holdID, err), "")
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -36,6 +37,10 @@ type Client struct {
 	// Tenant is sent as X-Tenant-ID, so a role user's login reaches the
 	// client being driven, not the default one (297.4: the 1-crore run's client).
 	Tenant string
+	// XFF is sent as X-Forwarded-For, so each load process signs its role
+	// users in from its own address and under its own login limit (329.3:
+	// several tenants' processes at once). A call's own header overrides it.
+	XFF string
 }
 
 func NewClient(base string) *Client {
@@ -121,6 +126,9 @@ func (c *Client) Do(who, method, path string, body interface{}, opts CallOpts) (
 		}
 		if reqBytes != nil {
 			req.Header.Set("Content-Type", ctype)
+		}
+		if c.XFF != "" {
+			req.Header.Set("X-Forwarded-For", c.XFF)
 		}
 		for k, v := range opts.Headers {
 			req.Header.Set(k, v)
@@ -208,9 +216,19 @@ func (c *Client) Login(s *Session) error {
 	tmp.Token = ""
 	c.Sess["__login"] = &tmp
 	defer delete(c.Sess, "__login")
-	r, err := c.Do("__login", "POST", "/api/v1/login", map[string]string{"username": s.Username, "password": s.Password}, CallOpts{Setup: true, NoRecord: true})
-	if err != nil {
-		return err
+	var r *Resp
+	for try := 0; ; try++ {
+		var err error
+		r, err = c.Do("__login", "POST", "/api/v1/login", map[string]string{"username": s.Username, "password": s.Password}, CallOpts{Setup: true, NoRecord: true})
+		if err != nil {
+			return err
+		}
+		// Another process may have signed in from this address a moment ago
+		// (329.3: a tenant's setup, then its run); the server says how long to wait.
+		if r.Status != 429 || try >= 2 {
+			break
+		}
+		time.Sleep(retryAfter(r.Header))
 	}
 	if r.Status != 200 {
 		return fmt.Errorf("login %s: %d %s", s.Username, r.Status, trunc(string(r.Body), 120))
@@ -224,6 +242,19 @@ func (c *Client) Login(s *Session) error {
 		saved.Token = tok
 	}
 	return nil
+}
+
+// retryAfter reads a 429's Retry-After seconds: a minute and a bit when it is
+// missing, two minutes at most.
+func retryAfter(h http.Header) time.Duration {
+	n, err := strconv.Atoi(strings.TrimSpace(h.Get("Retry-After")))
+	if err != nil || n <= 0 {
+		return 62 * time.Second
+	}
+	if n > 120 {
+		n = 120
+	}
+	return time.Duration(n) * time.Second
 }
 
 func trunc(s string, n int) string {
