@@ -52,8 +52,8 @@ a person, not to a default warehouse.
 | D4 | The rejecting store's stock (325.2) | "Not on shelf" and "Damaged" hold the rejected quantity out of sale and raise a count. The count releases the hold. |
 | D5 | A store that never answers | An acceptance timer, off by default. The client sets the minutes, and a task not started in time hops. |
 | D6 | What moves | The open quantity of the pick task. A hop follows the same rules as placement, so it splits only when the client's Split Shipment rule allows it. |
-| D7 | Store opening hours | **Needs decision:** closed days and cut-off hours already exist (148.27); opening hours do not. Recommended: a **Store hours** setting in the same form as Cut-off hours (`HO=10-21`); the timer counts open minutes only. |
-| D8 | Store pickup (click and collect) | **Needs decision:** there is no pickup order type yet. Recommended: build it in phase 3; pickup orders never hop. |
+| D7 | Store opening hours | **Decided (owner, 2026-11-29, as recommended):** closed days and cut-off hours already exist (148.27); opening hours do not. Build a **Store hours** setting in the same form as Cut-off hours (`HO=10-21`); the timer counts open minutes only. |
+| D8 | Store pickup (click and collect) | **Decided (owner, 2026-11-29, as recommended):** there is no pickup order type yet. Build it in phase 3; pickup orders never hop. |
 
 ## Order of work
 

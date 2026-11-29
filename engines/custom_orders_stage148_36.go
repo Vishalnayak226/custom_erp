@@ -358,8 +358,9 @@ type CustomOrderResult struct {
 
 // SaveCustomOrder writes the quote (the rate used and each part) and the Draft
 // sales order for an item the caller has just saved. The order reserves no stock
-// and waits for a person to submit it.
-func SaveCustomOrder(tenantID, userID string, p *CustomOrderPrice, itemID string, c CustomOrderCustomer) (*CustomOrderResult, error) {
+// and waits for a person to submit it. Its number comes from the series of
+// sessionStore, the store picked at the top (337.1), else HQ.
+func SaveCustomOrder(tenantID, userID, sessionStore string, p *CustomOrderPrice, itemID string, c CustomOrderCustomer) (*CustomOrderResult, error) {
 	if err := RequireModules(tenantID, ModuleCustomOrders); err != nil {
 		return nil, coErr(coOffCode, "Custom orders are off.")
 	}
@@ -383,7 +384,7 @@ func SaveCustomOrder(tenantID, userID string, p *CustomOrderPrice, itemID string
 	if cid := ResolveCustomerLink(tenantID, strings.TrimSpace(c.Name)); cid != "" {
 		orderDoc["customer_id"] = cid
 	}
-	issueNumberInto(orderDoc, tenantID, "SalesOrder", orderID, "", "")
+	issueNumberInto(orderDoc, tenantID, "SalesOrder", orderID, sessionStore)
 	lineID := orderID + "-L1"
 	lineDoc := map[string]interface{}{
 		"code": lineID, "order_id": orderID, "sku": itemID, "qty": 1, "unit_price": p.Total, "line_status": "Pending",

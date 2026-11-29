@@ -11,11 +11,11 @@ Stage 135.5. Each front-end file, the screens the shell routes to it, and each A
 
 | Count | |
 |---|---|
-| Front-end files with screens or API calls | 143 |
-| Screens in the shell registry | 82 |
-| File-to-route actions | 1320 |
-| Registered `/api` routes | 1144 |
-| Routes no front-end file calls | 226 |
+| Front-end files with screens or API calls | 144 |
+| Screens in the shell registry | 83 |
+| File-to-route actions | 1331 |
+| Registered `/api` routes | 1156 |
+| Routes no front-end file calls | 228 |
 | Calls matching no route | 4 |
 
 ## Screens and front-end files
@@ -1213,6 +1213,25 @@ Owners: M07, M10, M20. Live inspection: not recorded.
 | POST | `/api/v1/inventory/mrp-changes` | `handleCreateMRPChange` | inventory | signed-in: inventory.default | every signed-in role |
 | GET | `/api/v1/reports/run/{id}` | `handleRunReport` | reports | signed-in: reports.default | every signed-in role |
 
+### `public/view-inventory-planning.js`
+
+Screens: Planning (`#/view/inventory-planning`; help: Network planning, verified 2026-11-29).  
+Owners: not in the plan's table. Live inspection: not recorded.
+
+| Method | Route | Handler | Gate | Capability | Roles |
+|---|---|---|---|---|---|
+| POST | `/api/v1/planning/daily-position/rebuild` | `handleRebuildDailyPosition` | inventory | signed-in: inventory.default | every signed-in role |
+| POST | `/api/v1/planning/lines/approve` | `handleApprovePlanningLines` | inventory | signed-in: inventory.default | every signed-in role |
+| POST | `/api/v1/planning/lines/{id}/review` | `handleReviewPlanningLine` | inventory | signed-in: inventory.default | every signed-in role |
+| GET | `/api/v1/planning/lines` | `handleListPlanningLines` | inventory | signed-in: inventory.default | every signed-in role |
+| POST | `/api/v1/planning/proposals/reject` | `handleRejectSupplyProposals` | inventory | signed-in: inventory.default | every signed-in role |
+| POST | `/api/v1/planning/readiness/clear` | `handlePlanningReadinessExclusion` | inventory | signed-in: inventory.default | every signed-in role |
+| POST | `/api/v1/planning/readiness/exclude` | `handlePlanningReadinessExclusion` | inventory | signed-in: inventory.default | every signed-in role |
+| GET | `/api/v1/planning/readiness` | `handlePlanningReadiness` | inventory | signed-in: inventory.default | every signed-in role |
+| GET | `/api/v1/planning/runs/{id}` | `handleGetPlanningRun` | inventory | signed-in: inventory.default | every signed-in role |
+| GET | `/api/v1/planning/runs` | `handleListPlanningRuns` | inventory | signed-in: inventory.default | every signed-in role |
+| POST | `/api/v1/planning/runs` | `handlePlanningRunNow` | inventory | signed-in: inventory.default | every signed-in role |
+
 ### `public/view-item-form.js`
 
 Owners: M02, M14. Live inspection: not recorded.
@@ -2391,7 +2410,7 @@ No screen and no API call: `api-claim.js`, `api-docs-viewer.js`, `api-docs.js`, 
 
 ## Screens missing an owner or a help article
 
-15 of 82 screens. An owner comes from the plan's page ownership table, an article from a Knowledge Center article's `screens:` list.
+16 of 83 screens. An owner comes from the plan's page ownership table, an article from a Knowledge Center article's `screens:` list.
 
 | Screen | View | File | Owner | Help article |
 |---|---|---|---|---|
@@ -2400,6 +2419,7 @@ No screen and no API call: `api-claim.js`, `api-docs-viewer.js`, `api-docs.js`, 
 | Data Healer | `datahealer` | `public/view-data-healer.js` | missing | yes |
 | Data quality | `dataquality` | `public/view-data-quality.js` | missing | yes |
 | Gate entries | `gate-entry` | `public/view-gate-entry.js` | missing | yes |
+| Planning | `inventory-planning` | `public/view-inventory-planning.js` | missing | yes |
 | Offline Sales | `offline-sales` | `public/view-offline-sales.js` | missing | yes |
 | Profile | `profile` | `public/view-profile.js` | missing | yes |
 | Contracts | `purchase-contracts` | `public/view-purchase-contracts.js` | missing | yes |
@@ -2463,7 +2483,7 @@ Settings → Configuration renders the settings registry by module, through the 
 | HR | 4 |
 | HR & Payroll | 3 |
 | Imports | 1 |
-| Inventory | 21 |
+| Inventory | 43 |
 | Localization | 2 |
 | Loyalty | 14 |
 | Manufacturing | 6 |
@@ -2651,6 +2671,8 @@ Integration, device, webhook or customer-link routes, calls built in a way the s
 | POST | `/api/v1/pinelabs/reconcile` | `handlePineLabsReconcile` |  | signed-in: pinelabs.default | every signed-in role |
 | POST | `/api/v1/pinelabs/transaction` | `handlePineLabsTransaction` |  | signed-in: pinelabs.default | every signed-in role |
 | GET | `/api/v1/pinelabs/transactions` | `handleListPineLabsTransactions` |  | signed-in: pinelabs.default | every signed-in role |
+| POST | `/api/v1/pos/lost-sales` | `handlePOSLostSale` |  | signed-in: pos.default | every signed-in role |
+| GET | `/api/v1/pos/lost-sales/offer` | `handlePOSLostSaleOffer` |  | signed-in: pos.default | every signed-in role |
 | GET | `/api/v1/pos/loyalty/redemption/status` | `handlePOSRedemptionStatus` | crm_loyalty | signed-in: pos.default | every signed-in role |
 | POST | `/api/v1/pos/payment/confirm` | `handlePOSPaymentConfirm` |  | signed-in: pos.default | every signed-in role |
 | POST | `/api/v1/pos/payment/void` | `handlePOSPaymentVoid` |  | signed-in: pos.default | every signed-in role |

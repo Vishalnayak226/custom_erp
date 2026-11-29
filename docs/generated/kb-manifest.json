@@ -2,7 +2,7 @@
   "schema_version": 1,
   "generator": "cmd/genkb",
   "generator_version": "stage48-v1",
-  "release": "0.32.0",
+  "release": "0.33.0",
   "scope": "repository registries; not deployed-release or tenant assurance",
   "schema": "source registries",
   "tenant": "none",
@@ -333,6 +333,15 @@
       ]
     },
     {
+      "path": "internal/kb/content/articles/network-planning.html",
+      "sha256": "86c280b5b554ad7a693d1fe28440823dce12e5591e7232ac29b827d6e11e05b3",
+      "sources": [
+        "docs/kb/**/*.md",
+        "internal/kb/*.go",
+        "cmd/genkb/main.go"
+      ]
+    },
+    {
       "path": "internal/kb/content/articles/oms-order-management.html",
       "sha256": "3e4c10eb040885394a2512b3e160bcfcf2edba1c31bee269d399e8d26ef7d29d",
       "sources": [
@@ -469,7 +478,7 @@
     },
     {
       "path": "internal/kb/content/articles/release-notes-2.html",
-      "sha256": "17eb0d2fb7d851eb45ae1bbbbf7d65dba6ba5f2e8a16314efc29742187d51746",
+      "sha256": "5f084f1d751d8ff1d75b4866f0e329d29e1da7dc77685bbd35864ac4bb3a7dea",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -478,7 +487,7 @@
     },
     {
       "path": "internal/kb/content/articles/release-notes-3.html",
-      "sha256": "32a36a9d0457deb1f7c0644ad25e42fb18b697950a0c804ac46616b347dc3000",
+      "sha256": "f05a4767043ef7a991601781c5e8ce27c4c2c411c632f70969ff1296c129d022",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -487,7 +496,7 @@
     },
     {
       "path": "internal/kb/content/articles/release-notes.html",
-      "sha256": "5d5361719ee4481ce42ba0b63b39aabaff46baad3dcc191bcfb87cb41f89d7a2",
+      "sha256": "f3ae4f456d3dc8ce0af6e9a44ccda970c8d734f449e35675beeeaa3c079709c1",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -496,7 +505,7 @@
     },
     {
       "path": "internal/kb/content/articles/report-catalog-2.html",
-      "sha256": "a1523bcd9b0f6adcda8074cf1bbaa2a0664f42984ace2863d35516daeeca8bc7",
+      "sha256": "b0a5190615eb2d9bf6f53825ce27791670eaced063851d5ee7cd172b6435c764",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -505,7 +514,7 @@
     },
     {
       "path": "internal/kb/content/articles/report-catalog-3.html",
-      "sha256": "6693a94e3f97011e1ecf8b62bbe019a6bb3ed05e1424d13f925509c54bec113e",
+      "sha256": "84a5144afa2516a85c39962cb266f280b7a768984c32ed41a7e04523c6a3f146",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -523,7 +532,7 @@
     },
     {
       "path": "internal/kb/content/articles/report-catalog.html",
-      "sha256": "5553ff34d94e0b1d0db06dd0e0a0f85ab55440db6be7234f3f2ba98bfbae98aa",
+      "sha256": "297a77a3633cc3412751d6abd4cc5e727995117b0d2caef103742a3445275fa7",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -838,7 +847,7 @@
     },
     {
       "path": "internal/kb/content/index.json",
-      "sha256": "1caf6d44ae4578f04141150aed91ebc6efab039ef8908e920ea214b9af32c88a",
+      "sha256": "75adc361651ed0ec87c120eaafbd6956c5c08a84719d37b008279d0a2c1628e4",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -847,7 +856,7 @@
     },
     {
       "path": "internal/kb/content/search.json",
-      "sha256": "72ec7de02ff778041a5312190c22ee6085b753f0afa6ed5a01068723f16ab071",
+      "sha256": "68e7a3497ba4d6f75be7c8f1106dcca38d7fbfec25eee5e70416a7207282b424",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",

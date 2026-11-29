@@ -2,7 +2,7 @@
 title: Report catalog (part 3)
 section: Reference
 order: 22
-summary: Reports in Procurement to Stock Transfer, continued from the report catalog.
+summary: Reports in PIM / PIMS to Stock Transfer, continued from the report catalog.
 audience: store manager, finance, category manager, admin
 last_verified: 2026-09-10
 owner: documentation-maintainer
@@ -21,18 +21,216 @@ screens: [reports]
 # Report catalog (part 3)
 
 This page continues the [report catalog](report-catalog.md), which lists
-every category and explains how to run a report. It holds **105** reports, from
-Procurement to Stock Transfer.
+every category and explains how to run a report. It holds **123** reports, from
+PIM / PIMS to Stock Transfer.
 
 ## Contents
 
-- [Procurement](#procurement) - 27 reports
+- [PIM / PIMS](#pim-pims) - 16 reports
+- [Procurement](#procurement) - 29 reports
 - [Procurement & GRN](#procurement-grn) - 27 reports
 - [Quality](#quality) - 4 reports
 - [Sales](#sales) - 15 reports
 - [Sales & POS](#sales-pos) - 22 reports
 - [Service](#service) - 1 reports
 - [Stock Transfer](#stock-transfer) - 9 reports
+
+## PIM / PIMS
+
+### R7006 Attribute Definition Report
+
+**Report id:** `cat-attribute-definition-report`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+
+**Columns:** Attribute Name · Attribute Value · Product Family · Family Attribute Required · Status · Created By
+
+**Drill-down:** no.
+
+### R7007 Attribute Group Report
+
+**Report id:** `cat-attribute-group-report`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+
+**Columns:** Attribute Group · Attribute Name · Sequence No · Mandatory Flag · Status
+
+**Drill-down:** no.
+
+### R7013 Category / Attribute Mapping Report
+
+**Report id:** `cat-category-attribute-mapping-report`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+
+**Columns:** Product Family · Category Name · Channel · Attribute Name · Attribute Value · Mapping Status · Status
+
+**Drill-down:** no.
+
+### R7012 Channel Publication Error Report
+
+**Report id:** `cat-channel-publication-error-report`
+
+**Parameters:** none - it runs as soon as you pick it.
+
+**Columns:** SKU · Channel SKU · Channel · Publication Status · Publication Error · Retry Count · Last Retry At
+
+**Drill-down:** no.
+
+### R7011 Channel Publication Status
+
+**Report id:** `cat-channel-publication-status`
+
+**Parameters:** none - it runs as soon as you pick it.
+
+**Columns:** SKU · Channel SKU · Channel · Publication Status · Publication Error · Created At · Status
+
+**Drill-down:** no.
+
+### R7010 Channel Readiness Report
+
+**Report id:** `cat-channel-readiness-report`
+
+**Parameters:** none - it runs as soon as you pick it.
+
+**Columns:** SKU · Channel · Completeness % · Media Count · Channel Readiness · Publication Status · Publication Error
+
+**Drill-down:** no.
+
+### R7014 Duplicate SKU / Barcode Exception
+
+**Report id:** `cat-duplicate-sku-barcode-exception`
+
+**Parameters:** none - it runs as soon as you pick it.
+
+**Columns:** SKU · Barcode · EAN Code · Design No · Combination ID · Item Name · Reason · Status
+
+**Drill-down:** no.
+
+### R7008 Family Attribute Mapping Report
+
+**Report id:** `cat-family-attribute-mapping-report`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+
+**Columns:** Product Family · Attribute Group · Attribute Name · Mandatory Flag · Status
+
+**Drill-down:** no.
+
+### R7009 Media / Image Coverage Report
+
+**Report id:** `cat-media-image-coverage-report`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+- **Status (optional)** (`status`) - select, optional, one of: ,Active,Inactive,Draft
+
+**Columns:** SKU · Design No · Combination ID · Item Name · Media Count · Image URL · Channel Readiness · Status
+
+**Drill-down:** no.
+
+### R7004 Missing Attribute Report
+
+**Report id:** `cat-missing-attribute-report`
+
+**Parameters:** none - it runs as soon as you pick it.
+
+**Columns:** Product Family · SKU · Item Name · Attribute Name · Family Attribute Required · Channel · Publication Status
+
+**Drill-down:** no.
+
+### R7003 PIM Workbench Queue
+
+**Report id:** `cat-pim-workbench-queue`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+- **Status (optional)** (`status`) - select, optional, one of: ,Open,In Progress,Blocked,Done,Cancelled
+
+**Columns:** SKU · Item Name · Product Family · Status · Assigned To · Created At · Updated At · Ageing Days
+
+**Drill-down:** no.
+
+### R7016 Price / Inventory Publish Status
+
+**Report id:** `cat-price-inventory-publish-status`
+
+**Parameters:** none - it runs as soon as you pick it.
+
+**Columns:** SKU · Channel SKU · Channel · MRP · Available Qty · ERP Sync Time · Publication Status · Publication Error
+
+**Drill-down:** no.
+
+### R7015 Product Change Audit
+
+**Report id:** `cat-product-change-audit`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+
+**Columns:** Audit ID · SKU · Field Changed · Old Value · New Value · Edit Reason · Edited By · Edited At
+
+**Drill-down:** no.
+
+### R7002 Product Completeness Report
+
+**Report id:** `cat-product-completeness-report`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+- **Status (optional)** (`status`) - select, optional, one of: ,Active,Inactive,Draft
+
+**Columns:** Product Family · SKU · Item Name · Completeness % · Missing Attribute Count · Media Count · Channel Readiness · Status
+
+**Drill-down:** no.
+
+### R7005 Product Family / Variant Matrix
+
+**Report id:** `cat-product-family-variant-matrix`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+- **Status (optional)** (`status`) - select, optional, one of: ,Active,Inactive,Draft
+
+**Columns:** Product Family · Design No · Combination ID · SKU · Item Name · Style · Color · Polish · Size · Status
+
+**Drill-down:** no.
+
+### R7001 Product Master Report
+
+**Report id:** `cat-product-master-report`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+- **Status (optional)** (`status`) - select, optional, one of: ,Active,Inactive,Draft
+
+**Columns:** Product Family · Item Code · Item Name · SKU · Design No · Combination ID · Category Name · Brand · Style · Color · Polish · Size · HSN Code · MRP · Status
+
+**Drill-down:** no.
 
 ## Procurement
 
@@ -232,6 +430,16 @@ Procurement to Stock Transfer.
 
 **Drill-down:** yes - a row's **View Details** opens the transactions behind it.
 
+### R2062 Open-to-buy
+
+**Report id:** `open-to-buy`
+
+**Parameters:** none - it runs as soon as you pick it.
+
+**Columns:** Location · Legal entity · Category · Period · Level · Rank · Item or budget · Reason · Value · Budget · On POs · Left · Outcome
+
+**Drill-down:** no.
+
 ### R2053 Overdue PO lines
 
 **Report id:** `po-overdue-lines`
@@ -343,6 +551,19 @@ Procurement to Stock Transfer.
 **Parameters:** none - it runs as soon as you pick it.
 
 **Columns:** Invoice · Vendor · PO · Invoice date · PO date
+
+**Drill-down:** no.
+
+### R2061 Vendor lead time, measured
+
+**Report id:** `vendor-lead-time`
+
+**Parameters:**
+
+- **Vendor (optional)** (`vendor`) - text, optional
+- **Days back (optional, 365)** (`days`) - text, optional
+
+**Columns:** Vendor · Level · Category · Item · Receipts · Mean days · Spread (days) · Fastest · Slowest · With a promised date · Late · Late % · Mean days late
 
 **Drill-down:** no.
 

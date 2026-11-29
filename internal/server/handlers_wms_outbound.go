@@ -34,6 +34,9 @@ func handleWaveCreate(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'location_code' is required")
 		return
 	}
+	if !requireStoreInScope(w, r, "Wave", req.LocationCode) || !requireRecordsInScope(w, r, "FulfillmentTask", req.TaskIDs, "wave") { // 336
+		return
+	}
 	waveID, tagged, err := engines.CreateWave(tenantID, req.LocationCode, req.WaveTemplateID, req.TaskIDs, "Manual", userID)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -54,6 +57,9 @@ func handleWaveTemplateRun(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.WaveTemplateID == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'wave_template_id' is required")
+		return
+	}
+	if !requireRecordInScope(w, r, "WaveTemplate", req.WaveTemplateID, "run") { // 336
 		return
 	}
 	waveID, tagged, err := engines.RunWaveTemplateAutoCreate(tenantID, req.WaveTemplateID, userID)
@@ -81,6 +87,9 @@ func handleWaveTransition(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.WaveID == "" || req.Status == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'wave_id' and 'status' are required")
+		return
+	}
+	if !requireRecordInScope(w, r, "Wave", req.WaveID, "status change") { // 336
 		return
 	}
 	if err := engines.TransitionWaveStatus(tenantID, req.WaveID, req.Status, userID); err != nil {
@@ -128,6 +137,9 @@ func handleSortSlotProvision(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'station' and a positive 'num_slots' are required")
 		return
 	}
+	if !requireRecordInScope(w, r, "SortStation", req.Station, "provision") { // 336
+		return
+	}
 	created, err := engines.ProvisionSortSlots(tenantID, req.Station, req.NumSlots, userID)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -154,6 +166,9 @@ func handleSortSlotAssign(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'station' and 'fulfillment_task_id' are required")
 		return
 	}
+	if !requireRecordInScope(w, r, "Wave", req.WaveID, "sort") || !requireRecordInScope(w, r, "FulfillmentTask", req.FulfillmentTaskID, "sort") { // 336
+		return
+	}
 	slot, err := engines.AssignSortSlot(tenantID, req.Station, req.WaveID, req.FulfillmentTaskID, req.Sku, req.QtyExpected, userID)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -173,6 +188,9 @@ func handleSortSlotAssignWave(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid request")
 		return
 	}
+	if !requireRecordInScope(w, r, "Wave", req.WaveID, "sort") { // 336
+		return
+	}
 	slots, err := engines.AssignWaveToSortSlots(r.Header.Get("Resolved-Tenant-ID"), req.Station, req.WaveID, r.Header.Get("Resolved-User-ID"))
 	if err != nil {
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
@@ -190,6 +208,9 @@ func handleWavePickConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid request")
+		return
+	}
+	if !requireRecordInScope(w, r, "Wave", req.WaveID, "pick") { // 336
 		return
 	}
 	if err := engines.ConfirmWavePickLine(r.Header.Get("Resolved-Tenant-ID"), req.WaveID, req.LineKey, req.Qty, r.Header.Get("Resolved-Username")); err != nil {
@@ -214,6 +235,9 @@ func handleSortSlotConfirm(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'slot_id' and a positive 'qty' are required")
 		return
 	}
+	if !requireRecordInScope(w, r, "SortSlot", req.SlotID, "sort") { // 336
+		return
+	}
 	slot, err := engines.ConfirmSortSlot(tenantID, req.SlotID, req.Qty, userID)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -234,6 +258,9 @@ func handleSortSlotClear(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.SlotID == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'slot_id' is required")
+		return
+	}
+	if !requireRecordInScope(w, r, "SortSlot", req.SlotID, "clear") { // 336
 		return
 	}
 	if err := engines.ClearSortSlot(tenantID, req.SlotID, userID); err != nil {
@@ -303,6 +330,9 @@ func handlePackingValidation(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Query parameter 'task_id' is required")
 		return
 	}
+	if !requireRecordInScope(w, r, "FulfillmentTask", taskID, "read") { // 336
+		return
+	}
 	res, err := engines.GetPackingValidation(tenantID, taskID)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -346,6 +376,9 @@ func handlePackCompleteValidated(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'task_id' is required")
 		return
 	}
+	if !requireRecordInScope(w, r, "FulfillmentTask", req.TaskID, "pack") { // 336
+		return
+	}
 	if err := engines.CompletePackTaskWithValidation(tenantID, req.TaskID, req.WeightKg, req.DocumentsConfirmed, userID); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -382,6 +415,9 @@ func handleDeconsolidateLPN(w http.ResponseWriter, r *http.Request) {
 	for i, s := range req.Splits {
 		splits[i] = engines.DeconsolidationSplit{DestLPN: s.DestLPN, Qty: s.Qty}
 	}
+	if !requireRecordInScope(w, r, "Bin", req.BinCode, "deconsolidate") { // 336
+		return
+	}
 	if err := engines.DeconsolidateLPN(tenantID, req.SourceLPN, req.BinCode, req.Sku, req.Condition, splits, userID); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -410,6 +446,9 @@ func handleLoadingTaskCreate(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'dock_door' and 'trailer_no' are required")
 		return
 	}
+	if !requireRecordInScope(w, r, "Manifest", req.ManifestID, "load") || !requireRecordInScope(w, r, "DockDoor", req.DockDoor, "load") { // 336
+		return
+	}
 	taskID, err := engines.CreateLoadingTask(tenantID, req.DockDoor, req.TrailerNo, req.ManifestID, req.ExpectedCartonCount, userID)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -433,6 +472,9 @@ func handleLoadingScan(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'loading_task_id' and 'package_code' are required")
 		return
 	}
+	if !requireRecordInScope(w, r, "LoadingTask", req.LoadingTaskID, "load") { // 336
+		return
+	}
 	if err := engines.ScanCartonToTrailer(tenantID, req.LoadingTaskID, req.PackageCode, userID); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -452,6 +494,9 @@ func handleLoadingComplete(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.LoadingTaskID == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'loading_task_id' is required")
+		return
+	}
+	if !requireRecordInScope(w, r, "LoadingTask", req.LoadingTaskID, "complete") { // 336
 		return
 	}
 	if err := engines.CompleteLoadingTask(tenantID, req.LoadingTaskID, userID); err != nil {
@@ -475,6 +520,9 @@ func handleLoadingDepart(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.LoadingTaskID == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'loading_task_id' is required")
+		return
+	}
+	if !requireRecordInScope(w, r, "LoadingTask", req.LoadingTaskID, "depart") { // 336
 		return
 	}
 	if req.PalletExchangeOut > 0 || req.PalletExchangeIn > 0 {
@@ -502,6 +550,9 @@ func handleBillOfLading(w http.ResponseWriter, r *http.Request) {
 	loadingTaskID := r.URL.Query().Get("loading_task_id")
 	if loadingTaskID == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Query parameter 'loading_task_id' is required")
+		return
+	}
+	if !requireRecordInScope(w, r, "LoadingTask", loadingTaskID, "read") { // 336
 		return
 	}
 	task, err := engines.GetLoadingTask(tenantID, loadingTaskID)
@@ -545,6 +596,9 @@ func handleVASTaskCreate(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'location_code', 'output_item' and 'bom_id' are required")
 		return
 	}
+	if !requireStoreInScope(w, r, "WarehouseTask", req.LocationCode) { // 336
+		return
+	}
 	taskID, err := engines.CreateVASTask(tenantID, req.LocationCode, req.FromBin, req.ToBin, req.OutputItem, req.OutputQty, req.BomID, req.Queue, userID)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -566,6 +620,9 @@ func handleVASTaskComplete(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.TaskID == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'task_id' is required")
+		return
+	}
+	if !requireRecordInScope(w, r, "WarehouseTask", req.TaskID, "complete") { // 336
 		return
 	}
 	if err := engines.CompleteVASTask(tenantID, req.TaskID, req.OutputLPN, userID); err != nil {

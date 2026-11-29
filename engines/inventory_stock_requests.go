@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"sort"
 	"strings"
 	"time"
 
@@ -55,6 +56,10 @@ type StockRequestInput struct {
 	NeededBy   string               `json:"needed_by"`
 	Lines      []StockRequestLineIn `json:"lines"`
 	Origin     string               `json:"-"`
+	// SourceIDs are the planning lines a request carries out, by the
+	// location sending them (323.12): each transfer lists its own lines, and
+	// a retry finds its transfers by them instead of making new ones.
+	SourceIDs map[string][]string `json:"-"`
 }
 
 // StockRequestTransfer is one transfer a request became.
@@ -209,6 +214,16 @@ func CreateStockRequest(tenantID, userID, role, userLocation string, in StockReq
 			"request_origin": origin, "request_reason_code": code, "request_reason": text,
 			"request_note": strings.TrimSpace(in.Note), "needed_by": neededBy,
 			"requested_by": userID, "requested_on": today,
+		}
+		var mine []string
+		for from, ids := range in.SourceIDs {
+			if locs.canon(from) == locs.canon(g.from) {
+				mine = append(mine, ids...)
+			}
+		}
+		if len(mine) > 0 {
+			sort.Strings(mine)
+			payload["source_proposal_ids"] = strings.Join(mine, ",")
 		}
 		draw, err := DrawDocumentNumber(tenantID, g.from, "TransferOrder", true, payload)
 		if err != nil {
@@ -720,10 +735,14 @@ func RunAutoStockRequests(tenantID, location, userID, role, userLocation string)
 		if !mayActFor(locs, role, userLocation, l.ID) {
 			return nil, stockRequestRefusal("you can ask for stock only for your own location")
 		}
+		// Item 323.11 (D5): where the nightly plan covers a location, Planning asks.
+		if planningCovers(tenantID, l) {
+			return nil, stockRequestRefusal("Planning covers " + l.label() + " - its transfers are on Planning")
+		}
 		targets = append(targets, l)
 	} else {
 		for _, l := range locs.byID {
-			if l.Auto && l.active() && !autoRequestedToday(schema, l) {
+			if l.Auto && l.active() && !planningCovers(tenantID, l) && !autoRequestedToday(schema, l) {
 				targets = append(targets, l)
 			}
 		}

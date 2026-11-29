@@ -50,7 +50,7 @@ loyalty and voucher redemption - through `commandKeyed` in routes.go
 `idempotency_key` body field. The findings left are commands that move an
 existing record on, guarded by that record's status.
 
-Routes audited: **716**; keyed: **39**; findings (money / stock without a key): **153**.
+Routes audited: **723**; keyed: **39**; findings (money / stock without a key): **153**.
 
 ## Findings
 
@@ -671,9 +671,15 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/pinelabs/credentials` | `handlePineLabsCredentials` | no | - | document |
 | `POST /api/v1/pinelabs/reconcile` | `handlePineLabsReconcile` | no | - | document |
 | `POST /api/v1/pinelabs/transaction` | `handlePineLabsTransaction` | no | - | document |
+| `POST /api/v1/planning/daily-position/rebuild` | `handleRebuildDailyPosition` | no | - | document |
+| `POST /api/v1/planning/lines/approve` | `handleApprovePlanningLines` | no | - | document |
+| `POST /api/v1/planning/lines/{id}/review` | `handleReviewPlanningLine` | no | - | document |
 | `POST /api/v1/planning/proposals/approve` | `handleApproveSupplyProposals` | no | - | document |
 | `POST /api/v1/planning/proposals/generate` | `handleGenerateSupplyProposals` | no | - | document |
 | `POST /api/v1/planning/proposals/reject` | `handleRejectSupplyProposals` | no | - | document |
+| `POST /api/v1/planning/readiness/clear` | `handlePlanningReadinessExclusion` | no | - | document |
+| `POST /api/v1/planning/readiness/exclude` | `handlePlanningReadinessExclusion` | no | - | document |
+| `POST /api/v1/planning/runs` | `handlePlanningRunNow` | no | - | document |
 | `POST /api/v1/platform/query-baseline` | `handleControlPanelQueryBaseline` | n.a. (a question, not a command) | - | document |
 | `POST /api/v1/platform/tenants/{tenant}/attribute-library` | `handleApplyAttributeLibrary` | no | - | document |
 | `POST /api/v1/platform/tenants/{tenant}/attribute-library/rules` | `handleApplyCategoryRules` | no | - | document |
@@ -691,6 +697,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/pos/gift-card/issue` | `handleIssueGiftCard` | yes (command key `pos.gift_card.issue`) | 7 days (command claim) | money, stock |
 | `POST /api/v1/pos/held-bills` | `handleHoldPOSBill` | no | - | document |
 | `POST /api/v1/pos/held-bills/{id}/{action}` | `handleHeldPOSBillAction` | no | - | document |
+| `POST /api/v1/pos/lost-sales` | `handlePOSLostSale` | no | - | document |
 | `POST /api/v1/pos/loyalty/redemption/start` | `handleStartPOSRedemption` | no | - | document |
 | `POST /api/v1/pos/loyalty/redemption/verify` | `handleVerifyPOSRedemption` | n.a. (a question, not a command) | - | document |
 | `POST /api/v1/pos/offers/item-lists` | `handleOfferItemListImport` | no | - | document |

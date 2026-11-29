@@ -2,7 +2,7 @@
 title: Report catalog (part 2)
 section: Reference
 order: 21
-summary: Reports in HRMS to PIM / PIMS, continued from the report catalog.
+summary: Reports in HRMS to PIM, continued from the report catalog.
 audience: store manager, finance, category manager, admin
 last_verified: 2026-09-10
 owner: documentation-maintainer
@@ -21,19 +21,18 @@ screens: [reports]
 # Report catalog (part 2)
 
 This page continues the [report catalog](report-catalog.md), which lists
-every category and explains how to run a report. It holds **150** reports, from
-HRMS to PIM / PIMS.
+every category and explains how to run a report. It holds **147** reports, from
+HRMS to PIM.
 
 ## Contents
 
 - [HRMS](#hrms) - 15 reports
-- [Inventory](#inventory) - 43 reports
+- [Inventory](#inventory) - 56 reports
 - [MIS & Management](#mis-management) - 10 reports
 - [Manufacturing](#manufacturing) - 21 reports
 - [Master Data & Audit](#master-data-audit) - 11 reports
 - [OMS](#oms) - 25 reports
 - [PIM](#pim) - 9 reports
-- [PIM / PIMS](#pim-pims) - 16 reports
 
 ## HRMS
 
@@ -402,6 +401,19 @@ HRMS to PIM / PIMS.
 
 **Drill-down:** no.
 
+### R3096 Demand forecast
+
+**Report id:** `planning-forecast`
+
+**Parameters:**
+
+- **Location (optional)** (`location`) - text, optional
+- **Item (optional)** (`sku`) - text, optional
+
+**Columns:** Item · Location · Per day · Next 28 days · Model per day · Override · Spread per day · Method · Level · Confidence · Computed
+
+**Drill-down:** no.
+
 ### R3064 E-way bill register
 
 **Report id:** `ewaybill-register`
@@ -412,6 +424,28 @@ HRMS to PIM / PIMS.
 - **To** (`to`) - date, optional
 
 **Columns:** Date · Document · Type · From · To · Value · E-way bill · EWB no · Valid until · Vehicle · Why
+
+**Drill-down:** no.
+
+### R3097 Forecast accuracy (back-test)
+
+**Report id:** `forecast-accuracy`
+
+**Parameters:**
+
+- **Group (optional)** (`group`) - text, optional
+
+**Columns:** Category x cluster · Method · Chosen · WAPE % · Bias % · MAE · MASE · Series · Cut-offs · Run
+
+**Drill-down:** no.
+
+### R3098 Forecast overrides vs the model
+
+**Report id:** `forecast-overrides`
+
+**Parameters:** none - it runs as soon as you pick it.
+
+**Columns:** Override · Days scored · Sold · Model said · Override said · Model error · Override error · Closer
 
 **Drill-down:** no.
 
@@ -491,6 +525,19 @@ HRMS to PIM / PIMS.
 - **Sellability** (`sellability`) - select, optional, one of: ,Normal sale,Promo only,Not sellable,Stored-value issue only
 
 **Columns:** SKU · Item · Item Type · Class · Stock · Valuation · Accounting · Sellability · Bill · Capture · Consumption · Item overrides · Status
+
+**Drill-down:** no.
+
+### R3108 Lost sales at the till
+
+**Report id:** `lost-sales`
+
+**Parameters:**
+
+- **Location (optional)** (`location`) - text, optional
+- **Days (optional, 30)** (`days`) - text, optional
+
+**Columns:** Location · Item · Asked · Times · Took the substitute · Substitutes · Last asked
 
 **Drill-down:** no.
 
@@ -584,6 +631,77 @@ HRMS to PIM / PIMS.
 
 **Drill-down:** no.
 
+### R3103 Piece age
+
+**Report id:** `piece-age`
+
+**Parameters:**
+
+- **Location (optional)** (`location`) - text, optional
+- **Grade (optional)** (`grade`) - select, optional, one of: ,Healthy or protected,Slow or excess,Dead or end of life
+
+**Columns:** Location · Serial · Item · Name · Received · Age (days) · Grade · Cost
+
+**Drill-down:** no.
+
+### R3104 Planning KPIs
+
+**Report id:** `planning-kpis`
+
+**Parameters:**
+
+- **Location (optional)** (`location`) - text, optional
+- **Days back (optional, 30)** (`days`) - text, optional
+
+**Columns:** Location · Area · KPI · Value · Unit · Basis
+
+**Drill-down:** no.
+
+### R3099 Planning runs
+
+**Report id:** `planning-runs`
+
+**Parameters:** none - it runs as soon as you pick it.
+
+**Columns:** Run · Date · Status · Entity · Transfers · Purchases · Urgent · Held · Exceptions · By · Error
+
+**Drill-down:** no.
+
+### R3107 Policy simulator
+
+**Report id:** `policy-simulator`
+
+**Parameters:**
+
+- **Item** (`sku`) - text, optional
+- **Location** (`location`) - text, optional
+- **Days replayed (optional, 180)** (`days`) - text, optional
+- **Candidate type (optional)** (`type`) - text, optional
+- **Candidate min (optional)** (`min`) - text, optional
+- **Candidate max (optional)** (`max`) - text, optional
+- **Candidate review days (optional)** (`review_days`) - text, optional
+- **Candidate lead days (optional)** (`lead_days`) - text, optional
+- **Candidate safety stock (optional)** (`safety_qty`) - text, optional
+- **Candidate service % (optional)** (`service`) - text, optional
+
+**Columns:** Location · Scenario · Policy · Reorder at · Order up to · Review days · Lead days · Demand · Sold · Fill rate % · Stock-out days · Days in stock % · Average stock · Average stock value · Orders · Units ordered
+
+**Drill-down:** no.
+
+### R3105 Redistribution outcome
+
+**Report id:** `redistribution-outcome`
+
+**Parameters:**
+
+- **To location (optional)** (`location`) - text, optional
+- **Days after the move (optional)** (`days`) - text, optional
+- **Moves in the last days (optional, 180)** (`since`) - text, optional
+
+**Columns:** To · From · Item · Approved · Moved · Sold after · Sell-through % · Donor kept · Donor sold · Donor sell-through % · Lift (points)
+
+**Drill-down:** no.
+
 ### R3074 Reorder Suggestions (Configured)
 
 **Report id:** `reorder-suggestions`
@@ -595,6 +713,34 @@ HRMS to PIM / PIMS.
 - **Default Safety Stock** (`default_safety_stock`) - text, **required**
 
 **Columns:** SKU · Location · Available · Daily Velocity · Reorder Point · Suggested Qty · Safety Stock · Lead Time (days) · On Order · In Transit · Waiting · Position
+
+**Drill-down:** no.
+
+### R3100 Safety stock check
+
+**Report id:** `safety-stock-check`
+
+**Parameters:**
+
+- **Location (optional)** (`location`) - text, optional
+- **Item (optional)** (`sku`) - text, optional
+- **Only big gaps** (`gap_only`) - select, optional, one of: No,Yes
+
+**Columns:** Item · Location · Policy · Mode · Typed · Computed · Used · Gap · Typed covers % · Target · Per day · Spread per day · Lead days · Lead spread · Lead from · Review days · Run
+
+**Drill-down:** no.
+
+### R3106 Season buy
+
+**Report id:** `season-buy`
+
+**Parameters:**
+
+- **Location (optional)** (`location`) - text, optional
+- **Category (optional)** (`category`) - text, optional
+- **Season days (optional, 90)** (`days`) - text, optional
+
+**Columns:** Location · Item · Category · Price · Cost · Cost of one short · Cost of one over · Critical ratio % · Season demand · Spread · Order up to · Available · Buy · Value
 
 **Drill-down:** no.
 
@@ -745,6 +891,19 @@ HRMS to PIM / PIMS.
 
 **Drill-down:** no.
 
+### R3102 Stock health and exit list
+
+**Report id:** `stock-health`
+
+**Parameters:**
+
+- **Location (optional)** (`location`) - text, optional
+- **Grade (optional)** (`grade`) - select, optional, one of: ,Healthy or protected,Slow or excess,Dead or end of life,Blocked
+
+**Columns:** Location · Item · Name · Category · Grade · Why · Available · Days of cover (-1 = no demand) · Days since sale · Above target · Value · Vendor · Policy
+
+**Drill-down:** no.
+
 ### R3067 Stock losses by reason and store
 
 **Report id:** `inventory-loss-by-reason`
@@ -755,6 +914,19 @@ HRMS to PIM / PIMS.
 - **To** (`to`) - date, optional
 
 **Columns:** Store · Reason · Lines · Units lost · Value
+
+**Drill-down:** no.
+
+### R3101 Transfer lanes
+
+**Report id:** `transfer-lanes`
+
+**Parameters:**
+
+- **Location (optional)** (`location`) - text, optional
+- **Days back (optional, 180)** (`days`) - text, optional
+
+**Columns:** From · To · Transfers · Mean days · Spread (days) · Fastest · Slowest · Km (-1 = not known) · Band · Cost per piece
 
 **Drill-down:** no.
 
@@ -1769,203 +1941,6 @@ HRMS to PIM / PIMS.
 - **Store or channel** (`store`) - text, optional
 
 **Columns:** Store or channel · Item · Name · In range by · From · To
-
-**Drill-down:** no.
-
-## PIM / PIMS
-
-### R7006 Attribute Definition Report
-
-**Report id:** `cat-attribute-definition-report`
-
-**Parameters:**
-
-- **From** (`from`) - date, optional
-- **To** (`to`) - date, optional
-
-**Columns:** Attribute Name · Attribute Value · Product Family · Family Attribute Required · Status · Created By
-
-**Drill-down:** no.
-
-### R7007 Attribute Group Report
-
-**Report id:** `cat-attribute-group-report`
-
-**Parameters:**
-
-- **From** (`from`) - date, optional
-- **To** (`to`) - date, optional
-
-**Columns:** Attribute Group · Attribute Name · Sequence No · Mandatory Flag · Status
-
-**Drill-down:** no.
-
-### R7013 Category / Attribute Mapping Report
-
-**Report id:** `cat-category-attribute-mapping-report`
-
-**Parameters:**
-
-- **From** (`from`) - date, optional
-- **To** (`to`) - date, optional
-
-**Columns:** Product Family · Category Name · Channel · Attribute Name · Attribute Value · Mapping Status · Status
-
-**Drill-down:** no.
-
-### R7012 Channel Publication Error Report
-
-**Report id:** `cat-channel-publication-error-report`
-
-**Parameters:** none - it runs as soon as you pick it.
-
-**Columns:** SKU · Channel SKU · Channel · Publication Status · Publication Error · Retry Count · Last Retry At
-
-**Drill-down:** no.
-
-### R7011 Channel Publication Status
-
-**Report id:** `cat-channel-publication-status`
-
-**Parameters:** none - it runs as soon as you pick it.
-
-**Columns:** SKU · Channel SKU · Channel · Publication Status · Publication Error · Created At · Status
-
-**Drill-down:** no.
-
-### R7010 Channel Readiness Report
-
-**Report id:** `cat-channel-readiness-report`
-
-**Parameters:** none - it runs as soon as you pick it.
-
-**Columns:** SKU · Channel · Completeness % · Media Count · Channel Readiness · Publication Status · Publication Error
-
-**Drill-down:** no.
-
-### R7014 Duplicate SKU / Barcode Exception
-
-**Report id:** `cat-duplicate-sku-barcode-exception`
-
-**Parameters:** none - it runs as soon as you pick it.
-
-**Columns:** SKU · Barcode · EAN Code · Design No · Combination ID · Item Name · Reason · Status
-
-**Drill-down:** no.
-
-### R7008 Family Attribute Mapping Report
-
-**Report id:** `cat-family-attribute-mapping-report`
-
-**Parameters:**
-
-- **From** (`from`) - date, optional
-- **To** (`to`) - date, optional
-
-**Columns:** Product Family · Attribute Group · Attribute Name · Mandatory Flag · Status
-
-**Drill-down:** no.
-
-### R7009 Media / Image Coverage Report
-
-**Report id:** `cat-media-image-coverage-report`
-
-**Parameters:**
-
-- **From** (`from`) - date, optional
-- **To** (`to`) - date, optional
-- **Status (optional)** (`status`) - select, optional, one of: ,Active,Inactive,Draft
-
-**Columns:** SKU · Design No · Combination ID · Item Name · Media Count · Image URL · Channel Readiness · Status
-
-**Drill-down:** no.
-
-### R7004 Missing Attribute Report
-
-**Report id:** `cat-missing-attribute-report`
-
-**Parameters:** none - it runs as soon as you pick it.
-
-**Columns:** Product Family · SKU · Item Name · Attribute Name · Family Attribute Required · Channel · Publication Status
-
-**Drill-down:** no.
-
-### R7003 PIM Workbench Queue
-
-**Report id:** `cat-pim-workbench-queue`
-
-**Parameters:**
-
-- **From** (`from`) - date, optional
-- **To** (`to`) - date, optional
-- **Status (optional)** (`status`) - select, optional, one of: ,Open,In Progress,Blocked,Done,Cancelled
-
-**Columns:** SKU · Item Name · Product Family · Status · Assigned To · Created At · Updated At · Ageing Days
-
-**Drill-down:** no.
-
-### R7016 Price / Inventory Publish Status
-
-**Report id:** `cat-price-inventory-publish-status`
-
-**Parameters:** none - it runs as soon as you pick it.
-
-**Columns:** SKU · Channel SKU · Channel · MRP · Available Qty · ERP Sync Time · Publication Status · Publication Error
-
-**Drill-down:** no.
-
-### R7015 Product Change Audit
-
-**Report id:** `cat-product-change-audit`
-
-**Parameters:**
-
-- **From** (`from`) - date, optional
-- **To** (`to`) - date, optional
-
-**Columns:** Audit ID · SKU · Field Changed · Old Value · New Value · Edit Reason · Edited By · Edited At
-
-**Drill-down:** no.
-
-### R7002 Product Completeness Report
-
-**Report id:** `cat-product-completeness-report`
-
-**Parameters:**
-
-- **From** (`from`) - date, optional
-- **To** (`to`) - date, optional
-- **Status (optional)** (`status`) - select, optional, one of: ,Active,Inactive,Draft
-
-**Columns:** Product Family · SKU · Item Name · Completeness % · Missing Attribute Count · Media Count · Channel Readiness · Status
-
-**Drill-down:** no.
-
-### R7005 Product Family / Variant Matrix
-
-**Report id:** `cat-product-family-variant-matrix`
-
-**Parameters:**
-
-- **From** (`from`) - date, optional
-- **To** (`to`) - date, optional
-- **Status (optional)** (`status`) - select, optional, one of: ,Active,Inactive,Draft
-
-**Columns:** Product Family · Design No · Combination ID · SKU · Item Name · Style · Color · Polish · Size · Status
-
-**Drill-down:** no.
-
-### R7001 Product Master Report
-
-**Report id:** `cat-product-master-report`
-
-**Parameters:**
-
-- **From** (`from`) - date, optional
-- **To** (`to`) - date, optional
-- **Status (optional)** (`status`) - select, optional, one of: ,Active,Inactive,Draft
-
-**Columns:** Product Family · Item Code · Item Name · SKU · Design No · Combination ID · Category Name · Brand · Style · Color · Polish · Size · HSN Code · MRP · Status
 
 **Drill-down:** no.
 

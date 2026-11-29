@@ -251,7 +251,8 @@ func CreateShippingPackageFromTask(tenantID, taskID, userID string) (string, err
 	locationCode, _ := task.data["location_code"].(string)
 
 	p := &ShippingPackage{
-		ID:           NewDocID("PKG"),
+		// 337.3: the number from the package's store's series is its id.
+		ID:           IssueDocumentNumber(tenantID, "ShippingPackage", NewDocID("PKG"), "", locationCode),
 		TaskID:       taskID,
 		OrderID:      orderID,
 		LocationCode: locationCode,
@@ -415,7 +416,7 @@ func SplitShippingPackage(tenantID, packageID string, move []ShippingPackageLine
 	}
 
 	target := &ShippingPackage{
-		ID:           NewDocID("PKG"),
+		ID:           IssueDocumentNumber(tenantID, "ShippingPackage", NewDocID("PKG"), "", source.LocationCode), // 337.3
 		TaskID:       source.TaskID,
 		OrderID:      source.OrderID,
 		LocationCode: source.LocationCode,

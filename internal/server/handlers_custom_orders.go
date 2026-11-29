@@ -81,7 +81,7 @@ func handleCreateCustomOrder(w http.ResponseWriter, r *http.Request) {
 	if itemID == "" {
 		itemID = swText(saved["code"])
 	}
-	res, err := engines.SaveCustomOrder(tenantID, r.Header.Get("Resolved-User-ID"), p, itemID, req.CustomOrderCustomer)
+	res, err := engines.SaveCustomOrder(tenantID, r.Header.Get("Resolved-User-ID"), r.Header.Get("Resolved-Location"), p, itemID, req.CustomOrderCustomer)
 	if err != nil {
 		// The item was made a moment ago for this order; do not leave it behind.
 		engines.DiscardCustomOrderItem(tenantID, itemID)

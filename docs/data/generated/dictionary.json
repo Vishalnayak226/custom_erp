@@ -22492,6 +22492,238 @@
       "number": "R3067"
     },
     {
+      "id": "stock-health",
+      "label": "Stock health and exit list",
+      "category": "Inventory",
+      "module_key": "inventory",
+      "columns": [
+        {
+          "key": "location_code",
+          "label": "Location",
+          "sensitive": false
+        },
+        {
+          "key": "sku",
+          "label": "Item",
+          "sensitive": false
+        },
+        {
+          "key": "item_name",
+          "label": "Name",
+          "sensitive": false
+        },
+        {
+          "key": "category",
+          "label": "Category",
+          "sensitive": false
+        },
+        {
+          "key": "grade",
+          "label": "Grade",
+          "sensitive": false
+        },
+        {
+          "key": "reason",
+          "label": "Why",
+          "sensitive": false
+        },
+        {
+          "key": "available",
+          "label": "Available",
+          "sensitive": false
+        },
+        {
+          "key": "cover_days",
+          "label": "Days of cover (-1 = no demand)",
+          "sensitive": false
+        },
+        {
+          "key": "days_since_sale",
+          "label": "Days since sale",
+          "sensitive": false
+        },
+        {
+          "key": "excess",
+          "label": "Above target",
+          "sensitive": false
+        },
+        {
+          "key": "value",
+          "label": "Value",
+          "sensitive": false
+        },
+        {
+          "key": "vendor",
+          "label": "Vendor",
+          "sensitive": false
+        },
+        {
+          "key": "policy",
+          "label": "Policy",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "location",
+          "label": "Location (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "grade",
+          "label": "Grade (optional)",
+          "type": "select",
+          "options": ",Healthy or protected,Slow or excess,Dead or end of life,Blocked",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R3102"
+    },
+    {
+      "id": "piece-age",
+      "label": "Piece age",
+      "category": "Inventory",
+      "module_key": "inventory",
+      "columns": [
+        {
+          "key": "location_code",
+          "label": "Location",
+          "sensitive": false
+        },
+        {
+          "key": "serial_no",
+          "label": "Serial",
+          "sensitive": false
+        },
+        {
+          "key": "sku",
+          "label": "Item",
+          "sensitive": false
+        },
+        {
+          "key": "item_name",
+          "label": "Name",
+          "sensitive": false
+        },
+        {
+          "key": "received_on",
+          "label": "Received",
+          "sensitive": false
+        },
+        {
+          "key": "age_days",
+          "label": "Age (days)",
+          "sensitive": false
+        },
+        {
+          "key": "grade",
+          "label": "Grade",
+          "sensitive": false
+        },
+        {
+          "key": "cost",
+          "label": "Cost",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "location",
+          "label": "Location (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "grade",
+          "label": "Grade (optional)",
+          "type": "select",
+          "options": ",Healthy or protected,Slow or excess,Dead or end of life",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R3103"
+    },
+    {
+      "id": "transfer-lanes",
+      "label": "Transfer lanes",
+      "category": "Inventory",
+      "module_key": "inventory",
+      "columns": [
+        {
+          "key": "from_name",
+          "label": "From",
+          "sensitive": false
+        },
+        {
+          "key": "to_name",
+          "label": "To",
+          "sensitive": false
+        },
+        {
+          "key": "transfers",
+          "label": "Transfers",
+          "sensitive": false
+        },
+        {
+          "key": "mean_days",
+          "label": "Mean days",
+          "sensitive": false
+        },
+        {
+          "key": "sd_days",
+          "label": "Spread (days)",
+          "sensitive": false
+        },
+        {
+          "key": "min_days",
+          "label": "Fastest",
+          "sensitive": false
+        },
+        {
+          "key": "max_days",
+          "label": "Slowest",
+          "sensitive": false
+        },
+        {
+          "key": "distance_km",
+          "label": "Km (-1 = not known)",
+          "sensitive": false
+        },
+        {
+          "key": "band",
+          "label": "Band",
+          "sensitive": false
+        },
+        {
+          "key": "cost_per_piece",
+          "label": "Cost per piece",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "location",
+          "label": "Location (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "days",
+          "label": "Days back (optional, 180)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R3101"
+    },
+    {
       "id": "item-classification-register",
       "label": "Item Classification Register",
       "category": "Inventory",
@@ -24834,6 +25066,786 @@
       "number": "R7040"
     },
     {
+      "id": "planning-forecast",
+      "label": "Demand forecast",
+      "category": "Inventory",
+      "module_key": "inventory",
+      "columns": [
+        {
+          "key": "sku",
+          "label": "Item",
+          "sensitive": false
+        },
+        {
+          "key": "location",
+          "label": "Location",
+          "sensitive": false
+        },
+        {
+          "key": "daily_rate",
+          "label": "Per day",
+          "sensitive": false
+        },
+        {
+          "key": "next_28_days",
+          "label": "Next 28 days",
+          "sensitive": false
+        },
+        {
+          "key": "model_rate",
+          "label": "Model per day",
+          "sensitive": false
+        },
+        {
+          "key": "override",
+          "label": "Override",
+          "sensitive": false
+        },
+        {
+          "key": "sigma_daily",
+          "label": "Spread per day",
+          "sensitive": false
+        },
+        {
+          "key": "method",
+          "label": "Method",
+          "sensitive": false
+        },
+        {
+          "key": "level",
+          "label": "Level",
+          "sensitive": false
+        },
+        {
+          "key": "confidence",
+          "label": "Confidence",
+          "sensitive": false
+        },
+        {
+          "key": "computed",
+          "label": "Computed",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "location",
+          "label": "Location (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "sku",
+          "label": "Item (optional)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R3096"
+    },
+    {
+      "id": "forecast-accuracy",
+      "label": "Forecast accuracy (back-test)",
+      "category": "Inventory",
+      "module_key": "inventory",
+      "columns": [
+        {
+          "key": "group",
+          "label": "Category x cluster",
+          "sensitive": false
+        },
+        {
+          "key": "method",
+          "label": "Method",
+          "sensitive": false
+        },
+        {
+          "key": "chosen",
+          "label": "Chosen",
+          "sensitive": false
+        },
+        {
+          "key": "wape_pct",
+          "label": "WAPE %",
+          "sensitive": false
+        },
+        {
+          "key": "bias_pct",
+          "label": "Bias %",
+          "sensitive": false
+        },
+        {
+          "key": "mae",
+          "label": "MAE",
+          "sensitive": false
+        },
+        {
+          "key": "mase",
+          "label": "MASE",
+          "sensitive": false
+        },
+        {
+          "key": "series",
+          "label": "Series",
+          "sensitive": false
+        },
+        {
+          "key": "origins",
+          "label": "Cut-offs",
+          "sensitive": false
+        },
+        {
+          "key": "version",
+          "label": "Run",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "group",
+          "label": "Group (optional)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R3097"
+    },
+    {
+      "id": "forecast-overrides",
+      "label": "Forecast overrides vs the model",
+      "category": "Inventory",
+      "module_key": "inventory",
+      "columns": [
+        {
+          "key": "code",
+          "label": "Override",
+          "sensitive": false
+        },
+        {
+          "key": "days",
+          "label": "Days scored",
+          "sensitive": false
+        },
+        {
+          "key": "actual",
+          "label": "Sold",
+          "sensitive": false
+        },
+        {
+          "key": "model_forecast",
+          "label": "Model said",
+          "sensitive": false
+        },
+        {
+          "key": "override_forecast",
+          "label": "Override said",
+          "sensitive": false
+        },
+        {
+          "key": "model_error",
+          "label": "Model error",
+          "sensitive": false
+        },
+        {
+          "key": "override_error",
+          "label": "Override error",
+          "sensitive": false
+        },
+        {
+          "key": "verdict",
+          "label": "Closer",
+          "sensitive": false
+        }
+      ],
+      "params": null,
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R3098"
+    },
+    {
+      "id": "planning-kpis",
+      "label": "Planning KPIs",
+      "category": "Inventory",
+      "module_key": "inventory",
+      "columns": [
+        {
+          "key": "location",
+          "label": "Location",
+          "sensitive": false
+        },
+        {
+          "key": "area",
+          "label": "Area",
+          "sensitive": false
+        },
+        {
+          "key": "kpi",
+          "label": "KPI",
+          "sensitive": false
+        },
+        {
+          "key": "value",
+          "label": "Value",
+          "sensitive": false
+        },
+        {
+          "key": "unit",
+          "label": "Unit",
+          "sensitive": false
+        },
+        {
+          "key": "basis",
+          "label": "Basis",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "location",
+          "label": "Location (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "days",
+          "label": "Days back (optional, 30)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R3104"
+    },
+    {
+      "id": "redistribution-outcome",
+      "label": "Redistribution outcome",
+      "category": "Inventory",
+      "module_key": "inventory",
+      "columns": [
+        {
+          "key": "location",
+          "label": "To",
+          "sensitive": false
+        },
+        {
+          "key": "from_location",
+          "label": "From",
+          "sensitive": false
+        },
+        {
+          "key": "sku",
+          "label": "Item",
+          "sensitive": false
+        },
+        {
+          "key": "decided_on",
+          "label": "Approved",
+          "sensitive": false
+        },
+        {
+          "key": "moved",
+          "label": "Moved",
+          "sensitive": false
+        },
+        {
+          "key": "sold_after",
+          "label": "Sold after",
+          "sensitive": false
+        },
+        {
+          "key": "sell_through_pct",
+          "label": "Sell-through %",
+          "sensitive": false
+        },
+        {
+          "key": "donor_kept",
+          "label": "Donor kept",
+          "sensitive": false
+        },
+        {
+          "key": "donor_sold",
+          "label": "Donor sold",
+          "sensitive": false
+        },
+        {
+          "key": "donor_sell_through_pct",
+          "label": "Donor sell-through %",
+          "sensitive": false
+        },
+        {
+          "key": "lift_pts",
+          "label": "Lift (points)",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "location",
+          "label": "To location (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "days",
+          "label": "Days after the move (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "since",
+          "label": "Moves in the last days (optional, 180)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R3105"
+    },
+    {
+      "id": "policy-simulator",
+      "label": "Policy simulator",
+      "category": "Inventory",
+      "module_key": "inventory",
+      "columns": [
+        {
+          "key": "location",
+          "label": "Location",
+          "sensitive": false
+        },
+        {
+          "key": "scenario",
+          "label": "Scenario",
+          "sensitive": false
+        },
+        {
+          "key": "policy",
+          "label": "Policy",
+          "sensitive": false
+        },
+        {
+          "key": "reorder_at",
+          "label": "Reorder at",
+          "sensitive": false
+        },
+        {
+          "key": "order_up_to",
+          "label": "Order up to",
+          "sensitive": false
+        },
+        {
+          "key": "review_days",
+          "label": "Review days",
+          "sensitive": false
+        },
+        {
+          "key": "lead_days",
+          "label": "Lead days",
+          "sensitive": false
+        },
+        {
+          "key": "demand",
+          "label": "Demand",
+          "sensitive": false
+        },
+        {
+          "key": "sold",
+          "label": "Sold",
+          "sensitive": false
+        },
+        {
+          "key": "fill_rate_pct",
+          "label": "Fill rate %",
+          "sensitive": false
+        },
+        {
+          "key": "stockout_days",
+          "label": "Stock-out days",
+          "sensitive": false
+        },
+        {
+          "key": "days_in_stock_pct",
+          "label": "Days in stock %",
+          "sensitive": false
+        },
+        {
+          "key": "avg_stock",
+          "label": "Average stock",
+          "sensitive": false
+        },
+        {
+          "key": "avg_stock_value",
+          "label": "Average stock value",
+          "sensitive": false
+        },
+        {
+          "key": "orders",
+          "label": "Orders",
+          "sensitive": false
+        },
+        {
+          "key": "units_ordered",
+          "label": "Units ordered",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "sku",
+          "label": "Item",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "location",
+          "label": "Location",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "days",
+          "label": "Days replayed (optional, 180)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "type",
+          "label": "Candidate type (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "min",
+          "label": "Candidate min (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "max",
+          "label": "Candidate max (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "review_days",
+          "label": "Candidate review days (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "lead_days",
+          "label": "Candidate lead days (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "safety_qty",
+          "label": "Candidate safety stock (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "service",
+          "label": "Candidate service % (optional)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R3107"
+    },
+    {
+      "id": "planning-runs",
+      "label": "Planning runs",
+      "category": "Inventory",
+      "module_key": "inventory",
+      "columns": [
+        {
+          "key": "run_id",
+          "label": "Run",
+          "sensitive": false
+        },
+        {
+          "key": "run_date",
+          "label": "Date",
+          "sensitive": false
+        },
+        {
+          "key": "status",
+          "label": "Status",
+          "sensitive": false
+        },
+        {
+          "key": "scope",
+          "label": "Entity",
+          "sensitive": false
+        },
+        {
+          "key": "transfers",
+          "label": "Transfers",
+          "sensitive": false
+        },
+        {
+          "key": "purchases",
+          "label": "Purchases",
+          "sensitive": false
+        },
+        {
+          "key": "urgent",
+          "label": "Urgent",
+          "sensitive": false
+        },
+        {
+          "key": "held",
+          "label": "Held",
+          "sensitive": false
+        },
+        {
+          "key": "exceptions",
+          "label": "Exceptions",
+          "sensitive": false
+        },
+        {
+          "key": "started_by",
+          "label": "By",
+          "sensitive": false
+        },
+        {
+          "key": "error",
+          "label": "Error",
+          "sensitive": false
+        }
+      ],
+      "params": null,
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R3099"
+    },
+    {
+      "id": "safety-stock-check",
+      "label": "Safety stock check",
+      "category": "Inventory",
+      "module_key": "inventory",
+      "columns": [
+        {
+          "key": "sku",
+          "label": "Item",
+          "sensitive": false
+        },
+        {
+          "key": "location",
+          "label": "Location",
+          "sensitive": false
+        },
+        {
+          "key": "policy",
+          "label": "Policy",
+          "sensitive": false
+        },
+        {
+          "key": "mode",
+          "label": "Mode",
+          "sensitive": false
+        },
+        {
+          "key": "safety_typed",
+          "label": "Typed",
+          "sensitive": false
+        },
+        {
+          "key": "safety_computed",
+          "label": "Computed",
+          "sensitive": false
+        },
+        {
+          "key": "safety_used",
+          "label": "Used",
+          "sensitive": false
+        },
+        {
+          "key": "gap",
+          "label": "Gap",
+          "sensitive": false
+        },
+        {
+          "key": "service_typed_pct",
+          "label": "Typed covers %",
+          "sensitive": false
+        },
+        {
+          "key": "basis",
+          "label": "Target",
+          "sensitive": false
+        },
+        {
+          "key": "daily_rate",
+          "label": "Per day",
+          "sensitive": false
+        },
+        {
+          "key": "sigma_daily",
+          "label": "Spread per day",
+          "sensitive": false
+        },
+        {
+          "key": "lead_days",
+          "label": "Lead days",
+          "sensitive": false
+        },
+        {
+          "key": "lead_sd",
+          "label": "Lead spread",
+          "sensitive": false
+        },
+        {
+          "key": "lead_source",
+          "label": "Lead from",
+          "sensitive": false
+        },
+        {
+          "key": "review_days",
+          "label": "Review days",
+          "sensitive": false
+        },
+        {
+          "key": "run",
+          "label": "Run",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "location",
+          "label": "Location (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "sku",
+          "label": "Item (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "gap_only",
+          "label": "Only big gaps",
+          "type": "select",
+          "options": "No,Yes",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R3100"
+    },
+    {
+      "id": "season-buy",
+      "label": "Season buy",
+      "category": "Inventory",
+      "module_key": "inventory",
+      "columns": [
+        {
+          "key": "location",
+          "label": "Location",
+          "sensitive": false
+        },
+        {
+          "key": "sku",
+          "label": "Item",
+          "sensitive": false
+        },
+        {
+          "key": "category",
+          "label": "Category",
+          "sensitive": false
+        },
+        {
+          "key": "price",
+          "label": "Price",
+          "sensitive": false
+        },
+        {
+          "key": "cost",
+          "label": "Cost",
+          "sensitive": false
+        },
+        {
+          "key": "short_cost",
+          "label": "Cost of one short",
+          "sensitive": false
+        },
+        {
+          "key": "over_cost",
+          "label": "Cost of one over",
+          "sensitive": false
+        },
+        {
+          "key": "critical_ratio_pct",
+          "label": "Critical ratio %",
+          "sensitive": false
+        },
+        {
+          "key": "season_demand",
+          "label": "Season demand",
+          "sensitive": false
+        },
+        {
+          "key": "spread",
+          "label": "Spread",
+          "sensitive": false
+        },
+        {
+          "key": "order_up_to",
+          "label": "Order up to",
+          "sensitive": false
+        },
+        {
+          "key": "available",
+          "label": "Available",
+          "sensitive": false
+        },
+        {
+          "key": "buy",
+          "label": "Buy",
+          "sensitive": false
+        },
+        {
+          "key": "value",
+          "label": "Value",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "location",
+          "label": "Location (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "category",
+          "label": "Category (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "days",
+          "label": "Season days (optional, 90)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R3106"
+    },
+    {
       "id": "po-overdue-lines",
       "label": "Overdue PO lines",
       "category": "Procurement",
@@ -25305,6 +26317,66 @@
       "number": "R1035"
     },
     {
+      "id": "lost-sales",
+      "label": "Lost sales at the till",
+      "category": "Inventory",
+      "module_key": "inventory",
+      "columns": [
+        {
+          "key": "location",
+          "label": "Location",
+          "sensitive": false
+        },
+        {
+          "key": "sku",
+          "label": "Item",
+          "sensitive": false
+        },
+        {
+          "key": "asked",
+          "label": "Asked",
+          "sensitive": false
+        },
+        {
+          "key": "times",
+          "label": "Times",
+          "sensitive": false
+        },
+        {
+          "key": "substituted",
+          "label": "Took the substitute",
+          "sensitive": false
+        },
+        {
+          "key": "substitutes",
+          "label": "Substitutes",
+          "sensitive": false
+        },
+        {
+          "key": "last_asked",
+          "label": "Last asked",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "location",
+          "label": "Location (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "days",
+          "label": "Days (optional, 30)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R3108"
+    },
+    {
       "id": "pos-sale-reconciliation",
       "label": "POS Sale Reconciliation",
       "category": "Finance",
@@ -25549,6 +26621,173 @@
       "has_drill_down": false,
       "has_control_totals": false,
       "number": "R9028"
+    },
+    {
+      "id": "open-to-buy",
+      "label": "Open-to-buy",
+      "category": "Procurement",
+      "module_key": "procurement",
+      "columns": [
+        {
+          "key": "location",
+          "label": "Location",
+          "sensitive": false
+        },
+        {
+          "key": "entity",
+          "label": "Legal entity",
+          "sensitive": false
+        },
+        {
+          "key": "category",
+          "label": "Category",
+          "sensitive": false
+        },
+        {
+          "key": "period",
+          "label": "Period",
+          "sensitive": false
+        },
+        {
+          "key": "level",
+          "label": "Level",
+          "sensitive": false
+        },
+        {
+          "key": "rank",
+          "label": "Rank",
+          "sensitive": false
+        },
+        {
+          "key": "sku",
+          "label": "Item or budget",
+          "sensitive": false
+        },
+        {
+          "key": "reason",
+          "label": "Reason",
+          "sensitive": false
+        },
+        {
+          "key": "value",
+          "label": "Value",
+          "sensitive": false
+        },
+        {
+          "key": "budget",
+          "label": "Budget",
+          "sensitive": false
+        },
+        {
+          "key": "committed",
+          "label": "On POs",
+          "sensitive": false
+        },
+        {
+          "key": "left",
+          "label": "Left",
+          "sensitive": false
+        },
+        {
+          "key": "outcome",
+          "label": "Outcome",
+          "sensitive": false
+        }
+      ],
+      "params": null,
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R2062"
+    },
+    {
+      "id": "vendor-lead-time",
+      "label": "Vendor lead time, measured",
+      "category": "Procurement",
+      "module_key": "procurement",
+      "columns": [
+        {
+          "key": "vendor",
+          "label": "Vendor",
+          "sensitive": false
+        },
+        {
+          "key": "level",
+          "label": "Level",
+          "sensitive": false
+        },
+        {
+          "key": "category",
+          "label": "Category",
+          "sensitive": false
+        },
+        {
+          "key": "sku",
+          "label": "Item",
+          "sensitive": false
+        },
+        {
+          "key": "receipts",
+          "label": "Receipts",
+          "sensitive": false
+        },
+        {
+          "key": "mean_days",
+          "label": "Mean days",
+          "sensitive": false
+        },
+        {
+          "key": "sd_days",
+          "label": "Spread (days)",
+          "sensitive": false
+        },
+        {
+          "key": "min_days",
+          "label": "Fastest",
+          "sensitive": false
+        },
+        {
+          "key": "max_days",
+          "label": "Slowest",
+          "sensitive": false
+        },
+        {
+          "key": "with_promise",
+          "label": "With a promised date",
+          "sensitive": false
+        },
+        {
+          "key": "late",
+          "label": "Late",
+          "sensitive": false
+        },
+        {
+          "key": "late_pct",
+          "label": "Late %",
+          "sensitive": false
+        },
+        {
+          "key": "mean_late_days",
+          "label": "Mean days late",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "vendor",
+          "label": "Vendor (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "days",
+          "label": "Days back (optional, 365)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R2061"
     },
     {
       "id": "project-pl",

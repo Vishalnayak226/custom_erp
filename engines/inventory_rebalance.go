@@ -94,6 +94,12 @@ func RebalanceSuggestions(tenantID, location string, leadTimeDays, safetyStock i
 	if len(stock) == 0 {
 		return out, nil
 	}
+	// Item 323.7 (D4): stock never moves to another legal entity here.
+	locs, err := loadRequestLocations(schema)
+	if err != nil {
+		return nil, err
+	}
+	to := locs.get(location)
 	// What other rebalance proposals already take from each location: open
 	// ones, and approved ones whose transfer has not left yet.
 	claimed := map[string]float64{} // from|sku
@@ -124,6 +130,9 @@ func RebalanceSuggestions(tenantID, location string, leadTimeDays, safetyStock i
 	best := map[string]RebalanceLine{}
 	bestSpare := map[string]float64{}
 	for _, s := range stock {
+		if crossesEntities(to, locs.get(s.loc)) {
+			continue
+		}
 		lead, safety := leadTimeDays, safetyStock
 		if l, sf, found := resolveReorderPointConfig(tenantID, s.sku, s.loc); found {
 			lead, safety = l, sf

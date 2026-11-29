@@ -932,6 +932,10 @@ func validateTransferOrderCreateRules(tenantID string, payload map[string]interf
 	if from != "" && to != "" && from == to {
 		return &ValidationError{Code: "STOCKT-0111", Message: "source and destination location cannot be the same"}
 	}
+	// Item 323.7 (D4): between two legal entities only when the client allows it.
+	if err := validateCrossEntityTransfer(tenantID, from, to); err != nil {
+		return err
+	}
 	// Stage 72.9 (ITM-002): an item that keeps no stock is never transferred.
 	if raw, _ := payload["items"].(string); raw != "" {
 		if lines, err := parseTransferItems(raw); err == nil {

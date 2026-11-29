@@ -170,7 +170,7 @@ const SERIES_TRANSACTION_NAMES = {
   CA: 'Customer advance', AVR: 'Advance refund voucher', POSBILL: 'POS bill', EXP: 'Expense claim', PRO: 'Production order',
   ATT: 'Attendance', LV: 'Leave', LOAN: 'Employee loan', GRV: 'Grievance', MI: 'Material issue', MR: 'Material receipt',
   DC: 'Delivery challan', JO: 'Job work out', JR: 'Job work return', CV: 'Store credit voucher', DMG: 'Damage', ADJ: 'Stock adjustment',
-  AST: 'Asset', SM: 'Stock location move', TKT: 'Service ticket'
+  AST: 'Asset', SM: 'Stock location move', TKT: 'Service ticket', OB: 'OMS bill', MAN: 'Manifest', PK: 'Shipping package'
 };
 // Stage 117.2: a series named after a record type reads as that record's
 // plain name - "Design", not "ProductFamily". Others fall back to the record
@@ -190,7 +190,8 @@ function seriesDisplayName(docType) {
 // takes its own module.
 const SERIES_GROUPS = {
   Procurement: ['PR', 'PO', 'GRN', 'ASN', 'RFQ', 'QTN', 'PRT', 'VCN', 'DN', 'LCV', 'GRNBatchSeq', 'Vendor'],
-  Sales: ['SI', 'SO', 'SR', 'CN', 'RF', 'CA', 'AVR', 'CV', 'DC', 'TKT', 'Customer'],
+  Sales: ['SI', 'SR', 'CN', 'RF', 'CA', 'AVR', 'CV', 'DC', 'TKT', 'Customer'],
+  OMS: ['SO', 'OB', 'PK', 'MAN'], // 337
   POS: ['POSBILL'],
   Inventory: ['TO', 'TI', 'PI', 'GP', 'ADJ', 'DMG', 'KIT', 'MI', 'MR', 'CE', 'SM'],
   Manufacturing: ['PRO', 'JO', 'JR', 'BackflushRule'],

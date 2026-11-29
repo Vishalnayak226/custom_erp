@@ -115,6 +115,7 @@ func StoreAppCreateOrder(tenantID, userID, username, store string, in StoreAppOr
 		ShippingAddress: addr, ShippingLine2: strings.TrimSpace(in.AddressLine2), ShippingCity: strings.TrimSpace(in.City),
 		ShippingState: strings.TrimSpace(in.State), ShippingPincode: pin, PaymentStatus: payment,
 		PreferredLocation: from, Lines: lines, SkipPending: true, AcceptedBy: by,
+		SessionStore: store, // 337.1
 	})
 	if err != nil {
 		return nil, err

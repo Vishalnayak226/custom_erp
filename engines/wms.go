@@ -25,6 +25,13 @@ import (
 // already binned across all bins/conditions for that sku/location) - a bin
 // can never claim stock the location doesn't actually have.
 func PutawayToBin(tenantID, binCode, sku string, qty int, userID string) error {
+	return putawayToBinAt(tenantID, "", binCode, sku, qty, userID)
+}
+
+// putawayToBinAt is PutawayToBin for a caller working at store: where more
+// than one store uses binCode, the bin is store's own (ask 336.4). A blank
+// store takes the first.
+func putawayToBinAt(tenantID, store, binCode, sku string, qty int, userID string) error {
 	if qty <= 0 {
 		return putawayRefused("putaway qty must be positive")
 	}
@@ -50,8 +57,9 @@ func PutawayToBin(tenantID, binCode, sku string, qty int, userID string) error {
 		        COALESCE(NULLIF(data->>'max_weight', '')::numeric, 0),
 		        COALESCE(NULLIF(data->>'max_volume', '')::numeric, 0),
 		        COALESCE(data->>'zone', '')
-		 FROM %s.documents WHERE doctype = 'Bin' AND data->>'bin_code' = $1`, schema),
-		binCode).Scan(&location, &binStatus, &binOpState, &maxQty, &maxWeight, &maxVolume, &binZone)
+		 FROM %s.documents WHERE doctype = 'Bin' AND deleted_at IS NULL AND data->>'bin_code' = $1
+		 ORDER BY (COALESCE(data->>'location', '') = $2) DESC, id LIMIT 1`, schema),
+		binCode, store).Scan(&location, &binStatus, &binOpState, &maxQty, &maxWeight, &maxVolume, &binZone)
 	if err == sql.ErrNoRows {
 		return putawayRefused("bin %s not found", binCode)
 	} else if err != nil {
@@ -112,15 +120,28 @@ func PutawayToBin(tenantID, binCode, sku string, qty int, userID string) error {
 			location, onHand, alreadyBinned, qty)
 	}
 
-	if err := enforceBinCapacity(tx, schema, binCode, sku, qty, maxQty, maxWeight, maxVolume); err != nil {
+	if err := enforceBinCapacity(tx, schema, location, binCode, sku, qty, maxQty, maxWeight, maxVolume); err != nil {
 		return err
+	}
+	// Ask 336.4: bin_stock keeps one row per bin code, item and condition, so
+	// where two stores use one code only one of them can hold the item there.
+	// Refuse rather than add these units to the other store's row; an empty
+	// row moves to this store.
+	var rowStore string
+	var rowQty int
+	if err := tx.QueryRow(fmt.Sprintf(`SELECT location_code, qty FROM %s.bin_stock WHERE bin_code = $1 AND sku = $2 AND condition = 'Good'`, schema),
+		binCode, sku).Scan(&rowStore, &rowQty); err != nil && err != sql.ErrNoRows {
+		return err
+	}
+	if rowQty > 0 && rowStore != location {
+		return putawayRefused("bin %s at %s already holds %s - give one of the two bins its own code", binCode, rowStore, sku)
 	}
 
 	if _, err := tx.Exec(fmt.Sprintf(`
 		INSERT INTO %s.bin_stock (bin_code, sku, location_code, condition, qty)
 		VALUES ($1, $2, $3, 'Good', $4)
 		ON CONFLICT (bin_code, sku, condition) DO UPDATE SET
-			qty = %s.bin_stock.qty + EXCLUDED.qty, updated_at = CURRENT_TIMESTAMP`, schema, schema),
+			qty = %s.bin_stock.qty + EXCLUDED.qty, location_code = EXCLUDED.location_code, updated_at = CURRENT_TIMESTAMP`, schema, schema),
 		binCode, sku, location, qty); err != nil {
 		return err
 	}
@@ -158,8 +179,9 @@ func PutawayToBin(tenantID, binCode, sku string, qty int, userID string) error {
 // this Stage) is a no-op, so PutawayToBin's behaviour is unchanged until a
 // tenant opts a bin into capacity tracking. Runs inside PutawayToBin's own
 // transaction so the check and the insert that follows it see the same
-// snapshot of bin_stock.
-func enforceBinCapacity(tx *sql.Tx, schema, binCode, sku string, addQty int, maxQty, maxWeight, maxVolume float64) error {
+// snapshot of bin_stock. location is the bin's store: another store's bin
+// with the same code holds its own stock (ask 336.4).
+func enforceBinCapacity(tx *sql.Tx, schema, location, binCode, sku string, addQty int, maxQty, maxWeight, maxVolume float64) error {
 	if maxQty <= 0 && maxWeight <= 0 && maxVolume <= 0 {
 		return nil
 	}
@@ -170,7 +192,7 @@ func enforceBinCapacity(tx *sql.Tx, schema, binCode, sku string, addQty int, max
 		       COALESCE(SUM(bs.qty * COALESCE(NULLIF(i.data->>'volume', '')::numeric, 0)), 0)
 		FROM %s.bin_stock bs
 		LEFT JOIN %s.documents i ON i.doctype = 'Item' AND i.data->>'code' = bs.sku
-		WHERE bs.bin_code = $1`, schema, schema), binCode).Scan(&curQty, &curWeight, &curVolume); err != nil {
+		WHERE bs.bin_code = $1 AND ($2 = '' OR bs.location_code = $2)`, schema, schema), binCode, location).Scan(&curQty, &curWeight, &curVolume); err != nil {
 		return err
 	}
 	var itemWeight, itemVolume float64

@@ -100,10 +100,10 @@ func TestStage146315CapacityWarning(t *testing.T) {
 		t.Fatal(err)
 	}
 	// PS-A holds 7 of 10: 2 more is 90%.
-	if w := PutawayFillWarning(tenantID, "PS-A", sku, 2); !strings.Contains(w, "PS-A") || !strings.Contains(w, "90%") {
+	if w := PutawayFillWarning(tenantID, "", "PS-A", sku, 2); !strings.Contains(w, "PS-A") || !strings.Contains(w, "90%") {
 		t.Fatalf("warning = %q; want PS-A at 90%%", w)
 	}
-	if w := PutawayFillWarning(tenantID, "PS-B", sku, 2); w != "" {
+	if w := PutawayFillWarning(tenantID, "", "PS-B", sku, 2); w != "" {
 		t.Fatalf("PS-B would be 20%% full but warned: %q", w)
 	}
 	// The suggestion carries the warning of the bin it picks (PS-A: least room that fits).

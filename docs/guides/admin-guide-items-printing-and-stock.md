@@ -543,3 +543,42 @@ When **Reconcile Session** meets a first count whose difference reaches any swit
 **Exception queue.** **Reports → WMS → Owner Stock Exceptions** (`owner-stock-exceptions`). Fix a slice after counting the bin with `POST /api/v1/wms/owner-stock/correct` `{bin_code, sku, condition, owner_id, qty, reason}` (Store Manager or administrator; never more than the bin holds; audited `WMS_OWNER_STOCK_CORRECTED`).
 
 **Banner.** The page-wide "Conditionally supported" banner no longer carries the 3PL caveat (47.5 is closed); the RF device certification and legacy audit coverage lines remain.
+
+#### B.3.12 Network planning (ask 331, items 323.3-323.29)
+
+The planning run proposes what each location in one legal entity should get: moved from another location or bought. Users work it on **Inventory → Planning** (User Guide §7.9). Nothing is ordered until a person approves a line.
+
+**Turn it on.** Use **Settings → Configuration → Inventory**:
+
+| Setting | Key | Default | What it does |
+|---|---|---|---|
+| Planning: nightly run | `planning.run_enabled` | No | Runs the plan each night. **Run now** works either way. |
+| Planning: hour of the nightly run | `planning.run_hour` | 2 | Business-time hour, 0-23. |
+| Planning: pilot legal entity | `planning.pilot_entity` | blank | Plans only this entity. Blank plans each entity on its own; the run never moves stock between entities. |
+| Planning: oldest Unicommerce stock feed | `planning.feed_max_age_hours` | 24 | Hours. An older feed holds the location (Readiness). |
+| Planning: lead time when none is measured | `planning.default_lead_days` | 7 | Days. A measured vendor or lane lead time replaces it. |
+| Planning: review period when a policy leaves it blank | `planning.default_review_days` | 7 | Days between orders. |
+| Planning: launch ramp | `planning.launch_ramp` | 60,80,100 | % of the forecast in a new item's weeks 1, 2 and 3. |
+| Planning: outlier day above | `planning.outlier_factor` | 5 | A day selling over this many times the normal rate is left out of the forecast. |
+| Planning: service target | `planning.service_target` | 95 | %. Sets computed safety stock. |
+| Transfer lanes: near up to / mid up to | `planning.lane_near_km` / `planning.lane_mid_km` | 50 / 300 | Kilometres between locations. |
+| Transfer lanes: cost per piece, near / mid / far | `planning.lane_cost_near` / `_mid` / `_far` | 20 / 40 / 80 | Rupees. Decides when a move costs more than it saves. |
+| Stock health: slow after / dead after | `planning.age_slow_days` / `planning.age_dead_days` | 90 / 180 | Days without a sale. |
+| Planning: outcome window | `planning.outcome_days` | 30 | Days after a move during which its sales count. |
+| Planning: history kept for forecasts | `planning.history_days` | 400 | Days of daily stock history. |
+| Planning: one tag marks | `planning.tag_marks` | An item at a location | Whether one RFID tag stands for an item at a location or for one piece (a serial). |
+| Transfers between legal entities | `inventory.cross_entity_transfer` | Allow, list on Planning | **Refuse** stops a transfer between two entities; Readiness lists any already open. |
+| Open-to-buy: buyer role | `planning.otb_approver_role` | blank | The role that approves a planned buy over its budget. Blank: administrators only. |
+| Season buy: end-of-season value | `planning.season_salvage_pct` | 30 | % of cost an unsold piece fetches after the season. |
+
+**Who can do what.** Viewing needs read on **SupplyProposal**; Run now, Review, Reject, Exclude on Readiness and Rebuild history need update on it; Approve also needs create on **PurchaseOrder** and **TransferOrder**. Approve acts for the whole network: give it to a planner or manager, not a store role.
+
+**Lost sales at the till.** To let a store record **Asked, not in stock**, set **Asked, Not in Stock** to *Yes* on its **Location** (off by default; a till re-reads it every five minutes). If the item has a **Substitute item**, the cashier can sell that instead. Each ask counts as demand in the next run; the **Lost sales at the till** report lists them.
+
+**Policies, events, readiness and the rest.** Planning Policies, Planning Events, Forecast Overrides, the readiness checks, service from cost, open-to-buy budgets, the season buy, the policy simulator and daily stock history are explained in the Knowledge Center article **Network planning**, which **Help** opens on any Planning page.
+
+**Checks after turning it on.**
+1. With the nightly run still off, click **Run now**.
+2. Clear or exclude what **Planning Readiness** holds.
+3. On **Planning Proposals**, read **Why** on a few lines and approve one; confirm the Draft PO or stock request it made.
+4. Then turn on the nightly run.

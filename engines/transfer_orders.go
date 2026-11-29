@@ -97,6 +97,11 @@ func PackTransferOrder(tenantID, transferOrderID, userID string, boxes []map[str
 	if err := json.Unmarshal([]byte(dataStr), &data); err != nil {
 		return err
 	}
+	// Ask 336.1: packing is the source store's work, as dispatch is (193.3).
+	fromWarehouse, _ := data["from_warehouse"].(string)
+	if err := checkTransferStoreAccess(tenantID, userID, transferStepDispatch, fromWarehouse, ""); err != nil {
+		return err
+	}
 	// Every box needs a box_id and at least one {sku, qty} line - malformed
 	// entries are rejected up front rather than stored and discovered later
 	// at pack-list-printing time.
@@ -123,7 +128,6 @@ func PackTransferOrder(tenantID, transferOrderID, userID string, boxes []map[str
 		updatedBytes, transferOrderID); err != nil {
 		return err
 	}
-	fromWarehouse, _ := data["from_warehouse"].(string)
 	if err := logTaskCompletionTx(tx, tenantID, schema, "Pack", userID, fromWarehouse, transferOrderID, float64(len(boxes))); err != nil {
 		return err
 	}

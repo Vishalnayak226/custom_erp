@@ -140,6 +140,17 @@ The next release and deploy prove the items below on their own. Claude runs both
 
 - [ ] Say "record the videos". Every SOP chapter is re-recorded once, then you review it and add a human voice. *57.12, 57.12a*
 
+## 12. Replace Tally
+
+- [ ] **Decide:** the cut-over date and what needs your approval. Saying "all recommended" is enough. *340.3, 340.11*
+- [ ] **GST filing:** pick a GSP (recommended: IRIS, the same as e-invoice) and take its subscription. On the GST portal, turn on API access for each GSTIN (My Profile › Manage API Access). The authorised signatory's mobile gets the OTP for each filing. *340.9*
+- [ ] **From Tally, on the cut-over date, export to Excel:** the trial balance (detailed, ledger-wise), bills receivable and bills payable (party-wise open bills), the stock summary and the fixed-asset list (cost and depreciation to date). *340.10*
+- [ ] **From the GST portal, on the cut-over date:** the electronic credit ledger and cash ledger balances. *340.10*
+- [ ] **TDS:** the TAN, the TRACES login and the TDS payable list for the open quarter. *340.8, 340.10*
+- [ ] **Bank, on the cut-over date:** the balance and the list of cheques and payments not yet cleared. Until the bank's API is in (§1), upload each day's statement file. *340.5, 340.10, 73.4.3*
+- [ ] **Last year's audited balance sheet and P&L**, for the comparative figures. *340.7*
+- [ ] **CA:** keep one for the audit, the income-tax return and GSTR-9/9C. The software cannot sign these. *55.10*
+
 ## Only when a client asks
 
 Nothing to do now. Tell Claude when one of these is wanted, and it becomes a new item.

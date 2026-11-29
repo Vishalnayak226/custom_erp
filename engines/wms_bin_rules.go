@@ -173,7 +173,7 @@ func homeBinsFor(tenantID, sku, locationCode string, qty int, batchNo string) ([
 		default:
 			if err := checkHazmatCompatibility(tx, schema, sku, r.zone, r.BinCode); err != nil {
 				r.Reason = "hazmat zone"
-			} else if err := enforceBinCapacity(tx, schema, r.BinCode, sku, qty, r.maxQty, r.maxWeight, r.maxVolume); err != nil {
+			} else if err := enforceBinCapacity(tx, schema, r.loc, r.BinCode, sku, qty, r.maxQty, r.maxWeight, r.maxVolume); err != nil {
 				r.Reason = "no room"
 			} else if err := enforceBinMixRule(tx, schema, r.BinCode, sku, batchNo); err != nil {
 				r.Reason = "mix rule"

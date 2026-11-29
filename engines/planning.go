@@ -144,6 +144,12 @@ func replenishmentSuggestions(tenantID, locationCode string, defaultLeadTimeDays
 	}
 	var suggestions []ReplenishmentSuggestion
 	velocities, _ := SalesVelocityAt(tenantID, locationCode, 30) // 273.1: one read, not one per SKU; a failed read is zero velocity, as before
+	// 323.11 (D5): where Planning covers the location, its last plan sets each
+	// item's trigger and order-up-to level; stock is still read live.
+	var planned map[string]plannedFigures
+	if useConfig {
+		planned = plannedFiguresAt(tenantID, schema, locationCode)
+	}
 	for rows.Next() {
 		var sku string
 		var available, inward, qcPending int
@@ -157,12 +163,17 @@ func replenishmentSuggestions(tenantID, locationCode string, defaultLeadTimeDays
 			leadTimeDays, safetyStock = configuredLeadTime, configuredSafety
 		}
 		reorderPoint := int(math.Ceil(velocity*float64(leadTimeDays))) + safetyStock
+		orderUpTo := reorderPoint
+		if f, ok := planned[sku]; ok {
+			velocity, leadTimeDays, safetyStock = f.Rate, int(math.Round(f.LeadDays)), f.Safety
+			reorderPoint, orderUpTo = int(math.Ceil(f.ReorderAt)), int(math.Ceil(f.Target))
+		}
 		onOrder, inTransit, backOrders := inbound.onOrder[sku], inbound.inTransit[sku], inbound.backOrders[sku]
 		position := available + inward + qcPending + onOrder + inTransit - backOrders
-		if position < reorderPoint {
+		if position < reorderPoint && orderUpTo > position {
 			suggestions = append(suggestions, ReplenishmentSuggestion{
 				SKU: sku, LocationCode: locationCode, Available: available, DailyVelocity: velocity,
-				ReorderPoint: reorderPoint, SuggestedQty: shapeReorderQty(reorderPoint-position, position, limitsFor(sku)),
+				ReorderPoint: reorderPoint, SuggestedQty: shapeReorderQty(orderUpTo-position, position, limitsFor(sku)),
 				SafetyStock: safetyStock, LeadTimeDays: leadTimeDays,
 				Inward: inward + qcPending, OnOrder: onOrder, InTransit: inTransit, BackOrders: backOrders, Position: position,
 			})

@@ -112,7 +112,7 @@ func ruleBinUsable(tx *sql.Tx, schema, binCode, sku, locationCode string, qty in
 	if checkHazmatCompatibility(tx, schema, sku, zone, binCode) != nil {
 		return false
 	}
-	if enforceBinCapacity(tx, schema, binCode, sku, qty, maxQty, maxWeight, maxVolume) != nil {
+	if enforceBinCapacity(tx, schema, loc, binCode, sku, qty, maxQty, maxWeight, maxVolume) != nil {
 		return false
 	}
 	return enforceBinMixRule(tx, schema, binCode, sku, batchNo) == nil

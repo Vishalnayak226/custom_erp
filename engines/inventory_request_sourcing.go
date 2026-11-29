@@ -118,6 +118,7 @@ type SourcingPlan struct {
 
 type requestLocation struct {
 	ID, Code, Name, Type, Pincode, City, State, Status string
+	LegalEntity, Cluster                               string // 323.5 (D4) and 323.10
 	Auto                                               bool
 }
 
@@ -155,7 +156,8 @@ func loadRequestLocations(schema string) (requestLocations, error) {
 	rows, err := db.DB.Query(fmt.Sprintf(`
 		SELECT id, COALESCE(data->>'code', ''), COALESCE(data->>'name', ''), COALESCE(data->>'type', ''),
 		       COALESCE(data->>'pincode', ''), COALESCE(data->>'city', ''), COALESCE(data->>'state', ''),
-		       COALESCE(status, ''), COALESCE(data->>'auto_request_stock', '')
+		       COALESCE(status, ''), COALESCE(data->>'auto_request_stock', ''),
+		       COALESCE(data->>'legal_entity', ''), COALESCE(data->>'store_cluster', '')
 		  FROM %s.documents WHERE doctype = 'Location' AND deleted_at IS NULL`, schema))
 	if err != nil {
 		return out, err
@@ -165,7 +167,8 @@ func loadRequestLocations(schema string) (requestLocations, error) {
 	for rows.Next() {
 		l := &requestLocation{}
 		var auto string
-		if err := rows.Scan(&l.ID, &l.Code, &l.Name, &l.Type, &l.Pincode, &l.City, &l.State, &l.Status, &auto); err != nil {
+		if err := rows.Scan(&l.ID, &l.Code, &l.Name, &l.Type, &l.Pincode, &l.City, &l.State, &l.Status, &auto,
+			&l.LegalEntity, &l.Cluster); err != nil {
 			return out, err
 		}
 		l.Auto = auto == "Yes"
@@ -212,8 +215,15 @@ func mergeRequestLines(in []StockRequestLineIn) []StockRequestLineIn {
 // stockRequestPromised is what open transfers and open rebalance proposals
 // already take from each source, keyed source|sku. Approved and Packed
 // transfers count only when they do not hold their stock (with the hold on,
-// available already excludes them).
+// available already excludes them). Item 323.11 (D5): open Planning transfer
+// lines count too - a reviewed one at the planner's quantity.
 func stockRequestPromised(tenantID, schema string, locs requestLocations, skus []string) (map[string]float64, error) {
+	return stockRequestPromisedFor(tenantID, schema, locs, skus, true)
+}
+
+// stockRequestPromisedFor leaves Planning's own lines out when withPlanning
+// is false: the planning run works those out again itself.
+func stockRequestPromisedFor(tenantID, schema string, locs requestLocations, skus []string, withPlanning bool) (map[string]float64, error) {
 	want := map[string]bool{}
 	for _, s := range skus {
 		want[s] = true
@@ -252,11 +262,12 @@ func stockRequestPromised(tenantID, schema string, locs requestLocations, skus [
 	}
 	prows, err := db.DB.Query(fmt.Sprintf(`
 		SELECT COALESCE(data->>'from_location', ''), COALESCE(data->>'sku', ''),
-		       SUM(COALESCE(NULLIF(data->>'suggested_qty', '')::numeric, 0))::float8
+		       SUM(COALESCE(NULLIF(data->>'approved_qty', '')::numeric, NULLIF(data->>'suggested_qty', '')::numeric, 0))::float8
 		  FROM %s.documents
-		 WHERE doctype = 'SupplyProposal' AND deleted_at IS NULL AND status = 'Proposed'
-		   AND data->>'source' = 'Rebalance' AND data->>'sku' = ANY($1)
-		 GROUP BY 1, 2`, schema), pq.Array(skus))
+		 WHERE doctype = 'SupplyProposal' AND deleted_at IS NULL AND data->>'sku' = ANY($1)
+		   AND ((data->>'source' = 'Rebalance' AND status = 'Proposed')
+		     OR ($2 AND data->>'source' = 'Planning' AND data->>'action' = 'Transfer' AND status IN ('Proposed', 'Reviewed')))
+		 GROUP BY 1, 2`, schema), pq.Array(skus), withPlanning)
 	if err != nil {
 		return nil, err
 	}
@@ -392,7 +403,8 @@ func SuggestRequestSources(tenantID, requester string, in []StockRequestLineIn) 
 			haveHere[s.sku] += s.available
 			continue
 		}
-		if l := locs.byID[s.loc]; l == nil || !l.active() {
+		// Item 323.7 (D4): never a source in another legal entity.
+		if l := locs.byID[s.loc]; l == nil || !l.active() || crossesEntities(req, l) {
 			continue
 		}
 		stock = append(stock, s)

@@ -57,22 +57,22 @@ func TestStage59MixedOwnerIsolation(t *testing.T) {
 	}
 
 	// --- receive / putaway: each owner's units are recorded as theirs ------
-	if err := PutawayToBinForOwner(tenantID, "B1", sku, 6, ownerA, "rcv"); err != nil {
+	if err := PutawayToBinForOwner(tenantID, "", "B1", sku, 6, ownerA, "rcv"); err != nil {
 		t.Fatalf("putaway A into B1: %v", err)
 	}
-	if err := PutawayToBinForOwner(tenantID, "B1", sku, 4, ownerB, "rcv"); err != nil {
+	if err := PutawayToBinForOwner(tenantID, "", "B1", sku, 4, ownerB, "rcv"); err != nil {
 		t.Fatalf("putaway B into B1: %v", err)
 	}
-	if err := PutawayToBinForOwner(tenantID, "B2", sku, 5, ownerB, "rcv"); err != nil {
+	if err := PutawayToBinForOwner(tenantID, "", "B2", sku, 5, ownerB, "rcv"); err != nil {
 		t.Fatalf("putaway B into its own bin: %v", err)
 	}
 	if slice("B1", "Good", ownerA) != 6 || slice("B1", "Good", ownerB) != 4 || slice("B2", "Good", ownerB) != 0 || binQty("B2", "Good") != 5 {
 		t.Fatalf("after putaway: B1 A=%d B=%d, B2 slice=%d qty=%d", slice("B1", "Good", ownerA), slice("B1", "Good", ownerB), slice("B2", "Good", ownerB), binQty("B2", "Good"))
 	}
-	if err := PutawayToBinForOwner(tenantID, "B2", sku, 1, ownerA, "rcv"); code(err) != "INVENT-0495" {
+	if err := PutawayToBinForOwner(tenantID, "", "B2", sku, 1, ownerA, "rcv"); code(err) != "INVENT-0495" {
 		t.Fatalf("A's stock into B's bin: want INVENT-0495, got %v", err)
 	}
-	if err := PutawayToBinForOwner(tenantID, "B1", sku, 1, "", "rcv"); code(err) != "INVENT-0496" {
+	if err := PutawayToBinForOwner(tenantID, "", "B1", sku, 1, "", "rcv"); code(err) != "INVENT-0496" {
 		t.Fatalf("ownerless putaway in a mixed warehouse: want INVENT-0496, got %v", err)
 	}
 	// A bin's owner cannot be changed under its stock.
@@ -189,10 +189,10 @@ func TestStage59MixedOwnerIsolation(t *testing.T) {
 	exec("UPDATE "+schema+".documents SET status = 'Rejected' WHERE id = $1", taskA2) // A2 holds nothing; clear it
 	// A second receipt: 3 for A and 1 for B, both into the shared bin.
 	exec("UPDATE "+schema+".inventory_availability SET on_hand = on_hand + 4, available = available + 4 WHERE sku = $1 AND location_code = $2", sku, loc)
-	if err := PutawayToBinForOwner(tenantID, "B1", sku, 3, ownerA, "rcv"); err != nil {
+	if err := PutawayToBinForOwner(tenantID, "", "B1", sku, 3, ownerA, "rcv"); err != nil {
 		t.Fatalf("second receipt for A: %v", err)
 	}
-	if err := PutawayToBinForOwner(tenantID, "B1", sku, 1, ownerB, "rcv"); err != nil {
+	if err := PutawayToBinForOwner(tenantID, "", "B1", sku, 1, ownerB, "rcv"); err != nil {
 		t.Fatalf("second receipt for B: %v", err)
 	}
 	bLeftB1++

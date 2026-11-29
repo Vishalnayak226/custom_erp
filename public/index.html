@@ -368,6 +368,14 @@
             <!-- 324.3: a store or warehouse asks another location for stock; the source accepts and sends. -->
             <li><a class="menu-item" id="menu-stock-requests" data-go="stock-requests" data-like="menu-transfers"><span>Stock Requests</span></a></li>
             <li><a class="menu-item" id="menu-stock-requests-incoming" data-go="stock-requests:incoming" data-like="menu-transfers"><span>Requests to Fulfil</span></a></li>
+            <!-- 323.13: network planning - Home, its proposals, runs and readiness, and the planning lists. -->
+            <li><a class="menu-item" id="menu-inventory-planning" data-go="inventory-planning"><span>Planning</span></a></li>
+            <li><a class="menu-item" id="menu-inventory-planning-proposals" data-go="inventory-planning:proposals" data-like="menu-inventory-planning"><span>Planning Proposals</span></a></li>
+            <li><a class="menu-item" id="menu-inventory-planning-runs" data-go="inventory-planning:runs" data-like="menu-inventory-planning"><span>Planning Runs</span></a></li>
+            <li><a class="menu-item" id="menu-inventory-planning-readiness" data-go="inventory-planning:readiness" data-like="menu-inventory-planning"><span>Planning Readiness</span></a></li>
+            <li><a class="menu-item" id="menu-planning-policies" data-go="doctype-table" data-doctype="PlanningPolicy"><span>Planning Policies</span></a></li>
+            <li><a class="menu-item" id="menu-planning-events" data-go="doctype-table" data-doctype="PlanningEvent"><span>Planning Events</span></a></li>
+            <li><a class="menu-item" id="menu-forecast-overrides" data-go="doctype-table" data-doctype="ForecastOverride"><span>Forecast Overrides</span></a></li>
             <li><a class="menu-item" id="menu-inventory-adjustments" data-go="inventory:adjustments" data-doctype="InventoryAdjustment"><span>Stock Adjustment</span></a></li>
             <li><a class="menu-item" id="menu-inventory-mrp" data-go="inventory:mrp" data-doctype="MRPChange"><span>MRP Change</span></a></li>
             <li><a class="menu-item" id="menu-inventory-materials" data-go="inventory:materials" data-doctype="MaterialIssue"><span>Material Issue</span></a></li>
@@ -932,11 +940,11 @@
   <div id="bol-print-area"></div>
 
   <!-- 297.1: db.js carries the view-module version, bumped with app.js?v= at release (G4). -->
-  <script src="/db.js?v=103"></script>
+  <script src="/db.js?v=104"></script>
   <!-- 21.14: this app's first Web Component - plain <script>, no build
        step, registers <erp-typeahead> globally before app.js runs. -->
   <script src="/components/erp-typeahead.js?v=2"></script>
-  <script src="/app.js?v=103"></script>
+  <script src="/app.js?v=104"></script>
   <!-- 234.5: print-agent.js loads from app.js -->
 </body>
 </html>

@@ -141,7 +141,7 @@ func MoveBinStock(tenantID string, in BinMoveInput) error {
 	if err := enforceBinMixRule(tx, schema, in.ToBin, in.SKU, in.BatchNo); err != nil {
 		return err
 	}
-	if err := enforceBinCapacity(tx, schema, in.ToBin, in.SKU, in.Qty, maxQty, maxWeight, maxVolume); err != nil {
+	if err := enforceBinCapacity(tx, schema, toLocation, in.ToBin, in.SKU, in.Qty, maxQty, maxWeight, maxVolume); err != nil {
 		return err
 	}
 

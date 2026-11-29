@@ -26,6 +26,11 @@ const (
 	ProposalOpen      = "Proposed"
 	ProposalConverted = "Converted"
 	ProposalRejected  = "Rejected"
+	// Item 323.12 (D6): a Planning line a planner has checked, or set aside.
+	ProposalReviewed = "Reviewed"
+	ProposalExcluded = "Excluded"
+
+	PlanningProposalSource = "Planning" // ask 331: the network planning run
 
 	ProposalPurchase   = "Purchase"
 	ProposalTransfer   = "Transfer"
@@ -345,7 +350,7 @@ func ApproveSupplyProposals(tenantID, userID, storeCode string, in ApprovePropos
 		if err != nil {
 			return nil, err
 		}
-		if st != ProposalOpen {
+		if st != ProposalOpen && st != ProposalReviewed {
 			return nil, proposalErr("proposal %s is already %s%s", id, st, func() string {
 				if t := str(d, "target_id"); t != "" {
 					return " (" + t + ")"
@@ -358,7 +363,15 @@ func ApproveSupplyProposals(tenantID, userID, storeCode string, in ApprovePropos
 		} else if str(d, "location") != location {
 			return nil, proposalErr("approve one location's proposals at a time (%s and %s)", location, str(d, "location"))
 		}
+		// Item 323.12: a Planning transfer becomes a stock request (D5), never a
+		// transfer straight from here.
+		if in.Action == ProposalTransfer && str(d, "source") == PlanningProposalSource {
+			return nil, proposalErr("proposal %s is a planning transfer - approve it on Planning", id)
+		}
 		qty := numFromInterface(d["suggested_qty"])
+		if st == ProposalReviewed && numFromInterface(d["approved_qty"]) > 0 {
+			qty = numFromInterface(d["approved_qty"]) // the planner's quantity
+		}
 		if q, ok := in.Quantities[id]; ok {
 			qty = q
 		}
@@ -512,7 +525,7 @@ func RejectSupplyProposals(tenantID, userID, reason string, ids []string) error 
 		if err != nil {
 			return err
 		}
-		if st != ProposalOpen {
+		if st != ProposalOpen && st != ProposalReviewed {
 			return proposalErr("proposal %s is already %s", id, st)
 		}
 		d["decided_by"], d["decided_at"], d["reason"] = userID, now, strings.TrimSpace(reason)

@@ -29,6 +29,9 @@ func handleCreateShippingPackage(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid payload")
 		return
 	}
+	if !requireRecordInScope(w, r, "FulfillmentTask", req.FulfillmentTaskID, "package") { // 336
+		return
+	}
 	packageID, err := engines.CreateShippingPackageFromTask(tenantID, req.FulfillmentTaskID, r.Header.Get("Resolved-User-ID"))
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -65,6 +68,9 @@ func handleUpdateShippingPackage(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid payload")
 		return
 	}
+	if !requireRecordInScope(w, r, "ShippingPackage", r.PathValue("id"), "update") { // 336
+		return
+	}
 	if err := engines.UpdateShippingPackage(tenantID, r.PathValue("id"), req, r.Header.Get("Resolved-User-ID")); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -87,6 +93,9 @@ func handleSplitShippingPackage(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid payload")
 		return
 	}
+	if !requireRecordInScope(w, r, "ShippingPackage", r.PathValue("id"), "split") { // 336
+		return
+	}
 	newID, err := engines.SplitShippingPackage(tenantID, r.PathValue("id"), req.Move, r.Header.Get("Resolved-User-ID"))
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -107,6 +116,9 @@ func handleCancelShippingPackage(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid payload")
+		return
+	}
+	if !requireRecordInScope(w, r, "ShippingPackage", r.PathValue("id"), "cancel") { // 336
 		return
 	}
 	if err := engines.CancelShippingPackage(tenantID, r.PathValue("id"), req.ReasonCode, r.Header.Get("Resolved-User-ID")); err != nil {
@@ -135,6 +147,9 @@ func handleInvoiceShippingPackage(w http.ResponseWriter, r *http.Request) {
 	// Stage 88.3.2: Pack now makes the OMS bill (its own series, the GST
 	// invoice); the ERP Sales Invoice follows at manifest handover. A package
 	// billed before this returns its Sales Invoice with no bill_number.
+	if !requireRecordInScope(w, r, "ShippingPackage", r.PathValue("id"), "invoice") { // 336
+		return
+	}
 	billID, billNumber, err := engines.GenerateOMSBillForPackage(tenantID, r.PathValue("id"),
 		r.Header.Get("Resolved-User-ID"), engines.PackInvoiceOptions{Interstate: req.Interstate})
 	if err != nil {
@@ -160,6 +175,9 @@ func handleCreateGatePass(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid payload")
 		return
 	}
+	if !requireStoreInScope(w, r, "GatePass", req.LocationCode) { // 336
+		return
+	}
 	gatePassID, err := engines.CreateGatePass(tenantID, req, r.Header.Get("Resolved-User-ID"))
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -178,6 +196,9 @@ func handleUpdateGatePass(w http.ResponseWriter, r *http.Request) {
 	var req engines.GatePassInput
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid payload")
+		return
+	}
+	if !requireRecordInScope(w, r, "GatePass", r.PathValue("id"), "update") { // 336
 		return
 	}
 	if err := engines.UpdateGatePass(tenantID, r.PathValue("id"), req, r.Header.Get("Resolved-User-ID")); err != nil {
@@ -204,6 +225,9 @@ func handleGatePassTransition(action string) http.HandlerFunc {
 		_ = json.NewDecoder(r.Body).Decode(&req)
 
 		gatePassID := r.PathValue("id")
+		if !requireRecordInScope(w, r, "GatePass", gatePassID, action) { // 336
+			return
+		}
 		userID := r.Header.Get("Resolved-User-ID")
 		var err error
 		switch action {

@@ -36,6 +36,9 @@ func handleWaveFromSelection(w http.ResponseWriter, r *http.Request) {
 	if !rfqAllowed(w, r, "FulfillmentTask", "update") {
 		return
 	}
+	if !requireStoreInScope(w, r, "Wave", req.Location) || !requireRecordInScope(w, r, "Wave", req.WaveID, "wave") || !requireRecordsInScope(w, r, "FulfillmentTask", req.TaskIDs, "wave") { // 336
+		return
+	}
 	out, err := engines.CreateWaveFromSelection(r.Header.Get("Resolved-Tenant-ID"), req.Location, req.WaveID, req.TaskIDs, r.Header.Get("Resolved-User-ID"))
 	if err != nil {
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity)

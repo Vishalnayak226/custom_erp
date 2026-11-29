@@ -49,6 +49,9 @@ func handleBatchPutaway(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'bin_code', 'sku' and 'batch_no' are required")
 		return
 	}
+	if !requireRecordInScope(w, r, "Bin", req.BinCode, "putaway") { // 336
+		return
+	}
 	if err := engines.RecordBatchPutaway(tenantID, req.BinCode, req.Sku, req.BatchNo, req.Condition, req.Qty, userID); err != nil {
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return
@@ -86,6 +89,9 @@ func handleBatchConsume(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.BinCode == "" || req.Sku == "" || req.BatchNo == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'bin_code', 'sku' and 'batch_no' are required")
+		return
+	}
+	if !requireRecordInScope(w, r, "Bin", req.BinCode, "consume") { // 336
 		return
 	}
 	if err := engines.ValidateBatchForIssue(tenantID, req.Sku, req.BatchNo); err != nil {
@@ -236,6 +242,9 @@ func handleSerialPutaway(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Sku == "" || req.SerialNo == "" || req.BinCode == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'sku', 'serial_no' and 'bin_code' are required")
+		return
+	}
+	if !requireStoreInScope(w, r, "Bin", req.LocationCode) || !requireRecordInScope(w, r, "Bin", req.BinCode, "putaway") { // 336
 		return
 	}
 	if err := engines.PutawaySerial(tenantID, req.Sku, req.SerialNo, req.BinCode, req.LocationCode, userID); err != nil {

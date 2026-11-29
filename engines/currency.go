@@ -238,6 +238,12 @@ func ValidateParityFoundationDocument(tenantID, doctype string, payload map[stri
 		return ValidateAssetMeterReadingDocument(tenantID, payload)
 	case "ReorderPointConfig":
 		return ValidateReorderPointConfigDocument(tenantID, payload)
+	case PlanningPolicyDoctype: // items 323.10, 323.20, 323.22
+		return ValidatePlanningPolicyDocument(tenantID, payload)
+	case PlanningEventDoctype:
+		return ValidatePlanningEventDocument(tenantID, payload)
+	case ForecastOverrideDoctype:
+		return ValidateForecastOverrideDocument(tenantID, payload)
 	case "WebhookSubscription":
 		return ValidateWebhookSubscriptionDocument(tenantID, payload)
 	default:

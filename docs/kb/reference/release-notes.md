@@ -19,22 +19,30 @@ applies_to: source registries; not release acceptance
 
 # Release notes
 
-Generated from `docs/project_ledger.md`'s own Stage sections - **362** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. For the full detail behind any entry, including what was verified and how, read the ledger itself.
+Generated from `docs/project_ledger.md`'s own Stage sections - **365** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. For the full detail behind any entry, including what was verified and how, read the ledger itself.
 
 Newest first. Earlier entries continue on:
 
-- [Part 2](release-notes-2.md) - 2026-09-11 to 2026-10-23
+- [Part 2](release-notes-2.md) - 2026-09-12 to 2026-10-24
 - [Part 3](release-notes-3.md) - 2026-07-27 to 2026-09-11
+
+## 2026-11-29
+
+**"Once all done push all relase all" / "Urgent release" / "push all & release" / "Its been 40 min why it is taking this long? How to prevent this" - 0.32.0 live on app and minn; guards before the push, budgets in parallel** *(release + .github + docs/qa + engines, asks 327, 333, 335; 327.1, 333.1-333.2, 335.1-335.4)*
+
+**QA findings pasted ("Cross-store action authorization ... Bin operations can affect another store") / "need to fix once release is done. wait untill done" - warehouse, shipping and count actions refuse another store's record; a bin code two stores share stays in its store** *(engines + internal/server + guides, ask 336; 336.1-336.4 Done; 319.8 needs the owner; not committed)*
+
+**"Prefix bill all changes store to store" / "It will change once I change store right in top" - OMS numbers follow the store: orders with no store take the top store, manifests and packages get series** *(engines + internal/server + db/migrations + public + guides, ask 337; 337.1-337.3 Done, 337.4-337.5 need the owner; not committed)*
 
 ## 2026-11-28
 
-**"Do all in this laptop and same server" / "But test it out" - many tenants on one server tested on this laptop: 200 users pass, 480 and 2,000 fail on query planning** *(cmd/journeylab + engines + db/migrations + docs, ask 329; 329.1-329.8; not committed)*
+**"Do all in this laptop and same server" / "But test it out" - many tenants on one server tested on this laptop: 200 users pass, 480 and 2,000 fail on query planning** *(cmd/journeylab + engines + db/migrations + docs, ask 329; 329.1-329.8; shipped in 0.32.0, 77a4e23)*
 
 ## 2026-11-29
 
 **"All recommended approved & Builldall of above" - inventory planning built: one nightly network run with forecast, safety stock, redistribution and the planning pages** *(engines/ + internal/server/ + db/migrations/ + public/ + guides, ask 331 on ask 323's plan; 323.3-323.7, 323.10-323.29; not committed, held)*
 
-**"read and pln & Build all of above" - OMS hopping engine, phase 1: a store's reject moves the order through the allocation rules** *(engines/ + internal/server/ + public/ + guides, asks 325 and 332; 332.1-332.11, 325.1-325.2; not committed)*
+**"read and pln & Build all of above" - OMS hopping engine, phase 1: a store's reject moves the order through the allocation rules** *(engines/ + internal/server/ + public/ + guides, asks 325 and 332; 332.1-332.11, 325.1-325.2; shipped in 0.32.0, b50da58)*
 
 ## 2026-11-28
 
@@ -565,8 +573,4 @@ The user asked whether printing was ready: stickers came out misaligned, they wa
 **Stage 90.6 — Releases in a few words** *(migration + deploy script, NOT COMMITTED)*
 
 The user found 0.13.0's automatic note too long and the older rows unchanged. The automatic note is now one line (each title's headline, first three, "+N more"); `db/migrations_stage90_6_release_notes.sql` rewrites 0.1.0-0.13.0 to a few words each at the next deploy, so no one runs anything by hand (Claude is blocked from production writes). Notes cell smaller and muted. Detail: micro_checklist 90.6.
-
-**"Build all" run, first slice** *(session erp-f9; paused for a release)*
-
-The user asked to build everything open that needs no decision. The run was recorded at the top of the checklist and stopped after its first four items when the user asked to release what was done. **132.10** fixed the eight bugs Guide found. Two error codes reached users as "Unexpected error occurred"; a new test now fails on any engine or handler code without a catalog row. Soft-deleted masters still counted as Active, which blocked new setup and let deleted credentials, offers and campaigns keep working; 82 queries now exclude them, and restoring a record re-runs its rules. Other fixes: a wrong "barcode" headline on every other duplicate (new MASTER-1321), a crash on an empty integration log, operator-only screens in a client's menu, and New offered on record types the generic save refuses. **135.2-135.4** brought thirteen KB handbooks in line with the screens that exist now (one subagent swept nine of them), put a dated-baseline note on the 2026-10-04 plan, and gave the capability register a label with no version number. **135.3** corrected the publish worker's "stub" comment. The sweep found a real bug (Book Pickup always fails) and two doc gaps, recorded as 135.11-135.13. Details: checklist 132.10, 135.2-135.4.
 

@@ -173,9 +173,12 @@ func Run() {
 	engines.StartDunningWorker(workerCtx, 1*time.Hour)
 	// 324.4: locations switched on ask for what they are short, daily at the client's hour.
 	engines.StartStockRequestAutoWorker(workerCtx, 1*time.Hour)
+	// 323.13: the nightly inventory plan, after the client's hour (D13).
+	engines.StartPlanningWorker(workerCtx, 1*time.Hour)
 	// 140.12.12: card / UPI settlement rows find their bank credit.
 	engines.StartAcquirerSettlementMatcher(workerCtx, 1*time.Hour)
 	engines.StartBackorderReleaser(workerCtx, 15*time.Minute) // 73.4.2.2, orders.backorder_auto_release
+	engines.StartHopAcceptanceTimer(workerCtx, time.Minute)   // 332.6, oms.hop.accept_minutes (0 = off)
 	engines.StartStockAgeInspectionWorker(workerCtx, 6*time.Hour)
 
 	// PO auto-cancel (procurement.po_auto_cancel_days, 2026-10-17) - hourly
@@ -482,6 +485,9 @@ func registerRoutes() {
 	http.HandleFunc("GET /api/v1/pos/salesmen", apiMiddleware(handlePOSSalesmen))
 	http.HandleFunc("GET /api/v1/pos/bills", apiMiddleware(handlePOSBills))
 	http.HandleFunc("GET /api/v1/pos/sales-history", apiMiddleware(handlePOSSalesHistory)) // ask 215 (215.12)
+	// 323.17: "Asked, not in stock" (pos_lost_sales.go).
+	http.HandleFunc("GET /api/v1/pos/lost-sales/offer", apiMiddleware(handlePOSLostSaleOffer))
+	http.HandleFunc("POST /api/v1/pos/lost-sales", apiMiddleware(handlePOSLostSale))
 	http.HandleFunc("GET /api/v1/admin/roles", apiMiddleware(handleListRoles))
 	http.HandleFunc("GET /api/v1/admin/roles/landing", apiMiddleware(handleRoleLanding))
 	http.HandleFunc("POST /api/v1/admin/roles/landing", apiMiddleware(handleRoleLanding))
@@ -1485,6 +1491,17 @@ func registerRoutes() {
 	http.HandleFunc("POST /api/v1/planning/proposals/generate", apiMiddleware(moduleGate("inventory", handleGenerateSupplyProposals)))
 	http.HandleFunc("POST /api/v1/planning/proposals/approve", apiMiddleware(moduleGate("inventory", handleApproveSupplyProposals)))
 	http.HandleFunc("POST /api/v1/planning/proposals/reject", apiMiddleware(moduleGate("inventory", handleRejectSupplyProposals)))
+	// Ask 331: the network planning run - runs, readiness, its lines, review and approve.
+	http.HandleFunc("GET /api/v1/planning/runs", apiMiddleware(moduleGate("inventory", handleListPlanningRuns)))
+	http.HandleFunc("GET /api/v1/planning/runs/{id}", apiMiddleware(moduleGate("inventory", handleGetPlanningRun)))
+	http.HandleFunc("POST /api/v1/planning/runs", apiMiddleware(moduleGate("inventory", handlePlanningRunNow)))
+	http.HandleFunc("GET /api/v1/planning/readiness", apiMiddleware(moduleGate("inventory", handlePlanningReadiness)))
+	http.HandleFunc("POST /api/v1/planning/readiness/exclude", apiMiddleware(moduleGate("inventory", handlePlanningReadinessExclusion(false))))
+	http.HandleFunc("POST /api/v1/planning/readiness/clear", apiMiddleware(moduleGate("inventory", handlePlanningReadinessExclusion(true))))
+	http.HandleFunc("POST /api/v1/planning/daily-position/rebuild", apiMiddleware(moduleGate("inventory", handleRebuildDailyPosition)))
+	http.HandleFunc("GET /api/v1/planning/lines", apiMiddleware(moduleGate("inventory", handleListPlanningLines)))
+	http.HandleFunc("POST /api/v1/planning/lines/{id}/review", apiMiddleware(moduleGate("inventory", handleReviewPlanningLine)))
+	http.HandleFunc("POST /api/v1/planning/lines/approve", apiMiddleware(moduleGate("inventory", handleApprovePlanningLines)))
 
 	// Purchase requisition conversion (Stage 17.7)
 	http.HandleFunc("POST /api/v1/procurement/convert-requisition", apiMiddleware(moduleGate("procurement", handleConvertRequisition)))

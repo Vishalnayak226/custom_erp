@@ -321,7 +321,7 @@ func GetUnslottingSuggestions(tenantID, locationCode string) ([]SlottingSuggesti
 		}
 		target := ""
 		for _, rb := range reserveBins {
-			fits, _, ferr := binCapacityHeadroom(schema, rb, c.Sku, c.Qty)
+			fits, _, ferr := binCapacityHeadroom(schema, locationCode, rb, c.Sku, c.Qty)
 			if ferr == nil && fits {
 				target = rb
 				break
@@ -341,14 +341,18 @@ func GetUnslottingSuggestions(tenantID, locationCode string) ([]SlottingSuggesti
 // suggestion can ask "would this fit" without holding a lock or committing
 // anything. spareQty is how many more units could still fit purely by the
 // bin's own qty capacity (0 if maxQty is unset - unbounded by qty, only by
-// weight/volume if those are set), used to rank candidate bins.
-func binCapacityHeadroom(schema, binCode, sku string, addQty int) (fits bool, spareQty float64, err error) {
+// weight/volume if those are set), used to rank candidate bins. store is the
+// suggestion's store: another store's bin with the same code, and its stock,
+// are not this one's (ask 336.4).
+func binCapacityHeadroom(schema, store, binCode, sku string, addQty int) (fits bool, spareQty float64, err error) {
 	var maxQty, maxWeight, maxVolume float64
 	if err = db.DB.QueryRow(fmt.Sprintf(`
 		SELECT COALESCE(NULLIF(data->>'capacity', '')::numeric, 0),
 		       COALESCE(NULLIF(data->>'max_weight', '')::numeric, 0),
 		       COALESCE(NULLIF(data->>'max_volume', '')::numeric, 0)
-		FROM %s.documents WHERE doctype = 'Bin' AND data->>'bin_code' = $1`, schema), binCode).
+		FROM %s.documents WHERE doctype = 'Bin' AND deleted_at IS NULL AND data->>'bin_code' = $1
+		  AND ($2 = '' OR COALESCE(NULLIF(data->>'location', ''), $2) = $2)
+		ORDER BY id LIMIT 1`, schema), binCode, store).
 		Scan(&maxQty, &maxWeight, &maxVolume); err != nil && err != sql.ErrNoRows {
 		return false, 0, err
 	}
@@ -359,7 +363,7 @@ func binCapacityHeadroom(schema, binCode, sku string, addQty int) (fits bool, sp
 		       COALESCE(SUM(bs.qty * COALESCE(NULLIF(i.data->>'volume', '')::numeric, 0)), 0)
 		FROM %s.bin_stock bs
 		LEFT JOIN %s.documents i ON i.doctype = 'Item' AND i.data->>'code' = bs.sku
-		WHERE bs.bin_code = $1`, schema, schema), binCode).
+		WHERE bs.bin_code = $1 AND ($2 = '' OR bs.location_code = $2)`, schema, schema), binCode, store).
 		Scan(&curQty, &curWeight, &curVolume); err != nil && err != sql.ErrNoRows {
 		return false, 0, err
 	}
@@ -472,7 +476,7 @@ func GetDimensionAwareSlottingSuggestions(tenantID, locationCode string) ([]Slot
 
 		bestBin, bestHeadroom := "", -1.0
 		for _, pf := range pickFaceBins {
-			fits, headroom, ferr := binCapacityHeadroom(schema, pf, tier.Sku, fromQty)
+			fits, headroom, ferr := binCapacityHeadroom(schema, locationCode, pf, tier.Sku, fromQty)
 			if ferr != nil || !fits {
 				continue
 			}
@@ -553,7 +557,7 @@ func GetConsolidationSuggestions(tenantID, locationCode string) ([]SlottingSugge
 			if smallest.BinCode == largest.BinCode {
 				continue
 			}
-			fits, _, ferr := binCapacityHeadroom(schema, largest.BinCode, sku, smallest.Qty)
+			fits, _, ferr := binCapacityHeadroom(schema, locationCode, largest.BinCode, sku, smallest.Qty)
 			if ferr != nil || !fits {
 				continue
 			}

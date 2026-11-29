@@ -56,6 +56,7 @@ This guide is split into 6 parts so each one opens quickly. The sections of each
          - [B.3.9 Stock transfers — approval, reason codes and tracked stock (Stage 73.1.7)](admin-guide-items-printing-and-stock.md#b39-stock-transfers--approval-reason-codes-and-tracked-stock-stage-7317)
          - [B.3.10 Cycle count recount triggers (Stage 73.1.8)](admin-guide-items-printing-and-stock.md#b310-cycle-count-recount-triggers-stage-7318)
          - [B.3.11 Warehouses for several 3PL owners (Stage 59)](admin-guide-items-printing-and-stock.md#b311-warehouses-for-several-3pl-owners-stage-59)
+         - [B.3.12 Network planning (ask 331, items 323.3-323.29)](admin-guide-items-printing-and-stock.md#b312-network-planning-ask-331-items-3233-32329)
 4. **[Finance, integrations and go-live](admin-guide-finance-integrations-and-go-live.md)**
          - [B.3.12 Finance controls — who posted, period close and reopen, bank reconciliation, control totals (Stage 73, 55.10–55.20)](admin-guide-finance-integrations-and-go-live.md#b312-finance-controls--who-posted-period-close-and-reopen-bank-reconciliation-control-totals-stage-73-55105520)
          - [B.3.12 RFQ to purchase order (Stages 73.2.1-73.2.3, decision D06)](admin-guide-finance-integrations-and-go-live.md#b312-rfq-to-purchase-order-stages-7321-7323-decision-d06)

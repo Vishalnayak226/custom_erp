@@ -52,6 +52,9 @@ func handleYardAssignDoor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
+	if !requireRecordInScope(w, r, "DockDoor", req.DockDoor, "assign") { // 336
+		return
+	}
 	if err := engines.AssignYardDoor(r.Header.Get("Resolved-Tenant-ID"), id, req.DockDoor, r.Header.Get("Resolved-User-ID")); err != nil {
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return

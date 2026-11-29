@@ -32,3 +32,4 @@ internal/securityscan TestEveryEgressPointIsReviewed - an outside call not in th
 internal/securityscan TestOnlyTheGuardBuildsAnHTTPClient - an HTTP client built outside the egress guard
 internal/server TestStage4947IdempotencyAuditIsCurrent - a route or handler changed without regenerating docs/security/idempotency-audit.md (stopped 0.30.0's first GitHub run in shard 12, ask 289)
 internal/server TestPublicTypeScale - a font size off the type scale in a public/ stylesheet (stopped 0.30.0's first GitHub run in shard 8, ask 289)
+internal/securityscan TestNoUnreviewedSQLSplice - a SQL string built with a spliced value not in the reviewed list (stopped 0.32.0's first GitHub run, ask 333)

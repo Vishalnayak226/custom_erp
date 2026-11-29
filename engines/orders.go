@@ -189,6 +189,9 @@ type SalesOrderInput struct {
 	// that person. Channel imports leave it false and wait at Pending.
 	SkipPending bool
 	AcceptedBy  string
+	// SessionStore (337.1) is the store picked at the top, or the store taking
+	// the order: it numbers an order no store fulfils yet, instead of HQ.
+	SessionStore string
 }
 
 // CreateSalesOrder validates then reserves stock for a new order, in the
@@ -381,12 +384,13 @@ func CreateSalesOrder(tenantID string, in SalesOrderInput) (string, error) {
 		orderDoc[k] = v // Stage 76.3
 	}
 	// Stage 76.11: the order's number comes from the SO series at the store
-	// that fulfils it (the first allocated line's), else HQ.
+	// that fulfils it (the first allocated line's), else the store picked at
+	// the top (337.1), else HQ.
 	shipFrom := ""
 	if plan != nil && len(plan.LineLocations) > 0 {
 		shipFrom = plan.LineLocations[0]
 	}
-	issueNumberInto(orderDoc, tenantID, "SalesOrder", orderID, "", shipFrom)
+	issueNumberInto(orderDoc, tenantID, "SalesOrder", orderID, in.SessionStore, shipFrom)
 
 	// Stage 41: clean the channel-supplied phone number and record which
 	// country it belongs to.

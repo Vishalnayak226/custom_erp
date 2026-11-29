@@ -504,3 +504,18 @@ R7971	calibration-due	Instruments due for calibration	Quality
 R9062	own-approval-decisions	Own approval decisions	Admin
 R9063	declaration-gaps	Declaration gaps	PIM
 R1035	sold-below-cost	Sold below cost	Sales
+R3096	planning-forecast	Demand forecast	Inventory
+R3097	forecast-accuracy	Forecast accuracy (back-test)	Inventory
+R3098	forecast-overrides	Forecast overrides vs the model	Inventory
+R3099	planning-runs	Planning runs	Inventory
+R3100	safety-stock-check	Safety stock check	Inventory
+R3101	transfer-lanes	Transfer lanes	Inventory
+R3102	stock-health	Stock health and exit list	Inventory
+R3103	piece-age	Piece age	Inventory
+R3104	planning-kpis	Planning KPIs	Inventory
+R2061	vendor-lead-time	Vendor lead time, measured	Procurement
+R3105	redistribution-outcome	Redistribution outcome	Inventory
+R2062	open-to-buy	Open-to-buy	Procurement
+R3106	season-buy	Season buy	Inventory
+R3107	policy-simulator	Policy simulator	Inventory
+R3108	lost-sales	Lost sales at the till	Inventory

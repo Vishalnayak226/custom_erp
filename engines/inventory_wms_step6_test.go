@@ -44,10 +44,10 @@ func TestStage73B6OwnerOnReallocation(t *testing.T) {
 			"BIN-"+s.bin, fmt.Sprintf(`{"bin_code":%q,"location":%q,"zone":"","status":"Active"}`, s.bin, s.loc))
 	}
 	exec("INSERT INTO "+schema+".inventory_availability (sku, location_code, on_hand, available) VALUES ($1, 'WH-A', 6, 6), ($1, 'WH-B', 5, 5)", sku)
-	if err := PutawayToBinForOwner(tenantID, "BA1", sku, 6, ownerA, "rcv"); err != nil {
+	if err := PutawayToBinForOwner(tenantID, "", "BA1", sku, 6, ownerA, "rcv"); err != nil {
 		t.Fatalf("A's putaway: %v", err)
 	}
-	if err := PutawayToBinForOwner(tenantID, "BB1", sku, 5, ownerB, "rcv"); err != nil {
+	if err := PutawayToBinForOwner(tenantID, "", "BB1", sku, 5, ownerB, "rcv"); err != nil {
 		t.Fatalf("B's putaway: %v", err)
 	}
 	data, _ := json.Marshal(map[string]interface{}{"order_status": "Reserved", "channel": "Manual", "owner_id": ownerA})

@@ -50,6 +50,8 @@ var reviewedOverrides = func() map[string]overrideEntry {
 	offline := overrideEntry{Gate: "pos.offline_validate capability on POS > Offline Sales: a checkout claiming offline_synced is only held, and posts when a manager other than its cashier validates it (handleValidateOfflineSale replays it through handleCheckout)",
 		Reason: "every line scanned with one of that item's ERP barcodes (POSOFF-1361); a rejection needs its reason (POSOFF-1362)",
 		Audit:  "POS_OFFLINE_SALE_VALIDATED / POS_OFFLINE_SALE_REJECTED rows; offline_sale_burst detection over every held sale; a POSOfflineSyncVariance record per shortfall"}
+	planReview := overrideEntry{Gate: "update on SupplyProposal (POST /api/v1/planning/lines/{id}/review); the changed line still needs Approve, which needs create on PurchaseOrder and TransferOrder",
+		Reason: "a reason is required to change the quantity", Audit: "PLANNING_PROPOSAL_REVIEWED row; the reason stays on the line"}
 	interstate := overrideEntry{NotAControl: "no longer an override (49.5.6b): the supply type is always derived from the vendor's and the store's states, a vendor with no state is refused, and ApplyPlaceOfSupply stores this legacy column false whatever a client sends"}
 	return map[string]overrideEntry{
 		"internal/server/handlers_core_doc_engine.go|json|override":            industry,
@@ -98,7 +100,7 @@ var reviewedOverrides = func() map[string]overrideEntry {
 		"internal/server/handlers_core_doc_engine.go|json|store_overrides":  {NotAControl: "a number series' per-store prefix (configuration), not a control"},
 		"internal/server/handlers_procurement_pim2.go|json|copies_override": {NotAControl: "how many copies to print"},
 		"engines/charge_codes.go|key|skip_reason":                           {NotAControl: "the text on a charge entry saying why it charged nothing (148.8); it skips no check"},
-		"internal/server/handlers_print_agent.go|json|copies_override":         {NotAControl: "how many copies to print"},
+		"internal/server/handlers_print_agent.go|json|copies_override":      {NotAControl: "how many copies to print"},
 		"engines/shopify_sync.go|bool|force":                                {NotAControl: "send every price instead of only the changed ones"},
 		"engines/transaction_controls.go|bool|force":                        {NotAControl: "run the reconciliation checks now instead of at most once a day"},
 		// 170.41: Ignored takes a data-quality finding off the open queue; it lifts no business rule.
@@ -108,6 +110,13 @@ var reviewedOverrides = func() map[string]overrideEntry {
 			Reason: "a reason is required to set Ignored (MASTER-1700)", Audit: "DATA_QUALITY_STATUS row; the document's version history"},
 		"engines/hr_benefits.go|key|value_override": {NotAControl: "a benefit enrolment's own amount or percent in place of its plan's default (170.24) - payroll configuration on the enrolment record, not a lifted check"},
 		"engines/project_revenue.go|bool|Skipped":   {NotAControl: "output: the project-month was already booked, so the run booked nothing (170.33's replay-safe path)"},
+		// Ask 331: a planner changes a proposed quantity; it lifts no check, and the line still needs Approve.
+		"engines/planning_review.go|json|override_reason":            planReview,
+		"engines/planning_review.go|key|override_reason":             planReview,
+		"engines/planning_forecast.go|json|override":                 {NotAControl: "output: the Forecast Override code applied to a forecast line (Demand forecast report)"},
+		"engines/planning_run.go|key|override":                       {NotAControl: "output: the Forecast Override applied, shown in a proposal's Why"},
+		"engines/planning_forecast_adjust.go|json|override_forecast": {NotAControl: "output: a typed forecast, scored against the model (Forecast overrides vs the model report)"},
+		"engines/planning_forecast_adjust.go|json|override_error":    {NotAControl: "output: the typed forecast's error, beside the model's (Forecast overrides vs the model report)"},
 	}
 }()
 

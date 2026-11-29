@@ -368,7 +368,9 @@ func GenerateManifest(tenantID, courier, locationCode string) (manifestID string
 		return "", 0, fmt.Errorf("no AWB-assigned shipments found for courier %q at location %q", courier, locationCode)
 	}
 
-	manifestID = NewDocID("MAN")
+	// 337.2: the number comes from the manifest's own store's series and is its
+	// id; a series that cannot issue keeps MAN-<random>.
+	manifestID = IssueDocumentNumber(tenantID, "Manifest", NewDocID("MAN"), "", locationCode)
 	manifestDoc := map[string]interface{}{
 		"code":           manifestID,
 		"courier":        courier,

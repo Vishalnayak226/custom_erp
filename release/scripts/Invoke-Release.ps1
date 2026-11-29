@@ -790,6 +790,7 @@ function Save-TestTimes([hashtable]$t) {
     foreach ($k in ($t.Keys | Sort-Object -CaseSensitive)) { $o[$k] = [math]::Round([double]$t[$k], 2) }
     Write-Text $testTimesPath ((($o | ConvertTo-Json) -replace "`r`n", "`n") + "`n")
 }
+function Get-DbUrl([string]$name) { "postgres://$($cfg.pgUser)@$($cfg.pgHost):$($cfg.pgPort)/$($name)?sslmode=disable" }
 if ($onGitHub) {
     # 177.1: the GitHub run migrates an empty database and runs every test of this
     # exact commit. Here the split's times are only brought up to date from the
@@ -812,9 +813,27 @@ if ($onGitHub) {
         }
     } catch { Note "WARNING test times: not refreshed from GitHub ($($_.Exception.Message))" }
     finally { Pop-Location }
+    # 335.1: the guard tests also run here, before the push, on an empty database
+    # migrated like GitHub's. GitHub cancels its run on the first failure, so two
+    # broken guards cost two ~45-minute rounds (ask 333 lost 90 minutes that way);
+    # here both show in one ~5-minute pass and nothing is pushed.
+    $guardExe = Join-Path $env:TEMP "release_erp_server_$ts.exe"
+    Invoke-Native -Exe $cfg.psql -Arguments ($pgArgs + "CREATE DATABASE $scratchDb") | Out-Null
+    try {
+        Invoke-Native -Exe $go -Arguments @('build', '-o', $guardExe, './cmd/server') -WorkDir $wt | Out-Null
+        $env:DATABASE_URL = Get-DbUrl $scratchDb; $env:TEST_DATABASE_URL = $env:DATABASE_URL
+        $mig = Invoke-Native -Exe $guardExe -Arguments @('-migrate') -WorkDir $env:TEMP -AllowFail
+        if ($LASTEXITCODE -ne 0) { Stop-Release "migrate from empty failed:`n$(($mig | Select-Object -Last 15) -join "`n")" }
+        $guardOut = @(& (Join-Path $PSScriptRoot 'Invoke-GuardTests.ps1') -Root $wt -Go $go)
+        if ($LASTEXITCODE -ne 0) { Stop-Release "$(($guardOut | Select-Object -Last 1) -join '') - fix and click Release again; nothing was pushed" }
+        Note "$(($guardOut | Select-Object -Last 1) -join '') (on this laptop, before the push)"
+    } finally {
+        Remove-Item Env:\DATABASE_URL, Env:\TEST_DATABASE_URL -ErrorAction SilentlyContinue
+        Remove-Item $guardExe -ErrorAction SilentlyContinue
+        Invoke-Native -Exe $cfg.psql -Arguments ($pgArgs + "DROP DATABASE IF EXISTS $scratchDb") -AllowFail | Out-Null
+    }
     Note 'tests: on GitHub after the push - migrate from empty and the whole suite on this exact commit; main moves only when every job passes'
 } else {
-function Get-DbUrl([string]$name) { "postgres://$($cfg.pgUser)@$($cfg.pgHost):$($cfg.pgPort)/$($name)?sslmode=disable" }
 Invoke-Native -Exe $cfg.psql -Arguments ($pgArgs + "CREATE DATABASE $scratchDb") | Out-Null
 $serverExe = Join-Path $env:TEMP "release_erp_server_$ts.exe"
 Invoke-Native -Exe $go -Arguments @('build', '-o', $serverExe, './cmd/server') -WorkDir $wt | Out-Null

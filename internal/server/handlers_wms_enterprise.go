@@ -56,6 +56,9 @@ func handleCrossDockPutaway(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'sku' and 'location_code' are required")
 		return
 	}
+	if !requireStoreInScope(w, r, "Bin", req.LocationCode) { // 336
+		return
+	}
 	staged, opportunities, err := engines.CrossDockPutaway(tenantID, req.Sku, req.LocationCode, req.Qty, userID)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -86,6 +89,9 @@ func handlePlannedCrossDockPutaway(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'sku' and 'location_code' are required")
 		return
 	}
+	if !requireStoreInScope(w, r, "Bin", req.LocationCode) { // 336
+		return
+	}
 	staged, planID, err := engines.PlannedCrossDockPutaway(tenantID, req.Sku, req.LocationCode, req.Qty, userID)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -110,6 +116,9 @@ func handleLPNAssign(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.LPNCode == "" || req.BinCode == "" || req.Sku == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'lpn_code', 'bin_code', and 'sku' are required")
+		return
+	}
+	if !requireRecordInScope(w, r, "Bin", req.BinCode, "assign") { // 336
 		return
 	}
 	if err := engines.AssignToLPN(tenantID, req.LPNCode, req.BinCode, req.Sku, req.Condition, req.Qty, userID); err != nil {
@@ -180,6 +189,9 @@ func handleBinReplenishmentExecute(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'from_bin_code', 'to_bin_code', and 'sku' are required")
 		return
 	}
+	if !requireRecordInScope(w, r, "Bin", req.FromBinCode, "replenish") || !requireRecordInScope(w, r, "Bin", req.ToBinCode, "replenish") { // 336
+		return
+	}
 	if err := engines.ExecuteBinReplenishment(tenantID, req.FromBinCode, req.ToBinCode, req.Sku, req.Qty, userID); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -216,6 +228,9 @@ func handleBinMove(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid request body")
 		return
 	}
+	if !requireRecordInScope(w, r, "Bin", req.FromBinCode, "move") || !requireRecordInScope(w, r, "Bin", req.ToBinCode, "move") { // 336
+		return
+	}
 	if err := engines.MoveBinStock(tenantID, engines.BinMoveInput{
 		FromBin: req.FromBinCode, ToBin: req.ToBinCode, SKU: req.Sku, Qty: req.Qty,
 		BatchNo: req.BatchNo, Reason: req.Reason, UserID: r.Header.Get("Resolved-User-ID"), OwnerID: req.OwnerID, // Stage 59.4
@@ -240,6 +255,9 @@ func handleWaveAssign(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.WaveID == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'wave_id' is required")
+		return
+	}
+	if !requireRecordInScope(w, r, "Wave", req.WaveID, "assign") || !requireRecordsInScope(w, r, "FulfillmentTask", req.TaskIDs, "assign") { // 336
 		return
 	}
 	tagged := 0
@@ -271,6 +289,9 @@ func handleWavePickList(w http.ResponseWriter, r *http.Request) {
 	waveID := r.URL.Query().Get("wave_id")
 	if waveID == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Query parameter 'wave_id' is required")
+		return
+	}
+	if !requireRecordInScope(w, r, "Wave", waveID, "pick list") { // 336
 		return
 	}
 	pickLines, allocations, err := engines.GenerateWavePickList(tenantID, waveID)
@@ -367,6 +388,9 @@ func handleRequestRecount(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'line_id' is required")
 		return
 	}
+	if !requireRecordInScope(w, r, "CycleCountLine", req.LineID, "recount") { // 336
+		return
+	}
 	newLineID, err := engines.RequestRecount(tenantID, req.LineID, userID)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -390,6 +414,9 @@ func handleSubmitRecountValue(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'line_id' is required")
 		return
 	}
+	if !requireRecordInScope(w, r, "CycleCountLine", req.LineID, "recount") { // 336
+		return
+	}
 	if err := engines.SubmitRecountValue(tenantID, req.LineID, req.CountedQty, userID); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -410,6 +437,9 @@ func handleSetCycleCountVarianceReason(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.LineID == "" || req.ReasonCode == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'line_id' and 'reason_code' are required")
+		return
+	}
+	if !requireRecordInScope(w, r, "CycleCountLine", req.LineID, "reason") { // 336
 		return
 	}
 	if err := engines.SetCycleCountVarianceReason(tenantID, req.LineID, req.ReasonCode, userID); err != nil {
@@ -437,6 +467,9 @@ func handleRetryCycleCountPost(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.LineID == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'line_id' is required")
+		return
+	}
+	if !requireRecordInScope(w, r, "CycleCountLine", req.LineID, "post") { // 336
 		return
 	}
 	if err := engines.PostCycleCountAdjustment(tenantID, req.LineID, userID); err != nil {

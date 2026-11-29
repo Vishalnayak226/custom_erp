@@ -62,7 +62,7 @@ func TestStage14836OffByDefaultAndInvisibleWhileOff(t *testing.T) {
 	if _, err := CustomOrderChoices(f.tenantID); t5510Code(err) != "SALESP-0760" {
 		t.Fatalf("choices while off: want SALESP-0760, got %v", err)
 	}
-	if _, err := SaveCustomOrder(f.tenantID, "u1", &CustomOrderPrice{}, "X", CustomOrderCustomer{}); t5510Code(err) != "SALESP-0760" {
+	if _, err := SaveCustomOrder(f.tenantID, "u1", "", &CustomOrderPrice{}, "X", CustomOrderCustomer{}); t5510Code(err) != "SALESP-0760" {
 		t.Fatalf("save while off: want SALESP-0760, got %v", err)
 	}
 	want := map[string]bool{MetalRateDoctype: true, CustomChoiceDoctype: true, CustomOrderRuleDoctype: true, CustomOrderQuoteDoctype: true}
@@ -161,7 +161,7 @@ func TestStage14836SavedQuoteKeepsItsRateAndOrderIsDraft(t *testing.T) {
 	if err := CheckCustomOrderReady(p, CustomOrderCustomer{Name: "Asha"}); t5510Code(err) != "SALESP-0766" {
 		t.Fatalf("no address: want SALESP-0766, got %v", err)
 	}
-	res, err := SaveCustomOrder(f.tenantID, "u1", p, "ITEM-CC", CustomOrderCustomer{Name: "Asha", Address: "12 MG Road, Bengaluru"})
+	res, err := SaveCustomOrder(f.tenantID, "u1", "", p, "ITEM-CC", CustomOrderCustomer{Name: "Asha", Address: "12 MG Road, Bengaluru"})
 	if err != nil {
 		t.Fatal(err)
 	}

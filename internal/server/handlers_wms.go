@@ -37,8 +37,11 @@ func handlePutaway(w http.ResponseWriter, r *http.Request) {
 	if owner == "" && req.GRNID != "" {
 		owner = engines.ReceiptOwner(tenantID, req.GRNID)
 	}
-	warn := engines.PutawayFillWarning(tenantID, req.BinCode, req.Sku, req.Qty) // 146.3.15, before the stock lands
-	if err := engines.PutawayToBinForOwner(tenantID, req.BinCode, req.Sku, req.Qty, owner, userID); err != nil {
+	if !requireRecordInScope(w, r, "Bin", req.BinCode, "putaway") { // 336
+		return
+	}
+	warn := engines.PutawayFillWarning(tenantID, r.Header.Get("Resolved-Location"), req.BinCode, req.Sku, req.Qty) // 146.3.15, before the stock lands
+	if err := engines.PutawayToBinForOwner(tenantID, r.Header.Get("Resolved-Location"), req.BinCode, req.Sku, req.Qty, owner, userID); err != nil {
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return
 	}
@@ -72,6 +75,9 @@ func handlePlaceHold(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'hold_code', 'sku' and 'location_code' are required")
 		return
 	}
+	if !requireStoreInScope(w, r, "Hold", req.LocationCode) { // 336
+		return
+	}
 	holdID, err := engines.PlaceHold(tenantID, req.HoldCode, req.Sku, req.LocationCode, req.BatchNo, req.Qty, req.Reason, userID)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -89,6 +95,9 @@ func handlePickList(w http.ResponseWriter, r *http.Request) {
 	taskID := r.URL.Query().Get("task_id")
 	if taskID == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Query parameter 'task_id' is required")
+		return
+	}
+	if !requireRecordInScope(w, r, "FulfillmentTask", taskID, "pick list") { // 336
 		return
 	}
 	lines, err := engines.GenerateBinPickList(tenantID, taskID)
@@ -121,6 +130,9 @@ func handleBinConditionTransition(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'bin_code', 'sku', 'from_condition', and 'to_condition' are required")
 		return
 	}
+	if !requireRecordInScope(w, r, "Bin", req.BinCode, "condition change") { // 336
+		return
+	}
 	if err := engines.TransitionBinStockConditionForOwner(tenantID, req.BinCode, req.Sku, req.Qty, req.FromCondition, req.ToCondition, req.OwnerID, userID); err != nil {
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return
@@ -150,6 +162,9 @@ func handlePickScan(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Qty == 0 {
 		req.Qty = 1
+	}
+	if !requireRecordInScope(w, r, "FulfillmentTask", req.TaskID, "pick") { // 336
+		return
 	}
 	sku, pickedQty, err := engines.ScanPickItemQty(tenantID, req.TaskID, req.Scan, req.Qty)
 	if err != nil {
@@ -188,6 +203,9 @@ func handlePackScan(w http.ResponseWriter, r *http.Request) {
 	if req.Qty == 0 {
 		req.Qty = 1
 	}
+	if !requireRecordInScope(w, r, "FulfillmentTask", req.TaskID, "pack") { // 336
+		return
+	}
 	sku, packedQty, err := engines.ScanPackItemQty(tenantID, req.TaskID, req.Scan, req.Qty)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -209,6 +227,9 @@ func handleShortPick(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.TaskID == "" || req.Sku == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'task_id' and 'sku' are required")
+		return
+	}
+	if !requireRecordInScope(w, r, "FulfillmentTask", req.TaskID, "short pick") { // 336
 		return
 	}
 	if err := engines.ShortPickLine(tenantID, req.TaskID, req.Sku, req.ReasonCode); err != nil {
@@ -257,6 +278,9 @@ func handleReconcileCycleCount(w http.ResponseWriter, r *http.Request) {
 	}
 	// Stage 73.1.8: also reports lines sent for a blind recount by a
 	// configured trigger, and recount lines still waiting to be counted.
+	if !requireRecordInScope(w, r, engines.CycleCountSessionScope, req.CountSession, "reconcile") { // 336
+		return
+	}
 	res, err := engines.ReconcileCycleCountDetailed(tenantID, req.CountSession, userID, role)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -272,6 +296,9 @@ func handleCycleCountSessionLines(w http.ResponseWriter, r *http.Request) {
 	session := r.URL.Query().Get("count_session")
 	if session == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Query parameter 'count_session' is required")
+		return
+	}
+	if !requireRecordInScope(w, r, engines.CycleCountSessionScope, session, "read") { // 336
 		return
 	}
 	lines, err := engines.CycleCountSessionLines(r.Header.Get("Resolved-Tenant-ID"), session)

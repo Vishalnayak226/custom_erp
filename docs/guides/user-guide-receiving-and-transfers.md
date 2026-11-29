@@ -281,6 +281,8 @@ A delivery runs **Appointment → Yard → RF Receiving → Putaway**, and each 
 
 **Warehouse setup (140.12).** A bin can be saved with a zone that does not exist yet - the zone is made on the Zone master with it (for anyone who may create zones). **Put away** from the waiting list sends the goods receipt the units came in on, so in a 3PL warehouse the owner is taken from it. A sellable customer return at a location with bins is given a suggested put-away bin.
 
+**Two stores with the same bin code (ask 336).** Putaway, bin capacity and a full count use your store's bin, never the other store's: a full count freezes only your store's bins. One item can sit in one bin code at only one store, so putting an item into a code where the other store already holds it is refused with *bin ... at ... already holds ... - give one of the two bins its own code*. Put the item in another bin.
+
 1. **Book it.** **WMS → Appointment Calendar → + New Appointment**: door, Inbound, carrier, trailer, the **ASN it brings** (its PO comes with it), date and time. No doors yet? The calendar's **Set up dock doors** opens the Dock Door list and brings you back. A delivery that will not come: open it under **Setup → Appointment** and set **Status** to *Cancelled* or *No show* (a checked-in one can only be *Cancelled*). *Checked in*, *In progress* and *Completed* are set by the Yard Board and receiving, never by hand (49.5.3).
 2. **At the gate.** **WMS → Yard Board → + Check In Trailer**. Pick the **Booked appointment** — trailer and carrier fill in — and **Check In**. The appointment becomes *Checked in*. A trailer already in the yard cannot be checked in again until it is checked out.
 3. **To a door.** **Assign to Door** lists every active door: *Free* or *Occupied* (by which trailer) and what is booked on it today. **Spot here** on a free door; an occupied door is refused. The board's **Delivery** column shows the ASN the trailer brought. After each action the board reloads in place: the old rows stay on screen, dimmed, until the new ones replace them (the **Warehouse Cockpit** and the OMS order list do the same, 50.13).
@@ -387,3 +389,39 @@ On **Requests to Fulfil**, a store user sees requests addressed to their store. 
 Only the location asked to send can accept or reject (`STOCKT-0494`). The store that asked cannot accept its own request.
 
 **Automatic requests.** When an administrator turns on **Auto Stock Requests** for a location (Admin Guide), the ERP asks for its stock once a day. It asks for whatever the location's reorder rules say it is short of, skipping items already on an open transfer to it. These requests carry the reason *Replenishment* and an **Auto** badge, and go to the source like any other. A user who may create transfers can also click **Auto request** on the Stock Requests list to run it now for one location.
+
+### 7.9 Planning the network: what each location needs (Planning)
+
+**Inventory → Planning** (short code `PLN`) works out, for every store and warehouse, what stock it needs and where it should come from: another location that can spare it, or a purchase. Nothing is ordered until a person approves it. You need **Supply Proposal** read access to see these pages, and update access to run, review or exclude.
+
+**Planning (Home)** shows four tiles; each opens its page:
+- **To review**: lines waiting for a decision.
+- **Urgent**: lines for stock a customer order or the display needs now.
+- **Held**: locations or items the run left out (see *Readiness*).
+- **Last run**: the date and result of the latest run.
+
+**Run now** plans every location at once. The run also happens each night when an administrator turns it on (Admin Guide).
+
+**Planning Proposals** (`PLP`) lists the lines. The list opens on **Open** (to review and reviewed); switch to **Approved**, **Done** (the order or transfer has closed), **Rejected**, **Excluded** or **All**. Type a location to see only its lines, or tick **Urgent**.
+- **For** is the location that needs the stock. **From** is the location sending it, or **Buy** and the vendor.
+- **Qty** is what the line asks for. *now N* means the latest run asks for a different quantity.
+- **Why** shows how the run got there: stock on hand, available, coming and late, back orders and promised stock, the position, sales a day, lead time, safety stock, the reorder point, the target and the need, split into what is for customer orders, for the display floor and for the policy target.
+- **Review** changes one line. Change **Quantity** (with a **Reason**), tick **Pin** so the next run keeps the line even if it is no longer needed, or set **Exclude until** a date (with a **Reason**) to plan nothing for it until then. Excluding cannot be combined with a quantity or pin.
+- Tick lines and click **Approve**. Each receiving location gets one stock request (§7.8) for its transfers, with one transfer per sending location, and one Draft purchase order per vendor (each item's default vendor). A line is refused when its stock has moved since it was planned or reviewed. Each refused line is listed with the reason; review it or run again.
+- Tick lines and click **Reject** to drop them, with a reason.
+
+**Planning Runs** (`PLR`) lists each run: when, by whom (*Nightly* for the night run), how many transfers and purchases it proposed, how many were urgent, how many locations it held and how many exceptions it noted. **Details** shows the counts and each exception (for example a vendor below its minimum order value).
+
+**Planning Readiness** (`PLD`) lists what stops a location or item being planned: a store whose Unicommerce stock feed is older than allowed, an item whose stock book and stock ledger disagree, and similar checks. Fix the cause, or click **Exclude** (with a reason) to plan without that check; **Clear** brings the check back.
+
+**Planning Policies** (`PPL`), **Planning Events** (`PLE`) and **Forecast Overrides** (`FCO`) are lists an administrator or planner keeps: how each location or item is planned, dates that change demand (a sale, a festival), and forecasts typed by hand. The Knowledge Center article [Network planning](../kb/module-handbooks/network-planning.md) explains each list, the readiness checks and open-to-buy.
+
+**Planning reports** (**Reports**, Inventory unless marked):
+- **Demand forecast**, **Forecast accuracy (back-test)** and **Forecast overrides vs the model**: what the run expects each item to sell, and how close past forecasts came.
+- **Safety stock check**: each item's safety stock and the service target behind it.
+- **Stock health and exit list** and **Piece age**: slow and old stock, and what to move out or mark down.
+- **Planning KPIs**, **Planning runs** and **Redistribution outcome**: stockout days, orders filled on time, days of cover, approval and override rates and on-time POs and transfers by location; each run; and how much of each transfer sold at the receiving store.
+- **Open-to-buy** (Procurement): the budget left to buy by location and category, after what is on order and proposed.
+- **Season buy**: how much of a one-season item to buy, from its forecast, price, cost and what is left at season end.
+- **Policy simulator**: replays an item's past sales under its current and a candidate min/max or reorder point, and compares orders, stock and fill.
+- **Lost sales at the till**: what customers asked for that the store did not have (§4.6).

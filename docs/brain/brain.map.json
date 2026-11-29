@@ -685,6 +685,7 @@
         "engines/code128*.go",
         "engines/warehouse_*.go",
         "internal/server/handlers_wms*.go",
+        "internal/server/wms_store_scope*.go",
         "internal/server/handlers_bin_generator.go",
         "internal/server/handlers_work_queue.go",
         "internal/server/handlers_traceability.go",

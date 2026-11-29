@@ -168,10 +168,13 @@ func StartPhysicalInventory(tenantID, locationCode, zoneCode, userID string) (pi
 		}
 	}
 
+	// Ask 336.3: a code another store also uses names two bins; the count
+	// freezes only this store's one.
 	for _, fb := range frozen {
 		if _, err := tx.Exec(fmt.Sprintf(
 			`UPDATE %s.documents SET data = data || '{"bin_status": "Counting"}'::jsonb, updated_at = CURRENT_TIMESTAMP
-			 WHERE doctype = 'Bin' AND data->>'bin_code' = $1`, schema), fb.BinCode); err != nil {
+			 WHERE doctype = 'Bin' AND deleted_at IS NULL AND data->>'bin_code' = $1
+			   AND COALESCE(NULLIF(data->>'location', ''), $2) = $2`, schema), fb.BinCode, locationCode); err != nil {
 			return "", 0, err
 		}
 	}
@@ -402,6 +405,12 @@ func unfreezePhysicalInventoryBins(schema string, headerData map[string]interfac
 	if err := json.Unmarshal(rawJSON, &frozen); err != nil {
 		return err
 	}
+	// Ask 336.3: release only the count's own store's bin. A count saved
+	// before its store was kept (no location) releases by code, as it froze.
+	store := strings.TrimSpace(fmt.Sprintf("%v", headerData["location"]))
+	if headerData["location"] == nil {
+		store = ""
+	}
 	for _, fb := range frozen {
 		prior := fb.PriorStatus
 		if prior == "" {
@@ -409,7 +418,8 @@ func unfreezePhysicalInventoryBins(schema string, headerData map[string]interfac
 		}
 		if _, err := db.DB.Exec(fmt.Sprintf(
 			`UPDATE %s.documents SET data = data || jsonb_build_object('bin_status', $1::text), updated_at = CURRENT_TIMESTAMP
-			 WHERE doctype = 'Bin' AND data->>'bin_code' = $2`, schema), prior, fb.BinCode); err != nil {
+			 WHERE doctype = 'Bin' AND deleted_at IS NULL AND data->>'bin_code' = $2
+			   AND ($3 = '' OR COALESCE(NULLIF(data->>'location', ''), $3) = $3)`, schema), prior, fb.BinCode, store); err != nil {
 			return err
 		}
 	}

@@ -406,7 +406,7 @@ const loadedViewModules = new Map();
 const viewModuleLoadAttempts = new Map();
 // 53.17: VIEW_MODULE_VERSION busts lazy view modules' cache after a deploy (the release bumps it
 // with index.html's app.js?v=); viewModuleCacheBust is set by Reset so it re-fetches them too.
-const VIEW_MODULE_VERSION = '103';
+const VIEW_MODULE_VERSION = '104';
 let viewModuleCacheBust = '';
 function loadViewModule(src) {
   if (loadedViewModules.has(src)) return loadedViewModules.get(src);
@@ -489,6 +489,7 @@ const LAZY_VIEW_MODULES = {
   assets: ['view-assets.js', 'renderAssetsView', 'Fixed Assets'],
   transfers: ['view-transfers.js', 'renderTransfersView', 'Stock Movement', 'txn-screen.css'],
   'stock-requests': ['view-stock-requests.js', 'renderStockRequestsView', 'Stock Requests', 'txn-screen.css'], // 324.3
+  'inventory-planning': ['view-inventory-planning.js', 'renderPlanningView', 'Planning', 'txn-screen.css'], // 323.13
   expenses: ['view-expenses.js', 'renderExpensesView', 'Expenses'],
   manufacturing: ['view-manufacturing.js', 'renderManufacturingView', 'Manufacturing'],
   pim: ['view-pim.js', 'renderPIMView', 'PIM'],
@@ -4199,6 +4200,7 @@ const MENU_PERMISSION_MAP = {
 
   'menu-inventory': { modules: ['Inventory'] },
   'menu-transfers': { doctypes: ['TransferOrder'] },
+  'menu-inventory-planning': { doctypes: ['SupplyProposal'] }, // 323.13
   'menu-stock-moves': { doctypes: ['StockMove'] },
   'menu-stock-locations': { adminOnly: true },
   'menu-location-movement': { modules: ['Inventory'] },
@@ -4753,6 +4755,12 @@ const MENU_MODULE_MAP = {
     "module": "inventory",
     "views": [
       "stock-requests"
+    ]
+  },
+  "menu-inventory-planning": {
+    "module": "inventory",
+    "views": [
+      "inventory-planning"
     ]
   },
   "transfer-create-btn": {

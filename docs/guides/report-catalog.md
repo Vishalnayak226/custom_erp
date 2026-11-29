@@ -7,7 +7,7 @@
 > **Generated 2026-09-10.** This page is produced from `engines`' report registry (`report_definitions.go`), for this source revision.
 > It is not release or tenant assurance. Hand edits are lost on the next run - change the source instead.
 
-Every report reachable from **Sales & Marketplace -> Reports**. There are **464**
+Every report reachable from **Sales & Marketplace -> Reports**. There are **479**
 across **28** categories.
 
 Pick one from the catalog list on that screen, fill in any parameter marked
@@ -34,14 +34,14 @@ table has the same shape whoever runs it.
 - [GST & Compliance](#gst--compliance) - 8 reports
 - [HR](#hr) - 3 reports
 - [HRMS](#hrms) - 15 reports
-- [Inventory](#inventory) - 43 reports
+- [Inventory](#inventory) - 56 reports
 - [MIS & Management](#mis--management) - 10 reports
 - [Manufacturing](#manufacturing) - 21 reports
 - [Master Data & Audit](#master-data--audit) - 11 reports
 - [OMS](#oms) - 25 reports
 - [PIM](#pim) - 9 reports
 - [PIM / PIMS](#pim--pims) - 16 reports
-- [Procurement](#procurement) - 27 reports
+- [Procurement](#procurement) - 29 reports
 - [Procurement & GRN](#procurement--grn) - 27 reports
 - [Quality](#quality) - 4 reports
 - [Sales](#sales) - 15 reports
@@ -2472,6 +2472,19 @@ table has the same shape whoever runs it.
 
 **Drill-down:** no.
 
+### Demand forecast
+
+**Report id:** `planning-forecast`
+
+**Parameters:**
+
+- **Location (optional)** (`location`) - text, optional
+- **Item (optional)** (`sku`) - text, optional
+
+**Columns:** Item · Location · Per day · Next 28 days · Model per day · Override · Spread per day · Method · Level · Confidence · Computed
+
+**Drill-down:** no.
+
 ### E-way bill register
 
 **Report id:** `ewaybill-register`
@@ -2482,6 +2495,28 @@ table has the same shape whoever runs it.
 - **To** (`to`) - date, optional
 
 **Columns:** Date · Document · Type · From · To · Value · E-way bill · EWB no · Valid until · Vehicle · Why
+
+**Drill-down:** no.
+
+### Forecast accuracy (back-test)
+
+**Report id:** `forecast-accuracy`
+
+**Parameters:**
+
+- **Group (optional)** (`group`) - text, optional
+
+**Columns:** Category x cluster · Method · Chosen · WAPE % · Bias % · MAE · MASE · Series · Cut-offs · Run
+
+**Drill-down:** no.
+
+### Forecast overrides vs the model
+
+**Report id:** `forecast-overrides`
+
+**Parameters:** none - it runs as soon as you pick it.
+
+**Columns:** Override · Days scored · Sold · Model said · Override said · Model error · Override error · Closer
 
 **Drill-down:** no.
 
@@ -2561,6 +2596,19 @@ table has the same shape whoever runs it.
 - **Sellability** (`sellability`) - select, optional, one of: ,Normal sale,Promo only,Not sellable,Stored-value issue only
 
 **Columns:** SKU · Item · Item Type · Class · Stock · Valuation · Accounting · Sellability · Bill · Capture · Consumption · Item overrides · Status
+
+**Drill-down:** no.
+
+### Lost sales at the till
+
+**Report id:** `lost-sales`
+
+**Parameters:**
+
+- **Location (optional)** (`location`) - text, optional
+- **Days (optional, 30)** (`days`) - text, optional
+
+**Columns:** Location · Item · Asked · Times · Took the substitute · Substitutes · Last asked
 
 **Drill-down:** no.
 
@@ -2654,6 +2702,77 @@ table has the same shape whoever runs it.
 
 **Drill-down:** no.
 
+### Piece age
+
+**Report id:** `piece-age`
+
+**Parameters:**
+
+- **Location (optional)** (`location`) - text, optional
+- **Grade (optional)** (`grade`) - select, optional, one of: ,Healthy or protected,Slow or excess,Dead or end of life
+
+**Columns:** Location · Serial · Item · Name · Received · Age (days) · Grade · Cost
+
+**Drill-down:** no.
+
+### Planning KPIs
+
+**Report id:** `planning-kpis`
+
+**Parameters:**
+
+- **Location (optional)** (`location`) - text, optional
+- **Days back (optional, 30)** (`days`) - text, optional
+
+**Columns:** Location · Area · KPI · Value · Unit · Basis
+
+**Drill-down:** no.
+
+### Planning runs
+
+**Report id:** `planning-runs`
+
+**Parameters:** none - it runs as soon as you pick it.
+
+**Columns:** Run · Date · Status · Entity · Transfers · Purchases · Urgent · Held · Exceptions · By · Error
+
+**Drill-down:** no.
+
+### Policy simulator
+
+**Report id:** `policy-simulator`
+
+**Parameters:**
+
+- **Item** (`sku`) - text, optional
+- **Location** (`location`) - text, optional
+- **Days replayed (optional, 180)** (`days`) - text, optional
+- **Candidate type (optional)** (`type`) - text, optional
+- **Candidate min (optional)** (`min`) - text, optional
+- **Candidate max (optional)** (`max`) - text, optional
+- **Candidate review days (optional)** (`review_days`) - text, optional
+- **Candidate lead days (optional)** (`lead_days`) - text, optional
+- **Candidate safety stock (optional)** (`safety_qty`) - text, optional
+- **Candidate service % (optional)** (`service`) - text, optional
+
+**Columns:** Location · Scenario · Policy · Reorder at · Order up to · Review days · Lead days · Demand · Sold · Fill rate % · Stock-out days · Days in stock % · Average stock · Average stock value · Orders · Units ordered
+
+**Drill-down:** no.
+
+### Redistribution outcome
+
+**Report id:** `redistribution-outcome`
+
+**Parameters:**
+
+- **To location (optional)** (`location`) - text, optional
+- **Days after the move (optional)** (`days`) - text, optional
+- **Moves in the last days (optional, 180)** (`since`) - text, optional
+
+**Columns:** To · From · Item · Approved · Moved · Sold after · Sell-through % · Donor kept · Donor sold · Donor sell-through % · Lift (points)
+
+**Drill-down:** no.
+
 ### Reorder Suggestions (Configured)
 
 **Report id:** `reorder-suggestions`
@@ -2665,6 +2784,34 @@ table has the same shape whoever runs it.
 - **Default Safety Stock** (`default_safety_stock`) - text, **required**
 
 **Columns:** SKU · Location · Available · Daily Velocity · Reorder Point · Suggested Qty · Safety Stock · Lead Time (days) · On Order · In Transit · Waiting · Position
+
+**Drill-down:** no.
+
+### Safety stock check
+
+**Report id:** `safety-stock-check`
+
+**Parameters:**
+
+- **Location (optional)** (`location`) - text, optional
+- **Item (optional)** (`sku`) - text, optional
+- **Only big gaps** (`gap_only`) - select, optional, one of: No,Yes
+
+**Columns:** Item · Location · Policy · Mode · Typed · Computed · Used · Gap · Typed covers % · Target · Per day · Spread per day · Lead days · Lead spread · Lead from · Review days · Run
+
+**Drill-down:** no.
+
+### Season buy
+
+**Report id:** `season-buy`
+
+**Parameters:**
+
+- **Location (optional)** (`location`) - text, optional
+- **Category (optional)** (`category`) - text, optional
+- **Season days (optional, 90)** (`days`) - text, optional
+
+**Columns:** Location · Item · Category · Price · Cost · Cost of one short · Cost of one over · Critical ratio % · Season demand · Spread · Order up to · Available · Buy · Value
 
 **Drill-down:** no.
 
@@ -2815,6 +2962,19 @@ table has the same shape whoever runs it.
 
 **Drill-down:** no.
 
+### Stock health and exit list
+
+**Report id:** `stock-health`
+
+**Parameters:**
+
+- **Location (optional)** (`location`) - text, optional
+- **Grade (optional)** (`grade`) - select, optional, one of: ,Healthy or protected,Slow or excess,Dead or end of life,Blocked
+
+**Columns:** Location · Item · Name · Category · Grade · Why · Available · Days of cover (-1 = no demand) · Days since sale · Above target · Value · Vendor · Policy
+
+**Drill-down:** no.
+
 ### Stock losses by reason and store
 
 **Report id:** `inventory-loss-by-reason`
@@ -2825,6 +2985,19 @@ table has the same shape whoever runs it.
 - **To** (`to`) - date, optional
 
 **Columns:** Store · Reason · Lines · Units lost · Value
+
+**Drill-down:** no.
+
+### Transfer lanes
+
+**Report id:** `transfer-lanes`
+
+**Parameters:**
+
+- **Location (optional)** (`location`) - text, optional
+- **Days back (optional, 180)** (`days`) - text, optional
+
+**Columns:** From · To · Transfers · Mean days · Spread (days) · Fastest · Slowest · Km (-1 = not known) · Band · Cost per piece
 
 **Drill-down:** no.
 
@@ -4244,6 +4417,16 @@ table has the same shape whoever runs it.
 
 **Drill-down:** yes - a row's **View Details** opens the transactions behind it.
 
+### Open-to-buy
+
+**Report id:** `open-to-buy`
+
+**Parameters:** none - it runs as soon as you pick it.
+
+**Columns:** Location · Legal entity · Category · Period · Level · Rank · Item or budget · Reason · Value · Budget · On POs · Left · Outcome
+
+**Drill-down:** no.
+
 ### Overdue PO lines
 
 **Report id:** `po-overdue-lines`
@@ -4355,6 +4538,19 @@ table has the same shape whoever runs it.
 **Parameters:** none - it runs as soon as you pick it.
 
 **Columns:** Invoice · Vendor · PO · Invoice date · PO date
+
+**Drill-down:** no.
+
+### Vendor lead time, measured
+
+**Report id:** `vendor-lead-time`
+
+**Parameters:**
+
+- **Vendor (optional)** (`vendor`) - text, optional
+- **Days back (optional, 365)** (`days`) - text, optional
+
+**Columns:** Vendor · Level · Category · Item · Receipts · Mean days · Spread (days) · Fastest · Slowest · With a promised date · Late · Late % · Mean days late
 
 **Drill-down:** no.
 

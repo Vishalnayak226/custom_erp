@@ -34,6 +34,9 @@ func handleNextTask(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'location_code' is required")
 		return
 	}
+	if !requireStoreInScope(w, r, "WarehouseTask", req.LocationCode) { // 336
+		return
+	}
 	task, err := engines.GetNextTask(tenantID, userID, req.LocationCode, req.Queue, req.TaskType)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -67,6 +70,9 @@ func handleTransitionTask(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.TaskID == "" || req.Status == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'task_id' and 'status' are required")
+		return
+	}
+	if !requireRecordInScope(w, r, "WarehouseTask", req.TaskID, "status change") { // 336
 		return
 	}
 	if err := engines.TransitionWarehouseTaskStatus(tenantID, req.TaskID, req.Status, req.Reason, req.AssignedTo, userID); err != nil {

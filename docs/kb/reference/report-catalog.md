@@ -20,7 +20,7 @@ screens: [reports]
 
 # Report catalog
 
-**464** reports across **28** categories, all reachable from
+**479** reports across **28** categories, all reachable from
 **Sales & Marketplace » Reports**.
 
 Pick one from the catalog list on that screen, fill in any parameter marked
@@ -55,14 +55,14 @@ open the right page.
 - [GST & Compliance](#gst-compliance) - 8 reports
 - [HR](#hr) - 3 reports
 - [HRMS](report-catalog-2.md#hrms) - 15 reports
-- [Inventory](report-catalog-2.md#inventory) - 43 reports
+- [Inventory](report-catalog-2.md#inventory) - 56 reports
 - [MIS & Management](report-catalog-2.md#mis-management) - 10 reports
 - [Manufacturing](report-catalog-2.md#manufacturing) - 21 reports
 - [Master Data & Audit](report-catalog-2.md#master-data-audit) - 11 reports
 - [OMS](report-catalog-2.md#oms) - 25 reports
 - [PIM](report-catalog-2.md#pim) - 9 reports
-- [PIM / PIMS](report-catalog-2.md#pim-pims) - 16 reports
-- [Procurement](report-catalog-3.md#procurement) - 27 reports
+- [PIM / PIMS](report-catalog-3.md#pim-pims) - 16 reports
+- [Procurement](report-catalog-3.md#procurement) - 29 reports
 - [Procurement & GRN](report-catalog-3.md#procurement-grn) - 27 reports
 - [Quality](report-catalog-3.md#quality) - 4 reports
 - [Sales](report-catalog-3.md#sales) - 15 reports

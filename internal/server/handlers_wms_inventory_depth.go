@@ -34,6 +34,9 @@ func handlePhysicalInventoryStart(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'location' is required")
 		return
 	}
+	if !requireStoreInScope(w, r, "PhysicalInventory", req.Location) { // 336
+		return
+	}
 	piID, lineCount, err := engines.StartPhysicalInventory(tenantID, req.Location, req.Zone, userID)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -55,6 +58,9 @@ func handlePhysicalInventorySubmitCount(w http.ResponseWriter, r *http.Request) 
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.LineID == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'line_id' is required")
+		return
+	}
+	if !requireRecordInScope(w, r, "CycleCountLine", req.LineID, "count") { // 336
 		return
 	}
 	if err := engines.SubmitPhysicalInventoryCount(tenantID, req.LineID, req.CountedQty, userID); err != nil {
@@ -79,6 +85,9 @@ func handlePhysicalInventoryReconcile(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'physical_inventory_id' is required")
 		return
 	}
+	if !requireRecordInScope(w, r, "PhysicalInventory", req.PhysicalInventoryID, "reconcile") { // 336
+		return
+	}
 	posted, pendingApproval, err := engines.ReconcilePhysicalInventory(tenantID, req.PhysicalInventoryID, userID, role)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -101,6 +110,9 @@ func handlePhysicalInventoryClose(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'physical_inventory_id' is required")
 		return
 	}
+	if !requireRecordInScope(w, r, "PhysicalInventory", req.PhysicalInventoryID, "close") { // 336
+		return
+	}
 	if err := engines.ClosePhysicalInventory(tenantID, req.PhysicalInventoryID, userID); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -120,6 +132,9 @@ func handlePhysicalInventoryCancel(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.PhysicalInventoryID == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'physical_inventory_id' is required")
+		return
+	}
+	if !requireRecordInScope(w, r, "PhysicalInventory", req.PhysicalInventoryID, "cancel") { // 336
 		return
 	}
 	if err := engines.CancelPhysicalInventory(tenantID, req.PhysicalInventoryID, userID); err != nil {
@@ -185,6 +200,9 @@ func handleWaveReplenishmentSuggestions(w http.ResponseWriter, r *http.Request) 
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Query parameter 'wave_id' is required")
 		return
 	}
+	if !requireRecordInScope(w, r, "Wave", waveID, "read") { // 336
+		return
+	}
 	suggestions, err := engines.GetWaveReplenishmentSuggestions(tenantID, waveID)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -234,6 +252,9 @@ func handleApplyDynamicPickFaceMinMax(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.BinCode == "" || req.Sku == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'bin_code' and 'sku' are required")
+		return
+	}
+	if !requireRecordInScope(w, r, "Bin", req.BinCode, "pick face") { // 336
 		return
 	}
 	if err := engines.ApplyDynamicPickFaceMinMax(tenantID, req.BinCode, req.Sku, req.MinQty, req.MaxQty, userID); err != nil {
@@ -306,6 +327,9 @@ func handleOwnerStockAssign(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'bin_code', 'sku' and 'owner_id' are required")
 		return
 	}
+	if !requireRecordInScope(w, r, "Bin", req.BinCode, "owner stock") { // 336
+		return
+	}
 	if err := engines.RecordOwnerStock(tenantID, req.BinCode, req.Sku, req.OwnerID, req.Condition, req.Qty, userID); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -337,6 +361,9 @@ func handleOwnerStockConsume(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'bin_code', 'sku' and 'owner_id' are required")
 		return
 	}
+	if !requireRecordInScope(w, r, "Bin", req.BinCode, "owner stock") { // 336
+		return
+	}
 	if err := engines.ConsumeOwnerStock(tenantID, req.BinCode, req.Sku, req.OwnerID, req.Condition, req.Qty, req.VoucherType, req.VoucherID, userID); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -357,6 +384,9 @@ func handleFacilityCopy(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.SourceLocation == "" || req.TargetLocation == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'source_location' and 'target_location' are required")
+		return
+	}
+	if !requireStoreInScope(w, r, "Bin", req.SourceLocation) || !requireStoreInScope(w, r, "Bin", req.TargetLocation) { // 336
 		return
 	}
 	zonesCopied, binsCopied, err := engines.CopyFacilityConfig(tenantID, req.SourceLocation, req.TargetLocation, userID)
@@ -390,6 +420,9 @@ func handleWarehouseOwnerAssign(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid payload")
+		return
+	}
+	if !requireStoreInScope(w, r, "Bin", req.LocationCode) { // 336
 		return
 	}
 	if err := engines.AssignWarehouseOwner(tenantID, req.LocationCode, req.OwnerID, userID, req.Note); err != nil {

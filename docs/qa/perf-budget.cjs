@@ -11,7 +11,11 @@
 //        [--profiles desktop-cable,throttled-4x,phone-low] [--runs 3] [--probe-reps 30]
 //        [--budgets docs/qa/perf-budgets.json] [--out result.json] [--channel msedge]
 //        [--ratchet] [--no-server] [--record-gate <repo root>]
+//   node docs/qa/perf-budget.cjs --merge part1.json,part2.json --base ... --tokens ... [same flags]
 //
+// --merge (335.3) joins the --out files of runs that each measured some profiles with
+// --no-server (GitHub runs one job per profile, side by side), then probes the server
+// once over every API URL the parts called, scores and records as one run would.
 // tokens.txt: one bearer token per line, at least (runs x profiles) + 4 lines (each
 // run uses its own token because the limiter is 60 calls/min per token; the server
 // probe uses the rest). Mint them with `go run ./cmd/minttoken <user> "<role>"`.
@@ -417,41 +421,75 @@ function score(summaries, server, cfg, ratchetOn) {
 }
 
 // ----------------------------------------------------------------- main
+// mergeParts joins the --out files of profiles measured apart (335.3: one GitHub job
+// per profile, each with --no-server) into one run: every part's profiles, the union
+// of the API URLs they called (the server probe's list) and the first part's
+// environment. A profile in two parts, or a part with no URL list, is refused.
+function mergeParts(files) {
+  if (!files.length) throw new Error('--merge needs at least one part file.');
+  const result = { when: new Date().toISOString(), env: null, profiles: {}, server: null };
+  const urls = new Set();
+  for (const f of files) {
+    const p = JSON.parse(fs.readFileSync(f, 'utf8'));
+    if (!Array.isArray(p.apiUrls)) throw new Error(`${f} has no apiUrls: not a part this version of perf-budget.cjs wrote.`);
+    for (const [n, prof] of Object.entries(p.profiles || {})) {
+      if (result.profiles[n]) throw new Error(`Profile ${n} is in two parts.`);
+      result.profiles[n] = prof;
+    }
+    p.apiUrls.forEach(u => urls.add(u));
+    if (!result.env) result.env = { ...p.env, parts: files.length };
+  }
+  return { result, urls: [...urls].sort() };
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  if (!args.base || !args.tokens) throw new Error('--base <loopback origin> and --tokens <file> are required.');
-  const o = new URL(args.base);
-  if (o.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(o.hostname) || o.pathname !== '/') throw new Error('Only a loopback scratch-server origin is allowed.');
-  args.base = o.origin;
+  const probe = !args['no-server'];
+  if ((!args.merge || probe) && (!args.base || !args.tokens)) throw new Error('--base <loopback origin> and --tokens <file> are required.');
+  if (args.base) {
+    const o = new URL(args.base);
+    if (o.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(o.hostname) || o.pathname !== '/') throw new Error('Only a loopback scratch-server origin is allowed.');
+    args.base = o.origin;
+  }
   const cfg = JSON.parse(fs.readFileSync(args.budgets, 'utf8'));
-  const names = (args.profiles ? args.profiles.split(',') : Object.keys(cfg.profiles)).map(s => s.trim());
-  for (const n of names) if (!cfg.profiles[n]) throw new Error(`Unknown profile ${n}.`);
-  const runs = +(args.runs || cfg.runs || 3);
-  const tokens = fs.readFileSync(args.tokens, 'utf8').replace(/^﻿/, '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-  const need = names.length * runs + (args['no-server'] ? 0 : 4);
-  if (tokens.length < need) throw new Error(`Need ${need} token lines (one per run, 4 for the server probe); got ${tokens.length}.`);
-  const pw = resolvePlaywright();
-  const browser = await pw.chromium.launch(args.channel ? { channel: args.channel } : {});
-  const result = { when: new Date().toISOString(), env: { browser: browser.version(), channel: args.channel || 'chromium', runs, user: args.user, role: args.role }, profiles: {}, server: null };
-  const summaries = {}; const urlSet = new Set(); let ti = 0;
-  try {
-    for (const name of names) {
-      const profile = cfg.profiles[name]; const rs = [];
-      for (let i = 0; i < runs; i++) {
-        process.stderr.write(`[perf] ${name} run ${i + 1}/${runs}\n`);
-        const r = await oneRun(browser, profile, tokens[ti++], args, cfg);
-        r.apiUrls.forEach(u => urlSet.add(u));
-        delete r.apiUrls; rs.push(r);
-        process.stderr.write(`[perf]   LCP ${Math.round(r.cold.lcpProd)} ms cold, bytes ${r.cold.bytes}/${r.cached.bytes}, INP ${r.inp.value && Math.round(r.inp.value)} ms, heap ${r.memory.heapMB} MB, nodes ${r.memory.nodes}, errors ${r.errors.http.length + r.errors.console.length + r.errors.page.length}\n`);
+  const tokens = args.tokens ? fs.readFileSync(args.tokens, 'utf8').replace(/^﻿/, '').split(/\r?\n/).map(s => s.trim()).filter(Boolean) : [];
+  let names, result, urls, ti = 0;
+  if (args.merge) {
+    ({ result, urls } = mergeParts(args.merge.split(',').map(s => s.trim()).filter(Boolean)));
+    for (const n of Object.keys(result.profiles)) if (!cfg.profiles[n]) throw new Error(`Unknown profile ${n}.`);
+    names = Object.keys(cfg.profiles).filter(n => result.profiles[n]);
+    if (probe && tokens.length < 4) throw new Error(`Need 4 token lines for the server probe; got ${tokens.length}.`);
+  } else {
+    names = (args.profiles ? args.profiles.split(',') : Object.keys(cfg.profiles)).map(s => s.trim());
+    for (const n of names) if (!cfg.profiles[n]) throw new Error(`Unknown profile ${n}.`);
+    const runs = +(args.runs || cfg.runs || 3);
+    const need = names.length * runs + (probe ? 4 : 0);
+    if (tokens.length < need) throw new Error(`Need ${need} token lines (one per run, 4 for the server probe); got ${tokens.length}.`);
+    const pw = resolvePlaywright();
+    const browser = await pw.chromium.launch(args.channel ? { channel: args.channel } : {});
+    result = { when: new Date().toISOString(), env: { browser: browser.version(), channel: args.channel || 'chromium', runs, user: args.user, role: args.role }, profiles: {}, server: null };
+    const urlSet = new Set();
+    try {
+      for (const name of names) {
+        const profile = cfg.profiles[name]; const rs = [];
+        for (let i = 0; i < runs; i++) {
+          process.stderr.write(`[perf] ${name} run ${i + 1}/${runs}\n`);
+          const r = await oneRun(browser, profile, tokens[ti++], args, cfg);
+          r.apiUrls.forEach(u => urlSet.add(u));
+          delete r.apiUrls; rs.push(r);
+          process.stderr.write(`[perf]   LCP ${Math.round(r.cold.lcpProd)} ms cold, bytes ${r.cold.bytes}/${r.cached.bytes}, INP ${r.inp.value && Math.round(r.inp.value)} ms, heap ${r.memory.heapMB} MB, nodes ${r.memory.nodes}, errors ${r.errors.http.length + r.errors.console.length + r.errors.page.length}\n`);
+        }
+        result.profiles[name] = { label: profile.label, summary: summarize(rs), runs: rs };
       }
-      summaries[name] = summarize(rs);
-      result.profiles[name] = { label: profile.label, summary: summaries[name], runs: rs };
-    }
-    if (!args['no-server']) {
-      process.stderr.write(`[perf] server probe: ${urlSet.size} GET endpoints x ${args['probe-reps']}\n`);
-      result.server = await serverProbe(args.base, tokens.slice(ti), [...urlSet].sort(), +args['probe-reps'], args.tenant);
-    }
-  } finally { await browser.close(); }
+    } finally { await browser.close(); }
+    urls = [...urlSet].sort();
+    result.apiUrls = urls; // what a --merge run probes when this run is one part
+  }
+  if (probe) {
+    process.stderr.write(`[perf] server probe: ${urls.length} GET endpoints x ${args['probe-reps']}\n`);
+    result.server = await serverProbe(args.base, tokens.slice(ti), urls, +args['probe-reps'], args.tenant);
+  }
+  const summaries = Object.fromEntries(names.map(n => [n, result.profiles[n].summary]));
   const sc = score(summaries, result.server, cfg, !!args.ratchet);
   result.misses = sc.misses; result.known = sc.known; result.checks = sc.rows;
   result.verdict = sc.misses.length ? 'MISS' : sc.known.length ? 'KNOWN' : 'PASS';
@@ -488,4 +526,4 @@ async function main() {
 if (require.main === module) {
   main().then(c => { process.exitCode = c; }).catch(e => { console.error(e.stack || e.message); console.log('PERF-BUDGET RESULT: ERROR misses=0 known=0 out=-'); process.exitCode = 2; });
 }
-module.exports = { gateEvidence, summarize, score, endpointKey, pct, parseArgs, main };
+module.exports = { gateEvidence, mergeParts, summarize, score, endpointKey, pct, parseArgs, main };

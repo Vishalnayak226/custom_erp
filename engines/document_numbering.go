@@ -106,6 +106,10 @@ var documentNumberSeriesByDoctype = map[string]documentNumberSeries{
 	"ServiceTicket": {SeriesKey: "TKT", NumberFields: []string{"code"}, KeepID: true},
 	// Stage 148.23: the number is the id, so the statement and the ledger read it.
 	"SetOffVoucher": {SeriesKey: "SetOffVoucher", NumberFields: []string{"code"}},
+	// 337.2-337.3: OMS shipping documents, from their own store's series; the
+	// number is the id, as a PO's is (couriers hold the booking, not these).
+	"Manifest":        {SeriesKey: "MAN", NumberFields: []string{"code"}, StoreFields: []string{"location_code"}},
+	"ShippingPackage": {SeriesKey: "PK", NumberFields: []string{"code"}, StoreFields: []string{"location_code"}},
 }
 
 // DocumentNumber (Stage 76.11) is the number a person reads for a document

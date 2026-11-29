@@ -83,6 +83,7 @@ func handleCreateSalesOrder(w http.ResponseWriter, r *http.Request) {
 		OwnerID:         req.OwnerID, // Stage 59.2
 		SkipPending:     req.Manual,
 		AcceptedBy:      r.Header.Get("Resolved-User-ID"),
+		SessionStore:    r.Header.Get("Resolved-Location"), // 337.1
 		Lines:           lines,
 	})
 	if err != nil {

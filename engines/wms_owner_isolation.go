@@ -445,7 +445,9 @@ func binDocOwnerQ(q stockQuerier, schema, binCode string) (location, owner strin
 // and the units are recorded as the owner's slice unless the bin itself
 // already names that owner. With no owner given, a mixed warehouse holding
 // owner stock asks whose stock it is rather than leaving it unattributed.
-func PutawayToBinForOwner(tenantID, binCode, sku string, qty int, owner, userID string) error {
+// store is the caller's working store: where more than one store uses
+// binCode, the stock goes into store's own bin (ask 336.4).
+func PutawayToBinForOwner(tenantID, store, binCode, sku string, qty int, owner, userID string) error {
 	owner = strings.TrimSpace(owner)
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
@@ -470,7 +472,7 @@ func PutawayToBinForOwner(tenantID, binCode, sku string, qty int, owner, userID 
 					"%s holds stock of %s - say whose stock this is (the owner) so it is never picked for someone else", location, strings.Join(owners, ", "))}
 			}
 		}
-		return PutawayToBin(tenantID, binCode, sku, qty, userID)
+		return putawayToBinAt(tenantID, store, binCode, sku, qty, userID)
 	}
 	if binOwner != "" && binOwner != owner {
 		return &ValidationError{Code: "INVENT-0495", Message: fmt.Sprintf("bin %s belongs to %s - put %s's stock in another bin", binCode, binOwner, owner)}
@@ -492,7 +494,7 @@ func PutawayToBinForOwner(tenantID, binCode, sku string, qty int, owner, userID 
 	}
 	if !sliced && implicit == owner {
 		// The bin's (or warehouse's) own owner: attribution is implied.
-		return PutawayToBin(tenantID, binCode, sku, qty, userID)
+		return putawayToBinAt(tenantID, store, binCode, sku, qty, userID)
 	}
 	if !sliced && implicit != "" {
 		// The bin's existing units are someone else's by implication - write
@@ -501,7 +503,7 @@ func PutawayToBinForOwner(tenantID, binCode, sku string, qty int, owner, userID 
 			return err
 		}
 	}
-	if err := PutawayToBin(tenantID, binCode, sku, qty, userID); err != nil {
+	if err := putawayToBinAt(tenantID, store, binCode, sku, qty, userID); err != nil {
 		return err
 	}
 	if err := RecordOwnerStock(tenantID, binCode, sku, owner, "Good", qty, userID); err != nil {

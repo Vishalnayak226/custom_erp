@@ -7,7 +7,7 @@
 > **Generated 2026-09-10.** This page is produced from `docs/micro_checklist.md` open items, `docs/product/erp-build-checklist.md` JRN table, for this source revision.
 > It is not release or tenant assurance. Hand edits are lost on the next run - change the source instead.
 
-BLD-002: the 192 open checklist items reconciled into the business journeys they serve. Acceptance environment for every journey: Chromium at three viewports, en-IN, tenant tiers Small / Mid / Large (BLD-002 §9). Reference configurations: REF-RETAIL-IN (PIM, OMS, CRM) and REF-WAREHOUSE-IN (WMS, procurement, OMS); a journey in neither is deferred until a customer needs it, which is its exclusion rationale. Item IDs are kept as they are in the checklist.
+BLD-002: the 212 open checklist items reconciled into the business journeys they serve. Acceptance environment for every journey: Chromium at three viewports, en-IN, tenant tiers Small / Mid / Large (BLD-002 §9). Reference configurations: REF-RETAIL-IN (PIM, OMS, CRM) and REF-WAREHOUSE-IN (WMS, procurement, OMS); a journey in neither is deferred until a customer needs it, which is its exclusion rationale. Item IDs are kept as they are in the checklist.
 
 | Journey | Reference configuration | Owner | Open | Needs decision | Blocked |
 |---|---|---|---:|---:|---:|
@@ -36,9 +36,9 @@ BLD-002: the 192 open checklist items reconciled into the business journeys they
 | JRN-23 knowledge/implementation | REF-RETAIL-IN, REF-WAREHOUSE-IN | Documentation/implementation; Stage 39/47.15/48.7 | 5 | 0 | 5 |
 | Cross-journey acceptance and audits | - | - | 38 | 1 | 28 |
 | Engineering housekeeping | - | - | 1 | 0 | 1 |
-| Unmapped - place these stages | - | - | 84 | 15 | 21 |
+| Unmapped - place these stages | - | - | 104 | 14 | 22 |
 
-**Unmapped:** Stage 143 (2), Stage 146 (5), Stage 154 (2), Stage 162 (1), Stage 176 (1), Stage 177 (2), Stage 184 (1), Stage 185 (1), Stage 194 (1), Stage 203 (2), Stage 212 (1), Stage 213 (2), Stage 214 (1), Stage 234 (1), Stage 251 (1), Stage 254 (1), Stage 255 (1), Stage 258 (1), Stage 264 (3), Stage 265 (1), Stage 267 (4), Stage 269 (1), Stage 275 (2), Stage 276 (2), Stage 277 (1), Stage 285 (1), Stage 286 (1), Stage 289 (1), Stage 290 (1), Stage 292 (4), Stage 295 (2), Stage 297 (2), Stage 310 (2), Stage 313 (1), Stage 315 (1), Stage 316 (4), Stage 319 (2), Stage 320 (2), Stage 323 (4), Stage 327 (1), Stage 328 (1), Stage 329 (3), Stage 330 (1), Stage 332 (7), Stage 333 (2) - add each to `stageJourney` in `cmd/gendocs/journeys.go`.
+**Unmapped:** Stage 143 (2), Stage 146 (5), Stage 154 (2), Stage 162 (1), Stage 176 (1), Stage 177 (2), Stage 184 (1), Stage 185 (1), Stage 194 (1), Stage 203 (2), Stage 212 (1), Stage 213 (2), Stage 214 (1), Stage 234 (1), Stage 251 (1), Stage 254 (1), Stage 255 (1), Stage 258 (1), Stage 264 (3), Stage 265 (1), Stage 267 (4), Stage 269 (1), Stage 275 (2), Stage 276 (2), Stage 277 (1), Stage 285 (1), Stage 286 (1), Stage 289 (1), Stage 290 (1), Stage 292 (4), Stage 295 (2), Stage 297 (2), Stage 310 (2), Stage 313 (1), Stage 315 (1), Stage 316 (4), Stage 319 (2), Stage 320 (2), Stage 323 (3), Stage 328 (1), Stage 329 (3), Stage 330 (1), Stage 332 (7), Stage 335 (2), Stage 337 (2), Stage 338 (2), Stage 339 (2), Stage 340 (11), Stage 341 (3), Stage 342 (2) - add each to `stageJourney` in `cmd/gendocs/journeys.go`.
 
 ## JRN-01 POS/store
 
@@ -192,19 +192,31 @@ BLD-002: the 192 open checklist items reconciled into the business journeys they
 - **320.2** After the upload, "Print stickers?" prints every received bill's stickers at once
 - **316.3** minn: receive every loaded PO, through every step *(blocked)*
 - **316.4** minn: move the received stock from BLR Warehouse to BLR HSR, ready to bill *(blocked)*
-- **323.9** Piece barcode is the serial *(decision)*
 - **323.30** Optimal allocator, only if measured
 - **319.8** Is a bin code unique per store or per business? *(decision)*
+- **342.1** A bin code is unique in the business
 - **146.3.9** Weighing scale at pack *(blocked)*
-- **332.16** Store pickup and ship-to-store *(decision)*
+- **332.16** Store pickup and ship-to-store
 - **332.12** Best score strategy
+- **337.4** A number series for courier bookings? *(decision)*
 - **332.17** Default return store per channel
 - **332.13** Hop report
 - **332.14** Store scorecard
 - **323.17** Lost sales and substitutions at the till
+- **338.1** Each cart line shows a small picture of the item
+- **338.2** Hovering the cart picture shows it large
+- **339.1** Sales History: a copy button on the bill number
 - **297.4.1** The tier check at the till grows with the customer's bills *(decision)*
+- **340.3** What posts by itself and what waits for approval?
+- **340.4** Month close runs itself; one approval closes the month
+- **340.5** A bank line no rule matches becomes a suggested entry to approve
 - **323.8** Intercompany stock flow *(decision)*
+- **340.6** Year-end close
+- **340.7** Schedule III statements and an auditor pack
+- **340.9** File GSTR-1 and GSTR-3B through a GSP, and fetch GSTR-2B *(blocked)*
+- **340.8** TDS on vendor payments: challans, 26Q, Form 16A
 - **176.7** Finite capacity scheduling *(blocked)*
+- **340.2** Home lists the waiting approvals
 - **143.6** Barcode print sorted: select the GRN and print *(blocked)*
 - **286.1** Premium print on the LD0801: darker, crisper strokes *(blocked)*
 - **328.1** minn's jewellery tag: barcode must end before the fold line
@@ -231,17 +243,26 @@ BLD-002: the 192 open checklist items reconciled into the business journeys they
 - **146.4.1** A real Unicommerce integration *(blocked)*
 - **146.5.2** Marketplace templates from their own file, per category, with validation *(blocked)*
 - **185.3** Razorpay payment links *(blocked)*
+- **341.1** API docs as a PDF: all modules or one
+- **341.2** One module, one section
+- **341.3** Every documented call works as documented
 - **332.18** Hops reach the channel *(blocked)*
+- **340.10** Opening balances from Tally
+- **340.11** Cut-over date?
 - **277.1** Data Healer: the Item column is not read as items
-- **332.15** Store opening hours *(decision)*
+- **342.2** Heal: bin codes shared by two stores
+- **332.15** Store opening hours
+- **337.5** OMS bill (OB) numbers print 17 characters at 3-letter stores *(decision)*
 - **162.17** MFA tiers: when to require? *(decision)*
 - **319.3** OMS and WMS actions do not check the user's stores *(decision)*
+- **340.1** Approve all in one click
 - **267.7** Keep speed while the 267 items land
 - **297.5** 1 lakh users
 - **329.3** The full run on this laptop
 - **329.6** Planning cost on the documents table *(decision)*
 - **329.8** Reconciliation totals summed in SQL *(decision)*
 - **313.4** Grow the server only where the load test points *(blocked)*
+- **339.2** Every transaction number on every list has the copy button
 - **276.20** Look-and-feel direction ("aesthetic and futuristic") *(decision)*
 - **177.3** Deploy waits for the GitHub run *(blocked)*
 - **177.5** The click's own gates must take about a minute *(blocked)*
@@ -249,9 +270,8 @@ BLD-002: the 192 open checklist items reconciled into the business journeys they
 - **264.3** G7 stops on what ci.yml's `doclint -strict` stops on
 - **285.2** G8 runs `node --check` on every script in `public/`
 - **265.8** G13 tries a refused push three times
-- **327.1** Release, push and deploy once every session is done; fix what the gates find
-- **333.1** Urgent release of everything finished, with ask 330's minn fix; hold the partly built;...
-- **333.2** Follow-up release of everything finished since c37bcd9; hold the partly built
+- **335.1** The Release click runs the guard tests on the laptop before it pushes
+- **335.4** Ship ask 331's held files (the 70 uncommitted) in the next release
 - **267.6** One evidence pack for what runs where *(blocked)*
 - **290.2** Point-in-time recovery: archive the write-ahead log *(blocked)*
 - **330.1** minn's logs read; System Status said backups and drills were missing when they were not

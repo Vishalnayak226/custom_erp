@@ -36,13 +36,17 @@ type PutawayPlan struct {
 
 // binRoom is how many more pieces of sku the bin takes under its quantity,
 // weight and volume limits. limited is false when the bin has no limit.
-func binRoom(schema, binCode, sku string) (room int, limited bool, capacity, cur float64) {
+// Where more than one store uses binCode, it is store's own bin and only that
+// store's stock counts (ask 336.4).
+func binRoom(schema, store, binCode, sku string) (room int, limited bool, capacity, cur float64) {
 	var maxQty, maxWeight, maxVolume float64
+	var location string
 	err := db.DB.QueryRow(fmt.Sprintf(`
 		SELECT COALESCE(NULLIF(data->>'capacity', '')::numeric, 0), COALESCE(NULLIF(data->>'max_weight', '')::numeric, 0),
-		       COALESCE(NULLIF(data->>'max_volume', '')::numeric, 0)
-		FROM %s.documents WHERE doctype = 'Bin' AND deleted_at IS NULL AND data->>'bin_code' = $1 LIMIT 1`, schema), binCode).
-		Scan(&maxQty, &maxWeight, &maxVolume)
+		       COALESCE(NULLIF(data->>'max_volume', '')::numeric, 0), COALESCE(data->>'location', '')
+		FROM %s.documents WHERE doctype = 'Bin' AND deleted_at IS NULL AND data->>'bin_code' = $1
+		ORDER BY (COALESCE(data->>'location', '') = $2) DESC, id LIMIT 1`, schema), binCode, store).
+		Scan(&maxQty, &maxWeight, &maxVolume, &location)
 	if err != nil || (maxQty <= 0 && maxWeight <= 0 && maxVolume <= 0) {
 		return 0, false, 0, 0
 	}
@@ -53,7 +57,7 @@ func binRoom(schema, binCode, sku string) (room int, limited bool, capacity, cur
 		       COALESCE(SUM(bs.qty * COALESCE(NULLIF(i.data->>'volume', '')::numeric, 0)), 0)
 		FROM %[1]s.bin_stock bs
 		LEFT JOIN %[1]s.documents i ON i.doctype = 'Item' AND i.data->>'code' = bs.sku
-		WHERE bs.bin_code = $1`, schema), binCode).Scan(&cur, &curWeight, &curVolume)
+		WHERE bs.bin_code = $1 AND ($2 = '' OR bs.location_code = $2)`, schema), binCode, location).Scan(&cur, &curWeight, &curVolume)
 	_ = db.DB.QueryRow(fmt.Sprintf(`
 		SELECT COALESCE(NULLIF(data->>'weight', '')::numeric, 0), COALESCE(NULLIF(data->>'volume', '')::numeric, 0)
 		FROM %s.documents WHERE doctype = 'Item' AND data->>'code' = $1`, schema), sku).Scan(&itemWeight, &itemVolume)
@@ -76,7 +80,7 @@ func binRoom(schema, binCode, sku string) (room int, limited bool, capacity, cur
 // PutawayFillWarning says so when putting addQty of sku into the bin would
 // fill it to wms.putaway_fill_warn_pct of its capacity or more. "" when the
 // setting is 0, the bin has no quantity capacity, or it stays below.
-func PutawayFillWarning(tenantID, binCode, sku string, addQty int) string {
+func PutawayFillWarning(tenantID, store, binCode, sku string, addQty int) string {
 	pct := GetSettingInt(tenantID, "wms.putaway_fill_warn_pct")
 	if pct <= 0 || addQty <= 0 {
 		return ""
@@ -85,7 +89,7 @@ func PutawayFillWarning(tenantID, binCode, sku string, addQty int) string {
 	if err != nil {
 		return ""
 	}
-	_, limited, capacity, cur := binRoom(schema, binCode, sku)
+	_, limited, capacity, cur := binRoom(schema, store, binCode, sku)
 	if !limited || capacity <= 0 {
 		return ""
 	}
@@ -155,7 +159,7 @@ func SuggestPutawayPlan(tenantID, sku, locationCode string, qty int, batchNo str
 		return PutawayPlan{}, err
 	}
 	if bin != "" {
-		return PutawayPlan{BinCode: bin, Reason: reason, Parts: []PutawayPart{{bin, qty}}, Warning: PutawayFillWarning(tenantID, bin, sku, qty)}, nil
+		return PutawayPlan{BinCode: bin, Reason: reason, Parts: []PutawayPart{{bin, qty}}, Warning: PutawayFillWarning(tenantID, locationCode, bin, sku, qty)}, nil
 	}
 	if !GetSettingBool(tenantID, "wms.putaway_split") {
 		return PutawayPlan{Reason: reason}, nil
@@ -174,7 +178,7 @@ func SuggestPutawayPlan(tenantID, sku, locationCode string, qty int, batchNo str
 		if left <= 0 {
 			break
 		}
-		room, limited, _, _ := binRoom(schema, b, sku)
+		room, limited, _, _ := binRoom(schema, locationCode, b, sku)
 		take := left
 		if limited && room < take {
 			take = room
@@ -190,7 +194,7 @@ func SuggestPutawayPlan(tenantID, sku, locationCode string, qty int, batchNo str
 	var names, warns []string
 	for _, p := range parts {
 		names = append(names, fmt.Sprintf("%s %d", p.BinCode, p.Qty))
-		if w := PutawayFillWarning(tenantID, p.BinCode, sku, p.Qty); w != "" {
+		if w := PutawayFillWarning(tenantID, locationCode, p.BinCode, sku, p.Qty); w != "" {
 			warns = append(warns, w)
 		}
 	}
