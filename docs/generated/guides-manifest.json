@@ -244,7 +244,7 @@
     },
     {
       "path": "docs/qa/generated/backlog-journey-map.md",
-      "sha256": "bb7517d177b171fef9e6fb2f74ca301da5491d188b614b5bc5867d87aa4ed86b",
+      "sha256": "6f5425866808f80b4adfc667713938780365f70ed454708c0e30834c02c95f57",
       "sources": [
         "cmd/gendocs/*.go",
         "engines/*.go",
@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/security/command-catalog.md",
-      "sha256": "3772a5f0b61a2bc0c7190ca8cc0fcbed4e3ad52bfd9ca6dca38c4fb0ed7f73f9",
+      "sha256": "4e334dde07ff492247129ae5d25929619e530fb3fa699b89007c1b69d12b0c1d",
       "sources": [
         "cmd/gendocs/*.go",
         "engines/*.go",

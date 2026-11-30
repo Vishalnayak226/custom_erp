@@ -139,6 +139,14 @@ func TestStage73LoyaltyAdministration(t *testing.T) {
 	}
 	// A 2000 refund takes spend to 4000, below Silver: the 30 grace days apply.
 	insert("RF-LA", "RefundRequest", "Processed", map[string]interface{}{"original_order_id": "CART-LA", "status": "Processed", "amount": 2000.0, "net_amount": 2000.0})
+	// The refund is written straight in here, so move the stored tier spend as
+	// processing a refund does (297.4.1, returns.go).
+	if tx, err := db.DB.Begin(); err == nil {
+		moveTierSpendForRefundTx(tx, schemaName, "RF-LA")
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if tier, _ := RecomputeLoyaltyTier(tenantID, cust); tier != "Silver" {
 		t.Errorf("within the grace days the tier is kept: %q", tier)
 	}

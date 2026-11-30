@@ -307,7 +307,7 @@
     },
     {
       "path": "internal/kb/content/articles/keyboard-shortcuts.html",
-      "sha256": "82db83071e8baa6e6bae20521a2f25d87d3c61ab225b81de43efeb898dbbbf78",
+      "sha256": "a6e591e2612bb552b192eed18581cb78a11fc29bcdd3f8ab32dcd7ab4dff752a",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -856,7 +856,7 @@
     },
     {
       "path": "internal/kb/content/search.json",
-      "sha256": "a77aa75fe7977f129a85d3cfbe565deda279ef9ac5b50b386031debc59fe23df",
+      "sha256": "6fa8aa7418e33dcbd788be1f3b349e4283e885a8d52381685738a2b89c5afdab",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",

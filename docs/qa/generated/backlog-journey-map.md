@@ -7,7 +7,7 @@
 > **Generated 2026-09-10.** This page is produced from `docs/micro_checklist.md` open items, `docs/product/erp-build-checklist.md` JRN table, for this source revision.
 > It is not release or tenant assurance. Hand edits are lost on the next run - change the source instead.
 
-BLD-002: the 202 open checklist items reconciled into the business journeys they serve. Acceptance environment for every journey: Chromium at three viewports, en-IN, tenant tiers Small / Mid / Large (BLD-002 §9). Reference configurations: REF-RETAIL-IN (PIM, OMS, CRM) and REF-WAREHOUSE-IN (WMS, procurement, OMS); a journey in neither is deferred until a customer needs it, which is its exclusion rationale. Item IDs are kept as they are in the checklist.
+BLD-002: the 203 open checklist items reconciled into the business journeys they serve. Acceptance environment for every journey: Chromium at three viewports, en-IN, tenant tiers Small / Mid / Large (BLD-002 §9). Reference configurations: REF-RETAIL-IN (PIM, OMS, CRM) and REF-WAREHOUSE-IN (WMS, procurement, OMS); a journey in neither is deferred until a customer needs it, which is its exclusion rationale. Item IDs are kept as they are in the checklist.
 
 | Journey | Reference configuration | Owner | Open | Needs decision | Blocked |
 |---|---|---|---:|---:|---:|
@@ -36,9 +36,9 @@ BLD-002: the 202 open checklist items reconciled into the business journeys they
 | JRN-23 knowledge/implementation | REF-RETAIL-IN, REF-WAREHOUSE-IN | Documentation/implementation; Stage 39/47.15/48.7 | 5 | 0 | 5 |
 | Cross-journey acceptance and audits | - | - | 37 | 1 | 28 |
 | Engineering housekeeping | - | - | 1 | 0 | 1 |
-| Unmapped - place these stages | - | - | 95 | 13 | 25 |
+| Unmapped - place these stages | - | - | 96 | 13 | 25 |
 
-**Unmapped:** Stage 143 (2), Stage 146 (5), Stage 154 (2), Stage 162 (1), Stage 176 (1), Stage 177 (2), Stage 184 (1), Stage 185 (1), Stage 194 (1), Stage 203 (2), Stage 212 (1), Stage 213 (2), Stage 214 (1), Stage 234 (1), Stage 251 (1), Stage 254 (1), Stage 255 (1), Stage 258 (1), Stage 265 (1), Stage 267 (4), Stage 269 (1), Stage 275 (2), Stage 276 (1), Stage 286 (1), Stage 289 (1), Stage 290 (1), Stage 292 (4), Stage 295 (1), Stage 297 (1), Stage 310 (2), Stage 313 (1), Stage 315 (1), Stage 316 (4), Stage 320 (2), Stage 323 (2), Stage 328 (1), Stage 329 (3), Stage 330 (1), Stage 332 (1), Stage 337 (1), Stage 340 (2), Stage 348 (1), Stage 351 (8), Stage 352 (3), Stage 353 (3), Stage 356 (1), Stage 358 (4), Stage 359 (1), Stage 362 (2), Stage 364 (1), Stage 365 (5) - add each to `stageJourney` in `cmd/gendocs/journeys.go`.
+**Unmapped:** Stage 143 (2), Stage 146 (5), Stage 154 (2), Stage 162 (1), Stage 176 (1), Stage 177 (2), Stage 184 (1), Stage 185 (1), Stage 194 (1), Stage 203 (2), Stage 212 (1), Stage 213 (2), Stage 214 (1), Stage 234 (1), Stage 251 (1), Stage 254 (1), Stage 255 (1), Stage 258 (1), Stage 265 (1), Stage 267 (4), Stage 269 (1), Stage 275 (2), Stage 276 (1), Stage 286 (1), Stage 289 (1), Stage 290 (1), Stage 292 (4), Stage 295 (1), Stage 297 (1), Stage 310 (2), Stage 313 (1), Stage 315 (1), Stage 316 (4), Stage 320 (2), Stage 323 (2), Stage 328 (1), Stage 329 (3), Stage 330 (1), Stage 332 (1), Stage 337 (1), Stage 340 (2), Stage 348 (1), Stage 351 (8), Stage 352 (3), Stage 353 (3), Stage 356 (1), Stage 358 (4), Stage 359 (1), Stage 362 (2), Stage 364 (1), Stage 365 (6) - add each to `stageJourney` in `cmd/gendocs/journeys.go`.
 
 ## JRN-01 POS/store
 
@@ -259,6 +259,7 @@ BLD-002: the 202 open checklist items reconciled into the business journeys they
 - **365.2** Release click runs the changed tests before the push
 - **365.3** Deploy click names a GitHub failure and remembers it
 - **365.4** GitHub run in less time
+- **365.6** Release click runs the other packages and the fast tests before the push
 - **267.6** One evidence pack for what runs where *(blocked)*
 - **290.2** Point-in-time recovery: archive the write-ahead log *(blocked)*
 - **330.1** minn's logs read; System Status said backups and drills were missing when they were not *(blocked)*

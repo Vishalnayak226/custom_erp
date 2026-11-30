@@ -396,6 +396,7 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Warehouse | `MKM` | Make manifest |
 | Warehouse | `MNF` | Manifests |
 | Warehouse | `OTW` | On the way |
+| Warehouse | `PKUP` | Store pickup |
 | Warehouse | `WAVE` | Wave / Batch Picking |
 | Warehouse | `MPK` | Mobile Picking |
 | Warehouse | `SORT` | Sortation / Put-Wall |

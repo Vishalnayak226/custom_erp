@@ -39,7 +39,7 @@ func TestStage373CostingValuation(t *testing.T) {
 		}
 	}
 
-	t.Run("a GRN receipt records a real moving-average cost and posts Dr 1200 / Cr 2100", func(t *testing.T) {
+	t.Run("a GRN receipt records a real moving-average cost and posts Dr 1200 / Cr 2120 (GRNI, 340.20)", func(t *testing.T) {
 		const sku, poID, grnID, location = "TEST373A-ITEM", "TEST373A-PO", "TEST373A-GRN", "TEST373A-LOC"
 		ids := []string{sku, poID, grnID}
 		cleanupIDs(ids...)
@@ -78,11 +78,11 @@ func TestStage373CostingValuation(t *testing.T) {
 		if debit != 100000 || credit != 0 {
 			t.Fatalf("expected 1200 Dr 100000 paise (Rs 1000), got debit=%d credit=%d", debit, credit)
 		}
-		if err := db.DB.QueryRow("SELECT debit, credit FROM "+schema+".gl_postings WHERE document_type='GRN' AND document_id=$1 AND account_code='2100'", grnID).Scan(&debit, &credit); err != nil {
-			t.Fatalf("query 2100 posting: %v", err)
+		if err := db.DB.QueryRow("SELECT debit, credit FROM "+schema+".gl_postings WHERE document_type='GRN' AND document_id=$1 AND account_code='2120'", grnID).Scan(&debit, &credit); err != nil {
+			t.Fatalf("query 2120 posting: %v", err)
 		}
 		if credit != 100000 || debit != 0 {
-			t.Fatalf("expected 2100 Cr 100000 paise, got debit=%d credit=%d", debit, credit)
+			t.Fatalf("expected 2120 Cr 100000 paise, got debit=%d credit=%d", debit, credit)
 		}
 	})
 

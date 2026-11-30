@@ -113,7 +113,15 @@ if ($last -and "$($last.tests)" -eq 'github' -and $last.commit) {
                             $failSaid["$($j.databaseId)"] = $true
                             $log = @(& gh api --allow-escape-sequences "repos/{owner}/{repo}/actions/jobs/$($j.databaseId)/logs" 2>$null | ForEach-Object { ("$_" -replace '\x1b\[[0-9;]*[A-Za-z]', '') -replace '^\S+Z ', '' })
                             $tests = @($log | Where-Object { $_ -match '^##\[error\](?:guard: )?([\w/]+) (Test\w+|Example\w+|Fuzz\w+) failed' } | ForEach-Object { "$($Matches[1]) $($Matches[2])" } | Select-Object -Unique)
-                            if (-not $tests.Count) { $tests = @($log | Where-Object { $_ -match '^\s*--- FAIL: (\w+)' } | ForEach-Object { "? $($Matches[1])" } | Select-Object -Unique) }
+                            if (-not $tests.Count) {
+                                # A plain go test job ("other packages"): a package's "--- FAIL: TestX"
+                                # lines come before its "FAIL custom_erp/<folder>" line (365.6).
+                                $pend = [System.Collections.Generic.List[string]]::new()
+                                $tests = @(@(foreach ($l in $log) {
+                                    if ($l -match '^--- FAIL: (\w+)') { $pend.Add($Matches[1]) }
+                                    elseif ($l -match '^(FAIL|ok)\s+custom_erp/(\S+)') { $pk = $Matches[2]; if ($Matches[1] -eq 'FAIL') { foreach ($n in $pend) { "$pk $n" } }; $pend.Clear() }
+                                }) + @($pend | ForEach-Object { "? $_" }) | Select-Object -Unique)
+                            }
                             $why = @($log | Where-Object { ($_ -match '^##\[error\]' -and $_ -notmatch 'Process completed with exit code') -or $_ -match '^FAIL\s+\S' } | Select-Object -First 4)
                             foreach ($t in $tests) { if (-not $failNames.Contains($t)) { $failNames.Add($t) } }
                             $line = "GitHub job '$($j.name)' failed: $(if ($tests.Count) { ($tests -join ', ') } else { ($why -join ' | ') -replace '##\[error\]', '' })"

@@ -912,6 +912,14 @@ if ($onGitHub) {
         $env:DATABASE_URL = Get-DbUrl $scratchDb; $env:TEST_DATABASE_URL = $env:DATABASE_URL
         $mig = Invoke-Native -Exe $guardExe -Arguments @('-migrate') -WorkDir $env:TEMP -AllowFail
         if ($LASTEXITCODE -ne 0) { Stop-Release "migrate from empty failed:`n$(($mig | Select-Object -Last 15) -join "`n")" }
+        # 365.6: GitHub's "other packages" job runs here first: every package with tests
+        # outside engines and internal/server (about 20 s of tests). 0.34.0's first GitHub
+        # round failed on cmd/gendocs, which no laptop gate ran.
+        $otherPkgs = @((Invoke-Native -Exe $go -Arguments @('list', '-f', '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}', './...') -WorkDir $wt) | Where-Object { $_ -and $_ -notin @('custom_erp/engines', 'custom_erp/internal/server') })
+        $sw = [Diagnostics.Stopwatch]::StartNew()
+        $otherOut = Invoke-Native -Exe $go -Arguments (@('test', '-p', '1', '-count=1', '-timeout', '20m') + $otherPkgs) -WorkDir $wt -AllowFail
+        if ($LASTEXITCODE -ne 0) { Stop-Release "tests outside engines and internal/server failed (GitHub's other-packages job, 365.6):`n$((@($otherOut | Where-Object { $_ -match '^(\s*--- FAIL|FAIL|panic:|\s+\S+_test\.go:\d+:|\S+\.go:\d+:\d+:)' }) | Select-Object -First 30) -join "`n") - fix and click Release again; nothing was pushed" }
+        Note "tests outside engines and internal/server: $($otherPkgs.Count) package(s) passed in $([int]$sw.Elapsed.TotalSeconds)s (GitHub's other-packages job, 365.6)"
         # 365.2: every Test in a changed _test.go file, and the tests GitHub failed last
         # (release/board/github-failures.txt, written by the Deploy click's watch, 365.3).
         $also = @{}
@@ -923,11 +931,30 @@ if ($onGitHub) {
         $ghCount = 0
         if (Test-Path -LiteralPath $ghFail) {
             foreach ($l in Get-Content -LiteralPath $ghFail) {
-                if (($l -replace '#.*$', '').Trim() -match '^([\w./-]+)\s+(Test\w+)$') { if (-not $also[$Matches[1]]) { $also[$Matches[1]] = [System.Collections.Generic.List[string]]::new() }; $also[$Matches[1]].Add($Matches[2]); $ghCount++ }
+                if (($l -replace '#.*$', '').Trim() -match '^([\w./-]+)\s+(Test\w+)$') {
+                    $gp, $gt = $Matches[1], $Matches[2]
+                    # GitHub's shards name a package by its last folder ("server"): find its folder.
+                    if (-not (Test-Path -LiteralPath (Join-Path $wt $gp)) -and (Test-Path -LiteralPath (Join-Path $wt "internal/$gp"))) { $gp = "internal/$gp" }
+                    if (-not $also[$gp]) { $also[$gp] = [System.Collections.Generic.List[string]]::new() }; $also[$gp].Add($gt); $ghCount++
+                }
+            }
+        }
+        # 365.6: and every engines and internal/server test GitHub last timed at half a
+        # second or less (release/test-times.json): mostly the tests that read the code,
+        # registers and guides, which an edit somewhere else breaks. 0.34.0's GitHub round
+        # failed on three of them (4937, 373, 139) after a ~25-minute click.
+        $fastN = 0
+        foreach ($pkg in 'engines', 'internal/server') {
+            $have = [System.Collections.Generic.HashSet[string]]::new()
+            foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $wt $pkg) -Filter '*_test.go' -File)) {
+                foreach ($m in [regex]::Matches([IO.File]::ReadAllText($f.FullName), '(?m)^func (Test\w+)\(t \*testing\.T\)')) { [void]$have.Add($m.Groups[1].Value) }
+            }
+            foreach ($k in @($times.Keys)) {
+                if ($times[$k] -le 0.5 -and $have.Contains($k)) { if (-not $also[$pkg]) { $also[$pkg] = [System.Collections.Generic.List[string]]::new() }; $also[$pkg].Add($k); $fastN++ }
             }
         }
         $alsoN = 0; foreach ($k in @($also.Keys)) { $also[$k] = @($also[$k] | Select-Object -Unique); $alsoN += $also[$k].Count }
-        Note "before the push: the guard tests + $alsoN changed or last-failed test(s) ($ghCount from GitHub's last failures)"
+        Note "before the push: the guard tests + $alsoN more: changed, last failed on GitHub ($ghCount) or fast ($fastN at 0.5 s or less on GitHub)"
         $guardOut = @(& (Join-Path $PSScriptRoot 'Invoke-GuardTests.ps1') -Root $wt -Go $go -Also $also)
         if ($LASTEXITCODE -ne 0) { Stop-Release "$(($guardOut | Select-Object -Last 1) -join '') - fix and click Release again; nothing was pushed" }
         Note "$(($guardOut | Select-Object -Last 1) -join '') (on this laptop, before the push)"

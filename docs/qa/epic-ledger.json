@@ -2633,8 +2633,8 @@
     {
       "id": "release-0.34.0",
       "label": "release 0.34.0",
-      "recorded_at": "2026-11-30T05:05:21Z",
-      "commit": "0d55c8f55c870b40cda02209aa8d6a9025c6e759",
+      "recorded_at": "2026-11-30T05:55:12Z",
+      "commit": "cca047961b53ad4abe2b99eb5ce09a7787f14d8f",
       "root": ".",
       "metrics": {
         "backup.seconds_to_verified_restore": {
@@ -2679,25 +2679,25 @@
           "status": "measured"
         },
         "budget.cold_core_gzip_bytes": {
-          "value": 115252,
+          "value": 115253,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
         },
         "budget.embedded_kb_raw_bytes": {
-          "value": 1989085,
+          "value": 1989172,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
         },
         "budget.initial_js_gzip_bytes": {
-          "value": 69480,
+          "value": 69481,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
         },
         "budget.initial_js_plus_first_screen_gzip_bytes": {
-          "value": 89046,
+          "value": 89047,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
@@ -2715,7 +2715,7 @@
           "status": "measured"
         },
         "budget.kb_search_index_raw_bytes": {
-          "value": 220400,
+          "value": 220413,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"

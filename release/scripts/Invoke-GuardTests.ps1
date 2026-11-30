@@ -28,15 +28,28 @@ foreach ($pkg in @(@($guards.Keys) + @($Also.Keys) | Select-Object -Unique)) {
     if (-not $names.Count -and -not $extra.Count) { continue }
     $count += $names.Count
     $alsoCount += $extra.Count
-    $run = "^($(@(@($names) + @($extra)) -join '|'))$"
-    if ($Exes.ContainsKey($pkg)) {
-        Push-Location (Join-Path $Root $pkg)
-        try { $out = @(& $Exes[$pkg] '-test.count=1' '-test.v' '-test.timeout' '20m' '-test.run' $run 2>&1 | ForEach-Object { "$_" }) } finally { Pop-Location }
-    } else {
-        Push-Location $Root
-        try { $out = @(& $Go test -count=1 -v -timeout 20m -run $run "./$pkg" 2>&1 | ForEach-Object { "$_" }) } finally { Pop-Location }
+    # 365.6: a long list (the Release click's fast tests) runs in parts, each -run
+    # well under Windows' 32K command line.
+    $parts = [System.Collections.Generic.List[string]]::new(); $cur = ''
+    foreach ($n in @(@($names) + @($extra))) {
+        if ($cur -and ($cur.Length + $n.Length) -gt 12000) { $parts.Add($cur); $cur = '' }
+        $cur = if ($cur) { "$cur|$n" } else { $n }
     }
-    $code = $LASTEXITCODE
+    if ($cur) { $parts.Add($cur) }
+    $out = [System.Collections.Generic.List[string]]::new(); $code = 0
+    foreach ($part in $parts) {
+        $run = "^($part)$"
+        if ($Exes.ContainsKey($pkg)) {
+            Push-Location (Join-Path $Root $pkg)
+            try { $o = @(& $Exes[$pkg] '-test.count=1' '-test.v' '-test.timeout' '20m' '-test.run' $run 2>&1 | ForEach-Object { "$_" }) } finally { Pop-Location }
+        } else {
+            Push-Location $Root
+            try { $o = @(& $Go test -count=1 -v -timeout 20m -run $run "./$pkg" 2>&1 | ForEach-Object { "$_" }) } finally { Pop-Location }
+        }
+        if ($LASTEXITCODE -ne 0) { $code = $LASTEXITCODE }
+        $out.AddRange([string[]]$o)
+    }
+    $out = $out.ToArray()
     $result = @{}
     foreach ($l in $out) { if ($l -match '^--- (PASS|FAIL|SKIP): (\w+) \(') { $result[$Matches[2]] = $Matches[1] } }
     $pkgBad = @()

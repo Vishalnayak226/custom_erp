@@ -289,6 +289,7 @@ var reviewedInheritedGrants = map[string]string{
 	"Accountant / GLPost":          "owns the ledger",
 	"Accountant / JournalVoucher":  "owns the ledger",
 	"Accountant / PaymentProposal": "owns the payment run (approval is a separate maker-checker step)",
+	"Accountant / TDSDeposit":      "owns the TDS paid to the government (a finance posting)",
 	// The job: HR owns the employee record and the payroll run.
 	"HR Manager / EmployeeLoan":    "owns salary advances",
 	"HR Manager / Payslip":         "owns the payroll run",

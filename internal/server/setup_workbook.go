@@ -2102,6 +2102,17 @@ func swBandText(min float64, max *float64, role string) string {
 	return fmt.Sprintf("%s – %s → %s", swNumText(min), swNumText(*max), role)
 }
 
+// swRuleRole is the role an existing rule for doctype already names, matched
+// loosely, or "".
+func swRuleRole(existing []engines.ApprovalRule, doctype, role string) string {
+	for _, r := range existing {
+		if r.Doctype == doctype && swNorm(r.RequiredRole) == swNorm(role) && role != "" {
+			return r.RequiredRole
+		}
+	}
+	return ""
+}
+
 func (run *swRun) planApproval(t *swTable) []*swRow {
 	existing, err := engines.GetApprovalRules(run.c.tenantID)
 	if err != nil {
@@ -2153,6 +2164,10 @@ func (run *swRun) planApproval(t *swTable) []*swRow {
 		role := t.get(in, "Approved by")
 		if r, ok := known[swNorm(role)]; ok {
 			role = r
+		} else if kept := swRuleRole(existing, doctype, role); kept != "" {
+			// A rule the release seeded may name a role the client has not
+			// made yet (346.9 POS Bill Cancel → Area Manager): keeping it is fine.
+			role = kept
 		} else if !engines.HasFullAccess(role) {
 			problems = append(problems, "no role called "+role)
 		}

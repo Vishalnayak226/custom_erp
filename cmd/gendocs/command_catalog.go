@@ -338,6 +338,8 @@ var commandNotes = map[string]commandNote{
 		Inputs: "task stamp", Preconditions: "an open period", Invariants: "a task is done once; the close needs every task"},
 	"POST /api/v1/finance/periods/{id}/reopen-request": {
 		Inputs: "request stamp", Preconditions: "a closed period; reason", Invariants: "a reopen needs a second person (period_reopened detection)"},
+	"POST /api/v1/finance/periods/{id}/close-request": {
+		Inputs: "request stamp", Preconditions: "an Open period that has ended; no open till or unsynced offline sale; no close request already waiting", Invariants: "one close request per period at a time; the period closes only when Approvals approves it (340.4)"},
 	"POST /api/v1/finance/period-reopen/{request}/apply": {
 		Inputs: "reopen stamp", Preconditions: "an approved request; approver is not the requester", Invariants: "reopening is recorded; the period closes again through the same tasks"},
 	"POST /api/v1/finance/periods/{id}/hold": {
