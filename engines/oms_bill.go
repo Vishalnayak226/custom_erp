@@ -4,7 +4,20 @@ import (
 	"custom_erp/db"
 	"encoding/json"
 	"fmt"
+	"time"
 )
+
+// SettingOMSBillPOSSeries (346.8, D2): on, the OMS bill takes the next number
+// in its store's till bill series (POSBILL), drawn in the bill's own
+// transaction, so one gapless sequence covers till and online sales. Off, it
+// keeps its own OB series. Bills already issued keep their numbers.
+const SettingOMSBillPOSSeries = "oms.bill_pos_series"
+
+func init() {
+	RegisterSetting(SettingDefinition{Key: SettingOMSBillPOSSeries, Module: "OMS", Label: "OMS bills on the store's till bill series",
+		Type: SettingTypeBool, Default: "true",
+		Description: "On: a bill made at Pack takes the next number in the shipping store's till bill series, so till and online sales share one sequence. Off: OMS bills keep their own OB series."})
+}
 
 // Stage 88.3.2 / 88.3.3 (D4, D5): two bills for an OMS order.
 //
@@ -66,7 +79,10 @@ func GenerateOMSBillForPackage(tenantID, packageID, userID string, opts PackInvo
 	}
 
 	billID = NewDocID("OB")
-	billNumber = IssueDocumentNumber(tenantID, "OMSBill", billID, "", p.LocationCode)
+	onTillSeries := GetSettingBool(tenantID, SettingOMSBillPOSSeries)
+	if !onTillSeries {
+		billNumber = IssueDocumentNumber(tenantID, "OMSBill", billID, "", p.LocationCode)
+	}
 	customerName, _ := orderFieldString(schema, p.OrderID, "customer_name")
 	data := map[string]interface{}{
 		"code":                billID,
@@ -94,6 +110,12 @@ func GenerateOMSBillForPackage(tenantID, packageID, userID string, opts PackInvo
 	if ref, _ := orderFieldString(schema, p.OrderID, "customer_reference"); ref != "" {
 		data["customer_reference"] = ref
 	}
+	// 346.5: the channel's discounts on these items, by type, as a till bill keeps them.
+	if types, err := packageDiscountTypes(schema, p.OrderID, p.Items); err != nil {
+		return "", "", err
+	} else if len(types) > 0 {
+		data["discount_types"] = types
+	}
 	tx, err := db.DB.Begin()
 	if err != nil {
 		return "", "", err
@@ -101,6 +123,16 @@ func GenerateOMSBillForPackage(tenantID, packageID, userID string, opts PackInvo
 	defer tx.Rollback()
 	if err := db.SetSearchPath(tx, schema); err != nil {
 		return "", "", err
+	}
+	if onTillSeries {
+		store := DocumentStoreCode(tenantID, p.LocationCode)
+		if store == "" {
+			store = p.LocationCode
+		}
+		if billNumber, err = issuePOSBillNumberTx(tx, schema, store, time.Now()); err != nil {
+			return "", "", err
+		}
+		data["bill_number"] = billNumber
 	}
 	if err := addOMSBillShipping(tx, schema, p.OrderID, data, bill); err != nil { // Stage 148.46
 		return "", "", err
@@ -162,7 +194,8 @@ func RaiseERPBillForPackage(tenantID, packageID, userID string) (string, error) 
 		// D5: the OMS bill's number is the GST invoice; this bill carries it.
 		"invoice_number": bill["bill_number"], "oms_bill_id": p.OMSBillID, "oms_bill_number": bill["bill_number"]}
 	for _, k := range []string{"sales_order_id", "shipping_package_id", "customer", "location", "total_amount", "taxable_amount",
-		"non_taxable", "cgst", "sgst", "igst", "total_tax", "interstate", "gst_basis", "items", "customer_reference", "shipping_charge", "shipping_gst_rate"} {
+		"non_taxable", "cgst", "sgst", "igst", "total_tax", "interstate", "gst_basis", "items", "customer_reference", "shipping_charge", "shipping_gst_rate",
+		"discount_types"} { // 346.5
 		if v, ok := bill[k]; ok {
 			invoice[k] = v
 		}

@@ -429,7 +429,9 @@ function setupBar(inputEl) {
   if (!inputEl || inputEl.dataset.suggestBound) return;
   inputEl.dataset.suggestBound = '1';
   inputEl.setAttribute('autocomplete', 'off');
-  inputEl.placeholder = `Search · code · number  (${MOD}+K)`;
+  // 353.3: a touch-only screen has no keyboard to press the shortcut on.
+  const touchOnly = window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
+  inputEl.placeholder = touchOnly ? 'Search · code · number' : `Search · code · number  (${MOD}+K)`;
   inputEl.setAttribute('aria-label', 'Search screens, codes, reports and documents');
   inputEl.setAttribute('aria-keyshortcuts', MOD === '⌘' ? 'Meta+K' : 'Control+K');
 

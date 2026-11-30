@@ -6,7 +6,7 @@
 // secret after the Created page. Routes: /api/v1/api-access/* (plan, "Interfaces").
 // 297.1: imported with this module's own ?v= (a static import carries none, so a release would not reach it).
 const { buildModuleGrid, summaryOf } = await import('./view-api-access-grid.js' + new URL(import.meta.url).search);
-const { BASE, call, rowsOf, ago, statusBadge, chipsOf, attentionHTML, bindFix, mountShareDocs, renderKeyDetail } = await import('./view-api-access-detail.js' + new URL(import.meta.url).search);
+const { BASE, PDF_WAIT_MS, call, rowsOf, ago, statusBadge, chipsOf, attentionHTML, bindFix, mountShareDocs, renderKeyDetail } = await import('./view-api-access-detail.js' + new URL(import.meta.url).search);
 const { renderApiDocs, esc } = await import('./api-docs-viewer.js' + new URL(import.meta.url).search);
 const { renderKeyOnce } = await import('./api-key-once.js' + new URL(import.meta.url).search);
 
@@ -273,7 +273,12 @@ async function renderAPIAccessPanel(container) {
     if (!r.ok) { docs.innerHTML = ''; await showApiError(r, 'The docs could not be loaded.'); return; }
     docs.dataset.loaded = '1';
     docs.className = 'table-panel api-pad';
-    renderApiDocs(docs, await r.json(), { tenant: localStorage.getItem('erp_tenant_id') || '' });
+    renderApiDocs(docs, await r.json(), {
+      tenant: localStorage.getItem('erp_tenant_id') || '',
+      // 341.1: all modules or one, as a PDF.
+      pdf: (module) => call('/openapi.pdf' + (module ? `?module=${encodeURIComponent(module)}` : ''), 'GET', undefined, { timeoutMs: PDF_WAIT_MS }),
+      pdfError: (res) => (res ? showApiError(res, 'The PDF was not made.') : showToast('The PDF was not made.')),
+    });
   });
 
   await refreshList();

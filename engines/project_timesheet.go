@@ -116,12 +116,10 @@ func CostTimesheet(tenantID, id string) error {
 	on, _ := time.Parse("2006-01-02", workDate)
 	res := ResolvePostingAccounts(tenantID, PostingEventProjectLabour, PostingContext{On: on}, timesheetDefaultCostAccount, timesheetDefaultAbsorbed)
 	project := strField(data, "project")
+	dr, cr := res.Dr(paise), res.Cr(paise)
 	if err := PostDoubleEntryTx(tx, tenantID, schema, TimesheetDoctype, id,
-		map[string]int64{res.Debit: paise}, map[string]int64{res.Credit: paise}, workDate, fmt.Sprintf("Timesheet:%s:COST", id),
-		PostingOptions{Project: project, Lines: []PostingLine{
-			{Account: res.Debit, Debit: paise},
-			{Account: res.Credit, Credit: paise, NoProject: true},
-		}}); err != nil {
+		dr, cr, workDate, fmt.Sprintf("Timesheet:%s:COST", id),
+		PostingOptions{Project: project, Lines: postingShareLines(dr, cr, true)}); err != nil {
 		return fmt.Errorf("failed to post timesheet cost: %v", err)
 	}
 	data["cost_rate"] = rate

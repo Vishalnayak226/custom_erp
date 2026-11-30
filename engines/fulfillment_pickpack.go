@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"time"
 )
 
 // Stage 26.12.3 (OMS Maturity Sprint): splits FulfillmentTask's pick step
@@ -210,6 +211,18 @@ func resolveScanToItem(schema, scan string) (sku, name string, found bool, err e
 func recomputeTaskStatus(task *pickPackTask) {
 	if task.status == "Pending" {
 		task.status = "Picking"
+		stampTaskAccepted(task.data)
+	}
+}
+
+// stampTaskAccepted records when the store started the task (it left
+// Pending), once. The hop report's time to start reads it (332.13).
+func stampTaskAccepted(data map[string]interface{}) {
+	if data == nil {
+		return
+	}
+	if s, _ := data["accepted_at"].(string); s == "" {
+		data["accepted_at"] = time.Now().UTC().Format(time.RFC3339)
 	}
 }
 
@@ -542,5 +555,9 @@ func CompletePackTask(tenantID, taskID string) error {
 	}
 
 	task.status = "Packed"
-	return task.save(schema)
+	if err := task.save(schema); err != nil {
+		return err
+	}
+	pickupAfterPack(tenantID, taskID) // 332.16: packed at the pickup store, the order is ready
+	return nil
 }

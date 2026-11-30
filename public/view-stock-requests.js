@@ -129,7 +129,7 @@ function stockRequestRow(r, incoming) {
   const live = (r.lines || []).filter(l => !l.cancelled);
   const lines = (r.lines || []).map(l => `<li>${h(l.name || l.sku)} × ${units(l.qty)}${l.requested && l.requested !== l.qty ? ` <span class="text-muted">(asked ${units(l.requested)})</span>` : ''}${l.cancelled ? ' <span class="text-muted">(not sent)</span>' : ''}</li>`).join('');
   const where = incoming ? (r.to_name || r.to) : (r.from_name || r.from);
-  const no = r.request_no && r.request_no !== r.id ? `${h(r.request_no)} <span class="text-muted">· ${h(r.id)}</span>` : h(r.request_no || r.id);
+  const no = r.request_no && r.request_no !== r.id ? `${copyableCell(r.request_no, r.request_no)} <span class="text-muted">· ${copyableCell(r.id, r.id)}</span>` : copyableCell(r.request_no || r.id, r.request_no || r.id);
   const reason = `${h(r.reason)}${r.origin === 'Auto' ? ' <span class="badge badge-secondary">Auto</span>' : ''}${r.note ? `<div class="text-muted">${h(r.note)}</div>` : ''}`;
   const status = `<span class="badge ${badge}" title="${h(r.status)}">${h(label)}</span>${r.accepted_less ? ' <span class="text-muted">less</span>' : ''}${r.rejected_reason ? `<div class="text-muted">${h(r.rejected_reason)}</div>` : ''}`;
   return `<tr>
@@ -194,7 +194,7 @@ function stockRequestAcceptLess(id) {
   if (!r) return;
   const live = (r.lines || []).filter(l => !l.cancelled);
   const body = `<table><thead><tr><th>Item</th><th class="num">Asked</th><th class="num">Send</th></tr></thead><tbody>
-    ${live.map((l, i) => `<tr><td>${h(l.name || l.sku)}</td><td class="num">${units(l.qty)}</td>
+    ${live.map((l, i) => `<tr><td>${h(l.name || l.sku)}${l.name && l.sku ? `<div class="text-muted">${h(l.sku)}</div>` : ''}</td><td class="num">${units(l.qty)}</td>
       <td class="num"><input type="number" class="form-input" min="0" max="${units(l.qty)}" value="${units(l.qty)}" data-sr-less="${i}" aria-label="Send quantity for ${h(l.sku)}"></td></tr>`).join('')}
   </tbody></table>`;
   stockRequestDialog({ title: `Accept less · ${r.request_no || r.id}`, body, submitLabel: 'Accept', onSubmit: async form => {

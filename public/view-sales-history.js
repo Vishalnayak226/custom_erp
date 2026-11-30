@@ -1,8 +1,8 @@
 // Ask 215 (215.12, user 2026-11-15: "There should an sales history page. To
 // see sales and sales return."): POS > Sales History. Store bills, online
 // bills and returns in one list, newest first, between two dates and/or by
-// anything the customer brings - bill, order, AWB, mobile, GSTIN. The three
-// discounts (item, offer, bill) are their own columns and totals. A bill
+// anything the customer brings - bill, order, AWB, mobile, GSTIN. A row shows
+// its discount; the totals and the bill page split it by type (346.3). A bill
 // opens as its own page; Return takes it to the till's Return tab already
 // loaded (215.13), so an online bill is returned at the store in one click.
 
@@ -38,12 +38,23 @@ function typeCell(r) {
 }
 
 function refCell(r) {
-  if (r.kind === 'Return') return r.against || r.against_id ? `Against ${esc(r.against || r.against_id)}` : '';
+  // 339.1: every number here carries the shared copy button.
+  const against = r.against || r.against_id;
+  if (r.kind === 'Return') return against ? `Against ${copyableCell(against, against)}` : '';
   const order = r.channel_order_id || r.order_no;
-  return `${esc(order || '')}${r.awb ? `<div class="text-muted s-11fcdc">AWB ${esc(r.awb)}</div>` : ''}`;
+  return `${order ? copyableCell(order, order) : ''}${r.awb ? `<div class="text-muted s-11fcdc">AWB ${copyableCell(r.awb, r.awb)}</div>` : ''}`;
 }
 
 const disc = (v) => (Number(v) ? esc(money(v)) : '');
+
+// 346.3: the discount types, in the server's order (engines/pos_discount_types.go).
+// "unsplit" is the offers of an old bill the Data Healer has not split yet.
+const DISCOUNT_TYPES = [['manual_bill', 'Manual bill'], ['manual_item', 'Manual item'], ['offer_bill', 'Offer bill'],
+  ['offer_item', 'Offer item'], ['coupon', 'Coupon'], ['loyalty', 'Loyalty'], ['return_redemption', 'Return redemption'],
+  ['voucher', 'Voucher'], ['unsplit', 'Offers, not split']];
+const discTypes = (t) => DISCOUNT_TYPES.filter(([k]) => t && Number(t[k])).map(([k, label]) => [label, Number(t[k])]);
+const discTotal = (t) => discTypes(t).reduce((n, [, v]) => n + v, 0);
+const discTitle = (t) => discTypes(t).map(([label, v]) => `${label} ${money(v)}`).join(' · ');
 
 export async function renderSalesHistoryView(container) {
   const { txnPageTitle, txnRestorePane, txnPageOf } = await import('./txn-screen.js' + V);
@@ -79,8 +90,8 @@ export async function renderSalesHistoryView(container) {
         <div class="table-panel s-987eb2">
           <table>
             <thead><tr><th>Date</th><th>Type</th><th>No.</th><th>Store</th><th>Customer</th><th>Mobile</th><th>Order · AWB</th>
-              <th class="s-30489c">Item disc.</th><th class="s-30489c">Offer disc.</th><th class="s-30489c">Bill disc.</th><th class="s-30489c">Total</th><th>Status</th></tr></thead>
-            <tbody id="slh-rows"><tr><td colspan="12" class="text-muted">Loading…</td></tr></tbody>
+              <th class="s-30489c">Discount</th><th class="s-30489c">Total</th><th>Status</th></tr></thead>
+            <tbody id="slh-rows"><tr><td colspan="10" class="text-muted">Loading…</td></tr></tbody>
           </table>
         </div>
         <div class="page-section-actions">
@@ -104,6 +115,7 @@ export async function renderSalesHistoryView(container) {
   container.querySelector('#slh-next').addEventListener('click', () => { slh.offset += PAGE; loadSalesHistory(); });
   container.querySelector('#slh-rows').addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-i]');
+    if (e.target.closest('.copy-chip')) return; // 339.1: copying a number does not open the bill
     if (tr && slhRows[Number(tr.dataset.i)]) openSalesHistoryRow(slhRows[Number(tr.dataset.i)]);
   });
   container.querySelector('#slh-bill').addEventListener('click', onBillClick);
@@ -124,7 +136,7 @@ function historyURL(extra = {}) {
 async function loadSalesHistory() {
   const body = document.getElementById('slh-rows');
   if (!body) return;
-  body.innerHTML = '<tr><td colspan="12" class="text-muted">Loading…</td></tr>';
+  body.innerHTML = '<tr><td colspan="10" class="text-muted">Loading…</td></tr>';
   // A newer search (a date changed while this one ran) wins.
   const mine = ++slhLoad;
   // 297.4: the rows first, then the totals apart, so adding up a big book
@@ -132,7 +144,7 @@ async function loadSalesHistory() {
   const res = await window.apiFetch(historyURL({ part: 'rows' }));
   if (mine !== slhLoad || !document.getElementById('slh-rows')) return;
   if (!res || !res.ok) {
-    body.innerHTML = '<tr><td colspan="12" class="text-muted">The sales history could not be loaded.</td></tr>';
+    body.innerHTML = '<tr><td colspan="10" class="text-muted">The sales history could not be loaded.</td></tr>';
     slhTotals = { key: '', h: null };
     showSalesHistoryTotals({ failed: true });
     if (res) await window.showApiError(res, 'Could not load the sales history.');
@@ -145,13 +157,13 @@ async function loadSalesHistory() {
   const noMatch = h.search_scope === 'number' ? 'No match. Type the full bill number or mobile.' : 'Nothing matches this search in these dates.';
   body.innerHTML = slhRows.length ? slhRows.map((r, i) => `<tr data-i="${i}" class="s-74fa97">
       <td class="s-1cd2ee">${esc(shown(r.date))}</td><td>${typeCell(r)}</td>
-      <td class="s-1cd2ee">${esc(r.number || r.id)}</td><td>${esc(r.store)}</td>
+      <td class="s-1cd2ee">${copyableCell(r.number || r.id, r.number || r.id)}</td><td>${esc(r.store)}</td>
       <td>${esc(r.customer || (r.kind === 'Return' ? '' : 'Walk-in'))}${r.gstin ? `<div class="text-muted s-11fcdc">${esc(r.gstin)}</div>` : ''}</td>
       <td class="s-1cd2ee">${esc(r.phone)}</td><td>${refCell(r)}</td>
-      <td class="s-30489c">${disc(r.item_discount)}</td><td class="s-30489c">${disc(r.offer_discount)}</td><td class="s-30489c">${disc(r.bill_discount)}</td>
+      <td class="s-30489c" title="${esc(discTitle(r.discount_types))}">${disc(discTotal(r.discount_types))}</td>
       <td class="s-30489c s-1cd2ee">${r.kind === 'Return' ? '−' : ''}${esc(money(r.total))}</td>
       <td>${statusBadge(r.status)}${r.returned ? ' <span class="badge badge-warning">Returned</span>' : ''}</td></tr>`).join('')
-    : `<tr><td colspan="12" class="text-muted">${slh.q ? noMatch : 'No sales or returns in these dates.'}</td></tr>`;
+    : `<tr><td colspan="10" class="text-muted">${slh.q ? noMatch : 'No sales or returns in these dates.'}</td></tr>`;
   const prev = document.getElementById('slh-prev');
   const next = document.getElementById('slh-next');
   const range = document.getElementById('slh-range');
@@ -186,7 +198,7 @@ function showSalesHistoryTotals(h) {
   summary.textContent = !h ? 'Adding up…' : h.failed ? 'Totals not loaded'
     : h.totals_skipped ? 'Too many bills to total · pick fewer days'
     : `Sales ${h.sales || 0} · ${money(h.sales_total)} · Returns ${h.returns || 0} · ${money(h.returns_total)} · Net ${money((h.sales_total || 0) - (h.returns_total || 0))}`
-      + ` · Discounts: item ${money(h.item_discount)} · offer ${money(h.offer_discount)} · bill ${money(h.bill_discount)}`;
+      + (discTitle(h.discount_types) ? ` · Discounts: ${discTitle(h.discount_types)}` : ' · No discounts');
 }
 
 async function openSalesHistoryRow(row, push = true) {
@@ -256,9 +268,7 @@ function billHTML(r, lines) {
       ${fact('Order', esc(r.order_no))}
       ${fact('AWB', esc(r.awb))}
       ${fact('Status', statusBadge(r.status) + (r.returned ? ' <span class="badge badge-warning">Returned</span>' : ''))}
-      ${fact('Item discount', disc(r.item_discount))}
-      ${fact('Offer discount', disc(r.offer_discount))}
-      ${fact('Bill discount', disc(r.bill_discount))}
+      ${discTypes(r.discount_types).map(([label, v]) => fact(esc(label), disc(v))).join('')}
       ${fact(isReturn ? 'Return value' : 'Total', esc(money(r.total)))}
     </div>
     ${table}

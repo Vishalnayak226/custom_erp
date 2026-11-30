@@ -167,9 +167,13 @@ func closeAccountingPeriod(tenantID, periodID, userID string, gate func() (strin
 	}
 
 	_, err = tx.Exec(fmt.Sprintf(`
-		UPDATE %s.accounting_periods SET status = 'Closed', closed_by = $1, closed_at = CURRENT_TIMESTAMP
+		UPDATE %s.accounting_periods SET status = 'Closed', closed_by = $1, closed_at = CURRENT_TIMESTAMP, reopen_area = NULL
 		WHERE id = $2`, schema), userID, periodID)
 	if err != nil {
+		return err
+	}
+	// 340.18: keep the trial balance at month end for this close round.
+	if err := writePeriodCloseSnapshot(tx, schema, periodID, round, endDate); err != nil {
 		return err
 	}
 	if err := writePeriodCloseLog(tx, schema, periodID, round, "CLOSED", "", usernameForUserID(schema, userID), detail); err != nil {
@@ -195,8 +199,9 @@ func ListAccountingPeriods(tenantID string) ([]AccountingPeriod, error) {
 
 	rows, err := db.DB.Query(fmt.Sprintf(`
 		SELECT p.id, p.period_name, p.start_date::text, p.end_date::text, p.status, COALESCE(u.username, p.closed_by), p.closed_at, p.created_by, p.created_at,
-		       p.close_round, %d - (SELECT COUNT(*) FROM %s.period_close_tasks t WHERE t.period_id = p.id AND t.status <> 'Open')
-		FROM %s.accounting_periods p LEFT JOIN %s.users u ON u.id = p.closed_by ORDER BY p.start_date DESC`, len(periodCloseTaskDefs), schema, schema, schema))
+		       p.close_round, %d - (SELECT COUNT(*) FROM %[2]s.period_close_tasks t WHERE t.period_id = p.id AND t.status <> 'Open' AND t.task_key NOT LIKE 'custom\_%%')
+		                  + (SELECT COUNT(*) FROM %[2]s.period_close_tasks t WHERE t.period_id = p.id AND t.status = 'Open' AND t.task_key LIKE 'custom\_%%')
+		FROM %[2]s.accounting_periods p LEFT JOIN %[2]s.users u ON u.id = p.closed_by ORDER BY p.start_date DESC`, len(periodCloseTaskDefs), schema))
 	if err != nil {
 		return nil, err
 	}
@@ -364,7 +369,9 @@ func rejectIfCurrentPeriodClosed(tx *sql.Tx, schema, docType, docID, transaction
 			LIMIT 1`, schema), transactionDate).Scan(&name)
 	}
 	if err == sql.ErrNoRows {
-		return nil
+		// 340.18: a month reopened for one area takes only that area's
+		// postings and journals.
+		return rejectIfAreaReopen(tx, schema, docType, docID, transactionDate)
 	}
 	if err != nil {
 		return err

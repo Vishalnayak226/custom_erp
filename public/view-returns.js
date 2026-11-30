@@ -250,9 +250,9 @@ function renderReturnsTable() {
     const qtySummary = r.items.reduce((n, it) => n + (Number(it.qty) || 0), 0);
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td class="s-eed0f8">${cfgEsc(r.number)}</td>
+      <td class="s-eed0f8">${copyableCell(r.number, r.number)}</td>
       <td title="${cfgEsc(r.reason)}">${cfgEsc(r.requestType)}</td>
-      <td>${cfgEsc(r.originalOrderID)}</td>
+      <td>${copyableCell(r.originalOrderID, r.originalOrderID)}</td>
       <td>${cfgEsc(r.returnLocation)}${r.collectedAt ? `<span class="s-5872de" title="${cfgEsc([r.transfers.join(', '), r.transferState].filter(Boolean).join(' · '))}"> · taken at ${cfgEsc(r.collectedAt)}${r.transfers.length ? ` · ${cfgEsc(r.transfers.join(', '))}` : ''}${r.transferState.startsWith('Open') ? ' · transfer open' : ''}</span>` : ''}</td>
       <td>${qtySummary} unit(s) across ${r.items.length} line(s)</td>
       <td>${r.refundEligible ? r.refundEligible.toFixed(2) : (r.expectedRefund ? `<span title="Expected - the money this bill's lines were paid. Fixed at inspection.">${r.expectedRefund.toFixed(2)} expected</span>` : '-')}</td>

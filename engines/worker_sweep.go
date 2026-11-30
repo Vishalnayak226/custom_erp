@@ -1,6 +1,7 @@
 package engines
 
 import (
+	"database/sql"
 	"fmt"
 	"regexp"
 	"strings"
@@ -183,7 +184,8 @@ func findDueSchemas(schemas []string, table, where string) ([]string, error) {
 			}
 			parts = append(parts, fmt.Sprintf(`SELECT '%[1]s' WHERE EXISTS (SELECT 1 FROM %[1]s.%[2]s WHERE %[3]s)`, s, table, where))
 		}
-		found, err := queryStrings(strings.Join(parts, "\nUNION ALL\n"))
+		key := fmt.Sprintf("%s\x00%s\x00%d", table, where, start)
+		found, err := queryDueStmt(key, strings.Join(parts, "\nUNION ALL\n"))
 		if err != nil {
 			return nil, err
 		}
@@ -192,13 +194,66 @@ func findDueSchemas(schemas []string, table, where string) ([]string, error) {
 	return due, nil
 }
 
-func queryStrings(query string) ([]string, error) {
-	rows, err := db.DB.Query(query)
+// 329.6: each check is a prepared statement, planned once per database
+// connection instead of on every sweep. Against the documents table and its 89
+// indexes, planning one 200-client check took 213 ms on the many-client bench
+// (329.3). A statement with no parameters keeps its plan on the connection, and
+// Postgres plans it again by itself when a table it reads changes. A statement
+// is prepared again when its chunk's client list changes, and dropped when it
+// fails.
+type dueStmt struct {
+	owner *sql.DB
+	query string
+	stmt  *sql.Stmt
+}
+
+var dueStmts = struct {
+	sync.Mutex
+	byKey map[string]*dueStmt
+}{byKey: map[string]*dueStmt{}}
+
+func dueStmtFor(key, query string) (*sql.Stmt, error) {
+	dueStmts.Lock()
+	defer dueStmts.Unlock()
+	if s, ok := dueStmts.byKey[key]; ok {
+		if s.owner == db.DB && s.query == query {
+			return s.stmt, nil
+		}
+		s.stmt.Close()
+		delete(dueStmts.byKey, key)
+	}
+	stmt, err := db.DB.Prepare(query)
+	if err != nil {
+		return nil, err
+	}
+	dueStmts.byKey[key] = &dueStmt{owner: db.DB, query: query, stmt: stmt}
+	return stmt, nil
+}
+
+func forgetDueStmt(key string) {
+	dueStmts.Lock()
+	defer dueStmts.Unlock()
+	if s, ok := dueStmts.byKey[key]; ok {
+		s.stmt.Close()
+		delete(dueStmts.byKey, key)
+	}
+}
+
+func queryDueStmt(key, query string) (out []string, err error) {
+	defer func() {
+		if err != nil {
+			forgetDueStmt(key)
+		}
+	}()
+	stmt, err := dueStmtFor(key, query)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := stmt.Query()
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []string
 	for rows.Next() {
 		var s string
 		if err := rows.Scan(&s); err != nil {

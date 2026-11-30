@@ -396,6 +396,8 @@ func PrintStickersForDocument(tenantID, sourceDoctype, sourceDocID, printerCode,
 // actually committing to a print.
 type StickerPreviewLine struct {
 	SKU          string `json:"sku"`
+	Code         string `json:"code,omitempty"`      // ask 363.2: the Combination ID
+	DesignNo     string `json:"design_no,omitempty"` // ask 363.2: its design's Design No
 	Name         string `json:"name"`
 	Category     string `json:"category"`
 	ProductType  string `json:"product_type,omitempty"` // Stage 119.5: the Print screen can keep a pick as this type's rule
@@ -440,6 +442,20 @@ func PreviewDocumentStickerLines(tenantID, sourceDoctype, sourceDocID string) ([
 		}
 		p.TemplateRule = rule
 		preview = append(preview, p)
+	}
+	// Ask 363.2: each line's Combination ID and Design No, in one read.
+	skus := make([]string, len(preview))
+	for i, p := range preview {
+		skus[i] = p.SKU
+	}
+	if schema, err := db.GetTenantSchema(tenantID); err == nil && len(skus) > 0 {
+		if info, err := loadStockItems(tenantID, schema, skus); err == nil {
+			for i := range preview {
+				if it, ok := info[preview[i].SKU]; ok && it.Code != "" {
+					preview[i].Code, preview[i].DesignNo = it.Code, it.DesignNo
+				}
+			}
+		}
 	}
 	return preview, nil
 }

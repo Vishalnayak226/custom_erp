@@ -257,18 +257,6 @@ func recomputeLoyaltyTier(tenantID, customerID string, dropOnly bool) (string, b
 	return newTier, newTier != existing, nil
 }
 
-// customerTierSpend is what a customer's paid bills took over the tier window
-// (loyalty.tier_window_days, 0 = all time), less what was refunded on them.
-func customerTierSpend(tenantID, schema, customerID string) (float64, error) {
-	window := GetSettingInt(tenantID, "loyalty.tier_window_days")
-	var spend, refunded float64
-	if err := db.DB.QueryRow(fmt.Sprintf(tierSpendPaidSQL, schema), customerID, window).Scan(&spend); err != nil {
-		return 0, err
-	}
-	_ = db.DB.QueryRow(fmt.Sprintf(tierSpendRefundedSQL, schema, schema), customerID, window).Scan(&refunded)
-	return spend - refunded, nil
-}
-
 // tierSpendCartsSQL picks a customer's paid bills inside the tier window
 // ($1 customer, $2 window days, 0 = all time). Stage 166.1: it and the refund
 // lookup below are served by the two partial indexes of migration 166_1

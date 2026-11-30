@@ -235,10 +235,7 @@ func PullChannelOrders(ctx context.Context, tenantID, channelCode string) (proce
 			return processed, failed, pullErr
 		}
 		for _, o := range page.Orders {
-			lines := make([]SalesOrderLineInput, 0, len(o.Lines))
-			for _, l := range o.Lines {
-				lines = append(lines, SalesOrderLineInput{SKU: l.ChannelSKU, Qty: l.Quantity, UnitPrice: l.UnitPrice})
-			}
+			lines := connectorOrderLines(o) // 346.7: with their discounts
 			location := o.LocationCode
 			if location == "" {
 				location = cfg.LocationCode

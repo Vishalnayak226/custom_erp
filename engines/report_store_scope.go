@@ -115,6 +115,53 @@ func ReportStoreCut(tenantID, role, userID string) (stores []string, cut bool) {
 	return nil, false
 }
 
+// reportSummedStores is what a report whose rows add up every store (348.4:
+// Inventory Valuation, Stock Ageing) sums: its Store filter (one store or a
+// comma list), else a store-limited user's stores. cut is false for every
+// store; cut with no stores means no rows.
+func reportSummedStores(params map[string]string, page ReportPage) (stores []string, cut bool) {
+	for _, v := range strings.Split(params["location"], ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			stores = append(stores, v)
+		}
+	}
+	if len(stores) > 0 {
+		return stores, true
+	}
+	if page.StoreCut {
+		return page.Stores, true
+	}
+	return nil, false
+}
+
+// summedStoresPage is the RunPage of such a report (StoreKey "location"): run
+// reads the rows of the stores in params["location"], so a store-limited user
+// gets their stores' sums, not every store's rows cut away.
+func summedStoresPage(run func(tenantID string, params map[string]string) ([]map[string]interface{}, error)) ReportRunPageFunc {
+	return func(tenantID string, params map[string]string, page ReportPage) ([]map[string]interface{}, int, error) {
+		stores, cut := reportSummedStores(params, page)
+		if cut && len(stores) == 0 {
+			return []map[string]interface{}{}, 0, nil
+		}
+		p := params
+		if cut {
+			p = map[string]string{}
+			for k, v := range params {
+				p[k] = v
+			}
+			p["location"] = strings.Join(stores, ",")
+		}
+		rows, err := run(tenantID, p)
+		if err != nil {
+			return nil, 0, err
+		}
+		if page.Limit <= 0 {
+			page.Limit = len(rows)
+		}
+		return slicePage(rows, nil, false, &page), len(rows), nil
+	}
+}
+
 // CheckReportStoreAccess is the up-front check an export makes before
 // queueing (the run applies the same rule again).
 func CheckReportStoreAccess(tenantID, reportID, role, userID string, params map[string]string) error {

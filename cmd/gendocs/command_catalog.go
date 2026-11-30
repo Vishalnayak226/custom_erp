@@ -311,13 +311,13 @@ var commandNotes = map[string]commandNote{
 	"POST /api/v1/procurement/vendor-invoice/pay-with-tds": {
 		Inputs: "TDS amount from the section rate, net payment, two GL legs", Preconditions: "as pay; a TDS section", Invariants: "TDS + net = invoice; the TDS liability posts with the payment"},
 	"POST /api/v1/finance/payment-proposal": {
-		Inputs: "proposal number, selected bills by due date", Preconditions: "open payables", Invariants: "a bill is in one open proposal"},
+		Inputs: "proposal number, selected bills by due date", Preconditions: "Matched bills in your currency, not in another run", Invariants: "a bill is in one open run; sending it for approval freezes the payees and their bank details (340.12)"},
 	"POST /api/v1/finance/payment-proposal/{id}/execute": {
-		Inputs: "payment numbers, GL postings", Preconditions: "an Approved proposal; approver is not the preparer", Invariants: "every bill in the proposal is paid once, for its proposed amount"},
+		Inputs: "none (refused since 340.12)", Preconditions: "none", Invariants: "always FIN-1727: a run is sent for approval and each bill is paid when the bank confirms it"},
 	"POST /api/v1/finance/payment-proposal/{id}/record-utr": {
-		Inputs: "UTR stamp", Preconditions: "an executed proposal", Invariants: "one UTR per payment"},
+		Inputs: "UTR stamp; on an approved run, the bill's payment", Preconditions: "an executed proposal, or an approved run", Invariants: "one UTR per payment; a run's bill is paid once, for its frozen amount"},
 	"POST /api/v1/finance/payment-proposal/{id}/bank-response": {
-		Inputs: "the bank's response CSV (payment reference, UTR, status, reason), the bank account for exceptions", Preconditions: "an Executed proposal; a known bank account", Invariants: "a paid row records its UTR once; a rejected row raises a bank exception and reverses nothing; the same response loaded twice is skipped"},
+		Inputs: "the bank's response CSV (payment reference, UTR, status, reason), the bank account for exceptions", Preconditions: "an Executed proposal or an approved run; a known bank account", Invariants: "a paid row records its UTR once (on a run it pays the bill); a rejected row raises a bank exception and reverses nothing (on a run it releases the bill, reversing a paid one); the same response loaded twice is skipped"},
 	"POST /api/v1/finance/vendor-credit-note/{id}/post": {
 		Inputs: "GL posting, posting stamp", Preconditions: "a Draft vendor credit note against a bill", Invariants: "the note never exceeds the bill's open amount; posts once; posted money is frozen after"},
 

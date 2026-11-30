@@ -230,7 +230,7 @@ export async function renderStockMovesView(container) {
   list.innerHTML = `<table>
     <thead><tr><th>Move</th><th>Store</th><th>Item</th><th>Qty</th><th>From</th><th>To</th><th>Reason</th><th>By</th></tr></thead>
     <tbody>${(Array.isArray(moves) ? moves : []).map(m => `<tr>
-      <td>${esc(m.id)}</td><td>${esc(storeName(m.location))}</td><td>${esc(m.item_name || m.sku)}<div class="txn-hint">${esc(m.sku)}</div></td>
+      <td>${copyableCell(m.id, m.id)}</td><td>${esc(storeName(m.location))}</td><td>${esc(m.item_name || m.sku)}<div class="txn-hint">${esc(m.sku)}</div></td>
       <td>${esc(m.qty)}</td><td>${esc(name(m.from_location))}</td><td>${esc(name(m.to_location))}</td><td>${esc(m.reason || '')}</td><td>${esc(m.moved_by || '')}</td>
     </tr>`).join('') || '<tr><td colspan="8" class="s-306094">No stock moves yet.</td></tr>'}</tbody></table>`;
 

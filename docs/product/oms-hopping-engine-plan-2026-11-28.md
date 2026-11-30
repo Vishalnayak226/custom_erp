@@ -61,7 +61,7 @@ a person, not to a default warehouse.
 |---|---|---|
 | 1 | The hopping engine (332.1-332.11) | No. Built now. |
 | 2 | A sharper engine: a weighted score and reports (332.12-332.14) | No. Built next. |
-| 3 | Better than Unicommerce (332.15-332.18) | D7, D8 and accounts, item by item |
+| 3 | Better than Unicommerce (332.15-332.18) | 332.15-332.17 built (asks 344, 355); 332.18 waits for accounts |
 
 ## Phase 1 - The hopping engine (built now)
 
@@ -125,8 +125,10 @@ that and add what it lacks: one stock count with POS, one ledger, and holds that
 Already built, so not repeated: the order promise with store cut-offs and closed days (148.27,
 `GET /api/v1/oms/promise`), and per-listing stock sync with the listings pull (146.4.5).
 
-- **332.15 Store opening hours** (D7). The acceptance timer counts open minutes only.
-- **332.16 Store pickup and ship-to-store** (D8).
+- **332.15 Store opening hours** (D7, built in ask 355). The acceptance timer counts open minutes only.
+- **332.16 Store pickup and ship-to-store** (D8, built in ask 355). A pickup order names its store, ships
+  to that store's address, goes there first, never hops, and is handed over with a 6-digit code or a
+  checked ID (OMS › Store pickup).
 - **332.17 Default return store per channel** (UC row 56).
 - **332.18 Hops reach the channel.** Shopify `fulfillmentOrderMove` and the Unicommerce facility
   switch are blocked: they need a test store and Unicommerce's API documents (146.4.1).

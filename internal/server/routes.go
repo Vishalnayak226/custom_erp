@@ -175,6 +175,12 @@ func Run() {
 	engines.StartStockRequestAutoWorker(workerCtx, 1*time.Hour)
 	// 323.13: the nightly inventory plan, after the client's hour (D13).
 	engines.StartPlanningWorker(workerCtx, 1*time.Hour)
+	// 340.4: send each ended month for closing (off until finance.month_close_auto).
+	engines.StartMonthCloseWorker(workerCtx, 1*time.Hour)
+	// 340.13: match, pair and post bank lines by themselves (off until finance.bank_autopost).
+	engines.StartBankAutoPostWorker(workerCtx, 1*time.Hour)
+	// 340.14: every gap in the books gets an owner and a due date (off until finance.exceptions_auto).
+	engines.StartAccountingExceptionWorker(workerCtx, 1*time.Hour)
 	// 140.12.12: card / UPI settlement rows find their bank credit.
 	engines.StartAcquirerSettlementMatcher(workerCtx, 1*time.Hour)
 	engines.StartBackorderReleaser(workerCtx, 15*time.Minute) // 73.4.2.2, orders.backorder_auto_release
@@ -535,6 +541,10 @@ func registerRoutes() {
 
 	// Availability & Reservation APIs
 	http.HandleFunc("GET /api/v1/availability", apiMiddleware(handleGetAvailability))
+	// Ask 363: an item's Design No and Combination ID for any screen, and the
+	// till's "Search by" choices (handlers_item_search.go).
+	http.HandleFunc("GET /api/v1/items/describe", apiMiddleware(handleDescribeItems))
+	http.HandleFunc("GET /api/v1/items/search-by", apiMiddleware(handleItemSearchBy))
 	// Stage 102.3.1: the store app's scan-an-item lookup (public/store/).
 	http.HandleFunc("GET /api/v1/store-app/item", apiMiddleware(handleStoreAppItem))
 	// Stage 102 (2026-10-22): the rest of the store app (handlers_store_app_more.go).
@@ -582,6 +592,7 @@ func registerRoutes() {
 	http.HandleFunc("POST /api/v1/pricing/endings/apply", apiMiddleware(handlePriceEndingsApply))
 	http.HandleFunc("POST /api/v1/orders/{id}/cancel", apiMiddleware(moduleGate("oms", handleCancelOrder)))
 	http.HandleFunc("POST /api/v1/orders/{id}/release-to-fulfillment", apiMiddleware(moduleGate("oms", handleReleaseOrderToFulfillment)))
+	http.HandleFunc("POST /api/v1/orders/{id}/convert-to-bill", apiMiddleware(moduleGate("oms", handleConvertOrderToBill))) // 346.8
 
 	// Stage 35.2: the OMS Console. Read endpoints for the faceted list, the
 	// one-call order detail, the report-backed tiles and global search, plus
@@ -609,6 +620,7 @@ func registerRoutes() {
 	http.HandleFunc("POST /api/v1/orders/{id}/edit", apiMiddleware(moduleGate("oms", handleEditOrder)))
 	http.HandleFunc("POST /api/v1/orders/{id}/switch-facility", apiMiddleware(moduleGate("oms", handleSwitchOrderFacility)))
 	http.HandleFunc("POST /api/v1/orders/{id}/priority", apiMiddleware(moduleGate("oms", handleSetOrderPriority)))
+	http.HandleFunc("POST /api/v1/orders/{id}/pickup", apiMiddleware(moduleGate("oms", handleOrderPickup))) // 332.16
 	http.HandleFunc("POST /api/v1/orders/{id}/split", apiMiddleware(moduleGate("oms", handleSplitOrder)))
 	// Stage 73.2.15 order changes after release.
 	http.HandleFunc("POST /api/v1/orders/{id}/lines", apiMiddleware(moduleGate("oms", handleEditOrderLines)))
@@ -896,6 +908,7 @@ func registerRoutes() {
 	http.HandleFunc("POST /api/v1/stored-value/cards", apiMiddleware(handleRegisterGiftCards))
 	http.HandleFunc("POST /api/v1/stored-value/cards/action", apiMiddleware(handleGiftCardAction))
 	http.HandleFunc("GET /api/v1/finance/trial-balance", apiMiddleware(handleTrialBalance))
+	http.HandleFunc("GET /api/v1/finance/auditor-pack", apiMiddleware(handleAuditorPack)) // 340.7
 	http.HandleFunc("GET /api/v1/finance/periods", apiMiddleware(handleAccountingPeriods))
 	http.HandleFunc("POST /api/v1/finance/periods", apiMiddleware(handleAccountingPeriods))
 	http.HandleFunc("POST /api/v1/finance/periods/{id}/close", apiMiddleware(handleCloseAccountingPeriod))
@@ -915,6 +928,9 @@ func registerRoutes() {
 	http.HandleFunc("POST /api/v1/finance/periods/{id}/close-tasks/{task}/{action}", apiMiddleware(handlePeriodCloseTaskAction))
 	http.HandleFunc("POST /api/v1/finance/periods/{id}/reopen-request", apiMiddleware(handlePeriodReopenRequest))
 	http.HandleFunc("POST /api/v1/finance/period-reopen/{request}/apply", apiMiddleware(handlePeriodReopenApply))
+	// 340.4: the system checks the tasks and sends one close request; apply retries an approved one.
+	http.HandleFunc("POST /api/v1/finance/periods/{id}/close-request", apiMiddleware(handlePeriodCloseRequest))
+	http.HandleFunc("POST /api/v1/finance/period-close/{request}/apply", apiMiddleware(handlePeriodCloseApply))
 	http.HandleFunc("GET /api/v1/finance/bank-reconciliation/workbench", apiMiddleware(handleBankReconWorkbench))
 	http.HandleFunc("GET /api/v1/finance/bank-reconciliation/lines/{id}/candidates", apiMiddleware(handleBankLineCandidates))
 	http.HandleFunc("POST /api/v1/finance/bank-reconciliation/lines/{id}/{action}", apiMiddleware(handleBankLineAction))
@@ -934,11 +950,23 @@ func registerRoutes() {
 	http.HandleFunc("POST /api/v1/finance/payment-proposal/{id}/record-utr", apiMiddleware(handleRecordPaymentUTR))
 	http.HandleFunc("POST /api/v1/finance/payment-proposal/{id}/bank-response", apiMiddleware(handlePaymentBankResponse))
 	http.HandleFunc("GET /api/v1/finance/payment-proposal/{id}/utrs", apiMiddleware(handleListPaymentUTRs))
+	// 340.8: TDS due list, deposit and challan, and the vendors' Form 131 certificates.
+	http.HandleFunc("GET /api/v1/finance/tds/due", apiMiddleware(handleTDSDue))
+	http.HandleFunc("POST /api/v1/finance/tds/deposit", apiMiddleware(handleCreateTDSDeposit))
+	http.HandleFunc("POST /api/v1/finance/tds/deposit/{id}/challan", apiMiddleware(handleRecordTDSChallan))
+	http.HandleFunc("GET /api/v1/finance/tds/certificates", apiMiddleware(handleTDSCertificates))
+	http.HandleFunc("POST /api/v1/finance/tds/certificates", apiMiddleware(handleOpenTDSCertificate))
+	http.HandleFunc("POST /api/v1/finance/tds/certificates/{id}/received", apiMiddleware(handleTDSCertificateReceived))
 	http.HandleFunc("POST /api/v1/procurement/vendor-invoice/pay-with-tds", apiMiddleware(moduleGate("procurement", handlePayVendorInvoiceWithTDS)))
 	http.HandleFunc("POST /api/v1/finance/debit-note/{id}/post", apiMiddleware(handlePostDebitNote))
 	http.HandleFunc("POST /api/v1/finance/credit-note/{id}/post", apiMiddleware(handlePostCreditNote))
 	http.HandleFunc("POST /api/v1/finance/sales-invoice/{id}/post", apiMiddleware(handlePostSalesInvoice))
 	http.HandleFunc("POST /api/v1/finance/sales-invoice/{id}/settle", apiMiddleware(handleSettleSalesInvoice))
+	http.HandleFunc("POST /api/v1/finance/sales-invoice/{id}/write-off", apiMiddleware(handleSalesInvoiceWriteOff)) // 340.19
+	// 340.10: opening balances from Tally - preview, send for approval, where it stands.
+	http.HandleFunc("POST /api/v1/finance/tally-opening/preview", apiMiddleware(handleTallyOpeningPreview))
+	http.HandleFunc("POST /api/v1/finance/tally-opening/send", apiMiddleware(handleTallyOpeningSend))
+	http.HandleFunc("GET /api/v1/finance/tally-opening", apiMiddleware(handleTallyOpeningStatus))
 	// 185.3: a Razorpay payment link for what the invoice owes; its keys; its public webhook.
 	http.HandleFunc("POST /api/v1/finance/sales-invoice/{id}/payment-link", apiMiddleware(handleSalesInvoicePaymentLink))
 	http.HandleFunc("GET /api/v1/razorpay/credentials", apiMiddleware(handleGetRazorpayCredentials))
@@ -1040,7 +1068,9 @@ func registerRoutes() {
 	http.HandleFunc("POST /api/v1/approval/submit", apiMiddleware(handleSubmitApproval))
 	http.HandleFunc("POST /api/v1/approval/decide", apiMiddleware(handleDecideApproval))
 	http.HandleFunc("POST /api/v1/approval/bulk-decide", apiMiddleware(handleBulkDecideApproval))
+	http.HandleFunc("POST /api/v1/approval/decide-batch", apiMiddleware(commandKeyed("approval.decide.batch", handleDecideApprovalBatch))) // 340.1
 	http.HandleFunc("GET /api/v1/approval/log", apiMiddleware(handleApprovalLog))
+	http.HandleFunc("GET /api/v1/finance/dry-run", apiMiddleware(handleFinanceDryRun)) // 340.16
 	http.HandleFunc("GET /api/v1/approval/pending", apiMiddleware(handleListPendingApprovals))
 	// Stage 73.3.3: one task inbox (approvals + OMS queues + PIM My work).
 	http.HandleFunc("GET /api/v1/inbox", apiMiddleware(handleTaskInbox))
@@ -1077,6 +1107,7 @@ func registerRoutes() {
 	// drill-down/async-export, on top of the same reports above and new
 	// catalog additions (engines/report_definitions.go).
 	http.HandleFunc("GET /api/v1/reports/catalog", apiMiddleware(moduleGate("reports", handleReportCatalog)))
+	http.HandleFunc("GET /api/v1/reports/ask", apiMiddleware(moduleGate("reports", handleReportAsk))) // 348.1
 	http.HandleFunc("GET /api/v1/reports/run/{id}", apiMiddleware(moduleGate("reports", handleRunReport)))
 	http.HandleFunc("GET /api/v1/reports/drilldown/{id}", apiMiddleware(moduleGate("reports", handleReportDrillDown)))
 	http.HandleFunc("POST /api/v1/reports/export", apiMiddleware(moduleGate("reports", handleCreateReportExport)))
@@ -1766,6 +1797,7 @@ func registerRoutes() {
 	http.HandleFunc("POST /api/v1/platform/tenants/{tenant}/open", apiMiddleware(handleControlPanelOpenTenant))                // Stage 125.2
 	http.HandleFunc("POST /api/v1/platform/query-baseline", apiMiddleware(handleControlPanelQueryBaseline))                    // Stage 47.9.3c
 	http.HandleFunc("POST /api/v1/platform/tenants/{tenant}/query-plan", apiMiddleware(handleControlPanelQueryPlan))           // Stage 47.9.3d
+	http.HandleFunc("GET /api/v1/platform/tenants/{tenant}/query-schema", apiMiddleware(handleControlPanelQuerySchema))        // 349.1
 	http.HandleFunc("GET /api/v1/platform/tenants/{tenant}/attribute-library", apiMiddleware(handleAttributeLibrary))          // Stage 81
 	http.HandleFunc("POST /api/v1/platform/tenants/{tenant}/attribute-library", apiMiddleware(handleApplyAttributeLibrary))    // Stage 81
 	http.HandleFunc("POST /api/v1/platform/tenants/{tenant}/attribute-library/rules", apiMiddleware(handleApplyCategoryRules)) // 168.12
@@ -1834,6 +1866,8 @@ func registerRoutes() {
 	http.HandleFunc("GET /api/v1/api-access/keys/{id}/activity", apiMiddleware(handleAPIAccessActivity))
 	http.HandleFunc("GET /api/v1/api-access/openapi.json", apiMiddleware(handleAPIAccessOpenAPI))
 	http.HandleFunc("GET /api/v1/api-access/keys/{id}/openapi.json", apiMiddleware(handleAPIAccessKeyOpenAPI))
+	http.HandleFunc("GET /api/v1/api-access/openapi.pdf", apiMiddleware(handleAPIAccessOpenAPIPDF))
+	http.HandleFunc("GET /api/v1/api-access/keys/{id}/openapi.pdf", apiMiddleware(handleAPIAccessKeyOpenAPIPDF))
 	http.HandleFunc("GET /api/v1/api-access/keys/{id}/postman.json", apiMiddleware(handleAPIAccessKeyPostman))
 	http.HandleFunc("GET /api/v1/api-access/keys/{id}/share-docs", apiMiddleware(handleAPIAccessShareDocsGet))
 	http.HandleFunc("POST /api/v1/api-access/keys/{id}/share-docs", apiMiddleware(handleAPIAccessShareDocsCreate))

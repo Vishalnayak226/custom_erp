@@ -11,12 +11,12 @@ Stage 135.5. Each front-end file, the screens the shell routes to it, and each A
 
 | Count | |
 |---|---|
-| Front-end files with screens or API calls | 144 |
-| Screens in the shell registry | 83 |
-| File-to-route actions | 1331 |
-| Registered `/api` routes | 1156 |
-| Routes no front-end file calls | 228 |
-| Calls matching no route | 4 |
+| Front-end files with screens or API calls | 149 |
+| Screens in the shell registry | 86 |
+| File-to-route actions | 1373 |
+| Registered `/api` routes | 1179 |
+| Routes no front-end file calls | 227 |
+| Calls matching no route | 5 |
 
 ## Screens and front-end files
 
@@ -50,6 +50,7 @@ Owners: Shared contract across M01–M30. Live inspection: not recorded.
 | GET | `/api/v1/import-batches` | `handleImportBatchList` |  | signed-in: import.default | every signed-in role |
 | POST | `/api/v1/import-batches` | `handleImportBatchCreate` |  | signed-in: import.default | every signed-in role |
 | GET | `/api/v1/inbox` | `handleTaskInbox` |  | signed-in: approval.default | every signed-in role |
+| GET | `/api/v1/items/describe` | `handleDescribeItems` |  | signed-in: availability.default | every signed-in role |
 | GET | `/api/v1/jobs` | `handleListJobs` |  | signed-in: jobs.view | Super Admin, Admin, Administrator, Auditor |
 | ANY | `/api/v1/labels` | `handleLabels` |  | signed-in: labels.default | every signed-in role |
 | GET | `/api/v1/localization` | `handleGetLocalization` |  | signed-in: localization.default | every signed-in role |
@@ -83,6 +84,20 @@ Owners: Shared contract across M01–M30. Live inspection: not recorded.
 | GET | `/api/v1/system/environment` | `handleGetEnvironment` |  | signed-in: system.default | every signed-in role |
 | POST | `/api/v1/uploads` | `handleUploadStart` |  | signed-in: import.default | every signed-in role |
 | GET | `/api/v1/version` | `handleVersion` |  | public: version.default | anyone |
+
+### `public/approval-drawer.js`
+
+Owners: not in the plan's table. Live inspection: not recorded.
+
+| Method | Route | Handler | Gate | Capability | Roles |
+|---|---|---|---|---|---|
+| GET | `/api/v1/approval/log` | `handleApprovalLog` |  | signed-in: approval.default | every signed-in role |
+| DELETE | `/api/v1/attachments/file/{attachmentID}` | `handleRemoveAttachment` |  | signed-in: attachments.default | every signed-in role |
+| GET | `/api/v1/attachments/file/{attachmentID}` | `handleDownloadAttachment` |  | signed-in: attachments.default | every signed-in role |
+| GET | `/api/v1/attachments/{doctype}/{id}` | `handleListAttachments` |  | signed-in: attachments.default | every signed-in role |
+| POST | `/api/v1/attachments/{doctype}/{id}` | `handleAddAttachment` |  | signed-in: attachments.default | every signed-in role |
+| GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role |
+| GET | `/api/v1/finance/dry-run` | `handleFinanceDryRun` |  | signed-in: approval.default | every signed-in role |
 
 ### `public/attachments-panel.js`
 
@@ -485,6 +500,7 @@ Owners: M01, M30. Live inspection: not recorded.
 | POST | `/api/v1/platform/tenants/{tenant}/attribute-library` | `handleApplyAttributeLibrary` |  | admin: platform.console | Super Admin |
 | POST | `/api/v1/platform/tenants/{tenant}/open` | `handleControlPanelOpenTenant` |  | admin: platform.console | Super Admin |
 | POST | `/api/v1/platform/tenants/{tenant}/query-plan` | `handleControlPanelQueryPlan` |  | admin: platform.console | Super Admin |
+| GET | `/api/v1/platform/tenants/{tenant}/query-schema` | `handleControlPanelQuerySchema` |  | admin: platform.console | Super Admin |
 | POST | `/api/v1/platform/tenants/{tenant}/records/{doctype}/{id}` | `handlePlatformUpdateRecord` |  | admin: platform.console | Super Admin |
 | GET | `/api/v1/platform/tenants/{tenant}/records/{doctype}` | `handlePlatformRecords` |  | admin: platform.console | Super Admin |
 | GET | `/api/v1/platform/tenants/{tenant}/records` | `handlePlatformRecordTypes` |  | admin: platform.console | Super Admin |
@@ -536,6 +552,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | PUT | `/api/v1/api-access/keys/{id}/limits` | `handleAPIAccessSetLimits` |  | admin: api.share | Super Admin, Admin |
 | PUT | `/api/v1/api-access/keys/{id}/modules` | `handleAPIAccessUpdateModules` |  | admin: api.share | Super Admin, Admin |
 | GET | `/api/v1/api-access/keys/{id}/openapi.json` | `handleAPIAccessKeyOpenAPI` |  | admin: api.share | Super Admin, Admin |
+| GET | `/api/v1/api-access/keys/{id}/openapi.pdf` | `handleAPIAccessKeyOpenAPIPDF` |  | admin: api.share | Super Admin, Admin |
 | GET | `/api/v1/api-access/keys/{id}/postman.json` | `handleAPIAccessKeyPostman` |  | admin: api.share | Super Admin, Admin |
 | POST | `/api/v1/api-access/keys/{id}/rotate` | `handleAPIAccessRotateKey` |  | admin: api.share | Super Admin, Admin |
 | DELETE | `/api/v1/api-access/keys/{id}/share-docs` | `handleAPIAccessShareDocsWithdraw` |  | admin: api.share | Super Admin, Admin |
@@ -553,6 +570,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | POST | `/api/v1/api-access/keys` | `handleAPIAccessCreateKey` |  | admin: api.share | Super Admin, Admin |
 | GET | `/api/v1/api-access/modules` | `handleAPIAccessModules` |  | admin: api.share | Super Admin, Admin |
 | GET | `/api/v1/api-access/openapi.json` | `handleAPIAccessOpenAPI` |  | admin: api.share | Super Admin, Admin |
+| GET | `/api/v1/api-access/openapi.pdf` | `handleAPIAccessOpenAPIPDF` |  | admin: api.share | Super Admin, Admin |
 
 ### `public/view-api-access.js`
 
@@ -561,6 +579,14 @@ Owners: M28. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles |
 |---|---|---|---|---|---|
 | ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role |
+
+### `public/view-ask.js`
+
+Owners: not in the plan's table. Live inspection: not recorded.
+
+| Method | Route | Handler | Gate | Capability | Roles |
+|---|---|---|---|---|---|
+| GET | `/api/v1/reports/ask` | `handleReportAsk` | reports | signed-in: reports.default | every signed-in role |
 
 ### `public/view-asset-extras.js`
 
@@ -705,6 +731,7 @@ Owners: M01, M30. Live inspection: not recorded.
 | POST | `/api/v1/platform/tenants/{tenant}/attribute-library` | `handleApplyAttributeLibrary` |  | admin: platform.console | Super Admin |
 | POST | `/api/v1/platform/tenants/{tenant}/open` | `handleControlPanelOpenTenant` |  | admin: platform.console | Super Admin |
 | POST | `/api/v1/platform/tenants/{tenant}/query-plan` | `handleControlPanelQueryPlan` |  | admin: platform.console | Super Admin |
+| GET | `/api/v1/platform/tenants/{tenant}/query-schema` | `handleControlPanelQuerySchema` |  | admin: platform.console | Super Admin |
 | GET | `/api/v1/platform/tenants/{tenant}/records` | `handlePlatformRecordTypes` |  | admin: platform.console | Super Admin |
 | POST | `/api/v1/platform/tenants/{tenant}/status` | `handleControlPanelTenantStatus` |  | admin: platform.console | Super Admin |
 | GET | `/api/v1/platform/tenants/{tenant}/tables` | `handlePlatformTables` |  | admin: platform.console | Super Admin |
@@ -922,10 +949,12 @@ Owners: M17, M18. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles |
 |---|---|---|---|---|---|
+| POST | `/api/v1/approval/submit` | `handleSubmitApproval` |  | signed-in: approval.default | every signed-in role |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role |
 | ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role |
 | ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role |
 | POST | `/api/v1/finance/acquirer-settlements/match` | `handleMatchAcquirerSettlements` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
+| GET | `/api/v1/finance/auditor-pack` | `handleAuditorPack` |  | signed-in: finance.statements | Super Admin, Admin, Administrator, Store Supervisor, Accounts Payable, Accounts Receivable, Accountant, Auditor |
 | POST | `/api/v1/finance/bank-reconcile` | `handleBankReconcile` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
 | GET | `/api/v1/finance/bank-reconciliation/lines/{id}/candidates` | `handleBankLineCandidates` |  | signed-in: finance.default | every signed-in role |
 | POST | `/api/v1/finance/bank-reconciliation/lines/{id}/{action}` | `handleBankLineAction` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
@@ -933,11 +962,13 @@ Owners: M17, M18. Live inspection: not recorded.
 | GET | `/api/v1/finance/bank-reconciliation/workbench` | `handleBankReconWorkbench` |  | signed-in: finance.default | every signed-in role |
 | POST | `/api/v1/finance/credit-note/{id}/post` | `handlePostCreditNote` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
 | POST | `/api/v1/finance/debit-note/{id}/post` | `handlePostDebitNote` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
-| POST | `/api/v1/finance/payment-proposal/{id}/execute` | `handleExecutePaymentProposal` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
+| GET | `/api/v1/finance/payment-proposal/{id}/payment-file` | `handleGeneratePaymentFile` |  | signed-in: finance.default | every signed-in role |
 | POST | `/api/v1/finance/payment-proposal` | `handlePaymentProposal` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
+| POST | `/api/v1/finance/period-close/{request}/apply` | `handlePeriodCloseApply` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
 | POST | `/api/v1/finance/period-reopen/{request}/apply` | `handlePeriodReopenApply` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
 | GET | `/api/v1/finance/periods/{id}/close-board` | `handlePeriodCloseBoard` |  | signed-in: finance.default | every signed-in role |
 | GET | `/api/v1/finance/periods/{id}/close-checklist` | `handlePeriodCloseChecklist` |  | signed-in: finance.default | every signed-in role |
+| POST | `/api/v1/finance/periods/{id}/close-request` | `handlePeriodCloseRequest` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
 | POST | `/api/v1/finance/periods/{id}/close-tasks/{task}/{action}` | `handlePeriodCloseTaskAction` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
 | POST | `/api/v1/finance/periods/{id}/close` | `handleCloseAccountingPeriod` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
 | POST | `/api/v1/finance/periods/{id}/hold` | `handleHoldAccountingPeriod` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
@@ -949,6 +980,7 @@ Owners: M17, M18. Live inspection: not recorded.
 | POST | `/api/v1/finance/sales-invoice/{id}/payment-link` | `handleSalesInvoicePaymentLink` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
 | POST | `/api/v1/finance/sales-invoice/{id}/post` | `handlePostSalesInvoice` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
 | POST | `/api/v1/finance/sales-invoice/{id}/settle` | `handleSettleSalesInvoice` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
+| POST | `/api/v1/finance/sales-invoice/{id}/write-off` | `handleSalesInvoiceWriteOff` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
 | GET | `/api/v1/finance/set-off/suggestions` | `handleSetOffSuggestions` |  | signed-in: finance.default | every signed-in role |
 | GET | `/api/v1/finance/trial-balance` | `handleTrialBalance` |  | signed-in: finance.statements | Super Admin, Admin, Administrator, Store Supervisor, Accounts Payable, Accounts Receivable, Accountant, Auditor |
 | POST | `/api/v1/finance/vendor-credit-note/{id}/post` | `handlePostVendorCreditNote` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
@@ -1027,6 +1059,15 @@ Owners: Shared contract across M01–M30. Live inspection: not recorded.
 | GET | `/api/v1/help/img/{name}` | `handleHelpSnapshot` |  | signed-in: help.default | every signed-in role |
 | GET | `/api/v1/help/index` | `handleHelpIndex` |  | signed-in: help.default | every signed-in role |
 | GET | `/api/v1/help/search-index` | `handleHelpSearchIndex` |  | signed-in: help.default | every signed-in role |
+
+### `public/view-home-approvals.js`
+
+Owners: not in the plan's table. Live inspection: not recorded.
+
+| Method | Route | Handler | Gate | Capability | Roles |
+|---|---|---|---|---|---|
+| POST | `/api/v1/approval/decide-batch` | `handleDecideApprovalBatch` |  | signed-in: approval.default | every signed-in role |
+| POST | `/api/v1/approval/decide` | `handleDecideApproval` |  | signed-in: approval.default | every signed-in role |
 
 ### `public/view-hr-pay-extras.js`
 
@@ -1419,6 +1460,7 @@ Owners: M12, M13, M28. Live inspection: not recorded.
 | POST | `/api/v1/oms/shipping-packages/{id}/update` | `handleUpdateShippingPackage` | oms | signed-in: oms.default | every signed-in role |
 | GET | `/api/v1/oms/shipping-packages` | `handleListShippingPackages` | oms | signed-in: oms.default | every signed-in role |
 | POST | `/api/v1/oms/shipping-packages` | `handleCreateShippingPackage` | oms | signed-in: oms.default | every signed-in role |
+| POST | `/api/v1/orders/{id}/pickup` | `handleOrderPickup` | oms | signed-in: oms.default | every signed-in role |
 | POST | `/api/v1/orders/{id}/release-hold` | `handleReleaseOrderHold` | oms | signed-in: oms.default | every signed-in role |
 | GET | `/api/v1/wms/bin-contents` | `handleBinContents` | wms | signed-in: wms.default | every signed-in role |
 | POST | `/api/v1/wms/bin-generator` | `handleBinGenerator` | wms | signed-in: wms.default | every signed-in role |
@@ -1502,9 +1544,12 @@ Owners: M02, M14. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles |
 |---|---|---|---|---|---|
+| GET | `/api/v1/admin/users` | `handleListUsers` |  | admin: admin.users | Super Admin, Admin |
+| POST | `/api/v1/admin/users` | `handleCreateUser` |  | admin: admin.users | Super Admin, Admin |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role |
 | ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role |
 | ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role |
+| GET | `/api/v1/finance/trial-balance` | `handleTrialBalance` |  | signed-in: finance.statements | Super Admin, Admin, Administrator, Store Supervisor, Accounts Payable, Accounts Receivable, Accountant, Auditor |
 | GET | `/api/v1/hsn/suggest` | `handleHSNSuggest` |  | signed-in: doc.default | every signed-in role |
 | POST | `/api/v1/lines/resolve` | `handleResolveLineCodes` |  | signed-in: inventory.default | every signed-in role |
 | GET | `/api/v1/master-codes/Location/code` | `handleLocationCodeChange` |  | admin: admin.master-codes | Super Admin, Admin |
@@ -1687,6 +1732,7 @@ Owners: M05, M06, M19. Live inspection: not recorded.
 |---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role |
 | ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role |
 | POST | `/api/v1/pos/advances/refund` | `handlePOSAdvanceRefund` |  | signed-in: pos.default | every signed-in role |
 | GET | `/api/v1/pos/advances` | `handlePOSAdvances` |  | signed-in: pos.default | every signed-in role |
 | POST | `/api/v1/pos/advances` | `handlePOSAdvances` |  | signed-in: pos.default | every signed-in role |
@@ -1706,6 +1752,10 @@ Owners: M05, M06, M19. Live inspection: not recorded.
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role |
 | ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role |
 | ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role |
+| GET | `/api/v1/images/{id}/file` | `handleImageFile` |  | signed-in: images.default | every signed-in role |
+| GET | `/api/v1/images/{id}/thumbnail` | `handleImageThumbnail` |  | signed-in: images.default | every signed-in role |
+| GET | `/api/v1/images` | `handleListOwnerImages` |  | signed-in: images.default | every signed-in role |
+| POST | `/api/v1/images` | `handleUploadOwnerImage` |  | signed-in: images.default | every signed-in role |
 | POST | `/api/v1/pos/bills/{id}/cancel` | `handleCancelPOSBill` | oms | signed-in: pos.default | every signed-in role |
 | GET | `/api/v1/pos/bills` | `handlePOSBills` |  | signed-in: pos.default | every signed-in role |
 | GET | `/api/v1/pos/customer-context` | `handlePOSCustomerContext` |  | signed-in: pos.default | every signed-in role |
@@ -1715,6 +1765,8 @@ Owners: M05, M06, M19. Live inspection: not recorded.
 | POST | `/api/v1/pos/held-bills/{id}/{action}` | `handleHeldPOSBillAction` |  | signed-in: pos.default | every signed-in role |
 | GET | `/api/v1/pos/held-bills` | `handleListHeldPOSBills` |  | signed-in: pos.default | every signed-in role |
 | POST | `/api/v1/pos/held-bills` | `handleHoldPOSBill` |  | signed-in: pos.default | every signed-in role |
+| GET | `/api/v1/pos/lost-sales/offer` | `handlePOSLostSaleOffer` |  | signed-in: pos.default | every signed-in role |
+| POST | `/api/v1/pos/lost-sales` | `handlePOSLostSale` |  | signed-in: pos.default | every signed-in role |
 | POST | `/api/v1/pos/loyalty/redemption/start` | `handleStartPOSRedemption` | crm_loyalty | signed-in: pos.default | every signed-in role |
 | POST | `/api/v1/pos/loyalty/redemption/verify` | `handleVerifyPOSRedemption` | crm_loyalty | signed-in: pos.default | every signed-in role |
 | POST | `/api/v1/pos/price-override` | `handlePOSPriceOverride` |  | signed-in: pos.price_override | Super Admin, Admin, Administrator, Store Supervisor |
@@ -1745,6 +1797,7 @@ Owners: M05, M06, M19. Live inspection: not recorded.
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role |
 | ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role |
 | ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role |
+| GET | `/api/v1/items/search-by` | `handleItemSearchBy` |  | signed-in: availability.default | every signed-in role |
 | GET | `/api/v1/me` | `handleGetProfile` |  | signed-in: me.default | every signed-in role |
 | PUT | `/api/v1/me` | `handleUpdateProfile` |  | signed-in: me.default | every signed-in role |
 | POST | `/api/v1/pos/quote` | `handlePOSQuote` |  | signed-in: pos.default | every signed-in role |
@@ -1785,7 +1838,6 @@ Owners: M03, M04. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles |
 |---|---|---|---|---|---|
-| POST | `/api/v1/approval/decide` | `handleDecideApproval` |  | signed-in: approval.default | every signed-in role |
 | GET | `/api/v1/approval/pending` | `handleListPendingApprovals` |  | signed-in: approval.default | every signed-in role |
 | POST | `/api/v1/approval/submit` | `handleSubmitApproval` |  | signed-in: approval.default | every signed-in role |
 | POST | `/api/v1/crm/customer/merge` | `handleMergeCustomers` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role |
@@ -2237,6 +2289,33 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | GET | `/api/v1/supplier-portal/orders` | `handleSupplierPortalOrders` | procurement | signed-in: supplier_portal.default | every signed-in role |
 | GET | `/api/v1/supplier-portal/payments` | `handleSupplierPortalPayments` | procurement | signed-in: supplier_portal.default | every signed-in role |
 
+### `public/view-tally-opening.js`
+
+Screens: Tally Opening (`#/view/tally-opening`; help: Finance & Tax, verified 2026-11-15).  
+Owners: not in the plan's table. Live inspection: not recorded.
+
+| Method | Route | Handler | Gate | Capability | Roles |
+|---|---|---|---|---|---|
+| POST | `/api/v1/finance/tally-opening/preview` | `handleTallyOpeningPreview` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
+| POST | `/api/v1/finance/tally-opening/send` | `handleTallyOpeningSend` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
+| GET | `/api/v1/finance/tally-opening` | `handleTallyOpeningStatus` |  | signed-in: finance.default | every signed-in role |
+
+### `public/view-tds-returns.js`
+
+Screens: TDS (`#/view/tds`; help: Finance & Tax, verified 2026-11-15), TDS Certificates (`#/view/tds-certificates`; help: Finance & Tax, verified 2026-11-15).  
+Owners: not in the plan's table. Live inspection: not recorded.
+
+| Method | Route | Handler | Gate | Capability | Roles |
+|---|---|---|---|---|---|
+| POST | `/api/v1/approval/submit` | `handleSubmitApproval` |  | signed-in: approval.default | every signed-in role |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role |
+| POST | `/api/v1/finance/tds/certificates/{id}/received` | `handleTDSCertificateReceived` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
+| GET | `/api/v1/finance/tds/certificates` | `handleTDSCertificates` |  | signed-in: finance.default | every signed-in role |
+| POST | `/api/v1/finance/tds/certificates` | `handleOpenTDSCertificate` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
+| POST | `/api/v1/finance/tds/deposit/{id}/challan` | `handleRecordTDSChallan` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
+| POST | `/api/v1/finance/tds/deposit` | `handleCreateTDSDeposit` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
+| GET | `/api/v1/finance/tds/due` | `handleTDSDue` |  | signed-in: finance.default | every signed-in role |
+
 ### `public/view-transfer-allocation.js`
 
 Owners: not in the plan's table. Live inspection: not recorded.
@@ -2410,7 +2489,7 @@ No screen and no API call: `api-claim.js`, `api-docs-viewer.js`, `api-docs.js`, 
 
 ## Screens missing an owner or a help article
 
-16 of 83 screens. An owner comes from the plan's page ownership table, an article from a Knowledge Center article's `screens:` list.
+19 of 86 screens. An owner comes from the plan's page ownership table, an article from a Knowledge Center article's `screens:` list.
 
 | Screen | View | File | Owner | Help article |
 |---|---|---|---|---|
@@ -2430,6 +2509,9 @@ No screen and no API call: `api-claim.js`, `api-docs-viewer.js`, `api-docs.js`, 
 | Stores | `stores` | `public/view-stores.js` | missing | yes |
 | Subscription | `subscription` | `public/view-subscription.js` | missing | yes |
 | Supplier portal | `supplier-portal` | `public/view-supplier-portal.js` | missing | yes |
+| Tally Opening | `tally-opening` | `public/view-tally-opening.js` | missing | yes |
+| TDS | `tds` | `public/view-tds-returns.js` | missing | yes |
+| TDS Certificates | `tds-certificates` | `public/view-tds-returns.js` | missing | yes |
 
 ## Generic Setup pages
 
@@ -2478,7 +2560,7 @@ Settings → Configuration renders the settings registry by module, through the 
 | Assets | 1 |
 | CRM | 30 |
 | Expenses | 3 |
-| Finance | 13 |
+| Finance | 24 |
 | GST & Compliance | 1 |
 | HR | 4 |
 | HR & Payroll | 3 |
@@ -2489,13 +2571,13 @@ Settings → Configuration renders the settings registry by module, through the 
 | Manufacturing | 6 |
 | Navigation | 2 |
 | Notifications | 1 |
-| OMS | 15 |
-| Orders | 11 |
+| OMS | 23 |
+| Orders | 12 |
 | PIM | 8 |
 | PIM / PIMS | 2 |
 | Platform | 31 |
 | Platform billing | 1 |
-| Point of Sale | 15 |
+| Point of Sale | 16 |
 | Printing | 6 |
 | Procurement | 23 |
 | Procurement & GRN | 16 |
@@ -2603,7 +2685,7 @@ Integration, device, webhook or customer-link routes, calls built in a way the s
 | POST | `/api/v1/finance/journal-voucher/recurring` | `handleCreateRecurringJournalTemplate` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
 | POST | `/api/v1/finance/landed-cost-voucher` | `handleCreateLandedCostVoucher` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
 | POST | `/api/v1/finance/landed-cost-voucher/{id}/apply` | `handleApplyLandedCostVoucher` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
-| GET | `/api/v1/finance/payment-proposal/{id}/payment-file` | `handleGeneratePaymentFile` |  | signed-in: finance.default | every signed-in role |
+| POST | `/api/v1/finance/payment-proposal/{id}/execute` | `handleExecutePaymentProposal` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
 | POST | `/api/v1/finance/payment-proposal/{id}/record-utr` | `handleRecordPaymentUTR` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant |
 | GET | `/api/v1/finance/payment-proposal/{id}/utrs` | `handleListPaymentUTRs` |  | signed-in: finance.default | every signed-in role |
 | GET | `/api/v1/finance/trial-balance/presentation` | `handleTrialBalancePresentationCurrency` |  | signed-in: finance.statements | Super Admin, Admin, Administrator, Store Supervisor, Accounts Payable, Accounts Receivable, Accountant, Auditor |
@@ -2652,6 +2734,7 @@ Integration, device, webhook or customer-link routes, calls built in a way the s
 | POST | `/api/v1/optimization/forecast` | `handleDemandForecast` | advanced_forecasting | signed-in: optimization.default | every signed-in role |
 | GET | `/api/v1/optimization/replenishment-suggestions` | `handleReplenishmentSuggestions` | advanced_forecasting | signed-in: optimization.default | every signed-in role |
 | GET | `/api/v1/optimization/sla-breaches` | `handleSLABreaches` | advanced_forecasting | signed-in: optimization.default | every signed-in role |
+| POST | `/api/v1/orders/{id}/convert-to-bill` | `handleConvertOrderToBill` | oms | signed-in: oms.default | every signed-in role |
 | POST | `/api/v1/orders/{id}/hold` | `handlePlaceOrderHold` | oms | signed-in: oms.default | every signed-in role |
 | POST | `/api/v1/orders/{id}/payment` | `handleRecordOrderPayment` | oms | signed-in: oms.default | every signed-in role |
 | POST | `/api/v1/orders/{id}/priority` | `handleSetOrderPriority` | oms | signed-in: oms.default | every signed-in role |
@@ -2671,8 +2754,6 @@ Integration, device, webhook or customer-link routes, calls built in a way the s
 | POST | `/api/v1/pinelabs/reconcile` | `handlePineLabsReconcile` |  | signed-in: pinelabs.default | every signed-in role |
 | POST | `/api/v1/pinelabs/transaction` | `handlePineLabsTransaction` |  | signed-in: pinelabs.default | every signed-in role |
 | GET | `/api/v1/pinelabs/transactions` | `handleListPineLabsTransactions` |  | signed-in: pinelabs.default | every signed-in role |
-| POST | `/api/v1/pos/lost-sales` | `handlePOSLostSale` |  | signed-in: pos.default | every signed-in role |
-| GET | `/api/v1/pos/lost-sales/offer` | `handlePOSLostSaleOffer` |  | signed-in: pos.default | every signed-in role |
 | GET | `/api/v1/pos/loyalty/redemption/status` | `handlePOSRedemptionStatus` | crm_loyalty | signed-in: pos.default | every signed-in role |
 | POST | `/api/v1/pos/payment/confirm` | `handlePOSPaymentConfirm` |  | signed-in: pos.default | every signed-in role |
 | POST | `/api/v1/pos/payment/void` | `handlePOSPaymentVoid` |  | signed-in: pos.default | every signed-in role |
@@ -2751,6 +2832,7 @@ A path in front-end source that no `/api` registration in routes.go matches: a c
 | File | Call |
 |---|---|
 | `api-claim.js` | `/api/public/v1/developer-links/{}/claim` |
+| `api-docs-viewer.js` | `/api/public/v1/me` |
 | `api-docs.js` | `/api/public/v1/docs/{}` |
 | `app.js` | `/api/v` |
 | `view-crm.js` | `/api/{}` |

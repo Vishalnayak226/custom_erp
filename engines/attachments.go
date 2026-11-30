@@ -56,7 +56,8 @@ var attachmentDoctypes = map[string]map[string]bool{
 	// proof on a purchase return before it posts.
 	"GRN":            {"Pending": true},
 	"PurchaseReturn": {"Draft": true},
-	"GateEntry":      {"Open": true}, // Stage 146.3.8: the driver / parcel photo
+	"GateEntry":      {"Open": true},    // Stage 146.3.8: the driver / parcel photo
+	"TDSCertificate": {"Waiting": true}, // 340.8: the Form 131 PDF from TRACES
 }
 
 // attachmentTypes are the only contents accepted, keyed by the sniffed type,

@@ -21,7 +21,13 @@ function readFile(input) {
 async function renderBankFilesView(container) {
   const res = await apiFetch('/api/v1/doc/BankAccount');
   const accounts = res && res.ok ? await res.json() : [];
-  const opts = accounts.map(a => `<option value="${escapeHTMLText(a.id)}">${escapeHTMLText((a.data && (a.data.name || a.data.account_name)) || a.id)}</option>`).join('');
+  // The list comes back flat; a BankAccount has bank_name and account_number.
+  const label = a => {
+    const r = a.data || a;
+    const no = String(r.account_number || '');
+    return `${r.bank_name || r.name || ''}${no ? ' ••' + no.slice(-4) : ''}`.trim() || a.id;
+  };
+  const opts = accounts.map(a => `<option value="${escapeHTMLText(a.id)}">${escapeHTMLText(label(a))}</option>`).join('');
 
   const header = document.createElement('div');
   header.className = 'page-header';

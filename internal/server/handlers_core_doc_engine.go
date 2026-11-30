@@ -477,7 +477,7 @@ func handleGenericDocInner(w http.ResponseWriter, r *http.Request) {
 			}
 			var hiddenFilterFields map[string]bool
 			for key, vals := range r.URL.Query() {
-				if key == "q" || key == "tenant_id" || key == "limit" || key == "offset" || key == "sort" || key == "count" || key == "q_fields" || key == "changed_since" || key == "cursor" || len(vals) == 0 {
+				if key == "q" || key == "tenant_id" || key == "limit" || key == "offset" || key == "sort" || key == "count" || key == "q_fields" || key == "q_by" || key == "changed_since" || key == "cursor" || len(vals) == 0 {
 					continue
 				}
 				if !safeFilterKeyRe.MatchString(key) {
@@ -582,7 +582,20 @@ func handleGenericDocInner(w http.ResponseWriter, r *http.Request) {
 				}
 				var searchClause, prefilter string
 				var visible []string
-				if byNumber {
+				// Ask 363.3/363.4: an Item search with q_by (all words, or one
+				// field or attribute) - handlers_item_search.go.
+				itemSearchBy := ""
+				if doctype == "Item" {
+					itemSearchBy = strings.TrimSpace(r.URL.Query().Get("q_by"))
+				}
+				if itemSearchBy != "" {
+					s, byErr := itemSearchByClause(tenantID, schema, itemSearchBy, searchQuery, termArg, hidden, masterSearchIsBig(schema, doctype), &args, &argIndex)
+					if byErr != nil {
+						writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, byErr.Error())
+						return
+					}
+					searchClause, prefilter, visible = s.clause, s.prefilter, s.exact
+				} else if byNumber {
 					args[termArg-1] = strings.TrimSpace(searchQuery)
 					searchClause = fmt.Sprintf("id IN ($%d::text, upper($%d::text))", termArg, termArg)
 					if doctype == "POSCart" {
@@ -632,7 +645,7 @@ func handleGenericDocInner(w http.ResponseWriter, r *http.Request) {
 					argIndex++
 				}
 				// Ask 272.1: the Design No finds the design's combinations.
-				if doctype == "Item" && searchClause != "FALSE" {
+				if doctype == "Item" && searchClause != "FALSE" && itemSearchBy == "" {
 					if arm := itemDesignNumberClause(schema, fields, hidden, searchQuery, &args, &argIndex); arm != "" {
 						searchClause = fmt.Sprintf("(%s OR %s)", searchClause, arm)
 					}
@@ -2411,7 +2424,8 @@ func handleGetDocTypeMeta(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	engines.OfferRoleChoices(tenantID, doctype, fields) // Stage 148.47
+	engines.OfferRoleChoices(tenantID, doctype, fields)      // Stage 148.47
+	engines.OfferFieldSuggestions(tenantID, doctype, fields) // 350.1, 350.2: boxes that name a record suggest its list
 	_ = json.NewEncoder(w).Encode(fields)
 }
 

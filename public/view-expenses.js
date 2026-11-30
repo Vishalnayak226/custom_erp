@@ -140,10 +140,10 @@ ${employeePickerField('exp-employee', '180px')}
     ? `<tr><td colspan="9" class="s-306094">No expense claims yet.</td></tr>`
     : claims.map(c => `
         <tr>
-          <td class="s-355794">${escapeHTMLText(c.code || c.id)}<br><small data-exp-clip="${escapeHTMLText(c.id)}"></small></td>
+          <td class="s-355794">${copyableCell(c.code || c.id, c.code || c.id)}<br><small data-exp-clip="${escapeHTMLText(c.id)}"></small></td>
           <td>${escapeHTMLText(c.employee_id || '')}</td>
           <td>${escapeHTMLText(c.expense_date || '')}</td>
-          <td>${escapeHTMLText(c.category || '')}${c.receipt_number ? `<br><small>Bill ${escapeHTMLText(c.receipt_number)}</small>` : ''}</td>
+          <td>${escapeHTMLText(c.category || '')}${c.receipt_number ? `<br><small>Bill ${copyableCell(c.receipt_number, c.receipt_number)}</small>` : ''}</td>
           <td>${money(c.amount)}</td>
           <td>${money(c.gst_amount)}</td>
           <td>${money(expenseReimbursable(c))}${Number(c.advance_adjusted) > 0 ? `<br><small>after ${money(c.advance_adjusted)} advance</small>` : ''}</td>

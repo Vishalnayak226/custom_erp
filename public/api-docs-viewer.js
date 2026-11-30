@@ -23,6 +23,7 @@ export async function copyText(text) {
   }
 }
 
+// text may also be a Blob.
 export function downloadText(name, text, type = 'text/plain') {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a');
@@ -32,6 +33,13 @@ export function downloadText(name, text, type = 'text/plain') {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// 341.1: save a file response under the name the server gave it.
+export async function saveResponse(res, fallback) {
+  const m = /filename="?([^";]+)"?/i.exec(res.headers.get('Content-Disposition') || '');
+  const blob = await res.blob();
+  downloadText(m ? m[1] : fallback, blob, blob.type || 'application/octet-stream');
 }
 
 // snippets: the three copy-ready calls. opts: base, tenant, key, method, path, body.
@@ -58,16 +66,24 @@ function resolveRef(spec, node) {
 }
 
 // exampleOf builds a sample value from a JSON schema (or its own example).
-export function exampleOf(spec, schema, depth = 0) {
+// 341.3: required properties first, at most 12; write leaves out readOnly ones
+// (id, status) so a copied body can be sent as it is. apiSpecExample in
+// openapi_public_v31.go is the same rule for the PDF and Postman.
+export function exampleOf(spec, schema, depth = 0, write = false) {
   const s = resolveRef(spec, schema);
   if (s.example !== undefined) return s.example;
   if (s.default !== undefined) return s.default;
   if (s.enum && s.enum.length) return s.enum[0];
   if (depth > 4) return null;
-  if (s.type === 'array') return [exampleOf(spec, s.items || {}, depth + 1)];
+  if (s.type === 'array') return [exampleOf(spec, s.items || {}, depth + 1, write)];
   if (s.type === 'object' || s.properties) {
     const o = {};
-    Object.entries(s.properties || {}).slice(0, 12).forEach(([k, v]) => { o[k] = exampleOf(spec, v, depth + 1); });
+    const req = new Set(s.required || []);
+    Object.entries(s.properties || {})
+      .sort(([a], [b]) => Number(req.has(b)) - Number(req.has(a)))
+      .filter(([, v]) => !(write && resolveRef(spec, v).readOnly))
+      .slice(0, 12)
+      .forEach(([k, v]) => { o[k] = exampleOf(spec, v, depth + 1, write); });
     return o;
   }
   if (s.type === 'integer' || s.type === 'number') return 0;
@@ -77,55 +93,61 @@ export function exampleOf(spec, schema, depth = 0) {
   return 'string';
 }
 
-function bodyExample(spec, content) {
+function bodyExample(spec, content, write = false) {
   const c = content && (content['application/json'] || Object.values(content)[0]);
   if (!c) return null;
   if (c.example !== undefined) return c.example;
   const ex = c.examples && Object.values(c.examples)[0];
   if (ex && ex.value !== undefined) return ex.value;
-  return c.schema ? exampleOf(spec, c.schema) : null;
+  return c.schema ? exampleOf(spec, c.schema, 0, write) : null;
 }
 
-// groups: tag (module) -> [{method, path, op}]
+const VERBS = ['get', 'post', 'put', 'patch', 'delete'];
+
+// 341.2: one module, one section. groups -> [{name, module, description, eps}]
+// from the spec's x-groups (built in openapi_public_v31.go); a spec without
+// them is grouped by tag.
 export function groupEndpoints(spec) {
-  const groups = new Map();
-  Object.entries(spec.paths || {}).forEach(([path, item]) => {
-    ['get', 'post', 'put', 'patch', 'delete'].forEach(verb => {
-      const op = item[verb];
-      if (!op) return;
-      const tag = (op.tags && op.tags[0]) || 'General';
-      if (!groups.has(tag)) groups.set(tag, []);
-      groups.get(tag).push({ method: verb.toUpperCase(), path, op, shared: item.parameters || [] });
-    });
+  const paths = spec.paths || {};
+  const ep = (verb, path) => {
+    const item = paths[path] || {};
+    return item[verb] ? { method: verb.toUpperCase(), path, op: item[verb], shared: item.parameters || [] } : null;
+  };
+  if (Array.isArray(spec['x-groups'])) {
+    return spec['x-groups'].map(g => ({
+      name: g.name, module: g.module || '', description: g.description || '',
+      eps: (g.operations || []).map(o => ep(o.method, o.path)).filter(Boolean),
+    })).filter(g => g.eps.length);
+  }
+  const byTag = new Map();
+  Object.keys(paths).forEach(path => VERBS.forEach(verb => {
+    const e = ep(verb, path);
+    if (!e) return;
+    const tag = (e.op.tags && e.op.tags[0]) || 'General';
+    if (!byTag.has(tag)) byTag.set(tag, []);
+    byTag.get(tag).push(e);
+  }));
+  return [...byTag].map(([name, eps]) => {
+    const t = (spec.tags || []).find(x => x.name === name);
+    return { name, module: '', description: (t && t.description) || '', eps };
   });
-  return groups;
 }
 
-const GLOSSARY = [
-  ['API key', 'A secret that lets another system call this one. Keep it private.'],
-  ['Module', 'A part of the ERP, such as Inventory or Orders. A key opens only the modules ticked for it.'],
-  ['View', 'The key can read records but not change them.'],
-  ['View & change', 'The key can also create and update records.'],
-  ['Record', 'One saved item, such as an order or a product.'],
-  ['Draft', 'A record that is saved but not final. Keys can make drafts; people approve them.'],
-  ['Idempotency-Key', 'A unique id you send with every write. A retry with the same id makes one record, not two.'],
-  ['Webhook', 'A message we send to your system when a record changes.'],
-  ['Rate limit', 'How many calls a key may make in a minute and a day.'],
-];
+// Code between backticks in the guide's text.
+function guideText(s) {
+  return String(s || '').split('`').map((part, i) => (i % 2 ? `<span class="api-mono">${esc(part)}</span>` : esc(part))).join('');
+}
 
-function startPage(base, tenant) {
-  const s = snippets({ base, tenant, path: '/me' });
+// startPage is the spec's own guide (x-docs-guide), the same text the PDF prints.
+function startPage(spec, ctx) {
+  const g = spec['x-docs-guide'] || {};
+  const first = g.first_call || { method: 'get', path: '/api/public/v1/me' };
+  const s = snippets({ base: ctx.origin, tenant: ctx.tenant, key: ctx.key, method: first.method.toUpperCase(), path: first.path });
   return `<h2>Getting started</h2>
-    <ol>
-      <li>Get an API key from the person who runs your ERP.</li>
-      <li>Send it as <span class="api-mono">Authorization: Bearer &lt;key&gt;</span>.</li>
-      <li>Call <span class="api-mono">GET ${esc(base)}/me</span> to check it works.</li>
-      <li>Open a module on the left and copy a call.</li>
-      <li>Add an <span class="api-mono">Idempotency-Key</span> header to every write.</li>
-    </ol>
+    <ol>${(g.steps || []).map(t => `<li>${guideText(t)}</li>`).join('')}</ol>
     <h3>First call</h3>${codeBlock(s.curl)}
     <h3>Words used here</h3>
-    <dl>${GLOSSARY.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('')}</dl>`;
+    <dl>${(g.glossary || []).map(w => `<dt>${esc(w.term)}</dt><dd>${esc(w.text)}</dd>`).join('')}</dl>`;
 }
 
 function codeBlock(text) {
@@ -136,7 +158,7 @@ function endpointHTML(spec, ep, ctx) {
   const { method, path, op, shared } = ep;
   const params = [...shared, ...(op.parameters || [])].map(p => resolveRef(spec, p));
   const reqBody = op.requestBody ? resolveRef(spec, op.requestBody) : null;
-  const reqEx = reqBody ? bodyExample(spec, reqBody.content) : null;
+  const reqEx = reqBody ? bodyExample(spec, reqBody.content, true) : null;
   const responses = Object.entries(op.responses || {}).map(([code, r]) => [code, resolveRef(spec, r)]);
   const okResp = responses.find(([c]) => /^2/.test(c));
   const resEx = okResp ? bodyExample(spec, okResp[1].content) : null;
@@ -160,27 +182,45 @@ function endpointHTML(spec, ep, ctx) {
 }
 
 // renderApiDocs paints the viewer into host. opts: tenant, key (a real key
-// fills the snippets; none leaves a placeholder).
+// fills the snippets; none leaves a placeholder), pdf(module) -> Promise<Response>
+// (341.1: '' = all modules; no pdf, no PDF buttons) and pdfError(res).
 export function renderApiDocs(host, spec, opts = {}) {
   const origin = location.origin;
   const srv = spec.servers && spec.servers[0] && spec.servers[0].url;
   const base = (srv ? (/^https?:/.test(srv) ? srv : origin + srv) : `${origin}/api/public/v1`).replace(/\/$/, '');
   const ctx = { base, origin, tenant: opts.tenant || '', key: opts.key || 'YOUR_API_KEY' };
   const groups = groupEndpoints(spec);
-  const titles = ['Getting started', ...groups.keys()];
-  host.innerHTML = `<div class="apidoc"><nav class="apidoc-nav" aria-label="Modules">${titles.map((t, i) =>
+  const pdfBtn = (module, label) => (opts.pdf ? `<button type="button" class="btn btn-outline btn-sm" data-doc-pdf="${esc(module)}">${esc(label)}</button>` : '');
+  host.innerHTML = `<div class="apidoc"><nav class="apidoc-nav" aria-label="Modules">${pdfBtn('', 'PDF · All')}${['Getting started', ...groups.map(g => g.name)].map((t, i) =>
     `<button type="button" data-doc-nav="${i}" class="${i ? '' : 'active'}">${esc(t)}</button>`).join('')}</nav><div class="apidoc-main"></div></div>`;
   const main = host.querySelector('.apidoc-main');
   const show = (i) => {
     host.querySelectorAll('[data-doc-nav]').forEach(b => b.classList.toggle('active', b.dataset.docNav === String(i)));
-    if (i === 0) { main.innerHTML = startPage(base, ctx.tenant); return; }
-    const tag = titles[i];
-    const t = (spec.tags || []).find(x => x.name === tag);
-    main.innerHTML = `<h2>${esc(tag)}</h2>${t && t.description ? `<p>${esc(t.description)}</p>` : ''}${groups.get(tag).map(ep => endpointHTML(spec, ep, ctx)).join('')}`;
+    if (i === 0) { main.innerHTML = startPage(spec, ctx); return; }
+    const g = groups[i - 1];
+    main.innerHTML = `<div class="apidoc-head"><h2>${esc(g.name)}</h2>${g.module ? pdfBtn(g.module, 'PDF') : ''}</div>${g.description ? `<p>${esc(g.description)}</p>` : ''}${g.eps.map(ep => endpointHTML(spec, ep, ctx)).join('')}`;
   };
   host.addEventListener('click', async (e) => {
     const nav = e.target.closest('[data-doc-nav]');
     if (nav) { show(Number(nav.dataset.docNav)); return; }
+    const pdf = e.target.closest('[data-doc-pdf]');
+    if (pdf && opts.pdf) {
+      if (pdf.disabled) return;
+      const label = pdf.textContent;
+      pdf.disabled = true;
+      pdf.textContent = 'Making…';
+      try {
+        const res = await opts.pdf(pdf.dataset.docPdf);
+        if (res && res.ok) await saveResponse(res, 'api-docs.pdf');
+        else if (res && opts.pdfError) await opts.pdfError(res);
+      } catch (_) {
+        if (opts.pdfError) await opts.pdfError(null);
+      } finally {
+        pdf.disabled = false;
+        pdf.textContent = label;
+      }
+      return;
+    }
     const cp = e.target.closest('[data-copy]');
     if (cp) {
       const ok = await copyText(cp.parentElement.querySelector('pre').textContent);

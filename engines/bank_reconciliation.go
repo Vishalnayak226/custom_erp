@@ -15,6 +15,9 @@ type BankReconcileResult struct {
 	Matched             int      `json:"matched"`
 	UnmatchedStatement  []string `json:"unmatched_statement_lines"`
 	UnmatchedGLPostings []string `json:"unmatched_gl_postings"`
+	// PaymentRunsSettled (340.12) is how many bills of approved payment runs
+	// this statement paid or returned before the exact-amount match.
+	PaymentRunsSettled int `json:"payment_runs_settled,omitempty"`
 }
 
 type bankStatementLineRow struct {
@@ -58,6 +61,9 @@ func ReconcileBankStatement(tenantID, bankAccountID, userID string) (*BankReconc
 		// gl_postings against.
 		return nil, &ValidationError{Code: "ADMINC-0035", Message: fmt.Sprintf("bank account %s has no gl_account_code configured", bankAccountID)}
 	}
+	// 340.12: a debit that is an approved run's transfer pays its bill first,
+	// and matches itself to that payment.
+	runsSettled := settlePaymentRunsFromStatement(tenantID, schema, bankAccountID, glAccountCode, userID)
 
 	tx, err := db.DB.Begin()
 	if err != nil {
@@ -132,7 +138,7 @@ func ReconcileBankStatement(tenantID, bankAccountID, userID string) (*BankReconc
 	postingRows.Close()
 
 	usedPosting := make(map[int]bool)
-	result := &BankReconcileResult{}
+	result := &BankReconcileResult{PaymentRunsSettled: runsSettled}
 
 	for _, line := range lines {
 		matchedIdx := -1

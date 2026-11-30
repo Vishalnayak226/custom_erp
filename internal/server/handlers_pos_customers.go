@@ -202,6 +202,11 @@ func handlePOSBills(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// 346.12: with centralised returns on, any store returns any bill, so a
+	// typed search covers every store (a date alone stays at these stores).
+	if strings.TrimSpace(q.Get("q")) != "" && engines.GetSettingBool(tenantID, engines.SettingCentralisedReturn) {
+		stores = nil
+	}
 	bills, err := engines.SearchStoreBills(r.Context(), tenantID, stores, q.Get("q"), q.Get("date"))
 	if err != nil {
 		writeEngineError(w, r, err, http.StatusInternalServerError) // 49.10.4: a bad date or a NUL byte is the request's fault, not a 500

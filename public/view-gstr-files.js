@@ -108,7 +108,7 @@ async function gstr2bLoadLines() {
   const rows = (await res.json()).rows || [];
   if (!rows.length) { box.innerHTML = '<p>No lines for this month.</p>'; return; }
   box.innerHTML = `<table><thead><tr><th>Status</th><th>Supplier</th><th>Document</th><th>Date</th><th>Value</th><th>Tax</th><th>Why</th><th>Decision</th></tr></thead><tbody>${rows.map(r => `<tr>
-      <td>${escapeHTMLText(r.status)}</td><td>${escapeHTMLText(r.supplier_gstin)}</td><td>${escapeHTMLText((r.doc_type && r.doc_type !== 'Invoice' ? `${r.doc_type} ` : '') + (r.doc_number || ''))}</td><td>${escapeHTMLText(r.doc_date || '')}</td>
+      <td>${escapeHTMLText(r.status)}</td><td>${escapeHTMLText(r.supplier_gstin)}</td><td>${copyableCell((r.doc_type && r.doc_type !== 'Invoice' ? `${r.doc_type} ` : '') + (r.doc_number || ''), r.doc_number)}</td><td>${escapeHTMLText(r.doc_date || '')}</td>
       <td>${escapeHTMLText(String(r.total ?? ''))}</td><td>${escapeHTMLText(String(r.tax ?? ''))}</td><td>${escapeHTMLText(r.reason || '')}</td>
       <td>${r.source === '2B' ? `<select class="form-input" data-gf-decide="${escapeHTMLText(r.id)}">${G2B_DECISIONS.map(d => `<option value="${escapeHTMLText(d)}"${d === (r.decision || '') ? ' selected' : ''}>${escapeHTMLText(d || '-')}</option>`).join('')}</select>` : ''}</td></tr>`).join('')}</tbody></table>`;
 }

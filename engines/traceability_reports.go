@@ -138,7 +138,16 @@ func init() {
 
 	// Stage 61.9 - stock ageing by receipt: each SKU's stock on hand split
 	// into age bands by the batches it is estimated (first in, first out) to
-	// come from.
+	// come from. 348.4: the Store filter ages one store's stock (or several, a
+	// comma list); a store-limited user's run ages only their stores.
+	stockAgeing := func(tenantID string, params map[string]string) ([]map[string]interface{}, error) {
+		stores, _ := reportSummedStores(params, ReportPage{})
+		rows, err := GetStockAgeing(tenantID, params["scan"], stores...)
+		if err != nil {
+			return nil, err
+		}
+		return structsToRows(rows)
+	}
 	RegisterReport(ReportDefinition{
 		ID: "stock-ageing", Label: "Stock Ageing (by GRN batch)", Category: "Inventory",
 		Columns: []ReportColumn{
@@ -155,13 +164,10 @@ func init() {
 		},
 		Params: []ReportParam{
 			{Key: "scan", Label: "Scan barcode or SKU (optional)", Type: "text"},
+			{Key: "location", Label: "Store (optional)", Type: "text"},
 		},
-		Run: func(tenantID string, params map[string]string) ([]map[string]interface{}, error) {
-			rows, err := GetStockAgeing(tenantID, params["scan"])
-			if err != nil {
-				return nil, err
-			}
-			return structsToRows(rows)
-		},
+		// Rows sum the stores, so there is no store column to cut: the cut
+		// is made in the query (summedStoresPage).
+		StoreKey: "location", Run: stockAgeing, RunPage: summedStoresPage(stockAgeing),
 	})
 }

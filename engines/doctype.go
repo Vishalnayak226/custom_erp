@@ -63,6 +63,11 @@ type FieldMeta struct {
 	// PickFrom names the doctype a plain Data field is resolved against on
 	// save (LocationReferenceFields), so the form offers that picker.
 	PickFrom string `json:"pick_from,omitempty"`
+	// SuggestFrom (350.2) names a list that is not a record type - "report",
+	// "user" or "account" - that a plain Data field suggests from
+	// (engines/doctype_field_suggest.go, filled by the meta route only, so a
+	// save's ValidateDocument does not pay for it). The box stays free text.
+	SuggestFrom string `json:"suggest_from,omitempty"`
 	// ApprovalOnly lists status options only the approval flow may set; the
 	// meta handler fills it for an approval-gated doctype's status field.
 	ApprovalOnly []string `json:"approval_only,omitempty"`

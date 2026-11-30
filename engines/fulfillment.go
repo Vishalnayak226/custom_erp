@@ -235,10 +235,12 @@ func ReleaseOrderToFulfillment(tenantID, orderID, actor string) (taskIDs []strin
 			return nil, false, err
 		}
 		taskID := NewDocID("TSK")
-		taskBytes, err := json.Marshal(map[string]interface{}{
+		taskDoc := map[string]interface{}{
 			"code": taskID, "order_id": orderID, "location_code": loc, "status": "Pending", "items": byLocation[loc],
 			"owner_id": taskOwner,
-		})
+		}
+		stampPickup(taskDoc, order, loc) // 332.16: Pack readies it, or ships it to the pickup store
+		taskBytes, err := json.Marshal(taskDoc)
 		if err != nil {
 			return nil, false, err
 		}
@@ -457,6 +459,9 @@ func TransitionTaskStatus(tenantID string, taskID string, newStatus string) erro
 	}
 
 	// 2. Update status of the current task
+	if currentStatus == "Pending" && newStatus != FulfillmentTaskCancelled {
+		stampTaskAccepted(task)
+	}
 	task["status"] = newStatus
 	updatedBytes, err := json.Marshal(task)
 	if err != nil {
@@ -474,7 +479,13 @@ func TransitionTaskStatus(tenantID string, taskID string, newStatus string) erro
 	if err := writeStockLedgerLinesInTx(tx, schema, locationCode, "FulfillmentTask", taskID, "", ledgerLines); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if newStatus == "Packed" {
+		pickupAfterPack(tenantID, taskID) // 332.16
+	}
+	return nil
 }
 
 // ProcessReturnAnywhere is RETIRED as of Stage 47.4.1 (audit finding A-04).

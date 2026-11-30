@@ -92,7 +92,7 @@ type healDef struct {
 }
 
 func dataHeals() []healDef {
-	return []healDef{itemAliasHeal(), printerNameHeal(), orderRouteHeal()}
+	return []healDef{itemAliasHeal(), printerNameHeal(), orderRouteHeal(), binCodeHeal(), discountTypesHeal(), grniHeal()}
 }
 
 func findHeal(id string) (healDef, bool) {

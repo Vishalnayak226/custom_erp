@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"math"
 	"sort"
+
+	"github.com/lib/pq"
 )
 
 // Stage 37.3: Costing & valuation, incl. landed cost allocation.
@@ -252,9 +254,14 @@ func recordGRNReceiptCostingPartTx(tx *sql.Tx, tenantID, schema, grnID, part str
 	if part != "" {
 		key = fmt.Sprintf("GRN:%s:RECEIPT_COST:%s", grnID, part)
 	}
-	parts = append(parts, sourceLinePart{Credits: map[string]int64{"2100": totalValuePaise}, Shares: allShares})
+	// 340.20: the receipt credits GRNI, which the vendor bill clears into 2100.
+	creditAcct, err := grniCreditAccountTx(tx, schema, grnID)
+	if err != nil {
+		return fmt.Errorf("receipt GL entry: %w", err)
+	}
+	parts = append(parts, sourceLinePart{Credits: map[string]int64{creditAcct: totalValuePaise}, Shares: allShares})
 	if err := PostDoubleEntryTx(tx, tenantID, schema, "GRN", grnID,
-		debits, map[string]int64{"2100": totalValuePaise},
+		debits, map[string]int64{creditAcct: totalValuePaise},
 		"", key, withSourceLineParts(schema, nil, parts...)...); err != nil {
 		return fmt.Errorf("receipt GL entry: %w", err)
 	}
@@ -454,35 +461,57 @@ func ValidateLandedCostVoucherDocument(tenantID string, payload map[string]inter
 // costed=false, so a real gap is visible on the report rather than the item
 // silently missing from it.
 func GetInventoryValuation(tenantID string) ([]map[string]interface{}, error) {
-	schema, err := db.GetTenantSchema(tenantID)
+	out := []map[string]interface{}{}
+	err := eachInventoryValuationRow(tenantID, nil, func(row map[string]interface{}) error {
+		out = append(out, row)
+		return nil
+	})
 	if err != nil {
 		return nil, err
+	}
+	return out, nil
+}
+
+// eachInventoryValuationRow reads the valuation one SKU at a time; it is the
+// report's EachRow (329.8), so the nightly check totals every SKU, past 20,000.
+// 348.4: params["location"] (one store or a comma list) values only their
+// stock; a piece's own cost then applies only where all its item's pieces are
+// at those stores (pieceTotal.covers), else the average.
+func eachInventoryValuationRow(tenantID string, params map[string]string, fn func(map[string]interface{}) error) error {
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return err
 	}
 	// Stage 148.1: an item whose stock is all named pieces is worth their own costs.
 	pieces, err := pieceCostTotals(db.DB, schema)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	memoOpen := memoOpenBySKU(db.DB, schema) // 148.16: a vendor's units are not our stock value
+	stores, _ := reportSummedStores(params, ReportPage{})
+	memoOpen := memoOpenBySKU(db.DB, schema, stores...) // 148.16: a vendor's units are not our stock value
+	cut, args := "", []interface{}{}
+	if len(stores) > 0 {
+		cut, args = "WHERE ia.location_code = ANY($1)", []interface{}{pq.Array(stores)}
+	}
 	rows, err := db.DB.Query(fmt.Sprintf(`
 		SELECT ia.sku, SUM(ia.on_hand) AS qty, COALESCE(ic.avg_unit_cost_paise, 0)
 		FROM %s.inventory_availability ia
 		LEFT JOIN %s.item_cost ic ON ic.item_code = ia.sku
+		%s
 		GROUP BY ia.sku, ic.avg_unit_cost_paise
 		HAVING SUM(ia.on_hand) <> 0
-		ORDER BY ia.sku`, schema, schema))
+		ORDER BY ia.sku`, schema, schema, cut), args...)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer rows.Close()
 
-	var out []map[string]interface{}
 	for rows.Next() {
 		var sku string
 		var qty int64
 		var unitCostPaise int64
 		if err := rows.Scan(&sku, &qty, &unitCostPaise); err != nil {
-			return nil, err
+			return err
 		}
 		value, source := unitCostPaise*max(qty-int64(memoOpen[sku]), 0), costSourceAverage
 		if unitCostPaise == 0 {
@@ -491,16 +520,29 @@ func GetInventoryValuation(tenantID string) ([]map[string]interface{}, error) {
 		if p, ok := pieces[sku]; ok && p.covers(qty, unitCostPaise) {
 			value, source = p.value-int64(memoOpen[sku])*unitCostPaise, costSourceOwn // 148.16
 		}
-		out = append(out, map[string]interface{}{
+		if err := fn(map[string]interface{}{
 			"sku": sku, "qty_on_hand": qty,
 			"unit_cost":   PaiseToRupees(unitCostPaise),
 			"total_value": PaiseToRupees(value),
 			"costed":      unitCostPaise > 0,
 			"rate_source": source,
-		})
+		}); err != nil {
+			return err
+		}
 	}
-	if out == nil {
-		out = []map[string]interface{}{}
+	// 329.8: a read cut short is an error, not a short valuation.
+	return rows.Err()
+}
+
+// inventoryValuationReport is the report's Run: the valuation of the stores in
+// its Store filter, or of every store.
+func inventoryValuationReport(tenantID string, params map[string]string) ([]map[string]interface{}, error) {
+	out := []map[string]interface{}{}
+	if err := eachInventoryValuationRow(tenantID, params, func(row map[string]interface{}) error {
+		out = append(out, row)
+		return nil
+	}); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -515,9 +557,11 @@ func init() {
 			{Key: "costed", Label: "Costed"},
 			{Key: "rate_source", Label: "Rate From"},
 		},
-		Params: []ReportParam{},
-		Run: func(tenantID string, params map[string]string) ([]map[string]interface{}, error) {
-			return GetInventoryValuation(tenantID)
-		},
+		Params: []ReportParam{{Key: "location", Label: "Store (optional)", Type: "text"}},
+		Run:    inventoryValuationReport,
+		// 348.4: rows sum the stores, so a store-limited user's cut is made
+		// in the query (summedStoresPage), not on a store column.
+		StoreKey: "location", RunPage: summedStoresPage(inventoryValuationReport),
+		EachRow: eachInventoryValuationRow,
 	})
 }

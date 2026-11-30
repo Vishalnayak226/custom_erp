@@ -237,7 +237,7 @@ func IssueMaterial(tenantID, id, userID string) error {
 			continue
 		}
 		acc := ResolvePostingAccounts(tenantID, PostingEventMaterialIssue, pctx, account, accountInventory)
-		if err := PostDoubleEntryTx(tx, tenantID, schema, MaterialIssueDoctype, id, map[string]int64{acc.Debit: cost}, map[string]int64{acc.Credit: cost}, "",
+		if err := PostDoubleEntryTx(tx, tenantID, schema, MaterialIssueDoctype, id, acc.Dr(cost), acc.Cr(cost), "",
 			fmt.Sprintf("MaterialIssue:%s:%s", id, account), opts); err != nil {
 			return err
 		}
@@ -362,7 +362,7 @@ func ReturnMaterial(tenantID, issueID string, in []MaterialReturnLine, userID st
 			continue
 		}
 		acc := ResolvePostingAccounts(tenantID, PostingEventMaterialReturn, pctx, accountInventory, account)
-		if err := PostDoubleEntryTx(tx, tenantID, schema, MaterialReturnDoctype, mrID, map[string]int64{acc.Debit: cost}, map[string]int64{acc.Credit: cost}, "",
+		if err := PostDoubleEntryTx(tx, tenantID, schema, MaterialReturnDoctype, mrID, acc.Dr(cost), acc.Cr(cost), "",
 			fmt.Sprintf("MaterialReturn:%s:%s", mrID, account), opts); err != nil {
 			return "", err
 		}

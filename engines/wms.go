@@ -835,7 +835,7 @@ func PostCycleCountAdjustment(tenantID, lineID, userID string) error {
 		}
 		value := costPaise * units
 		acc := ResolvePostingAccounts(tenantID, event, PostingContext{LegalEntity: locationLegalEntity(tenantID, location), ReasonCode: strField(data, "variance_reason_code")}, debit, credit)
-		if err := PostDoubleEntryTx(tx, tenantID, schema, "CycleCountLine", lineID, map[string]int64{acc.Debit: value}, map[string]int64{acc.Credit: value}, "", "CycleCount:"+lineID+":GL"); err != nil {
+		if err := PostDoubleEntryTx(tx, tenantID, schema, "CycleCountLine", lineID, acc.Dr(value), acc.Cr(value), "", "CycleCount:"+lineID+":GL"); err != nil {
 			return err
 		}
 		data["variance_value"] = PaiseToRupees(value)

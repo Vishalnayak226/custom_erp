@@ -79,7 +79,7 @@ async function renderStockAgeSection(container, helpers) {
     sec.innerHTML = `<h2 class="s-aaf8f1">Stock age inspections</h2>` + (rows.length === 0
       ? '<p class="s-d8b3a4">Nothing due.</p>'
       : `<div class="s-987eb2"><table><thead><tr><th>Inspection</th><th>Store</th><th>Rule</th><th>Age</th><th>Due</th><th>Days left</th><th></th></tr></thead><tbody>${rows.map(r =>
-        `<tr><td class="s-355794">${esc(r.id)}</td><td>${esc(r.location)}</td><td>${esc(r.rule_ref)}</td>
+        `<tr><td class="s-355794">${copyableCell(r.id, r.id)}</td><td>${esc(r.location)}</td><td>${esc(r.rule_ref)}</td>
           <td>${esc(r.age_band)}${r.age_source ? `<div class="s-428d6b">${esc(r.age_source)}</div>` : ''}</td>
           <td>${esc(r.due_date)}</td><td class="num">${esc(r.days_left)}</td>
           <td><button class="action-btn" data-sai="${esc(r.id)}">Decide</button></td></tr>`).join('')}</tbody></table></div>`);

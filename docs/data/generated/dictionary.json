@@ -17875,7 +17875,14 @@
           "sensitive": false
         }
       ],
-      "params": [],
+      "params": [
+        {
+          "key": "location",
+          "label": "Store (optional)",
+          "type": "text",
+          "required": false
+        }
+      ],
       "has_drill_down": false,
       "has_control_totals": true,
       "question": "What is our stock worth?",
@@ -20533,6 +20540,87 @@
       "number": "R5173"
     },
     {
+      "id": "store-day-books",
+      "label": "Store-day books",
+      "category": "Finance",
+      "module_key": "finance",
+      "columns": [
+        {
+          "key": "store",
+          "label": "Store",
+          "sensitive": false
+        },
+        {
+          "key": "day",
+          "label": "Day",
+          "sensitive": false
+        },
+        {
+          "key": "bills",
+          "label": "Bills",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "posted",
+          "label": "Posted",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "held",
+          "label": "Held offline",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "tills_open",
+          "label": "Tills open",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "exceptions",
+          "label": "Exceptions",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "status",
+          "label": "Status",
+          "sensitive": false
+        },
+        {
+          "key": "gaps",
+          "label": "Gaps",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "from",
+          "label": "From",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "to",
+          "label": "To",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "location",
+          "label": "Store",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R5177"
+    },
+    {
       "id": "profit-and-loss",
       "label": "Profit \u0026 Loss",
       "category": "Finance",
@@ -20953,6 +21041,94 @@
       "question": "What does the auditor need from the ledger?",
       "description": "The full GL for a closed period, with poster, for export.",
       "number": "R5064"
+    },
+    {
+      "id": "schedule3-balance-sheet",
+      "label": "Balance Sheet (Schedule III)",
+      "category": "Finance",
+      "module_key": "finance",
+      "columns": [
+        {
+          "key": "ref",
+          "label": "Ref",
+          "sensitive": false
+        },
+        {
+          "key": "particulars",
+          "label": "Particulars",
+          "sensitive": false
+        },
+        {
+          "key": "current",
+          "label": "This year",
+          "sensitive": true
+        },
+        {
+          "key": "previous",
+          "label": "Last year",
+          "sensitive": true
+        },
+        {
+          "key": "accounts",
+          "label": "GL accounts",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "year",
+          "label": "Financial year (e.g. 2025-26)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R5178"
+    },
+    {
+      "id": "schedule3-profit-and-loss",
+      "label": "Profit and Loss (Schedule III)",
+      "category": "Finance",
+      "module_key": "finance",
+      "columns": [
+        {
+          "key": "ref",
+          "label": "Ref",
+          "sensitive": false
+        },
+        {
+          "key": "particulars",
+          "label": "Particulars",
+          "sensitive": false
+        },
+        {
+          "key": "current",
+          "label": "This year",
+          "sensitive": true
+        },
+        {
+          "key": "previous",
+          "label": "Last year",
+          "sensitive": true
+        },
+        {
+          "key": "accounts",
+          "label": "GL accounts",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "year",
+          "label": "Financial year (e.g. 2025-26)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R5179"
     },
     {
       "id": "gate-entries-no-grn",
@@ -23790,6 +23966,118 @@
       "number": "R2054"
     },
     {
+      "id": "hop-report",
+      "label": "Hop report",
+      "category": "OMS",
+      "module_key": "oms",
+      "columns": [
+        {
+          "key": "location_code",
+          "label": "Store",
+          "sensitive": false
+        },
+        {
+          "key": "tasks",
+          "label": "Pick tasks",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "by_hop",
+          "label": "Came by hop",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "started",
+          "label": "Started",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "rejected",
+          "label": "Rejected",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "not_found",
+          "label": "Not on shelf",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "damaged",
+          "label": "Damaged",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "no_staff",
+          "label": "No staff",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "closed",
+          "label": "Store closed",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "other",
+          "label": "Other",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "timeout",
+          "label": "Not accepted in time",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "moved",
+          "label": "Moved by a person",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "reject_pct",
+          "label": "Reject %",
+          "sensitive": false
+        },
+        {
+          "key": "mins_to_start",
+          "label": "Minutes to start",
+          "sensitive": false
+        },
+        {
+          "key": "waiting",
+          "label": "Orders waiting",
+          "sensitive": false,
+          "total": true
+        }
+      ],
+      "params": [
+        {
+          "key": "from",
+          "label": "From",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "to",
+          "label": "To",
+          "type": "date",
+          "required": false
+        }
+      ],
+      "has_drill_down": true,
+      "has_control_totals": false,
+      "number": "R6078"
+    },
+    {
       "id": "oms-exception-queue",
       "label": "OMS Exception Queue",
       "category": "OMS",
@@ -24196,6 +24484,45 @@
       "has_drill_down": false,
       "has_control_totals": false,
       "number": "R6069"
+    },
+    {
+      "id": "store-scorecard",
+      "label": "Store scorecard",
+      "category": "OMS",
+      "module_key": "oms",
+      "columns": [
+        {
+          "key": "location_code",
+          "label": "Store",
+          "sensitive": false
+        },
+        {
+          "key": "tasks",
+          "label": "Pick tasks",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "rejected",
+          "label": "Rejected",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "reject_pct",
+          "label": "Reject %",
+          "sensitive": false
+        },
+        {
+          "key": "ranked_lower",
+          "label": "Ranked lower",
+          "sensitive": false
+        }
+      ],
+      "params": null,
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R6079"
     },
     {
       "id": "order-to-cash",
@@ -25499,13 +25826,13 @@
           "key": "sku",
           "label": "Item",
           "type": "text",
-          "required": false
+          "required": true
         },
         {
           "key": "location",
           "label": "Location",
           "type": "text",
-          "required": false
+          "required": true
         },
         {
           "key": "days",
@@ -26315,6 +26642,113 @@
       "has_drill_down": false,
       "has_control_totals": false,
       "number": "R1035"
+    },
+    {
+      "id": "discount-types",
+      "label": "Discounts by type",
+      "category": "Sales",
+      "module_key": "sales",
+      "columns": [
+        {
+          "key": "date",
+          "label": "Date",
+          "sensitive": false
+        },
+        {
+          "key": "bill",
+          "label": "Bill",
+          "sensitive": false,
+          "type": "doclink"
+        },
+        {
+          "key": "source",
+          "label": "Source",
+          "sensitive": false
+        },
+        {
+          "key": "store",
+          "label": "Store",
+          "sensitive": false
+        },
+        {
+          "key": "cashier",
+          "label": "Cashier",
+          "sensitive": false
+        },
+        {
+          "key": "manual_bill",
+          "label": "Manual bill",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "manual_item",
+          "label": "Manual item",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "offer_bill",
+          "label": "Offer bill",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "offer_item",
+          "label": "Offer item",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "coupon",
+          "label": "Coupon",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "loyalty",
+          "label": "Loyalty",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "return_redemption",
+          "label": "Return redemption",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "voucher",
+          "label": "Voucher",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "total",
+          "label": "Total",
+          "sensitive": false,
+          "total": true
+        }
+      ],
+      "params": [
+        {
+          "key": "from",
+          "label": "From",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "to",
+          "label": "To",
+          "type": "date",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "question": "What did each kind of discount take off our bills?",
+      "description": "Every paid till bill and OMS bill with a discount, split into manual bill, manual item, offer bill, offer item, coupon, loyalty, return redemption and voucher. Loyalty and return redemption stay payments in the accounts and GST.",
+      "number": "R1036"
     },
     {
       "id": "lost-sales",
@@ -51203,6 +51637,105 @@
       "number": "R5083"
     },
     {
+      "id": "tds-form-140",
+      "label": "Form 140 (TDS on vendors)",
+      "category": "Finance",
+      "module_key": "finance",
+      "columns": [
+        {
+          "key": "section",
+          "label": "Section",
+          "sensitive": false
+        },
+        {
+          "key": "payment_code",
+          "label": "Payment code",
+          "sensitive": false
+        },
+        {
+          "key": "vendor_id",
+          "label": "Vendor",
+          "sensitive": false
+        },
+        {
+          "key": "vendor_name",
+          "label": "Vendor name",
+          "sensitive": false
+        },
+        {
+          "key": "pan",
+          "label": "PAN",
+          "sensitive": true
+        },
+        {
+          "key": "pan_note",
+          "label": "PAN note",
+          "sensitive": false
+        },
+        {
+          "key": "bill_id",
+          "label": "Bill",
+          "sensitive": false,
+          "type": "doclink"
+        },
+        {
+          "key": "date",
+          "label": "Paid on",
+          "sensitive": false
+        },
+        {
+          "key": "amount",
+          "label": "Amount paid",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "rate",
+          "label": "Rate %",
+          "sensitive": false
+        },
+        {
+          "key": "tds",
+          "label": "TDS",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "challan_no",
+          "label": "Challan",
+          "sensitive": false
+        },
+        {
+          "key": "bsr_code",
+          "label": "BSR code",
+          "sensitive": false
+        },
+        {
+          "key": "challan_date",
+          "label": "Challan date",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "fin_year",
+          "label": "Financial year",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "quarter",
+          "label": "Quarter",
+          "type": "select",
+          "options": "Q1,Q2,Q3,Q4",
+          "required": true
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R5176"
+    },
+    {
       "id": "threshold-splitting",
       "label": "Threshold splitting",
       "category": "Finance",
@@ -51641,6 +52174,12 @@
         {
           "key": "scan",
           "label": "Scan barcode or SKU (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "location",
+          "label": "Store (optional)",
           "type": "text",
           "required": false
         }

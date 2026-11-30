@@ -14,7 +14,7 @@ async function renderScarTab(container, h) {
     <tbody>${scars.map(s => {
       const late = s.due_date && s.due_date < t && s.status !== 'Closed';
       const step = STEP_FOR[s.status];
-      return `<tr><td>${esc(s.code || s.id)}</td><td>${esc(s.vendor)}</td><td>${esc(s.issue)}</td>
+      return `<tr><td>${copyableCell(s.code || s.id, s.code || s.id)}</td><td>${esc(s.vendor)}</td><td>${esc(s.issue)}</td>
         <td>${esc(s.item || '')}${s.batch_no ? muted('lot ' + esc(s.batch_no)) : ''}</td>
         <td>${esc(s.due_date || '')}${late ? ' <span class="badge badge-danger">late</span>' : ''}</td>
         <td>${esc(s.root_cause || '')}${s.action ? muted('action: ' + esc(s.action)) : ''}${s.verification ? muted('verified: ' + esc(s.verification)) : ''}</td>

@@ -185,6 +185,7 @@ var doctypeScopes = map[string]DoctypeScope{
 	// Stage 72.3 / 72.5: a rule for one store, an exception at a store - both
 	// optional (blank = every store / not store-specific).
 	"BackflushRule":         locScope("location", false),
+	"AccountingException":   locScope("location", false), // 340.14: a gap at a store, blank = the whole company
 	"ItemException":         locScope("location", false),
 	"Batch":                 locScope("location", false), // Stage 61.6: where it was received (blank before)
 	"FloorAssistRequest":    locScope("location", false),

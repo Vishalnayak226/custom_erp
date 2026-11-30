@@ -77,7 +77,7 @@ async function renderAssetsView(container) {
     ? `<tr><td colspan="9" class="s-306094">No assets yet.</td></tr>`
     : assets.map(a => `
         <tr>
-          <td class="s-355794">${escapeHTMLText(a.code || a.id)}${a.source_grn ? `<div class="s-623b5e">${escapeHTMLText(a.item_code || '')} from GRN ${escapeHTMLText(a.source_grn)}</div>` : ''}</td>
+          <td class="s-355794">${copyableCell(a.code || a.id, a.code || a.id)}${a.source_grn ? `<div class="s-623b5e">${escapeHTMLText(a.item_code || '')} from GRN ${copyableCell(a.source_grn, a.source_grn)}</div>` : ''}</td>
           <td>${escapeHTMLText(a.category || '')}</td>
           <td>${escapeHTMLText(a.location || '')}</td>
           <td>${escapeHTMLText(a.custodian || '')}</td>

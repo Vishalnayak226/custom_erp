@@ -94,12 +94,10 @@ func GetProfitAndLoss(tenantID, startDate, endDate string, filters ...FinancialR
 
 // GetBalanceSheet reports Asset/Liability/Equity account balances as of a
 // single date (all gl_postings up to and including asOfDate), each at its
-// natural balance shown as a positive number. This lists account balances
-// exactly as they stand in gl_postings - it does not perform a year-end
-// closing entry (no such mechanism exists in this system), so Revenue/
-// Expense activity for the current open period is not rolled into Equity.
-// A known simplification, the same spirit as this system's other reports
-// (e.g. GetPayablesAgeingReport's own documented approximation).
+// natural balance shown as a positive number. Income and expense reach
+// Equity as two computed rows, profit and loss of earlier years and of this
+// year (item 340.6, profitAndLossInEquity), so the sheet balances with no
+// year-end closing entry.
 func GetBalanceSheet(tenantID, asOfDate string, filters ...FinancialReportFilter) ([]map[string]interface{}, error) {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
@@ -143,6 +141,23 @@ func GetBalanceSheet(tenantID, asOfDate string, filters ...FinancialReportFilter
 		totals[atype] += amount
 		out = append(out, map[string]interface{}{
 			"account_code": code, "account_name": name, "account_type": atype, "amount": amount,
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	earlier, thisYear, err := profitAndLossInEquity(schema, asOfDate, filter)
+	if err != nil {
+		return nil, err
+	}
+	for _, pl := range []struct {
+		name  string
+		paise int64
+	}{{plEarlierYearsLabel, earlier}, {plThisYearLabel, thisYear}} {
+		amount := PaiseToRupees(pl.paise)
+		totals["Equity"] += amount
+		out = append(out, map[string]interface{}{
+			"account_code": "", "account_name": pl.name, "account_type": "Equity", "amount": amount,
 		})
 	}
 	for _, atype := range []string{"Asset", "Liability", "Equity"} {

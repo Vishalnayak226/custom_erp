@@ -2,6 +2,7 @@ package engines
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -41,28 +42,31 @@ type SalesHistoryFilter struct {
 
 // SalesHistoryRow is one bill or return.
 type SalesHistoryRow struct {
-	Kind           string  `json:"kind"`   // Sale | Return
-	Source         string  `json:"source"` // Store | Online
-	ID             string  `json:"id"`     // cart, invoice or return id
-	Number         string  `json:"number"` // bill, invoice or RMA number
-	Store          string  `json:"store"`
-	Date           string  `json:"date"` // business-day local time
-	Customer       string  `json:"customer"`
-	Phone          string  `json:"phone"`
-	GSTIN          string  `json:"gstin,omitempty"`
-	Total          float64 `json:"total"`
-	ItemDiscount   float64 `json:"item_discount"`
-	OfferDiscount  float64 `json:"offer_discount"`
-	BillDiscount   float64 `json:"bill_discount"`
-	Status         string  `json:"status"`
-	Returned       bool    `json:"returned,omitempty"`   // a sale with a return raised against it
-	AgainstID      string  `json:"against_id,omitempty"` // a return's original bill
-	Against        string  `json:"against,omitempty"`
-	OrderID        string  `json:"order_id,omitempty"`
-	OrderNo        string  `json:"order_no,omitempty"`
-	ChannelOrderID string  `json:"channel_order_id,omitempty"`
-	Channel        string  `json:"channel,omitempty"`
-	AWB            string  `json:"awb,omitempty"`
+	Kind          string  `json:"kind"`   // Sale | Return
+	Source        string  `json:"source"` // Store | Online
+	ID            string  `json:"id"`     // cart, invoice or return id
+	Number        string  `json:"number"` // bill, invoice or RMA number
+	Store         string  `json:"store"`
+	Date          string  `json:"date"` // business-day local time
+	Customer      string  `json:"customer"`
+	Phone         string  `json:"phone"`
+	GSTIN         string  `json:"gstin,omitempty"`
+	Total         float64 `json:"total"`
+	ItemDiscount  float64 `json:"item_discount"`
+	OfferDiscount float64 `json:"offer_discount"`
+	BillDiscount  float64 `json:"bill_discount"`
+	// DiscountTypes (346.3) is the bill's discounts by type
+	// (pos_discount_types.go); a type with nothing is left out.
+	DiscountTypes  map[string]float64 `json:"discount_types,omitempty"`
+	Status         string             `json:"status"`
+	Returned       bool               `json:"returned,omitempty"`   // a sale with a return raised against it
+	AgainstID      string             `json:"against_id,omitempty"` // a return's original bill
+	Against        string             `json:"against,omitempty"`
+	OrderID        string             `json:"order_id,omitempty"`
+	OrderNo        string             `json:"order_no,omitempty"`
+	ChannelOrderID string             `json:"channel_order_id,omitempty"`
+	Channel        string             `json:"channel,omitempty"`
+	AWB            string             `json:"awb,omitempty"`
 }
 
 // SalesHistory is a page of rows and the totals of everything the filter
@@ -77,6 +81,9 @@ type SalesHistory struct {
 	ItemDiscount  float64           `json:"item_discount"`
 	OfferDiscount float64           `json:"offer_discount"`
 	BillDiscount  float64           `json:"bill_discount"`
+	// DiscountTypes (346.3) adds the discounts up by type; a type with
+	// nothing is left out.
+	DiscountTypes map[string]float64 `json:"discount_types,omitempty"`
 	// TotalsSkipped: too many bills matched to add up (297.4); the totals
 	// above are zero and the screen asks for fewer days.
 	TotalsSkipped bool `json:"totals_skipped,omitempty"`
@@ -246,6 +253,9 @@ func salesHistoryQuery(ctx context.Context, schema, tenantID string, f SalesHist
 		COALESCE(cu.data->>'phone_country', '') AS phone_cc,
 		COALESCE(c.data->'b2b'->>'gstin', '') AS gstin,
 		COALESCE(%[5]s, 0) AS total, COALESCE(%[6]s, 0) AS item_disc, COALESCE(%[7]s, 0) AS offer_disc, COALESCE(%[8]s, 0) AS bill_disc,
+		CASE WHEN jsonb_typeof(c.data->'discount_types') = 'object' THEN c.data->'discount_types'
+			ELSE jsonb_build_object('manual_item', COALESCE(%[6]s, 0), 'manual_bill', COALESCE(%[8]s, 0),
+				'unsplit', GREATEST(COALESCE(%[7]s, 0) - COALESCE(%[8]s, 0), 0)) END AS dtypes,
 		c.status::text AS status, '' AS against_id, '' AS against,
 		'' AS order_id, '' AS order_no, '' AS channel_order_id, '' AS channel, '' AS awb
 	FROM (%[11]s) c LEFT JOIN %[1]s.documents cu ON cu.doctype = 'Customer' AND cu.id = c.data->>'customer_id'
@@ -255,7 +265,7 @@ func salesHistoryQuery(ctx context.Context, schema, tenantID string, f SalesHist
 		COALESCE(NULLIF(o.data->>'customer_name', ''), i.data->>'customer', ''), COALESCE(o.data->>'customer_phone', ''),
 		COALESCE(o.data->>'customer_country', ''),
 		COALESCE(i.data->>'customer_gstin', ''),
-		COALESCE(%[9]s, 0), 0, 0, 0,
+		COALESCE(%[9]s, 0), 0, 0, 0, '{}'::jsonb,
 		i.status::text, '', '',
 		COALESCE(i.data->>'sales_order_id', ''), COALESCE(NULLIF(o.data->>'code', ''), o.id, ''), COALESCE(o.data->>'channel_order_id', ''),
 		COALESCE(o.data->>'channel', ''), COALESCE(bk.awb, '')
@@ -272,7 +282,7 @@ func salesHistoryQuery(ctx context.Context, schema, tenantID string, f SalesHist
 		CASE WHEN COALESCE(ocu.data->>'walk_in', '') = 'Yes' THEN '' ELSE COALESCE(ocu.data->>'phone', so.data->>'customer_phone', '') END,
 		CASE WHEN ocu.data->>'phone' IS NOT NULL THEN COALESCE(ocu.data->>'phone_country', '') ELSE COALESCE(so.data->>'customer_country', '') END,
 		COALESCE(oc.data->'b2b'->>'gstin', oc.data->>'customer_gstin', ''),
-		COALESCE(NULLIF(%[10]s, 0), (SELECT SUM(COALESCE(%[13]s, 0) * COALESCE(%[14]s, 0)) FROM jsonb_array_elements(%[15]s) it), 0), 0, 0, 0,
+		COALESCE(NULLIF(%[10]s, 0), (SELECT SUM(COALESCE(%[13]s, 0) * COALESCE(%[14]s, 0)) FROM jsonb_array_elements(%[15]s) it), 0), 0, 0, 0, '{}'::jsonb,
 		r.status::text, COALESCE(r.data->>'original_order_id', ''),
 		COALESCE(NULLIF(oc.data->>'bill_number', ''), NULLIF(oc.data->>'invoice_number', ''), r.data->>'original_order_id', ''),
 		COALESCE(so.id, ''), COALESCE(NULLIF(so.data->>'code', ''), so.id, ''), COALESCE(so.data->>'channel_order_id', ''), COALESCE(so.data->>'channel', ''), ''
@@ -318,11 +328,22 @@ func salesHistoryQuery(ctx context.Context, schema, tenantID string, f SalesHist
 	tctx, cancel := context.WithTimeout(ctx, salesHistoryDeadline/2)
 	defer cancel()
 	var t SalesHistory
+	// 346.3: one sum per discount type, from each bill's discount_types.
+	keys := salesHistoryDiscountKeys()
+	typeSums := make([]float64, len(keys))
+	sumSQL := ""
+	dest := []interface{}{&t.Sales, &t.SalesTotal, &t.Returns, &t.ReturnsTotal, &t.ItemDiscount, &t.OfferDiscount, &t.BillDiscount}
+	targs := append([]interface{}{}, args...)
+	for i, k := range keys {
+		targs = append(targs, k) // each type's key is a parameter, never spliced
+		sumSQL += fmt.Sprintf(", COALESCE(SUM((dtypes->>$%d::text)::numeric), 0)", len(targs))
+		dest = append(dest, &typeSums[i])
+	}
 	err := db.DB.QueryRowContext(tctx, all+`
 SELECT COUNT(*) FILTER (WHERE kind = 'Sale'), COALESCE(SUM(total) FILTER (WHERE kind = 'Sale'), 0),
 	COUNT(*) FILTER (WHERE kind = 'Return'), COALESCE(SUM(total) FILTER (WHERE kind = 'Return'), 0),
-	COALESCE(SUM(item_disc), 0), COALESCE(SUM(offer_disc), 0), COALESCE(SUM(bill_disc), 0)
-FROM m`, args...).Scan(&t.Sales, &t.SalesTotal, &t.Returns, &t.ReturnsTotal, &t.ItemDiscount, &t.OfferDiscount, &t.BillDiscount)
+	COALESCE(SUM(item_disc), 0), COALESCE(SUM(offer_disc), 0), COALESCE(SUM(bill_disc), 0)`+sumSQL+`
+FROM m`, targs...).Scan(dest...)
 	if err != nil && errors.Is(tctx.Err(), context.DeadlineExceeded) {
 		out.TotalsSkipped = true
 		return out, nil
@@ -332,7 +353,43 @@ FROM m`, args...).Scan(&t.Sales, &t.SalesTotal, &t.Returns, &t.ReturnsTotal, &t.
 	}
 	out.Sales, out.SalesTotal, out.Returns, out.ReturnsTotal = t.Sales, t.SalesTotal, t.Returns, t.ReturnsTotal
 	out.ItemDiscount, out.OfferDiscount, out.BillDiscount = t.ItemDiscount, t.OfferDiscount, t.BillDiscount
+	for i, k := range keys {
+		if typeSums[i] != 0 {
+			if out.DiscountTypes == nil {
+				out.DiscountTypes = map[string]float64{}
+			}
+			out.DiscountTypes[k] = round2(typeSums[i])
+		}
+	}
 	return out, nil
+}
+
+// salesHistoryDiscountKeys is every discount type a row can carry: the eight,
+// and the offers of a bill posted before 346.2 that is not healed yet.
+func salesHistoryDiscountKeys() []string {
+	keys := make([]string, 0, len(DiscountTypes)+1)
+	for _, t := range DiscountTypes {
+		keys = append(keys, t.Key)
+	}
+	return append(keys, DiscountUnsplit)
+}
+
+// salesHistoryDiscountTypes reads a row's dtypes, leaving out the zeros.
+func salesHistoryDiscountTypes(raw []byte) map[string]float64 {
+	var all map[string]float64
+	if json.Unmarshal(raw, &all) != nil {
+		return nil
+	}
+	var out map[string]float64
+	for k, v := range all {
+		if v != 0 {
+			if out == nil {
+				out = map[string]float64{}
+			}
+			out[k] = v
+		}
+	}
+	return out
 }
 
 // salesHistoryPage reads one page into out: newest first, one row past it to
@@ -340,7 +397,7 @@ FROM m`, args...).Scan(&t.Sales, &t.SalesTotal, &t.Returns, &t.ReturnsTotal, &t.
 func salesHistoryPage(ctx context.Context, out *SalesHistory, tenantID, schema string, matched func(string) string, args []interface{}, f SalesHistoryFilter) error {
 	lim, off := len(args)+1, len(args)+2
 	sqlq := matched(fmt.Sprintf("LIMIT $%d::bigint + $%d::bigint", lim, off)) + fmt.Sprintf(`
-SELECT kind, source, id, number, store, shown, customer, phone, phone_cc, gstin, total, item_disc, offer_disc, bill_disc, status, against_id, against,
+SELECT kind, source, id, number, store, shown, customer, phone, phone_cc, gstin, total, item_disc, offer_disc, bill_disc, dtypes, status, against_id, against,
 	order_id, order_no, channel_order_id, channel, awb,
 	kind = 'Sale' AND EXISTS (SELECT 1 FROM %s.documents x WHERE x.doctype = 'ReturnRequest' AND x.deleted_at IS NULL AND x.data->>'original_order_id' = m.id)
 FROM m ORDER BY ts DESC, id LIMIT $%d OFFSET $%d`, schema, lim, off)
@@ -352,11 +409,13 @@ FROM m ORDER BY ts DESC, id LIMIT $%d OFFSET $%d`, schema, lim, off)
 	for rows.Next() {
 		var x SalesHistoryRow
 		var phoneCC string
+		var dtypes []byte
 		if err := rows.Scan(&x.Kind, &x.Source, &x.ID, &x.Number, &x.Store, &x.Date, &x.Customer, &x.Phone, &phoneCC, &x.GSTIN,
-			&x.Total, &x.ItemDiscount, &x.OfferDiscount, &x.BillDiscount, &x.Status, &x.AgainstID, &x.Against,
+			&x.Total, &x.ItemDiscount, &x.OfferDiscount, &x.BillDiscount, &dtypes, &x.Status, &x.AgainstID, &x.Against,
 			&x.OrderID, &x.OrderNo, &x.ChannelOrderID, &x.Channel, &x.AWB, &x.Returned); err != nil {
 			return err
 		}
+		x.DiscountTypes = salesHistoryDiscountTypes(dtypes)
 		// 215.15: a number from abroad shows with + and its code, as on the bill.
 		x.Phone = BillPhone(tenantID, x.Phone, phoneCC)
 		out.Rows = append(out.Rows, x)

@@ -64,7 +64,7 @@ func handlePaymentProposal(w http.ResponseWriter, r *http.Request) {
 	}
 	proposalID, total, err := engines.CreatePaymentProposal(tenantID, req.InvoiceIDs, userID)
 	if err != nil {
-		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return
 	}
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{"id": proposalID, "total_amount": total, "status": "Draft"})
@@ -80,7 +80,7 @@ func handleExecutePaymentProposal(w http.ResponseWriter, r *http.Request) {
 	proposalID := r.PathValue("id")
 	results, err := engines.ExecutePaymentProposal(tenantID, proposalID, userID)
 	if err != nil {
-		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return
 	}
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{"id": proposalID, "results": results})

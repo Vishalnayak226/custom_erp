@@ -2,7 +2,7 @@
 title: Release notes (part 3)
 section: Reference
 order: 27
-summary: Earlier releases, 2026-07-27 to 2026-09-11, continued from the release notes.
+summary: Earlier releases, 2026-07-27 to 2026-09-16, continued from the release notes.
 audience: everyone
 last_verified: 2026-09-10
 owner: documentation-maintainer
@@ -19,7 +19,41 @@ applies_to: source registries; not release acceptance
 
 # Release notes (part 3)
 
-This page continues the [release notes](release-notes.md) with **83** earlier entries, 2026-07-27 to 2026-09-11.
+This page continues the [release notes](release-notes.md) with **90** earlier entries, 2026-07-27 to 2026-09-16.
+
+## 2026-09-16
+
+**Stage 49.14 (partial) — secure human operations, support, devices, anti-social-engineering** *(docs only)*
+
+Closes 49.14.1 (plain-language/non-enumerating security UX — verified as the codebase's existing consistent convention, not newly introduced) and 49.14.4 (support has no invisible backdoor — proven by 49.1.4's already-executed bypass scanner, plus `engines/admin_password_reset.go`'s guided-diagnostics-over-impersonation pattern). Parent 49.14 stays open: 49.14.2 partial (49.2.4's dual-control/reauthentication half is built, the preview/diff/typed-confirmation half stays 49.3.6's unbuilt job); 49.14.3/49.14.5/49.14.6/49.14.7/49.14.8 each honestly not built, tied to a named product/security decision or a prerequisite (47.6.6's physical hardware, 49.2.1's identity lifecycle, 49.9.7's signing key, or simply a second person existing on what is today a single-contributor project) rather than to missing effort.
+
+**Deploy auto-rollback — deploy.ps1/remote_deploy.sh** *(tooling only)*
+
+Prompted by the user asking why the ERP wasn't opening: it wasn't actually down (verified `app.wholeops.in` live, 200, no console errors), but the screenshot they'd captured matched exactly the environment-caveat banner text baked into the currently-running `0e79425` binary, rendered with none of its CSS applied — consistent with the documented 2026-09-13 incident (`docs/ai_handover.md` §6) where a deploy hit `security_baseline.go`'s fail-fast gate, crash-looped the box for ~90s, and was rolled back **by hand** over SSH because `deploy.ps1` had no rollback logic at all. The user's actual ask: deploys must never leave the box broken unattended — auto-rollback on failure, always.
+
+**Stage 49.16 (partial) — customer security pack, third-party risk register, assurance evidence handling** *(docs only)*
+
+Closes 49.16.2 (already satisfied by §149's `verification-standards-matrix.md` — no second crosswalk document built), 49.16.3, 49.16.6, 49.16.7. Parent 49.16 stays open on 49.16.1/49.16.4/49.16.5, each deliberately not built: all three explicitly require qualified counsel/business-owner input as part of the item's own acceptance bar (47.16/48.6's gate for .1, a legal/business approval for .4, a market/cost judgment call for .5) — building parallel prose ahead of that would be exactly what 49.16.1's own text warns against.
+
+## 2026-09-13
+
+**Stage 49.10.1 — version-pinned verification matrix** *(docs only)*
+
+`docs/security/verification-standards-matrix.md`. Adopted OWASP ASVS 5.0.0 (17 chapters, ~350 requirements) and the 2025 CWE Top 25 — both fetched live via web search/fetch during this session rather than recalled from training data, specifically because a wrong requirement ID in a "point at something real" document is worse than not writing it. Mapped every ASVS chapter and every CWE Top-25 entry to either a real cited control already in this repository or an explicit open Stage/item number; nothing left as a bare, uncited gap.
+
+**Stage 49.15 — vulnerability disclosure, triage, remediation and security-update lifecycle** *(docs only)*
+
+Closes 49.15.1-49.15.5/49.15.7; 49.15.6 stays open by design. Root `SECURITY.md` (the public-facing entry point GitHub's Security tab and researchers expect) plus `docs/security/vulnerability-disclosure-lifecycle.md` (the engineering-facing companion, same rigor as `secure-development-lifecycle.md`: every claim points at a real artifact in this repository, every real gap marked `[needs decision: ...]` rather than written as prose that implies it's done).
+
+**Stage 40.8/40.9/40.10 + Stage 44.7 — closing Stage 40 and Stage 44, and a QZ Tray CSP defect found in the process** *(code + schema + tests + prod verification)*
+
+Closes Stage 40 (`docs/micro_checklist.md`) completely: the three items left open since the 2026-08-10 batch (real-browser verification, `customer_phone` live-verification, and a QZ silent-print builder for a Purchase Order) were all buildable now, not blocked as first thought.
+
+## 2026-09-12
+
+**Stage 47.7.6 — the audit archive, and the incident it caused while being built** *(code + schema + tests)*
+
+Closes the one piece §142 left open: 47.7 (A-07/A-30) now reads **fully done**. `engines/audit_archive.go` adds the archive itself on top of §142's signed-events-plus-checkpoints model — AES-256-GCM-encrypted, gzip-compressed archive files (same key-management pattern as `channel_credentials.go`), one archive per checkpoint window (never partial — a single held row under legal hold blocks the whole window), manifest-then-delete taken literally (the file is written and self-verified by re-decrypting and re-checking its digest *before* the archive row is recorded and the source rows deleted, all inside one transaction). The subtler half: checkpoint verification is now archive-aware, redirecting to the archive file instead of the (now-empty) live table for an archived window, so a legitimate archive is never mistaken for the deletion attack checkpoints exist to catch — while still catching the archive file itself being deleted, corrupted or swapped. Five new HTTP endpoints and a daily scheduler entry round it out. Full mechanics in `micro_checklist.md`'s 47.7.6 entry.
 
 ## 2026-09-11
 

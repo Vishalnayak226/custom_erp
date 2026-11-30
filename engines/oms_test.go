@@ -4,7 +4,10 @@ import (
 	"context"
 	"custom_erp/db"
 	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
+	"time"
 )
 
 // Stage 88.3: the Pending gate (accept / reject and the answer to the
@@ -147,16 +150,33 @@ func TestOMSBillAtPackERPBillAtHandover(t *testing.T) {
 	t.Cleanup(func() {
 		_, _ = db.DB.Exec(`DELETE FROM `+schema+`.documents WHERE doctype IN ('OMSBill', 'Manifest') AND (data->>'sales_order_id' = $1 OR data->>'courier' = 'TestCourier88')`, spOrder)
 	})
+	// 346.5: the channel took 50 off the 10 of SKU A with a coupon; the package ships 8.
+	if _, err := db.DB.Exec(`UPDATE `+schema+`.documents SET data = data || '{"discount": 50, "discount_type": "coupon"}'::jsonb WHERE id = $1`, spOrder+"-L1"); err != nil {
+		t.Fatalf("stamp the line's discount: %v", err)
+	}
 	pkgID, err := CreateShippingPackageFromTask("default", spTask, "tester")
 	if err != nil {
 		t.Fatalf("create package: %v", err)
 	}
+	pkg, _ := loadShippingPackage(schema, pkgID)
+	tillCounter := func() (n int64) { // 346.8: the store's till bill series
+		_ = db.DB.QueryRow(`SELECT COALESCE(MAX(current_val), 0) FROM `+schema+`.sequence_counters WHERE doc_type = 'POSBILL' AND store_code = $1 AND financial_year = $2`,
+			pkg.LocationCode, documentFinancialYear(time.Now())).Scan(&n)
+		return
+	}
+	before := tillCounter()
 	billID, billNumber, err := GenerateOMSBillForPackage("default", pkgID, "tester", PackInvoiceOptions{})
 	if err != nil {
 		t.Fatalf("GenerateOMSBillForPackage: %v", err)
 	}
 	if billNumber == "" {
 		t.Error("the OMS bill has no number")
+	}
+	if after := tillCounter(); GetSettingBool("default", SettingOMSBillPOSSeries) && (after != before+1 || !strings.HasSuffix(billNumber, fmt.Sprintf("%d", after))) {
+		t.Errorf("OMS bill %s did not take the store's next till bill number (counter %d -> %d)", billNumber, before, after)
+	}
+	if raw, _ := omsBillField(schema, billID, "discount_types"); raw != `{"coupon": 40}` {
+		t.Errorf("OMS bill discount_types = %s, want the coupon's share of the 8 shipped (40)", raw)
 	}
 	if again, _, _ := GenerateOMSBillForPackage("default", pkgID, "tester", PackInvoiceOptions{}); again != billID {
 		t.Errorf("a second bill call made %s, want the first %s", again, billID)
@@ -199,6 +219,22 @@ func TestOMSBillAtPackERPBillAtHandover(t *testing.T) {
 	_ = json.Unmarshal([]byte(invStr), &inv)
 	if inv["invoice_number"] != billNumber || inv["oms_bill_id"] != billID {
 		t.Errorf("ERP bill number %v / link %v, want the OMS bill's %s / %s", inv["invoice_number"], inv["oms_bill_id"], billNumber, billID)
+	}
+	if types, _ := inv["discount_types"].(map[string]interface{}); numFromInterface(types[DiscountCoupon]) != 40 {
+		t.Errorf("ERP bill discount_types = %v, want the OMS bill's coupon 40", inv["discount_types"])
+	}
+	if rows, err := DiscountTypesReport("default", "", ""); err != nil {
+		t.Errorf("Discounts by type report: %v", err)
+	} else {
+		found := false
+		for _, r := range rows {
+			if r["bill_id"] == billID {
+				found = r["source"] == "OMS" && numFromInterface(r[DiscountCoupon]) == 40
+			}
+		}
+		if !found {
+			t.Error("the Discounts by type report does not list the OMS bill's coupon 40 under Source OMS")
+		}
 	}
 	if invStatus == "Draft" {
 		t.Error("the ERP bill was left Draft - handover posts it")

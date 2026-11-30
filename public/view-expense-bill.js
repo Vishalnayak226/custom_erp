@@ -41,10 +41,10 @@ async function renderExpenseBillsView() {
     <tbody>${bills.length === 0
       ? `<tr><td colspan="9" class="s-306094">${data.enabled ? 'No bills yet.' : 'Switched off.'}</td></tr>`
       : bills.map(b => `<tr>
-        <td>${escapeHTMLText(b.invoice_number)}</td><td>${escapeHTMLText(b.vendor)}</td><td>${escapeHTMLText(b.invoice_date)}</td>
+        <td>${copyableCell(b.invoice_number, b.invoice_number)}</td><td>${escapeHTMLText(b.vendor)}</td><td>${escapeHTMLText(b.invoice_date)}</td>
         <td class="num">${ebMoney(b.amount)}</td><td class="num">${ebMoney(b.gst_credit)}</td><td class="num">${ebMoney(b.gst_blocked)}</td>
         <td><span class="badge ${b.status === 'Paid' ? 'badge-success' : b.status === 'Pending Approval' ? 'badge-warning' : b.status === 'Cancelled' ? 'badge-danger' : 'badge-secondary'}">${escapeHTMLText(b.status)}</span></td>
-        <td>${b.po ? escapeHTMLText(b.po) : (b.status === 'Cancelled' ? '' : `<button class="action-btn" data-eb-link="${escapeHTMLText(b.id)}">Link PO</button>`)}</td>
+        <td>${b.po ? copyableCell(b.po, b.po) : (b.status === 'Cancelled' ? '' : `<button class="action-btn" data-eb-link="${escapeHTMLText(b.id)}">Link PO</button>`)}</td>
         <td></td></tr>`).join('')}</tbody></table>`;
 
   root.appendChild(txnPagedSection({ id: EB_ID, title: 'Bills without a PO', page: 'New bill', count: bills.length,

@@ -358,6 +358,7 @@ func TestStage1481StepBillFromReceiveFiguresBooksNothing(t *testing.T) {
 			m.wantAvg(s.sku, 10000, "bill from Receive")
 			m.payStep(s)
 			m.wantCleared("2100", s.grn, v.VendorBillID, v.DebitNoteID, v.VendorCreditNoteID)
+			m.wantCleared(AccountGRNI, s.grn, v.VendorBillID, v.DebitNoteID, v.VendorCreditNoteID) // 340.20
 			m.wantStockEqualsGL(s.sku, s.grn, v.VendorBillID)
 		})
 	}

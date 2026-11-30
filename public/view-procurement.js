@@ -63,10 +63,11 @@ async function renderApprovalsView(container) {
   const items = await res.json();
   const panel = document.createElement('div');
   panel.className = 'table-panel';
-  // Stage 139.6e: tick rows to decide them together. A password reset is
-  // decided alone - its one-time password shows only to whoever approves it -
-  // and so is a client's reset or purge (49.10.6b).
-  const bulkable = item => item.doctype !== 'PasswordResetRequest' && item.doctype !== 'ClientDataRemoval';
+  // Stage 139.6e / 340.1: tick rows to decide them together, as one batch.
+  // The server says which rows a batch may decide (_approval.batch_ok): a
+  // password reset, a client's reset or purge, a manual journal, a period
+  // reopen, a write-off, a payment run and the like are decided alone.
+  const bulkable = item => !!(item._approval && item._approval.batch_ok);
   let html = `
     <div class="bulk-edit-bar hidden s-be1840" id="appr-bulk">
       <span id="appr-bulk-count"></span>
@@ -96,9 +97,9 @@ async function renderApprovalsView(container) {
     const note = approvalRowNote(item);
     html += `
       <tr>
-        <td>${bulkable(item) ? `<input type="checkbox" aria-label="Tick ${escapeHTMLText(reference)}" data-appr-pick data-doctype="${escapeHTMLText(item.doctype)}" data-id="${escapeHTMLText(item.id)}" data-ref="${escapeHTMLText(reference)}">` : ''}</td>
+        <td>${bulkable(item) ? `<input type="checkbox" aria-label="Tick ${escapeHTMLText(reference)}" data-appr-pick data-doctype="${escapeHTMLText(item.doctype)}" data-id="${escapeHTMLText(item.id)}" data-version="${escapeHTMLText(item._approval.version)}" data-ref="${escapeHTMLText(reference)}">` : ''}</td>
         <td>${escapeHTMLText(getDoctypeLabel(item.doctype))}</td>
-        <td>${escapeHTMLText(reference)}${reference !== item.id ? `<div class="text-muted s-11a508">Record ${escapeHTMLText(item.id)}</div>` : ''}${note ? `<div class="text-muted s-6cb285">${escapeHTMLText(note)}</div>` : ''}</td>
+        <td><button type="button" class="link-btn approval-ref" data-appr-open data-doctype="${escapeHTMLText(item.doctype)}" data-id="${escapeHTMLText(item.id)}">${escapeHTMLText(reference)}</button>${reference !== item.id ? `<div class="text-muted s-11a508">Record ${escapeHTMLText(item.id)}</div>` : ''}${note ? `<div class="text-muted s-6cb285">${escapeHTMLText(note)}</div>` : ''}</td>
         <td>${amount !== '' ? formatNumber(amount) : ''}</td>
         <td>${escapeHTMLText(loc)}</td>
         <td>
@@ -121,41 +122,26 @@ async function renderApprovalsView(container) {
     if (e.target.matches('[data-appr-all]')) panel.querySelectorAll('[data-appr-pick]').forEach(b => { b.checked = e.target.checked; });
     if (e.target.matches('[data-appr-all], [data-appr-pick]')) syncBar();
   });
+  // 340.15: a reference opens what the document will do (approval-drawer.js).
+  panel.addEventListener('click', async (e) => {
+    const open = e.target.closest('[data-appr-open]');
+    if (!open) return;
+    const item = (items || []).find(i => i.doctype === open.dataset.doctype && i.id === open.dataset.id);
+    if (!item) return;
+    const { openApprovalDrawer } = await import('./approval-drawer.js' + TRADE_DOCS_QUERY);
+    openApprovalDrawer(item, () => renderView('approvals'));
+  });
   panel.querySelectorAll('[data-appr-bulk]').forEach(btn => btn.addEventListener('click', () =>
     guardAgainstDoubleSubmit(btn, 'Working...', () => decideApprovalsTogether(btn.dataset.apprBulk, picks().map(b => b.dataset)))));
 }
 
-// Up to 40 at a time: each decision is its own request through the same
-// /approval/decide (same checks, same audit trail), one after another, and
-// the per-session request budget is 60 a minute.
-const BULK_DECISION_LIMIT = 40;
+// 340.1: the ticked rows go as one batch (POST /approval/decide-batch) - each
+// rechecked against the version this screen loaded and answered on its own.
+// The decision code is shared with Home (view-home-approvals.js).
+const homeApprovals = () => import('./view-home-approvals.js' + TRADE_DOCS_QUERY);
 async function decideApprovalsTogether(decision, picked) {
-  const todo = picked.slice(0, BULK_DECISION_LIMIT);
-  if (!todo.length) return;
-  let comment = '';
-  if (decision === 'Rejected') {
-    const reason = await showCustomPrompt(`Reason for rejecting ${todo.length} (optional):`);
-    if (reason === null) return;
-    comment = reason || '';
-  } else if (!(await showCustomConfirm(`Approve ${todo.length} ticked ${todo.length === 1 ? 'document' : 'documents'}?`, 'Approve ticked'))) {
-    return;
-  }
-  let done = 0;
-  const failed = [];
-  for (const p of todo) {
-    const res = await apiFetch('/api/v1/approval/decide', {
-      method: 'POST',
-      body: JSON.stringify({ doctype: p.doctype, document_id: p.id, decision, comment })
-    });
-    if (res && res.ok) done++;
-    else failed.push(p.ref);
-  }
-  const verb = decision === 'Approved' ? 'approved' : 'rejected';
-  const more = picked.length > todo.length ? ` ${picked.length - todo.length} more were ticked - tick them and run it again.` : '';
-  showToast(failed.length
-    ? `${done} ${verb}. Not done: ${failed.slice(0, 5).join(', ')}${failed.length > 5 ? '…' : ''}.${more}`
-    : `${done} ${verb}.${more}`, { variant: failed.length ? 'warning' : 'success', ms: 8000 });
-  renderView('approvals');
+  const { decideApprovalBatch } = await homeApprovals();
+  if (await decideApprovalBatch(decision, picked)) renderView('approvals');
 }
 
 // BLD-036: guards Approve/Reject the same way the generic form and PO
@@ -168,44 +154,12 @@ async function decideApproval(button, doctype, documentId, decision) {
   await guardAgainstDoubleSubmit(button, busyLabel, () => decideApprovalInner(doctype, documentId, decision));
 }
 
+// 340.2: one decision, shared with Home (view-home-approvals.js decideOneApproval):
+// a rejection needs its reason (APPROV-0159), a hook's one-time result shows
+// once (49.2.4), and the toast says the real outcome (BLD-035).
 async function decideApprovalInner(doctype, documentId, decision) {
-  let comment = '';
-  if (decision === 'Rejected') {
-    comment = (await showCustomPrompt('Reason for rejection (optional):')) || '';
-  }
-  const res = await apiFetch('/api/v1/approval/decide', {
-    method: 'POST',
-    body: JSON.stringify({ doctype, document_id: documentId, decision, comment })
-  });
-  if (!res) return;
-  if (!res.ok) {
-    await showApiError(res, 'Failed to record decision.');
-    return;
-  }
-  // 49.2.4: a decision hook can carry a result the approver must see right
-  // now and nowhere else - e.g. PasswordResetRequest's one-time password,
-  // which this response is the only place it is ever shown. Generic on
-  // purpose (keyed on `detail` being present, not on doctype), so a future
-  // hook can use the same path with no frontend change.
-  const data = await res.json();
-  if (data && data.detail) {
-    await showCustomAlert(data.detail, 'Decision Recorded');
-  } else {
-    // BLD-035 (MC-042): this used to re-render the queue with zero
-    // confirmation - approving a VendorInvoice override actually finalizes it
-    // straight to Paid (see FinalizeVendorInvoiceOverridePayment), so showing
-    // just "Approved" here would still be untruthful about the real outcome.
-    // document_status is the row's real post-decision status (new field on
-    // this response, see handleDecideApproval) - fall back to the bare
-    // decision only if that lookup came back empty.
-    const label = getDoctypeLabel(doctype);
-    const finalStatus = data && data.document_status;
-    const message = finalStatus
-      ? describeDocumentStatusOutcome(label, finalStatus)
-      : `${label} ${decision === 'Approved' ? 'approved' : 'rejected'}.`;
-    showToast(message, { variant: decision === 'Rejected' ? 'warning' : 'success' });
-  }
-  renderView('approvals');
+  const { decideOneApproval } = await homeApprovals();
+  if (await decideOneApproval(doctype, documentId, decision)) renderView('approvals');
 }
 
 // ---------------------------------------------------------------------------
@@ -795,7 +749,7 @@ window.showPOOverdue = async function() {
         ${rows.length ? `<div class="form-group s-969b20"><label class="form-label" for="od-reason">Reason for Close rest</label>
           <select id="od-reason" class="form-select"><option value="">Choose a reason...</option>${reasons.map(r => `<option value="${v(r.id)}">${v(r.code || r.id)}</option>`).join('')}</select></div>
         <div class="table-panel s-987eb2"><table><thead><tr><th>PO</th><th>Vendor</th><th>Item</th><th>Due</th><th class="num">Days late</th><th class="num">Still to come</th><th>Confirmation</th><th></th></tr></thead>
-        <tbody>${rows.map(r => `<tr><td>${v(r.po)}</td><td>${v(r.vendor)}</td><td>${v(r.name || r.sku)}</td><td>${v(r.due)}</td><td class="num">${v(r.days_late)}</td><td class="num">${v(r.pending)}</td><td>${v(r.confirmation_no)}</td>
+        <tbody>${rows.map(r => `<tr><td>${copyableCell(r.po, r.po)}</td><td>${v(r.vendor)}</td><td>${v(r.name || r.sku)}${r.name && r.sku ? `<div class="text-muted">${v(r.sku)}</div>` : ''}</td><td>${v(r.due)}</td><td class="num">${v(r.days_late)}</td><td class="num">${v(r.pending)}</td><td>${copyableCell(r.confirmation_no, r.confirmation_no)}</td>
           <td><button type="button" class="action-btn" data-od-po="${v(r.po_id)}" data-od-line="${v(r.line_no)}">Close rest</button></td></tr>`).join('')}</tbody></table></div>`
         : '<p class="s-2a0ca8">No overdue lines.</p>'}
       </div>
@@ -3128,12 +3082,12 @@ async function renderGRNWorkbenchView(container) {
     const statusBadge = g.status === 'Approved' ? 'badge-success' : g.status === 'Cancelled' ? 'badge-danger' : 'badge-warning';
     html += `
       <tr>
-        <td class="s-355794">${escapeHTMLText(g.code || g.id)}</td>
+        <td class="s-355794">${copyableCell(g.code || g.id, g.code || g.id)}</td>
         <td>${(g.po_ids ? String(g.po_ids).split(',') : [g.po_id]).filter(Boolean).map(p => documentSearchLink('PurchaseOrder', p)).join('<br>')}</td>
         <td>${escapeHTMLText(g.location || '')}</td>
         <td>${lines.length}</td>
         <td>${receivedTotal} / ${rejectedTotal} / ${damagedTotal}</td>
-        <td>${g.vendor_invoice_no ? escapeHTMLText(g.vendor_invoice_no) : '<span class="text-muted">&mdash;</span>'}${(g.flow === 'steps' ? g.vendor_invoice_amount : g.invoice_total) ? `<div class="text-muted s-6cb285">${formatMoney(g.flow === 'steps' ? g.vendor_invoice_amount : g.invoice_total)}</div>` : ''}</td>
+        <td>${g.vendor_invoice_no ? copyableCell(g.vendor_invoice_no, g.vendor_invoice_no) : '<span class="text-muted">&mdash;</span>'}${(g.flow === 'steps' ? g.vendor_invoice_amount : g.invoice_total) ? `<div class="text-muted s-6cb285">${formatMoney(g.flow === 'steps' ? g.vendor_invoice_amount : g.invoice_total)}</div>` : ''}</td>
         <td>${grnNotesCell(g)}</td>
         <td><span class="badge ${statusBadge}">${escapeHTMLText(g.flow === 'steps' && g.grn_step !== 'Posted' ? (g.grn_step || g.status || '') : (g.status || ''))}</span><div>${g.flow === 'steps'
           ? `<button class="action-btn" type="button" data-grn-steps-open="${escapeHTMLText(g.id)}">Open</button>`
@@ -3337,7 +3291,7 @@ function renderGRNLinesList() {
           return `
             <tr${Math.abs(diff) >= 0.005 ? ' class="grn-rate-diff"' : ''}>
               <td class="num text-muted">${idx + 1}</td>
-              ${grnMultiPO ? `<td class="s-fc459a">${escapeHTMLText(line.po_id || '')}</td>` : ''}
+              ${grnMultiPO ? `<td class="s-fc459a">${copyableCell(line.po_id, line.po_id)}</td>` : ''}
               <td>${escapeHTMLText(info(line.sku).name || '')}</td>
               <td>${escapeHTMLText(info(line.sku).design || '') || '<span class="text-muted">&mdash;</span>'}</td>
               <td class="s-355794">${escapeHTMLText(line.sku)}${line.barcode && line.barcode !== line.sku ? `<div><span class="badge badge-secondary s-263f9c">${line.barcode}</span></div>` : ''}</td>
@@ -3465,8 +3419,8 @@ function renderGRNLinesList() {
 // price differences (Stage 62), each printable.
 function grnNotesCell(g) {
   const parts = [];
-  if (g.debit_note_id) parts.push(`<div>Debit <button class="link-btn" type="button" ${actionAttrs('printTransactionDocument', ['DebitNote', g.debit_note_id])}>${escapeHTMLText(g.debit_note_id)}</button></div>`);
-  if (g.vendor_credit_note_id) parts.push(`<div>Credit <button class="link-btn" type="button" ${actionAttrs('printTransactionDocument', ['VendorCreditNote', g.vendor_credit_note_id])}>${escapeHTMLText(g.vendor_credit_note_id)}</button></div>`);
+  if (g.debit_note_id) parts.push(`<div>Debit <span class="copyable-cell"><button class="link-btn" type="button" ${actionAttrs('printTransactionDocument', ['DebitNote', g.debit_note_id])}>${escapeHTMLText(g.debit_note_id)}</button>${copyableCell('', g.debit_note_id)}</span></div>`);
+  if (g.vendor_credit_note_id) parts.push(`<div>Credit <span class="copyable-cell"><button class="link-btn" type="button" ${actionAttrs('printTransactionDocument', ['VendorCreditNote', g.vendor_credit_note_id])}>${escapeHTMLText(g.vendor_credit_note_id)}</button>${copyableCell('', g.vendor_credit_note_id)}</span></div>`);
   return parts.length ? parts.join('') : '<span class="text-muted">&mdash;</span>';
 }
 
@@ -3605,12 +3559,25 @@ window.removeGRNPO = function(i) {
 // to the SKU itself on any miss, same degrade-gracefully behavior
 // engines.PrintStickers already uses server-side for an unregistered SKU.
 async function lookupGRNBarcode(sku) {
-  const itemRes = await apiFetch(`/api/v1/doc/Item/${encodeURIComponent(sku)}`);
-  if (itemRes && itemRes.ok) {
-    const item = await itemRes.json();
-    return item.barcode || sku;
+  const item = await findGRNItem(sku);
+  return (item && item.barcode) || sku;
+}
+
+// findGRNItem (356.1): the line box holds an Item code once a pick commits,
+// but its change event can fire on the name shown before that, a scan puts a
+// barcode there, and an Item's id is not always its code - so /doc/Item/<box>
+// answered 404. Ask by code, then exact name, then barcode (equality filters);
+// a name two items share stays unknown, and the server's own check decides.
+async function findGRNItem(text) {
+  const t = String(text || '').trim();
+  if (!t) return null;
+  for (const field of ['code', 'name', 'barcode']) {
+    const res = await apiFetch(`/api/v1/doc/Item?${field}=${encodeURIComponent(t)}&limit=2`).catch(() => null);
+    const rows = res && res.ok ? await res.json().catch(() => null) : null;
+    if (Array.isArray(rows) && rows.length === 1) return rows[0];
+    if (Array.isArray(rows) && rows.length > 1) return null;
   }
-  return sku;
+  return null;
 }
 
 // grnScanBeep: one short tone per counted unit (Stage 94.2), quiet when the
@@ -3826,16 +3793,14 @@ async function populateGRNBatchRow() {
   }
 
   if (!(sku in grnBatchTracked)) {
-    // The Item doc endpoint keys on document id, and an Item's id is not
-    // reliably its code in this tree, so a miss here is "unknown", never
-    // "not tracked" - the server-side gate still catches a genuinely
-    // batch-tracked item whose lookup failed.
-    const res = await apiFetch(`/api/v1/doc/Item/${encodeURIComponent(sku)}`);
+    // A miss here is "unknown", never "not tracked" - the server-side gate
+    // still catches a genuinely batch-tracked item whose lookup failed.
+    // 356.1: found by code, name or barcode, not by id (findGRNItem).
+    const item = await findGRNItem(sku);
     let mode = '';
     let shelfLife = 0;
     let catchWeight = false;
-    if (res && res.ok) {
-      const item = await res.json();
+    if (item) {
       mode = item.tracking_mode || '';
       shelfLife = Number(item.shelf_life_days) || 0;
       catchWeight = item.is_catch_weight === 'Yes';
@@ -4297,8 +4262,8 @@ async function renderASNView(container) {
     try { lines = JSON.parse(a.expected_items || '[]'); } catch (e) { lines = []; }
     html += `
       <tr>
-        <td class="s-355794">${escapeHTMLText(a.asn_number || a.id)}</td>
-        <td>${escapeHTMLText(a.po_id || a.po_number || '')}</td>
+        <td class="s-355794">${copyableCell(a.asn_number || a.id, a.asn_number || a.id)}</td>
+        <td>${copyableCell(a.po_id || a.po_number, a.po_id || a.po_number)}</td>
         <td>${escapeHTMLText(a.location || '')}</td>
         <td>${escapeHTMLText(a.vendor || '')}</td>
         <td>${escapeHTMLText(a.carrier || '')}</td>
@@ -4502,12 +4467,12 @@ async function renderPurchaseReturnsView(container) {
               ? `<tr><td colspan="8" class="s-306094">No purchase returns yet.</td></tr>`
               : returns.map(r => `
                 <tr>
-                  <td class="s-355794">${escapeHTMLText(r.code || r.id)}</td>
-                  <td class="s-355794">${escapeHTMLText(r.grn_id || '')}</td>
+                  <td class="s-355794">${copyableCell(r.code || r.id, r.code || r.id)}</td>
+                  <td class="s-355794">${copyableCell(r.grn_id, r.grn_id)}</td>
                   <td>${escapeHTMLText(r.vendor_id || '')}</td>
                   <td>${escapeHTMLText(r.reason || '')}</td>
                   <td>${formatMoney(r.total_amount || 0)}</td>
-                  <td class="s-355794">${escapeHTMLText(r.debit_note_id || '')}</td>
+                  <td class="s-355794">${copyableCell(r.debit_note_id, r.debit_note_id)}</td>
                   <td><span class="badge ${badge(r.status)}">${escapeHTMLText(r.status || '')}</span></td>
                   <td>${actions(r)}</td>
                 </tr>`).join('')}

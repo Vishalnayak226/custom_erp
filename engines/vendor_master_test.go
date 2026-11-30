@@ -28,6 +28,14 @@ func (f *creditFixture) bill(id, vendor string, amount float64, invoiceDate stri
 	})
 }
 
+// paymentRunRule routes payment runs to Admin, as the 340.12 migration does
+// for every client.
+func (f *creditFixture) paymentRunRule() {
+	if _, err := db.DB.Exec("INSERT INTO " + f.schema + ".approval_rules (doctype, min_amount, required_role) SELECT 'PaymentProposal', 0, 'Admin' WHERE NOT EXISTS (SELECT 1 FROM " + f.schema + ".approval_rules WHERE doctype = 'PaymentProposal')"); err != nil {
+		f.t.Fatalf("payment run rule: %v", err)
+	}
+}
+
 func (f *creditFixture) glSum(doc, account, col string) int64 {
 	var n int64
 	_ = db.DB.QueryRow("SELECT COALESCE(SUM("+col+"), 0)::bigint FROM "+f.schema+".gl_postings WHERE document_id = $1 AND account_code = $2", doc, account).Scan(&n)
@@ -52,19 +60,18 @@ func TestStage1489HoldStopsPaymentOnEveryPath(t *testing.T) {
 	if _, err := PayVendorInvoiceAmount(f.tenantID, "B-1", "u1", 400, "REF-1"); err == nil || !strings.Contains(err.Error(), "on hold for payment") {
 		t.Fatalf("part payment of a held vendor's bill: want the hold refusal, got %v", err)
 	}
-	// path 3: a payment run
+	// path 3: a payment run - since 340.12 the hold stops it when it is sent
+	// for approval, before anything is reserved or posted
 	pid, _, err := CreatePaymentProposal(f.tenantID, []string{"B-2", "B-3"}, "u1")
 	if err != nil {
 		t.Fatalf("CreatePaymentProposal: %v", err)
 	}
-	lines, err := ExecutePaymentProposal(f.tenantID, pid, "u1")
-	if err != nil {
-		t.Fatalf("ExecutePaymentProposal: %v", err)
+	f.paymentRunRule()
+	if err := SubmitForApproval(f.tenantID, "PaymentProposal", pid, "u1", "Accountant"); err == nil || !strings.Contains(err.Error(), "on hold for payment") {
+		t.Fatalf("payment run with held vendors: want the hold refusal at submit, got %v", err)
 	}
-	for _, l := range lines {
-		if l.Paid || !strings.Contains(l.Error, "on hold for payment") {
-			t.Fatalf("payment run line %s: want the hold refusal, got paid=%v err=%q", l.InvoiceID, l.Paid, l.Error)
-		}
+	if run := f.field("VendorInvoice", "B-2", "payment_run"); run != "" {
+		t.Fatalf("a refused submit still reserved B-2 for %s", run)
 	}
 	for _, id := range []string{"B-1", "B-2", "B-3"} {
 		if st := f.field("VendorInvoice", id, "status"); st != "Matched" {
@@ -163,7 +170,7 @@ func TestStage1489TermsDueDates(t *testing.T) {
 func TestStage1489EarlyPaymentDiscountInThePaymentRun(t *testing.T) {
 	f := newCreditFixture(t)
 	f.seed("2-10-N30", "PaymentTerm", "Active", map[string]interface{}{"code": "2-10-N30", "name": "2/10 net 30", "net_days": 30.0, "discount_days": 10.0, "discount_pct": 2.0})
-	f.vendor("V-DISC", map[string]interface{}{"payment_term": "2-10-N30"})
+	f.vendor("V-DISC", map[string]interface{}{"payment_term": "2-10-N30", "bank_account_number": "50100012345678", "bank_ifsc": "HDFC0000123"})
 	today := BusinessToday()
 	old := time.Now().AddDate(0, 0, -20).Format("2006-01-02")
 	f.bill("D-IN", "V-DISC", 1000, today)
@@ -173,16 +180,31 @@ func TestStage1489EarlyPaymentDiscountInThePaymentRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lines, err := ExecutePaymentProposal(f.tenantID, pid, "u1")
+	// 340.12: the discount is fixed when the run is sent for approval, and
+	// posts when the bank confirms the transfer
+	f.paymentRunRule()
+	if err := SubmitForApproval(f.tenantID, "PaymentProposal", pid, "u1", "Accountant"); err != nil {
+		t.Fatalf("SubmitForApproval: %v", err)
+	}
+	if err := DecideApproval(f.tenantID, "PaymentProposal", pid, "u2", RoleAdmin, "", "Approved", ""); err != nil {
+		t.Fatalf("approve the run: %v", err)
+	}
+	for _, id := range []string{"D-IN", "D-LATE"} {
+		if err := RecordPaymentUTRBy(f.tenantID, pid, id, "UTR-"+id+"-"+f.tenantID, "u1"); err != nil {
+			t.Fatalf("bank confirms %s: %v", id, err)
+		}
+	}
+	run, _, err := fetchDocData(f.tenantID, "PaymentProposal", pid)
 	if err != nil {
 		t.Fatal(err)
 	}
+	lines, _ := paymentRunLinesOf(run)
 	paid := map[string]int64{}
 	for _, l := range lines {
-		if !l.Paid {
-			t.Fatalf("%s not paid: %s", l.InvoiceID, l.Error)
+		if l.Status != paymentRunLinePaid {
+			t.Fatalf("%s not paid: %q", l.InvoiceID, l.Status)
 		}
-		paid[l.InvoiceID] = l.AmountPaise
+		paid[l.InvoiceID] = l.PayPaise
 	}
 	if paid["D-IN"] != 98000 {
 		t.Fatalf("inside the window the run pays 980.00 (98000 paise), got %d", paid["D-IN"])

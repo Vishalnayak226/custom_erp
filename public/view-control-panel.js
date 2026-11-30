@@ -386,7 +386,7 @@ function drawPlan(container, cp) {
       <button class="btn btn-outline" id="cp-plan-run" type="button">Explain</button>
     </div>
     <div class="s-644e5e">
-      <textarea class="form-input s-41f41e s-fc459a" id="cp-plan-sql" rows="4" maxlength="20000" placeholder="SELECT ..." aria-label="Statement"></textarea>
+      <textarea class="form-input s-41f41e s-fc459a" id="cp-plan-sql" rows="8" maxlength="20000" placeholder="SELECT ..." aria-label="Statement" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
       <pre id="cp-plan-out" hidden></pre>
     </div>
   `;
@@ -396,8 +396,22 @@ function drawPlan(container, cp) {
   planSql.value = planDraft;
   planDraft = '';
   const planRun = el.querySelector('#cp-plan-run');
+  const planClient = el.querySelector('#cp-plan-client');
+  // 349.1: the chosen client's tables and columns feed the suggestions.
+  const assist = attachSqlAssist(planSql, () => planRun.click());
+  const loadSchema = async () => {
+    const id = planClient.value;
+    assist.setTables([]);
+    if (!id) return;
+    const r = await apiFetch(`/api/v1/platform/tenants/${encodeURIComponent(id)}/query-schema`);
+    if (!r || !r.ok || planClient.value !== id) return;
+    const s = await r.json();
+    if (planClient.value === id) assist.setTables(s.tables);
+  };
+  planClient.addEventListener('change', loadSchema);
+  loadSchema();
   planRun.addEventListener('click', async () => {
-    const client = el.querySelector('#cp-plan-client').value;
+    const client = planClient.value;
     if (!client || !planSql.value.trim()) { planSql.focus(); return; }
     planRun.disabled = true;
     try {
@@ -411,6 +425,267 @@ function drawPlan(container, cp) {
       planRun.disabled = false;
     }
   });
+}
+
+// 349.1 (ask 349, the user: "like sql/java auto suggestive table and query"):
+// the statement box suggests as a SQL editor does - the client's tables after
+// FROM/JOIN, a table's columns after "alias.", and elsewhere the columns of the
+// tables in use, SQL words and functions. The list is the app's picker menu
+// (.typeahead-menu) placed at the caret. Arrows move, Tab or Enter takes one,
+// Ctrl+Space opens it, Esc closes it; Ctrl+Enter runs Explain.
+const SQL_KEYWORDS = ['SELECT', 'FROM', 'WHERE', 'JOIN', 'LEFT JOIN', 'INNER JOIN', 'RIGHT JOIN', 'FULL JOIN', 'CROSS JOIN',
+  'ON', 'USING', 'AND', 'OR', 'NOT', 'IN', 'EXISTS', 'BETWEEN', 'LIKE', 'ILIKE', 'IS NULL', 'IS NOT NULL', 'AS', 'DISTINCT',
+  'GROUP BY', 'ORDER BY', 'HAVING', 'LIMIT', 'OFFSET', 'ASC', 'DESC', 'NULLS LAST', 'NULLS FIRST', 'UNION ALL', 'UNION',
+  'WITH', 'CASE', 'WHEN', 'THEN', 'ELSE', 'END', 'TRUE', 'FALSE', 'NULL', 'INTERVAL', 'LATERAL', 'OVER', 'PARTITION BY'];
+const SQL_FUNCTIONS = ['count', 'sum', 'avg', 'min', 'max', 'coalesce', 'nullif', 'greatest', 'least', 'lower', 'upper',
+  'trim', 'length', 'substring', 'concat', 'string_agg', 'array_agg', 'jsonb_array_elements', 'jsonb_each_text',
+  'jsonb_array_length', 'to_char', 'to_date', 'date_trunc', 'extract', 'age', 'now', 'round', 'abs', 'cast',
+  'row_number', 'rank'];
+// Words that cannot be a bare name or an alias: a column called "order" is
+// inserted quoted, and "FROM a JOIN b" does not read JOIN as a's alias.
+const SQL_RESERVED = new Set(('all analyse analyze and any array as asc asymmetric between both case cast check collate column '
+  + 'constraint create cross current_date current_time current_timestamp current_user default deferrable desc distinct do '
+  + 'else end except false fetch for foreign from full grant group having ilike in initially inner intersect into is join '
+  + 'lateral leading left like limit localtime localtimestamp natural not null offset on only or order outer placing primary '
+  + 'references returning right select session_user some symmetric table then to trailing true union unique user using '
+  + 'variadic when where window with').split(' '));
+const sqlName = (n) => (/^[a-z_][a-z0-9_$]*$/.test(n) && !SQL_RESERVED.has(n) ? n : `"${n.replace(/"/g, '""')}"`);
+// A column type as Postgres's short name, so it fits beside the column name.
+const SQL_SHORT_TYPES = [
+  [/^character varying/, 'varchar'], [/^character\b/, 'char'], [/^double precision/, 'float8'],
+  [/^timestamp(\(\d+\))? without time zone/, 'timestamp$1'], [/^timestamp(\(\d+\))? with time zone/, 'timestamptz$1'],
+  [/^time(\(\d+\))? without time zone/, 'time$1'], [/^time(\(\d+\))? with time zone/, 'timetz$1'],
+];
+const sqlType = (t) => SQL_SHORT_TYPES.reduce((s, [re, short]) => s.replace(re, short), t || '');
+
+// Where the caret is on screen: a hidden copy of the box's text up to it.
+function caretBox(ta) {
+  const cs = getComputedStyle(ta);
+  const m = document.createElement('div');
+  for (const p of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'tabSize', 'paddingTop', 'paddingLeft', 'paddingRight']) m.style[p] = cs[p];
+  m.style.position = 'absolute';
+  m.style.visibility = 'hidden';
+  m.style.top = '0';
+  m.style.left = '-9999px';
+  m.style.whiteSpace = 'pre-wrap';
+  m.style.overflowWrap = 'break-word';
+  m.style.boxSizing = 'border-box';
+  m.style.width = `${ta.clientWidth}px`;
+  m.textContent = ta.value.slice(0, ta.selectionEnd);
+  const mark = document.createElement('span');
+  mark.textContent = '​';
+  m.appendChild(mark);
+  document.body.appendChild(m);
+  const r = ta.getBoundingClientRect();
+  const x = r.left + parseFloat(cs.borderLeftWidth) + mark.offsetLeft - ta.scrollLeft;
+  const y = r.top + parseFloat(cs.borderTopWidth) + mark.offsetTop - ta.scrollTop;
+  const h = mark.offsetHeight;
+  m.remove();
+  return { x, y: Math.min(Math.max(y, r.top), r.bottom - h), h };
+}
+
+function attachSqlAssist(ta, onRun) {
+  let tables = [];
+  let byName = new Map();
+  let menu = null;
+  let items = [];
+  let active = 0;
+  let inserting = false;
+
+  // The tables the statement names: [{ t, ref }] (ref = its alias, else its
+  // name) and a lookup by alias and by name.
+  function tablesInUse(text) {
+    const list = [];
+    const lookup = new Map();
+    const re = /(?:\b(?:from|join)\s+|,\s*)(?:"?[\w$]+"?\.)?"?([\w$]+)"?(?:\s+(?:as\s+)?([a-z_][\w$]*))?/gi;
+    let m;
+    while ((m = re.exec(text))) {
+      let alias = m[2] ? m[2].toLowerCase() : '';
+      if (alias && SQL_RESERVED.has(alias)) { re.lastIndex -= m[2].length; alias = ''; }
+      const t = byName.get(m[1].toLowerCase());
+      if (!t) continue;
+      if (!list.some(u => u.t === t)) list.push({ t, ref: alias || t.name });
+      lookup.set(t.name.toLowerCase(), t);
+      if (alias) lookup.set(alias, t);
+    }
+    return { list, lookup };
+  }
+
+  // What the caret is in: { kind: tables|columns|any, partial, from }.
+  function context() {
+    const caret = ta.selectionStart;
+    if (caret !== ta.selectionEnd) return null;
+    const before = ta.value.slice(0, caret);
+    if ((before.match(/'/g) || []).length % 2) return null; // inside a quoted value
+    const w = before.slice(-200).match(/((?:"[^"]*"|[\w$]+)\.)?([\w$]*)$/);
+    const partial = w[2];
+    if (/^\d/.test(partial)) return null;
+    const from = caret - partial.length;
+    if (w[1]) {
+      const qual = w[1].slice(0, -1).replace(/"/g, '').toLowerCase();
+      if (qual === 'public' || qual.startsWith('tenant_')) return { kind: 'tables', partial, from };
+      const t = tablesInUse(ta.value).lookup.get(qual) || byName.get(qual);
+      return t ? { kind: 'columns', t, partial, from } : null;
+    }
+    const head = before.slice(0, from);
+    let clause = '';
+    for (const c of head.matchAll(/\b(select|from|join|where|on|using|group|order|having|limit|offset)\b/gi)) clause = c[1].toLowerCase();
+    if (/\b(from|join)\s+$/i.test(head) || (clause === 'from' && /,\s*$/.test(head))) return { kind: 'tables', partial, from };
+    return { kind: 'any', partial, from };
+  }
+
+  function suggest(ctx, explicit) {
+    const p = ctx.partial.toLowerCase();
+    if (ctx.kind === 'any' && !p && !explicit) return [];
+    const out = [];
+    // Rank: starts with the typed text, then a word inside it starts so
+    // (customer_id for "id"), then contains it. prefixOnly: SQL words.
+    const add = (label, insert, hint, kind, prefixOnly, extra) => {
+      const n = label.toLowerCase();
+      const r = !p || n.startsWith(p) ? 0 : prefixOnly ? -1 : n.includes(`_${p}`) ? 1 : n.includes(p) ? 2 : -1;
+      if (r >= 0) out.push({ label, insert, hint, r, kind, i: out.length, ...extra });
+    };
+    // Tables: the client's before the shared ones and, once a word is typed,
+    // the shortest first (documents before document_attachments).
+    const addTable = (t, kind) => add(t.name, sqlName(t.name), t.shared ? 'public table' : 'table', kind, false, { len: (t.shared ? 1e4 : 0) + (p ? t.name.length : 0) });
+    if (ctx.kind === 'columns') ctx.t.columns.forEach(c => add(c.name, sqlName(c.name), sqlType(c.type), 0));
+    else if (ctx.kind === 'tables') tables.forEach(t => addTable(t, 0));
+    else {
+      const used = tablesInUse(ta.value).list;
+      const count = {};
+      used.forEach(u => u.t.columns.forEach(c => { count[c.name] = (count[c.name] || 0) + 1; }));
+      used.forEach(u => u.t.columns.forEach(c => {
+        // A name two tables share goes in with its table's alias.
+        add(c.name, count[c.name] > 1 ? `${sqlName(u.ref)}.${sqlName(c.name)}` : sqlName(c.name), used.length > 1 ? `${sqlType(c.type)} · ${u.ref}` : sqlType(c.type), 0);
+      }));
+      SQL_KEYWORDS.forEach(k => add(k, `${k} `, 'keyword', 1, true, { reopen: true }));
+      SQL_FUNCTIONS.forEach(f => add(f, `${f}()`, 'function', 2, true, { back: 1 }));
+      if (p) tables.forEach(t => addTable(t, 3));
+    }
+    out.sort((a, b) => a.r - b.r || a.kind - b.kind || (a.len || 0) - (b.len || 0) || a.i - b.i);
+    // Nothing to offer when the one match is what is already typed.
+    if (!explicit && out.length && out.every(o => o.insert.trim().toLowerCase() === p)) return [];
+    return out.slice(0, 60);
+  }
+
+  function close() {
+    if (menu) { menu.remove(); menu = null; }
+    items = [];
+    window.removeEventListener('scroll', onScroll, true);
+    window.removeEventListener('resize', place);
+  }
+  // The page or the box itself scrolled: follow the caret.
+  function onScroll(e) { if (menu && !menu.contains(e.target)) place(); }
+
+  function place() {
+    if (!menu) return;
+    const r = ta.getBoundingClientRect();
+    if (!ta.isConnected || r.bottom < 0 || r.top > window.innerHeight) { close(); return; }
+    const c = caretBox(ta);
+    menu.style.maxHeight = '';
+    const natural = Math.min(menu.scrollHeight, 220);
+    const below = window.innerHeight - (c.y + c.h) - 8;
+    const above = c.y - 8;
+    const up = below < natural && above > below;
+    const room = Math.max(80, Math.min(220, up ? above : below));
+    menu.style.maxHeight = `${room}px`;
+    menu.style.left = `${Math.max(4, Math.min(c.x, window.innerWidth - menu.offsetWidth - 4))}px`;
+    menu.style.top = `${up ? Math.max(4, c.y - Math.min(natural, room) - 2) : c.y + c.h + 2}px`;
+  }
+
+  function highlight() {
+    if (!menu) return;
+    menu.querySelectorAll('.typeahead-item').forEach((row, i) => row.classList.toggle('active', i === active));
+    menu.children[active]?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function render() {
+    if (!menu) {
+      menu = document.createElement('div');
+      menu.className = 'typeahead-menu sql-assist-menu';
+      menu.addEventListener('mousedown', e => e.preventDefault()); // the box keeps focus
+      document.body.appendChild(menu);
+      window.addEventListener('scroll', onScroll, true);
+      window.addEventListener('resize', place);
+    }
+    menu.textContent = '';
+    items.forEach((it, i) => {
+      const row = document.createElement('div');
+      row.className = `typeahead-item sql-assist-item${i === active ? ' active' : ''}`;
+      const name = document.createElement('span');
+      name.textContent = it.label;
+      const hint = document.createElement('span');
+      hint.className = 'sql-assist-hint';
+      hint.textContent = it.hint;
+      row.append(name, hint);
+      row.addEventListener('mousedown', (e) => { e.preventDefault(); pick(it); });
+      menu.appendChild(row);
+    });
+    menu.scrollTop = 0;
+    place();
+  }
+
+  function update(explicit) {
+    const ctx = context();
+    items = ctx ? suggest(ctx, explicit) : [];
+    active = 0;
+    if (!items.length) { close(); return; }
+    render();
+  }
+
+  // Replaces the word at the caret; execCommand keeps Ctrl+Z working.
+  function pick(it) {
+    const ctx = context();
+    if (!ctx) { close(); return; }
+    const end = ta.selectionStart;
+    ta.focus();
+    ta.setSelectionRange(ctx.from, end);
+    inserting = true;
+    let done = false;
+    try { done = document.execCommand('insertText', false, it.insert); } catch { done = false; }
+    if (!done) ta.setRangeText(it.insert, ctx.from, end, 'end');
+    inserting = false;
+    if (it.back) { const c = ta.selectionStart - it.back; ta.setSelectionRange(c, c); }
+    close();
+    if (it.reopen) update(false); // FROM -> the table list
+  }
+
+  ta.addEventListener('input', (e) => {
+    if (inserting) return;
+    // Deleting narrows an open list; it does not open one.
+    if (!menu && (e.inputType || '').startsWith('delete')) return;
+    update(false);
+  });
+  ta.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); close(); onRun(); return; }
+    if (e.ctrlKey && (e.code === 'Space' || e.key === ' ')) { e.preventDefault(); update(true); return; }
+    if (!menu) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      highlight();
+    } else if (e.key === 'Enter' || e.key === 'Tab') {
+      const ctx = context();
+      // Enter after a word typed in full is a new line, not a pick.
+      if (e.key === 'Enter' && ctx && items[active].insert.trim().toLowerCase() === ctx.partial.toLowerCase()) { close(); return; }
+      e.preventDefault();
+      e.stopPropagation();
+      pick(items[active]);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    } else if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) close();
+  });
+  ta.addEventListener('blur', close);
+  ta.addEventListener('mousedown', close); // the caret is moving
+
+  return {
+    setTables(list) {
+      tables = list || [];
+      byName = new Map(tables.map(t => [t.name.toLowerCase(), t]));
+    },
+  };
 }
 
 // Stage 47.17.5: capability maturity, per configuration.

@@ -61,7 +61,7 @@ export async function renderJobWorkTab(container) {
       const late = isOut(d) && d.due_date && d.due_date < today;
       const statSoon = isOut(d) && d.statutory_due && d.statutory_due <= soon;
       const bal = parse(d.jw_balance);
-      return `<tr><td class="s-72126d">${esc(d.code || d.id)}${d.challan_number ? `<div class="text-muted s-6cb285">${esc(d.challan_number)}</div>` : ''}</td>
+      return `<tr><td class="s-72126d">${copyableCell(d.code || d.id, d.code || d.id)}${d.challan_number ? `<div class="text-muted s-6cb285">${copyableCell(d.challan_number, d.challan_number)}</div>` : ''}</td>
         <td>${esc(d.vendor_id)}<div class="text-muted s-6cb285">${esc(d.location)}</div></td>
         <td>${lineRows(d)}</td>
         <td>${esc(d.due_date || '')}${late ? ' <span class="badge badge-danger">overdue</span>' : ''}${d.statutory_due ? `<div class="text-muted s-6cb285" title="ITC-04: inputs back within a year, capital goods within three">Statutory: ${esc(d.statutory_due)}${statSoon ? ' ⚠' : ''}</div>` : ''}</td>

@@ -13,7 +13,7 @@ last_verified: 2026-11-28
 review_by: 2027-02-10
 supersedes: none
 superseded_by: none
-verification_scope: journeys, a 15-minute soak and an epic compare run on a scratch copy on 2026-11-10 (erp-5c); a 200-user load run on a scratch copy on 2026-11-28 (erp-59); 8-tenant load runs of 200, 480 and 2,000 users with a 60,000-row import on a scratch copy on 2026-11-28 (ask 329); the 24-hour soak not run
+verification_scope: journeys, a 15-minute soak and an epic compare run on a scratch copy on 2026-11-10 (erp-5c); a 200-user load run on a scratch copy on 2026-11-28 (erp-59); 8-tenant load runs of 200, 480 and 2,000 users with a 60,000-row import on a scratch copy on 2026-11-28 (ask 329); the 2,000-user run again on 2026-11-29 after 329.6 (c) and (d) (ask 347); the 24-hour soak not run
 ---
 
 # Journey lab, soak run and epic ledger
@@ -123,7 +123,7 @@ journeylab load -merge a.json,b.json -out <folder>
 
 - Provision each tenant with `tenantctl provision -tenant <id> -yes -reason "..."`. The lab signs in as the tenant's admin with a minted token, so the admin's MFA does not stop it.
 - Run one `load` per tenant with `-tenant <id>`, its own `-seed` and `-generator`, and `-addr-from` set to its block of addresses (0, 250, 500 ... for 250 users each), so no two users share an address.
-- Set the tenants up first with `-setup-only` and the same `-users` and `-duration`. The setups can run at the same time: each process signs its role users in from its own address, counted down from the top of the range by `-addr-from`, so each has its own login limit. When the server turns a setup call away as busy (a 503 from its concurrency cap), the lab waits and tries again; it never does that for a load page.
+- Set the tenants up first with `-setup-only` and the same `-users` and `-duration`. The setups can run at the same time: each process signs its role users in from its own address, counted down from the top of the range by `-addr-from`, so each has its own login limit. When the server turns a setup call away as busy (a 503 from its concurrency cap), the lab waits and tries again; it never does that for a load page. Each such try signs the user in again, so with 8 setups at once a user can pass five sign-ins a minute and the setup stops with a 429 (on 2026-11-29 two of eight did). Setup is safe to repeat: run a stopped one again on its own.
 - Then start all of them with the same `-start-at`. Each process signs its users in again and finds its tills first, and the login limit lets five through a minute, so set it at least two and a half minutes ahead for one tenant and about 10 minutes ahead for 8 tenants of 250 (their setups took up to 7.5 minutes on the laptop). Each waits after its setup and they run together. One that ends its setup after that time stops with exit 2.
 - Give one of them `-import-rows 60000`.
 - Merge the JSON files. Each tenant's book checks keep the tenant's name.
@@ -132,17 +132,22 @@ journeylab load -merge a.json,b.json -out <folder>
 **The full run on this laptop (owner's decision, 329.3)**
 
 - The owner chose this laptop and one server and database over a rental. The run passes on the same budgets, plus no posting missing or doubled and no row from another tenant.
-- Results on 2026-11-28, 8 tenants on a scratch copy:
+- Results, 8 tenants on a scratch copy (2026-11-28 unless marked):
 
   | Users | Verdict | Pages failed | Reads p95 | Writes p95 | Import |
   |---|---|---|---|---|---|
+  | 2,000 (8×250), 2026-11-29, after 329.6 (c) and (d) | FAIL | 55.09% (503, busy) | 1.9 s | 5.9 s | upload refused |
   | 2,000 (8×250) | FAIL | 57-58% (503, busy) | 2.8-3.0 s | 5.9-6.5 s | upload refused |
   | 480 (8×60) | FAIL | 2.83% | 1.6 s | 5.6 s | pass, 169 s |
   | 200 (8×25) | PASS | 0 | 97 ms | 363 ms | pass, 69 s |
 
 - In every run no answer held another tenant's rows, stock fell by exactly the units sold, and every voucher balanced.
 - **Why it failed:** query planning. Each tenant's `documents` table carries 89 indexes, and the driver plans every query afresh. At 200 users a request cost the database 52 ms, 42 ms of it planning. The fix is the owner's decision (329.6).
-- Evidence: `docs/qa/journeylab/load-20261128-200943.md`, `-210555`, `-214048` and `-220940`.
+- **Rerun after 329.6 (c) and (d), 2026-11-29.** Idle connections are kept and the sweep check is prepared once. The ceiling did not move: about 128 requests a second, and the database spent 223 ms a request, 217 ms of it planning (planning was 95% of its time).
+  - The cost is CPU per plan, made worse by 4 cores shared with the server and the load. Planned alone, a warm item lookup takes 4.1 ms; under load it averaged 33 ms.
+  - On the run's own data, dropping the 34 partial indexes the load never used cut that lookup's planning from 4.1 to 1.7 ms, and a connection's first plan from 354 to 162 ms.
+  - Which indexes live clients never use is read from the live server (329.6 b); the trim and a rerun follow it.
+- Evidence: `docs/qa/journeylab/load-20261128-200943.md`, `-210555`, `-214048`, `-220940` and `load-20261129-173829.md` (the rerun).
 
 ## Epic ledger
 

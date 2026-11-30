@@ -148,7 +148,15 @@ func handleReturnEligibility(w http.ResponseWriter, r *http.Request) {
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return
 	}
-	_ = json.NewEncoder(w).Encode(eligibility)
+	// 346.9: where the bill's cancel stands, for the till's Cancel button.
+	out := struct {
+		*engines.ReturnEligibility
+		BillCancel *engines.BillCancelState `json:"bill_cancel,omitempty"`
+	}{ReturnEligibility: eligibility}
+	if eligibility != nil && eligibility.Found {
+		out.BillCancel = engines.BillCancelStateFor(tenantID, r.Header.Get("Resolved-Role"), orderID)
+	}
+	_ = json.NewEncoder(w).Encode(out)
 }
 
 func handleApproveReturnRequest(w http.ResponseWriter, r *http.Request) {

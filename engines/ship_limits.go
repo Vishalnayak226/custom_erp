@@ -27,6 +27,21 @@ type sourceScope struct {
 	channel  string
 	orderPin string
 	exclude  map[string]bool // 332.1: stores a hop skips (nil: none)
+	noSplit  bool            // 332.12: the order ships in one parcel
+	ranked   map[string]bool // 332.14: stores the scorecard ranks lower, read once (nil: not yet read)
+}
+
+// rankedLower is the stores the store scorecard ranks lower (332.14), read
+// once per routing decision.
+func (sc *sourceScope) rankedLower(schema string) (map[string]bool, error) {
+	if sc.ranked == nil {
+		m, err := scorecardRankedLower(schema)
+		if err != nil {
+			return nil, err
+		}
+		sc.ranked = m
+	}
+	return sc.ranked, nil
 }
 
 func newSourceScope(channel, shippingAddress string) *sourceScope {
@@ -107,6 +122,10 @@ func applyShipLimits(schema string, cands []candidateLocation, sc *sourceScope) 
 	hardOnline := shipRuleIsHard(schema, "oms.ship_rule_online")
 	hardCap := shipRuleIsHard(schema, "oms.ship_rule_cap")
 	hardDist := shipRuleIsHard(schema, "oms.ship_rule_distance")
+	lower, err := sc.rankedLower(schema)
+	if err != nil {
+		return nil, err
+	}
 
 	type ranked struct {
 		c    candidateLocation
@@ -147,6 +166,11 @@ func applyShipLimits(schema string, cands []candidateLocation, sc *sourceScope) 
 			if km, ok := pinDistanceKm(coords, sc.orderPin, r.pin); ok && km > float64(maxKm) {
 				breach(hardDist)
 			}
+		}
+		// 332.14: a store whose reject rate is over the line ranks below the
+		// others, but still takes the order when no other store can.
+		if lower[c.code] {
+			tier++
 		}
 		if out {
 			continue

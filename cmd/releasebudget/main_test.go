@@ -185,8 +185,8 @@ func TestEveryCanonicalBudgetCarriesAHardThreshold(t *testing.T) {
 func TestBinaryBudgetFailsOneByteOver(t *testing.T) {
 	// Proves the binary threshold actually bites, without building a real
 	// oversized binary: the same setLimit path the real measurement uses.
-	if binaryBudget != 40*MiB {
-		t.Fatalf("binary budget is %d bytes; NFR-COST-001 says 40 MiB (item 177.4)", binaryBudget)
+	if binaryBudget != 48*MiB {
+		t.Fatalf("binary budget is %d bytes; NFR-COST-001 says 48 MiB (items 177.4, 351.4)", binaryBudget)
 	}
 	report := Report{Metrics: map[string]Metric{}}
 	setLimit(&report, "binary_stripped_bytes", binaryBudget, binaryBudget, "boundary")

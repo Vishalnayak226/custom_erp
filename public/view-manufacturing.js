@@ -172,7 +172,7 @@ async function renderManufacturingOrdersTab(container) {
     ? `<tr><td colspan="7" class="s-306094">No production orders yet.</td></tr>`
     : orders.map(o => `
         <tr>
-          <td class="s-355794">${escapeHTMLText(o.code || o.id)}</td>
+          <td class="s-355794">${copyableCell(o.code || o.id, o.code || o.id)}</td>
           <td>${escapeHTMLText(o.bom_id || '')}${bomOutput[o.bom_id] ? `<div class="s-428d6b">makes ${escapeHTMLText(bomOutput[o.bom_id])}</div>` : ''}</td>
           <td class="num">${Number(o.completed_qty || 0)} / ${o.quantity ?? ''}</td>
           <td>${escapeHTMLText(o.location || '')}</td>

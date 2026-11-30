@@ -351,6 +351,14 @@ export function defaultLayout(txn, doc) {
 // so a copy saved in the Print Template Studio can be changed freely (logo,
 // website, CIN, terms...). ROLL_TEMPLATE_ID is how the print dialog offers it.
 export const ROLL_TEMPLATE_ID = 'builtin-roll-80';
+// 346.4: a till bill's discounts, a row for each type it has (BuildReceiptPayload's
+// words); "Offer discount" only for a bill whose offers were not kept by type.
+const POS_DISCOUNT_ROWS = [['manual_item', 'Manual item (in price)'], ['manual_bill', 'Manual bill discount'],
+  ['offer_bill', 'Offer bill discount'], ['offer_item', 'Offer item discount'], ['coupon', 'Coupon discount'],
+  ['voucher', 'Voucher discount'], ['offers', 'Offer discount']]
+  .map(([k, label]) => ({ key: `fields.discount_${k}`, label, format: 'money', hideZero: true }));
+// 346.5: an online order's bill names the channel's discounts the same way.
+TXN_TOTALS.SalesInvoice = TXN_TOTALS.OMSBill = [...POS_DISCOUNT_ROWS, ...TXN_TOTALS.POSTaxInvoice];
 export const offersRollBill = (txn) => txn === 'POSTaxInvoice' || txn === 'SalesInvoice';
 export function rollBillLayout(txn, paper = '') {
   const E = (o) => ({ id: newElementId(), fontSize: 7.5, align: 'left', pages: 'first', ...o });
@@ -387,7 +395,9 @@ export function rollBillLayout(txn, paper = '') {
       ] }),
       E({ type: 'line', x: X, y: 74, w: W, h: 0.3, thickness: 0.3, pages: 'last' }),
       E({ type: 'totals', x: 24, y: 75, w: 52, h: 35, fontSize: 8, pages: 'last', rows: [
-        tot('qty', 'Total qty', { format: 'qty' }), tot('discount', 'Item discount', { hideZero: true }), tot('taxable', 'Taxable value'),
+        tot('qty', 'Total qty', { format: 'qty' }),
+        ...(txn === 'POSTaxInvoice' ? POS_DISCOUNT_ROWS : [...(txn === 'OMSBill' || txn === 'SalesInvoice' ? POS_DISCOUNT_ROWS : []),
+          tot('discount', 'Item discount', { hideZero: true })]), tot('taxable', 'Taxable value'),
         ...TAX_ROWS, tot('round_off', 'Round off', { hideZero: true }), tot('grand_total', 'NET AMOUNT', { strong: true })] }),
       // Stage 130.16 (74.3.4): every tender, the change, the return policy.
       E({ type: 'text', text: 'Paid: {fields.tenders}', x: X, y: 110.5, w: W, h: 8, pages: 'last' }),

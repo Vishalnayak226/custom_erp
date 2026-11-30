@@ -51,7 +51,7 @@ export async function renderOfflineSalesView(container) {
     </div>`;
   container.querySelector('#ofs-status').addEventListener('change', (e) => { ofsStatus = e.target.value; loadOfflineSales(); });
   container.querySelector('#ofs-rows').addEventListener('click', (e) => {
-    const tr = e.target.closest('tr[data-ofs]');
+    const tr = !e.target.closest('.copy-chip') && e.target.closest('tr[data-ofs]'); // 339.2: copying the number does not open the sale
     if (tr) openOfflineSale(tr.dataset.ofs);
   });
   container.querySelector('#ofs-sale').addEventListener('click', onSaleClick);
@@ -78,7 +78,7 @@ async function loadOfflineSales() {
   if (count) count.textContent = ofsRows.length;
   body.innerHTML = ofsRows.length ? ofsRows.map(s => `<tr data-ofs="${esc(s.id)}" class="s-74fa97">
       <td class="s-1cd2ee">${esc(when(s.received_at))}</td><td class="s-1cd2ee">${esc(when(s.sold_at))}</td>
-      <td>${esc(s.cart_number)}</td><td>${esc(s.location)}</td><td>${esc(s.cashier)}</td>
+      <td>${copyableCell(s.cart_number, s.cart_number)}</td><td>${esc(s.location)}</td><td>${esc(s.cashier)}</td>
       <td class="s-30489c">${esc(money(s.total))}</td>
       <td>${s.lines_matched}/${s.lines_total}</td><td>${statusBadge(s.status)}</td></tr>`).join('')
     : `<tr><td colspan="8" class="text-muted">No ${ofsStatus ? ofsStatus.toLowerCase() + ' ' : ''}offline sales.</td></tr>`;

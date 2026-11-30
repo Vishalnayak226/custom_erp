@@ -86,7 +86,7 @@ func TestStage14855CancelAndExchangeOfAGift(t *testing.T) {
 	const giftAcct = "5180"
 
 	sold("CART-14855-C")
-	out, err := CancelPOSBill(f.tenantID, RoleStoreManager, "mgr14855", "CART-14855-C", "S1484", "wrong bill")
+	out, err := CancelPOSBill(f.tenantID, RoleAdmin, "mgr14855", "CART-14855-C", "S1484", "wrong bill") // 346.9: an admin cancels at once
 	if err != nil {
 		t.Fatalf("cancel: %v", err)
 	}
@@ -272,8 +272,14 @@ func TestStage14851InclusiveLineLeavesNothingOnThePayable(t *testing.T) {
 				t.Errorf("stock value %d against 1200 %d", value, c.stock)
 			}
 			m.payStep(s)
-			if got := m.glAll("2100", s.grn, v.VendorBillID); got != c.owed {
-				t.Errorf("2100 after payment %d, want %d", got, c.owed)
+			// 340.20: the receipt waits in GRNI until its bill, so a gap an old
+			// bill leaves stays in GRNI and the payable clears.
+			payable := m.glAll("2100", s.grn, v.VendorBillID)
+			if payable != 0 {
+				t.Errorf("2100 after payment %d, want 0", payable)
+			}
+			if got := payable + m.glAll(AccountGRNI, s.grn, v.VendorBillID); got != c.owed {
+				t.Errorf("2100 + 2120 after payment %d, want %d", got, c.owed)
 			}
 			if c.name == "new small" {
 				s1731LegacyBillKeepsItsBooks(t, m, s, v.VendorBillID)

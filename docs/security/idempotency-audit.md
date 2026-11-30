@@ -50,7 +50,7 @@ loyalty and voucher redemption - through `commandKeyed` in routes.go
 `idempotency_key` body field. The findings left are commands that move an
 existing record on, guarded by that record's status.
 
-Routes audited: **723**; keyed: **39**; findings (money / stock without a key): **153**.
+Routes audited: **735**; keyed: **40**; findings (money / stock without a key): **160**.
 
 ## Findings
 
@@ -88,6 +88,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/finance/period-reopen/{request}/apply` | `handlePeriodReopenApply` | money |
 | `POST /api/v1/finance/periods` | `handleAccountingPeriods` | money |
 | `POST /api/v1/finance/periods/{id}/close` | `handleCloseAccountingPeriod` | money |
+| `POST /api/v1/finance/periods/{id}/close-request` | `handlePeriodCloseRequest` | money |
 | `POST /api/v1/finance/periods/{id}/close-tasks/{task}/{action}` | `handlePeriodCloseTaskAction` | money |
 | `POST /api/v1/finance/periods/{id}/hold` | `handleHoldAccountingPeriod` | money |
 | `POST /api/v1/finance/periods/{id}/release` | `handleReleaseAccountingPeriod` | money |
@@ -97,6 +98,11 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/finance/sales-invoice/{id}/payment-link` | `handleSalesInvoicePaymentLink` | money |
 | `POST /api/v1/finance/sales-invoice/{id}/post` | `handlePostSalesInvoice` | money, stock |
 | `POST /api/v1/finance/sales-invoice/{id}/settle` | `handleSettleSalesInvoice` | money |
+| `POST /api/v1/finance/sales-invoice/{id}/write-off` | `handleSalesInvoiceWriteOff` | money |
+| `POST /api/v1/finance/tds/certificates` | `handleOpenTDSCertificate` | money |
+| `POST /api/v1/finance/tds/certificates/{id}/received` | `handleTDSCertificateReceived` | money, stock |
+| `POST /api/v1/finance/tds/deposit` | `handleCreateTDSDeposit` | money |
+| `POST /api/v1/finance/tds/deposit/{id}/challan` | `handleRecordTDSChallan` | money |
 | `POST /api/v1/finance/vendor-credit-note/{id}/post` | `handlePostVendorCreditNote` | money, stock |
 | `POST /api/v1/fulfillment/return` | `handleFulfillmentReturn` | stock |
 | `POST /api/v1/fulfillment/task/transition` | `handleFulfillmentTaskTransition` | stock |
@@ -131,6 +137,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/oms/shipping-packages/{id}/invoice` | `handleInvoiceShippingPackage` | money |
 | `POST /api/v1/orders/{id}/credit-notes` | `handleOrderCreditNotes` | money |
 | `POST /api/v1/orders/{id}/payment` | `handleRecordOrderPayment` | money |
+| `POST /api/v1/orders/{id}/pickup` | `handleOrderPickup` | stock |
 | `POST /api/v1/pos/gift-card/balance` | `handleGiftCardBalance` | money |
 | `POST /api/v1/pos/offline-sales/{id}/reject` | `handleRejectOfflineSale` | money, stock |
 | `POST /api/v1/pos/payment/confirm` | `handlePOSPaymentConfirm` | money |
@@ -371,6 +378,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/api-access/keys/{id}/webhooks/deliveries/{d}/resend` | `handleAPIAccessWebhookResend` | no | - | stock |
 | `POST /api/v1/approval/bulk-decide` | `handleBulkDecideApproval` | no | - | document |
 | `POST /api/v1/approval/decide` | `handleDecideApproval` | no | - | document |
+| `POST /api/v1/approval/decide-batch` | `handleDecideApprovalBatch` | yes (command key `approval.decide.batch`) | 7 days (command claim) | document |
 | `POST /api/v1/approval/submit` | `handleSubmitApproval` | no | - | document |
 | `POST /api/v1/assets/adjust` | `handleAssetAdjust` | yes (command key) | per engine (see handler) | document |
 | `POST /api/v1/assets/capitalize` | `handleCapitalizeAsset` | no | - | document |
@@ -442,9 +450,11 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/finance/payment-proposal/{id}/bank-response` | `handlePaymentBankResponse` | no | - | money |
 | `POST /api/v1/finance/payment-proposal/{id}/execute` | `handleExecutePaymentProposal` | yes (command key `finance.payment_proposal.execute`) | 7 days (command claim) | money |
 | `POST /api/v1/finance/payment-proposal/{id}/record-utr` | `handleRecordPaymentUTR` | no | - | money |
+| `POST /api/v1/finance/period-close/{request}/apply` | `handlePeriodCloseApply` | no | - | document |
 | `POST /api/v1/finance/period-reopen/{request}/apply` | `handlePeriodReopenApply` | no | - | money |
 | `POST /api/v1/finance/periods` | `handleAccountingPeriods` | no | - | money |
 | `POST /api/v1/finance/periods/{id}/close` | `handleCloseAccountingPeriod` | no | - | money |
+| `POST /api/v1/finance/periods/{id}/close-request` | `handlePeriodCloseRequest` | no | - | money |
 | `POST /api/v1/finance/periods/{id}/close-tasks/{task}/{action}` | `handlePeriodCloseTaskAction` | no | - | money |
 | `POST /api/v1/finance/periods/{id}/hold` | `handleHoldAccountingPeriod` | no | - | money |
 | `POST /api/v1/finance/periods/{id}/release` | `handleReleaseAccountingPeriod` | no | - | money |
@@ -455,8 +465,15 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/finance/sales-invoice/{id}/payment-link` | `handleSalesInvoicePaymentLink` | no | - | money |
 | `POST /api/v1/finance/sales-invoice/{id}/post` | `handlePostSalesInvoice` | no | - | money, stock |
 | `POST /api/v1/finance/sales-invoice/{id}/settle` | `handleSettleSalesInvoice` | no | - | money |
+| `POST /api/v1/finance/sales-invoice/{id}/write-off` | `handleSalesInvoiceWriteOff` | no | - | money |
 | `POST /api/v1/finance/set-off/{id}/reverse` | `handleSetOffReverse` | no | - | document |
 | `POST /api/v1/finance/summary-invoices` | `handleCreateSummaryInvoices` | no | - | document |
+| `POST /api/v1/finance/tally-opening/preview` | `handleTallyOpeningPreview` | n.a. (a question, not a command) | - | document |
+| `POST /api/v1/finance/tally-opening/send` | `handleTallyOpeningSend` | no | - | document |
+| `POST /api/v1/finance/tds/certificates` | `handleOpenTDSCertificate` | no | - | money |
+| `POST /api/v1/finance/tds/certificates/{id}/received` | `handleTDSCertificateReceived` | no | - | money, stock |
+| `POST /api/v1/finance/tds/deposit` | `handleCreateTDSDeposit` | no | - | money |
+| `POST /api/v1/finance/tds/deposit/{id}/challan` | `handleRecordTDSChallan` | no | - | money |
 | `POST /api/v1/finance/vendor-credit-note/{id}/post` | `handlePostVendorCreditNote` | no | - | money, stock |
 | `POST /api/v1/fulfillment/return` | `handleFulfillmentReturn` | no | - | stock |
 | `POST /api/v1/fulfillment/task/transition` | `handleFulfillmentTaskTransition` | no | - | stock |
@@ -616,6 +633,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/order-lines/{lineId}/release-hold` | `handleReleaseOrderLineHold` | no | - | document |
 | `POST /api/v1/orders` | `handleCreateSalesOrder` | no | - | document |
 | `POST /api/v1/orders/{id}/cancel` | `handleCancelOrder` | no | - | document |
+| `POST /api/v1/orders/{id}/convert-to-bill` | `handleConvertOrderToBill` | no | - | document |
 | `POST /api/v1/orders/{id}/credit-notes` | `handleOrderCreditNotes` | no | - | money |
 | `POST /api/v1/orders/{id}/edit` | `handleEditOrder` | no | - | document |
 | `POST /api/v1/orders/{id}/hold` | `handlePlaceOrderHold` | no | - | document |
@@ -623,6 +641,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/orders/{id}/lines/{lineId}/substitute` | `handleSubstituteOrderLine` | no | - | document |
 | `POST /api/v1/orders/{id}/margin-release` | `handleMarginRelease` | no | - | document |
 | `POST /api/v1/orders/{id}/payment` | `handleRecordOrderPayment` | no | - | money |
+| `POST /api/v1/orders/{id}/pickup` | `handleOrderPickup` | no | - | stock |
 | `POST /api/v1/orders/{id}/priority` | `handleSetOrderPriority` | no | - | document |
 | `POST /api/v1/orders/{id}/release-hold` | `handleReleaseOrderHold` | no | - | document |
 | `POST /api/v1/orders/{id}/release-to-fulfillment` | `handleReleaseOrderToFulfillment` | no | - | document |

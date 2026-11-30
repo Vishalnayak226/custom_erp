@@ -408,6 +408,9 @@ func handleFulfillmentTaskTransition(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'task_id' and 'status' are required")
 		return
 	}
+	if !requireRecordInScope(w, r, "FulfillmentTask", req.TaskID, "status change") { // 319.3
+		return
+	}
 
 	// 332.2/332.4: a reject hops the task through the routing engine and says
 	// where the order went.
@@ -817,6 +820,9 @@ func handleLogisticsBook(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'order_id' is required")
 		return
 	}
+	if !requireRecordInScope(w, r, "FulfillmentTask", req.FulfillmentTaskID, "book") { // 319.3
+		return
+	}
 	// Stage 26.12.4: a blank carrier with no destination pincode has nothing
 	// to auto-select against - WMSLOG-0137 ("logistics partner required"),
 	// same as before. A blank carrier WITH a pincode now attempts real
@@ -890,6 +896,9 @@ func handleGenerateManifest(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid manifest payload")
 		return
 	}
+	if !requireStoreInScope(w, r, "Manifest", req.LocationCode) { // 319.3
+		return
+	}
 	manifestID, count, err := engines.GenerateManifest(tenantID, req.Courier, req.LocationCode)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
@@ -918,6 +927,9 @@ func handleHandoverManifest(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'manifest_id' is required")
 		return
 	}
+	if !requireRecordInScope(w, r, "Manifest", req.ManifestID, "handover") { // 319.3
+		return
+	}
 	if err := engines.HandoverManifest(tenantID, req.ManifestID, userID); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -944,6 +956,9 @@ func handleShipmentTracking(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'booking_id' and 'status' are required")
 		return
 	}
+	if !requireRecordInScope(w, r, "LogisticsBooking", req.BookingID, "tracking") { // 319.3
+		return
+	}
 	if err := engines.RecordDeliveryEvent(tenantID, req.BookingID, req.Status, userID); err != nil {
 		writeAPIError(w, r, "WMSLOG-0139", "")
 		return
@@ -966,6 +981,9 @@ func handleShipmentRTO(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.BookingID == "" || req.Reason == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'booking_id' and 'reason' are required")
+		return
+	}
+	if !requireRecordInScope(w, r, "LogisticsBooking", req.BookingID, "rto") { // 319.3
 		return
 	}
 	if err := engines.RecordRTO(tenantID, req.BookingID, req.Reason, userID); err != nil {

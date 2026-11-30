@@ -83,7 +83,8 @@ func handleStartPOSExchange(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleCancelPOSBill (Stage 130.9) cancels today's posted bill: every line
-// returned as sellable and the money paid back to its tenders.
+// returned as sellable and the money paid back to its tenders. A Store
+// Manager's cancel may go for approval instead (346.9: status Pending Approval).
 func handleCancelPOSBill(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Location string `json:"location"`
@@ -93,8 +94,8 @@ func handleCancelPOSBill(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid request")
 		return
 	}
-	out, err := engines.CancelPOSBill(r.Header.Get("Resolved-Tenant-ID"), r.Header.Get("Resolved-Role"), r.Header.Get("Resolved-Username"),
-		r.PathValue("id"), req.Location, req.Reason)
+	out, err := engines.CancelPOSBillBy(r.Header.Get("Resolved-Tenant-ID"), r.Header.Get("Resolved-Role"), r.Header.Get("Resolved-User-ID"),
+		r.Header.Get("Resolved-Username"), r.PathValue("id"), req.Location, req.Reason)
 	if err != nil {
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return

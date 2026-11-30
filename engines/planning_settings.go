@@ -96,8 +96,8 @@ func init() {
 			Options:     []SettingOption{{Value: planningTagMarksCombination, Label: "An item at a location"}, {Value: planningTagMarksPiece, Label: "One piece (a serial)"}},
 			Description: "One piece makes the readiness check compare in-stock serials with on hand."},
 		{Key: CrossEntityTransferSetting, Label: "Transfers between legal entities", Type: SettingTypeSelect, Default: crossEntityTransferWarn,
-			Options:     []SettingOption{{Value: crossEntityTransferWarn, Label: "Allow, list on Planning"}, {Value: crossEntityTransferRefuse, Label: "Refuse"}},
-			Description: "Refuse once intercompany stock moves are set up."},
+			Options:     []SettingOption{{Value: crossEntityTransferWarn, Label: "Allow, as intercompany at cost"}, {Value: crossEntityTransferRefuse, Label: "Refuse"}},
+			Description: "Each receipt books an intercompany sale at cost."},
 	} {
 		d.Module = "Inventory"
 		RegisterSetting(d)

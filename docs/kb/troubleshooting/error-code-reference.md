@@ -19,7 +19,7 @@ applies_to: source registries; not release acceptance
 
 # Error code reference
 
-Every refusal in this application carries a code. There are **1021** of them,
+Every refusal in this application carries a code. There are **1046** of them,
 across **84** areas. This page is produced from the running catalog, so it
 cannot describe a code the application does not have, or miss one it does.
 
@@ -40,7 +40,7 @@ open the right page.
 
 - [API Access](#api-access) - 18 codes
 - [Admin / Configuration](#admin-configuration) - 21 codes
-- [Approvals / Workflow](#approvals-workflow) - 6 codes
+- [Approvals / Workflow](#approvals-workflow) - 8 codes
 - [Audit & Compliance](#audit-compliance) - 2 codes
 - [Backup / DR](#backup-dr) - 4 codes
 - [CRM](#crm) - 1 codes
@@ -69,10 +69,10 @@ open the right page.
 - [DocType / Dynamic Metadata](#doctype-dynamic-metadata) - 8 codes
 - [Expense Management](#expense-management) - 15 codes
 - [Extension Hooks / Customization](#extension-hooks-customization) - 4 codes
-- [Finance](#finance) - 7 codes
-- [Finance & Accounting](#finance-accounting) - 104 codes
-- [Fixed Assets](#fixed-assets) - 20 codes
-- [GST](#gst) - 9 codes
+- [Finance](#finance) - 22 codes
+- [Finance & Accounting](#finance-accounting) - 111 codes
+- [Fixed Assets](error-code-reference-2.md#fixed-assets) - 20 codes
+- [GST](error-code-reference-2.md#gst) - 9 codes
 - [Global](error-code-reference-2.md#global) - 23 codes
 - [Global / Common](error-code-reference-2.md#global-common) - 25 codes
 - [Goods Receipt](error-code-reference-2.md#goods-receipt) - 22 codes
@@ -90,8 +90,8 @@ open the right page.
 - [Mobile App / Device](error-code-reference-2.md#mobile-app-device) - 7 codes
 - [Notifications](error-code-reference-2.md#notifications) - 6 codes
 - [Observability / Incident](error-code-reference-2.md#observability-incident) - 3 codes
-- [Omnichannel / OMS](error-code-reference-2.md#omnichannel-oms) - 5 codes
-- [Order Management](error-code-reference-2.md#order-management) - 12 codes
+- [Omnichannel / OMS](error-code-reference-3.md#omnichannel-oms) - 5 codes
+- [Order Management](error-code-reference-3.md#order-management) - 12 codes
 - [PIM](error-code-reference-3.md#pim) - 57 codes
 - [PIM / Product Publishing](error-code-reference-3.md#pim-product-publishing) - 8 codes
 - [POS / Billing](error-code-reference-3.md#pos-billing) - 52 codes
@@ -113,7 +113,7 @@ open the right page.
 - [SaaS / Multi-Tenant](error-code-reference-3.md#saas-multi-tenant) - 8 codes
 - [Sales / POS](error-code-reference-4.md#sales-pos) - 40 codes
 - [Sales Return](error-code-reference-4.md#sales-return) - 9 codes
-- [Security](error-code-reference-4.md#security) - 9 codes
+- [Security](error-code-reference-4.md#security) - 10 codes
 - [Security / AI assistant access](error-code-reference-4.md#security-ai-assistant-access) - 10 codes
 - [Security / Rate Limit](error-code-reference-4.md#security-rate-limit) - 6 codes
 - [Stock Transfer](error-code-reference-4.md#stock-transfer) - 18 codes
@@ -182,6 +182,8 @@ open the right page.
 | `APPROV-0840` | Approver is the person who submitted the document | You cannot approve or reject a document you submitted. | Ask another approver with the required role to decide it, or ask an admin to change Who can approve their own documents (Settings > Configuration > Security). | Medium | 422 |
 | `APPROV-0841` | Asker tries to decide a document that always needs a second person (a Super Admin's password reset, an item treatment correction, or a dual-control request) | Someone else must decide this document. | Ask another admin, or another approver with the required role, to decide it. No setting lets the person who asked decide it. | Medium | 422 |
 | `APPROV-0842` | Submitter decides their own document above the amount set in Own decisions above this amount need a reason, with no written reason | Write why you are deciding your own document. | Add a reason of at least 10 characters in the comment, or ask another approver to decide it. | Medium | 422 |
+| `APPROV-0843` | Send back of a document no person sent from Draft, or in a batch | This one can't be sent back. | Approve or reject it; send back one document at a time from its details. | Medium | 422 |
+| `APPROV-0844` | Send back with no note | Write what the sender should correct. | Add a note, then send it back. | Medium | 422 |
 
 ## Audit & Compliance
 
@@ -442,6 +444,21 @@ open the right page.
 | `FIN-1704` | Bank statement file empty, unreadable, in an unknown format or without a date column | This statement file cannot be read. | Upload a CSV with a header row (date, description, reference, debit, credit, balance) or an MT940 file. | Medium | 422 |
 | `FIN-1706` | Bank response for a payment proposal that is missing, not Executed, or an empty file | This response cannot be loaded. | Pick an Executed payment proposal and a file with at least one row. | Medium | 422 |
 | `FIN-1707` | Bank response file without the payment_reference or status column | The response file has no reference or status column. | Use the bank's response CSV with payment_reference, utr, status and reason columns. | Medium | 422 |
+| `FIN-1734` | TDS section missing or inactive when TDS is worked out or deposited | This TDS section was not found. | Pick an Active TDS section, or add it under TDS Sections. | Medium | 422 |
+| `FIN-1735` | TDS deposit with no TDS open for the month and section, a bad month or bank, or more than is open | There is no TDS to deposit here. | Check the month, section and bank; a deposit cannot be more than the TDS still open. | Medium | 422 |
+| `FIN-1736` | Challan recorded on a TDS deposit that is not Approved, or a different challan on a deposited one | This deposit cannot take a challan now. | Record the challan once the deposit is approved; a deposited one keeps its challan. | Medium | 422 |
+| `FIN-1737` | TDS challan without a number, a 7-digit BSR code or a valid date | Check the challan details. | Enter the challan number, the 7-digit BSR code and the deposit date. | Medium | 422 |
+| `FIN-1738` | TDS list, Form 140 or Form 131 asked for a bad financial year or quarter | Check the year and quarter. | Enter the year as 2026-27 and the quarter as Q1 to Q4. | Low | 422 |
+| `FIN-1739` | Form 131 opened for a vendor with no TDS in the quarter, or marked received with no PDF | This certificate cannot be saved. | Open it for a vendor with TDS in the quarter, and attach the PDF before marking it received. | Medium | 422 |
+| `FIN-1740` | Month sent for closing before it ended, while it is not open, or while its close request is still waiting | This month cannot be sent for closing now. | Wait for the month to end, or decide the close request already in Approvals. | Medium | 422 |
+| `FIN-1741` | Write-off asked with no reason, on an invoice with nothing open, in a foreign currency, or while another write-off of it waits | This invoice cannot be written off now. | Give a reason, or decide the write-off already in Approvals. | Medium | 422 |
+| `FIN-1742` | Bank line booked with no account or a refused one (control, blocked, the bank itself), when it is already matched, or while its entry waits | This bank line cannot be booked now. | Choose another account, or decide the entry already in Approvals. | Medium | 422 |
+| `FIN-1743` | Rule off on a bank line that no saved rule posted, or whose rule is gone | No saved rule posted this line. | Correct the line with a journal, or Unmatch it. | Low | 422 |
+| `FIN-1744` | A posting, or work on a bank line, dated in a month reopened for another area | This month is open for another area only. | Post a journal, or reopen the month for this area or all areas. | Medium | 422 |
+| `FIN-1745` | Posting replayed under the same key for a different amount | This was already posted for another amount, so nothing was posted. | Check the document's ledger entry; correct it with a journal if needed. | Medium | 422 |
+| `FIN-1772` | Tally opening sent while the company already has one waiting or posted | This company already has an opening. | Decide the opening in Approvals; an opening is loaded once. | Medium | 422 |
+| `FIN-1773` | Tally file with no as-on date, no heading row, a missing column, or no rows | This Tally file cannot be read. | Choose the as-on date and a file with the columns section, name, ref, date, due_date, debit and credit. | Medium | 422 |
+| `FIN-1774` | Tally opening sent with problems left in the file, with nothing to post, or approved but not found | The opening cannot be sent yet. | Fix the problems the preview lists, then send it. | Medium | 422 |
 
 ## Finance & Accounting
 
@@ -539,6 +556,13 @@ open the right page.
 | `FIN-1724` | Project revenue run refused (setting off, bad month, or cost-to-complete project with no estimated cost) | Project revenue cannot be recognised. | Turn on project revenue recognition in Settings, enter the month like 2026-11, and set an estimated cost on cost-to-complete projects. | Medium | 422 |
 | `FIN-1725` | Service SLA setting not valid (hours text or escalation target) | That SLA setting is not valid. | Write hours like Low=24,Medium=8,High=4,Critical=1 and the target as user:<id> or role:<name>. | Low | 422 |
 | `FIN-1726` | Payment link refused: Razorpay not set up or refused, invoice not posted, nothing owed or not in rupees | A payment link could not be made. | Check the reason shown. An administrator saves the Razorpay keys under Settings → Integrations; a link is for a posted rupee invoice with a balance. | Medium | 422 |
+| `FIN-1727` | Payment run run directly instead of through approval | A payment run is paid through approval. | Send the run for approval. Once it is approved, download the bank file and give it to the bank. | Medium | 422 |
+| `FIN-1728` | Bill already held by a payment run waiting for approval or approved | This bill is in another payment run. | Wait for that run to be paid, or reject it on Home to release the bill. | Medium | 422 |
+| `FIN-1729` | Foreign-currency bill put in a payment run | A foreign-currency bill cannot go in a run. | Pay it on its own with Pay on the bill. | Medium | 422 |
+| `FIN-1730` | Vendor in a payment run has no bank account number or IFSC | The vendor has no bank details. | Add the bank account number and IFSC on the vendor, then send the run again. | Medium | 422 |
+| `FIN-1731` | Vendor bank details changed after the payment run was approved | The vendor's bank details changed. | Reject the run on Home and send a new one, so the new details are approved. | Medium | 422 |
+| `FIN-1732` | Bank file, UTR or bank response on a payment run that is not approved, or nothing left to send | This run is not approved yet, or is already paid. | Wait for the run's approval on Home. A run whose bills the bank has all confirmed needs nothing more. | Medium | 422 |
+| `FIN-1733` | Payment run line not valid: bill not in the run, repeated, not Matched, nothing owed, already paid or returned, no UTR, or UTR used before | This bill cannot be paid in this run. | Check the reason shown. Put only Matched bills with an amount owed in a run, once each, and give each payment its own UTR. | Medium | 422 |
 | `FINANC-0055` | Document not balanced | Accounting entry is not balanced. Debit and credit totals must match. | Correct finance details or request approval. | High | 422 |
 | `FINANC-0056` | GL account inactive | Selected GL account is inactive. Please select an active GL account. | Correct finance details or request approval. | High | 422 |
 | `FINANC-0057` | Cost center missing | Cost center is required for this transaction. | Correct finance details or request approval. | High | 422 |
@@ -551,43 +575,4 @@ open the right page.
 | `FINANC-0064` | TDS section missing | TDS section is required for this vendor/payment. | Correct finance details or request approval. | High | 422 |
 | `FINANC-0065` | TDS amount invalid | TDS amount cannot exceed payable amount. | Correct finance details or request approval. | High | 422 |
 | `FINANC-0066` | Advance adjustment exceeds balance | Advance adjustment amount exceeds available advance balance. | Correct finance details or request approval. | High | 422 |
-
-## Fixed Assets
-
-| Code | When it happens | What you see | What to do | Severity | HTTP |
-|---|---|---|---|---|---|
-| `ASSET-0270` | Asset not capitalized | Asset must be capitalized before depreciation, transfer, or disposal. | Capitalize asset first. | High | 422 |
-| `ASSET-0271` | Depreciation calculation missing | Depreciation cannot be calculated because useful life or capitalization date is missing. | Update asset financial details. | High | 422 |
-| `ASSET-0272` | Asset physical verification overdue | Asset physical verification is overdue. Please complete verification. | Complete verification or mark exception. | Medium | 200 |
-| `ASSET-0273` | A Fixed Asset item was put on a sale, order or invoice | This item is a fixed asset, not stock for sale, so it cannot be sold, ordered or invoiced. | Remove it from the sale. Fixed assets are managed under HRM -> Fixed Assets. | High | 422 |
-| `ASSET-0536` | Depreciation run by a role that does not own period close | Only an Accountant or a Super Admin can run depreciation. | Ask an Accountant to choose Run depreciation, or wait for the monthly run. | Medium | 403 |
-| `ASSET-0537` | Disposal proceeds below zero or not a number | The proceeds must be zero or more. | Enter what was received for the asset, or 0 if nothing was. | Low | 422 |
-| `ASSET-0538` | Disposal proceeds received into an account that is not cash or a bank account | Proceeds can only be received into Cash/Bank or a bank account. | Choose 1100 Cash/Bank or one of the bank accounts listed under Received into. | Low | 422 |
-| `ASSET-0539` | Depreciation due before a disposal could not be posted | The depreciation due on this asset could not be posted, so it was not disposed. | Check System Errors for the reason (for example a missing GL account), fix it, and dispose again. | High | 422 |
-| `ASSET-0843` | Asset set to Capitalised or Disposed on the record form | An asset is capitalised or disposed with its own button. | Use Capitalise or Dispose on HRM → Fixed Assets - they post the ledger entry; the record form cannot. | High | 422 |
-| `ASSET-1720` | A lease field is missing or not usable | The lease is not complete. | Fill the field named and activate again. | Medium | 422 |
-| `ASSET-1721` | Lease step on a lease in the wrong state | This lease cannot do that now. | Open the lease and check its status. | Medium | 409 |
-| `ASSET-1722` | An account named on the lease is not in the chart | An account on the lease is not set up. | Choose an account from the chart. | Medium | 422 |
-| `ASSET-1723` | CWIP step on an asset in the wrong state, or nothing collected | This asset cannot do that now. | Check the asset status and what was charged to it. | Medium | 409 |
-| `ASSET-1724` | Bill line charged to an asset that is not in CWIP | That asset is not in CWIP. | Move the asset to CWIP first, or clear the asset on the line. | Medium | 422 |
-| `ASSET-1725` | Impairment or revaluation input not usable | The adjustment is not valid. | Fill the kind, amount or new value, date and reason. | Medium | 422 |
-| `ASSET-1726` | Impairment or revaluation on an asset that cannot take it | This asset cannot be adjusted now. | Only a Capitalised asset with depreciation up to date can be adjusted. | Medium | 409 |
-| `ASSET-1727` | Meter reading below the last one | The reading is below the last one. | Enter a reading at or above the last, or fix the earlier one. | Medium | 422 |
-| `ASSET-1728` | Maintenance cost cannot be posted (part store, quantity or stock) | The parts cannot be taken from stock. | Choose a store with enough stock for each part. | Medium | 422 |
-| `ASSET-1729` | Asset already leased out on another active lease | This asset is already leased out. | Close the other lease first. | Medium | 409 |
-| `ASSET-1730` | Revaluation reserve cannot be released at disposal (3100 missing or not Equity) | Retained earnings is not set up. | Add account 3100 Retained Earnings as Equity, then dispose again. | Medium | 422 |
-
-## GST
-
-| Code | When it happens | What you see | What to do | Severity | HTTP |
-|---|---|---|---|---|---|
-| `TAXGST-1320` | E-way bill refused (not needed, missing GSTIN / PIN / state / HSN / distance / vehicle, no provider, outside the extend or cancel window, already generated) | This e-way bill can't go ahead. | Fix what the message names; until a provider is connected, make the bill on the e-way bill portal and use Record from portal. | Medium | 422 |
-| `TAXGST-1330` | HSN value bands not usable | The value bands can't be saved. | Write them as limit:rate, lowest first, with only the last one open, like 1000:5,2500:12,:18. | Medium | 422 |
-| `TAXGST-1331` | GST credit value not usable | The GST credit must be Eligible or Blocked. | Pick Eligible or Blocked. | Medium | 422 |
-| `TAXGST-1700` | GSTR-1 file asked for with a bad GSTIN or month | The GSTR-1 file can't be made. | Give the 15-character GSTIN and the month as YYYY-MM. | Medium | 422 |
-| `TAXGST-1710` | GSTR-2B file not readable or empty | This is not a GSTR-2B file. | Download the GSTR-2B JSON from the GST portal and upload it unchanged. | Medium | 422 |
-| `TAXGST-1711` | GSTR-2B month missing or not the file's month | The month does not fit this file. | Pick the month the file is for, as YYYY-MM. | Medium | 422 |
-| `TAXGST-1712` | GSTR-2B decision not allowed or line not found | This decision can't be saved. | Pick Accepted, Rejected or Query raised on a line that is still listed. | Medium | 422 |
-| `TAXGST-1720` | Export under LUT without a valid LUT on the invoice date | No valid LUT covers this invoice date. | Add the LUT in the LUT register, or set the export type to payment of IGST. | Medium | 422 |
-| `TAXGST-1721` | LUT register entry with valid-to before valid-from | The LUT dates are not right. | Set valid to on or after valid from. | Medium | 422 |
 

@@ -142,6 +142,63 @@ func ExplainStatement(ctx context.Context, tenantID, stmt string) (*QueryPlan, e
 	return plan, nil
 }
 
+// QuerySchemaColumn is one column the Query plan box suggests.
+type QuerySchemaColumn struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
+}
+
+// QuerySchemaTable is one table or view the Query plan box suggests. Shared
+// marks the public schema's (cross-client) tables.
+type QuerySchemaTable struct {
+	Name    string              `json:"name"`
+	Shared  bool                `json:"shared,omitempty"`
+	Columns []QuerySchemaColumn `json:"columns"`
+}
+
+// QuerySchema lists the tables, views and columns a statement on the Query
+// plan page can name (349.1): the client's schema, then public - the same
+// search_path ExplainStatement runs with. Names and types only, never a value;
+// a partition is left out, its parent table stands for it.
+func QuerySchema(ctx context.Context, tenantID string) ([]QuerySchemaTable, error) {
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.DB.QueryContext(ctx, `
+		SELECT n.nspname, c.relname, a.attname, format_type(a.atttypid, a.atttypmod)
+		FROM pg_class c
+		JOIN pg_namespace n ON n.oid = c.relnamespace
+		JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+		WHERE n.nspname IN ($1, 'public') AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND NOT c.relispartition
+		ORDER BY n.nspname <> $1, c.relname, a.attnum`, schema)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	tables := []QuerySchemaTable{}
+	seen := map[string]bool{}
+	for rows.Next() {
+		var ns, table, col, typ string
+		if err := rows.Scan(&ns, &table, &col, &typ); err != nil {
+			return nil, err
+		}
+		n := len(tables)
+		if n == 0 || tables[n-1].Name != table || tables[n-1].Shared != (ns != schema) {
+			// A public table the client's schema also has is hidden by the
+			// search_path, so it is not offered.
+			if seen[table] {
+				continue
+			}
+			seen[table] = true
+			tables = append(tables, QuerySchemaTable{Name: table, Shared: ns != schema})
+			n++
+		}
+		tables[n-1].Columns = append(tables[n-1].Columns, QuerySchemaColumn{Name: col, Type: typ})
+	}
+	return tables, rows.Err()
+}
+
 // explainFailure turns a database error into text that cannot carry a stored
 // value: syntax and naming errors keep their message, the rest their code.
 func explainFailure(err error) error {

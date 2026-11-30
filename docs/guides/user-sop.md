@@ -196,8 +196,9 @@ Reached via the **Financial Accounting** flyout → **Payment Proposals**. This 
 
 1. The screen opens on the list of proposals. Click **+ New Proposal**: the page lists every currently **Matched** invoice with a checkbox. Tick the ones you want to pay together.
 2. Click **Create Proposal from Selected**. You're back on the list with the new proposal, status **Draft**, with its total amount and invoice count.
-3. Click **Execute** on a Draft proposal to pay every invoice in it via the normal vendor-invoice payment path, after a confirmation prompt.
-4. If any invoice in the batch fails to pay, a dialog lists exactly which ones and why — the rest still succeed; nothing is all-or-nothing.
+3. Click **Send for approval** on the Draft. The run holds its invoices and waits on **Home** for its approver.
+4. Once it is **Approved**, click **Bank file** and upload the file to the bank. Nothing is posted yet.
+5. Each invoice is paid when the bank confirms it: load the bank's response in **Bank Reconciliation → Bank files**, or load the statement and click **Reconcile**. A rejected or returned payment releases the invoice. **Lines** shows each invoice's status and UTR; the run is **Executed** when every line is answered. Details: user guide §9B.4, *Payment runs*.
 
 ---
 

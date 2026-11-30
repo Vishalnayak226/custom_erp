@@ -168,9 +168,9 @@ On the key's page:
 
 Expired token digests are swept with the API logs.
 
-**Docs.** **Docs** on the list shows the API for the modules you can share. It has a getting-started section, each module's records, actions, reports and events, the fields for each document type (custom fields included), and every error with its cause and fix. **Download OpenAPI** and **Download Postman** on a key's Share tab give the same spec for that key only.
+**Docs.** **Docs** on the list shows the API for the modules you can share, one section for each module. It has a getting-started section, each module's records, actions, reports and events, the fields for each document type (custom fields included), and every error with its cause and fix. **PDF · All** downloads every section as one PDF; **PDF** beside a module's title downloads that module only. The PDF has a contents page and bookmarks, and every call in it shows `YOUR_API_KEY` instead of a key, so it is safe to email. The PDF of every module runs to well over a thousand pages and takes a few seconds to make, so send a developer the PDF of the module they work on. **Download OpenAPI**, **Download Postman** and **Download PDF** on a key's Share tab give the same docs for that key only. Each release calls every operation in the docs with the docs' own example; a call that fails, or answers an error the docs do not list, stops the release.
 
-**Share docs** makes a read-only link for up to 90 days. The link holds no secret. It dies when you **Withdraw** it, when it expires, or when the key is revoked.
+**Share docs** makes a read-only link for up to 90 days. The link holds no secret. The developer can download the PDF from it, all modules or one. It dies when you **Withdraw** it, when it expires, or when the key is revoked.
 
 **Warnings.**
 

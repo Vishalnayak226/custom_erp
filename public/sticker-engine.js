@@ -216,6 +216,7 @@ export const BUILTIN_FIELDS = [
   { key: 'name', label: 'Item alias', sample: 'Necklace Antq' },
   { key: 'full_name', label: 'Item name (full)', sample: 'Necklace Antique' },
   { key: 'sku', label: 'SKU', sample: 'SKU-0001' },
+  { key: 'design_no', label: 'Design No', sample: 'D-1024' }, // ask 363.2: read off label.fields
   { key: 'barcode', label: 'Barcode value', sample: '8901234567890' },
   { key: 'hsn_code', label: 'HSN code', sample: '7113' },
   { key: 'category', label: 'Category', sample: 'Rings' },
@@ -260,7 +261,7 @@ export function binLabel(b) {
 export const SAMPLE_LABEL = {
   sku: 'SKU-0001', name: 'Necklace Antq', barcode: '8901234567890', hsn_code: '7113',
   category: 'Rings', batch_no: SAMPLE_BATCH_NO, expiry_date: '2027-01-01', mfg_date: '2026-01-01',
-  qty: 1, source_doc_id: 'GRN-0001', fields: { full_name: 'Necklace Antique' }
+  qty: 1, source_doc_id: 'GRN-0001', fields: { full_name: 'Necklace Antique', design_no: 'D-1024' }
 };
 
 // ---------------------------------------------------------------------------

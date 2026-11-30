@@ -80,6 +80,8 @@ const lineLeft = (it) => Math.max(0, num(it.qty) - num(it.picked_qty) - num(it.s
 const pickDone = (t) => taskItems(t).length > 0 && taskItems(t).every(it => lineLeft(it) === 0);
 const packLeft = (t) => taskItems(t).reduce((n, it) => n + Math.max(0, num(it.picked_qty) - num(it.packed_qty)), 0);
 const taskID = (t) => t.code || t.id;
+// 332.16: packed at the store the customer collects from, so no courier.
+const directPickup = (t) => !!t.pickup_store && t.pickup_store === t.location_code;
 
 async function ordersByID() {
   // Last changed first (186.3): the orders on a step are the ones in flight.
@@ -93,11 +95,11 @@ async function ordersByID() {
 // A picker knows an order by who it is for; its number (and the task's id,
 // when given) stay small, to quote.
 function orderCell(orderID, o, task = '') {
-  const small = (s) => s ? `<div class="oms-channel-ref oms-mono">${esc(s)}</div>` : '';
+  const small = (s, copy) => s ? `<div class="oms-channel-ref oms-mono">${copy ? copyableCell(s, s) : esc(s)}</div>` : '';
   if (!orderID) return small(task) || '—';
-  if (!o) return `<span class="oms-mono">${esc(orderID)}</span>${small(task)}`;
+  if (!o) return `<span class="oms-mono">${copyableCell(orderID, orderID)}</span>${small(task)}`;
   const ref = o.channel_order_id ? ` · ${o.channel_order_id}` : '';
-  return `${esc(o.customer_name || orderID)}<div class="oms-channel-ref">${esc((o.channel || 'Manual') + ref)}</div>${small(o.code || orderID)}${small(task)}`;
+  return `${esc(o.customer_name || orderID)}<div class="oms-channel-ref">${esc((o.channel || 'Manual') + ref)}</div>${small(o.code || orderID, true)}${small(task)}`;
 }
 
 function ageText(when) {
@@ -163,8 +165,8 @@ async function renderPending(container) {
         <th>Order</th><th>Source</th><th>Customer</th><th class="num">Lines</th><th>Location</th><th>Waiting</th><th class="num">Value</th><th>Actions</th></tr></thead>
       <tbody>${rows.length === 0 ? emptyRow(9, 'No order is waiting.') : rows.map(o => `<tr>
         <td><input type="checkbox" data-pending-pick="${esc(o.order_id)}" aria-label="Select order ${esc(o.order_number || o.order_id)}"${pendingSelected.has(o.order_id) ? ' checked' : ''}></td>
-        <td class="oms-mono">${esc(o.order_number || o.order_id)}${o.priority === 'Expedite' ? '<div class="badge badge-warning">Expedite</div>' : ''}${o.acceptance_status === 'Accepted' ? '<div class="badge badge-secondary" title="Accepted before, then changed - accepting it again re-releases it without telling the channel twice">Changed after acceptance</div>' : ''}</td>
-        <td>${esc(o.channel || 'Manual')}${o.channel_order_id ? `<div class="oms-channel-ref">${esc(o.channel_order_id)}</div>` : ''}</td>
+        <td class="oms-mono">${copyableCell(o.order_number || o.order_id, o.order_number || o.order_id)}${o.priority === 'Expedite' ? '<div class="badge badge-warning">Expedite</div>' : ''}${o.acceptance_status === 'Accepted' ? '<div class="badge badge-secondary" title="Accepted before, then changed - accepting it again re-releases it without telling the channel twice">Changed after acceptance</div>' : ''}</td>
+        <td>${esc(o.channel || 'Manual')}${o.channel_order_id ? `<div class="oms-channel-ref">${copyableCell(o.channel_order_id, o.channel_order_id)}</div>` : ''}</td>
         <td>${esc(o.customer_name || '—')}${o.customer_phone ? `<div class="oms-channel-ref">${esc(o.customer_phone)}</div>` : ''}</td>
         <td class="num">${esc(o.line_count)}</td>
         <td>${esc(o.locations || '—')}</td>
@@ -234,8 +236,8 @@ async function renderOnHold(container) {
     <div class="table-wrapper"><table>
       <thead><tr><th>Order</th><th>Source</th><th>Customer</th><th class="num">Lines</th><th>Why</th><th>Owner</th><th>Waiting</th><th class="num">Value</th><th>Actions</th></tr></thead>
       <tbody>${rows.map(o => `<tr>
-        <td class="oms-mono">${esc(o.order_number || o.order_id)}</td>
-        <td>${esc(o.channel || 'Manual')}${o.channel_order_id ? `<div class="oms-channel-ref">${esc(o.channel_order_id)}</div>` : ''}</td>
+        <td class="oms-mono">${copyableCell(o.order_number || o.order_id, o.order_number || o.order_id)}</td>
+        <td>${esc(o.channel || 'Manual')}${o.channel_order_id ? `<div class="oms-channel-ref">${copyableCell(o.channel_order_id, o.channel_order_id)}</div>` : ''}</td>
         <td>${esc(o.customer_name || '—')}${o.customer_phone ? `<div class="oms-channel-ref">${esc(o.customer_phone)}</div>` : ''}</td>
         <td class="num">${esc(o.line_count)}</td>
         <td><span class="badge badge-warning" title="${esc(o.hold_reason || '')}">${esc(holdWords(o.hold_reason))}</span>${o.risk_reasons ? `<div class="oms-channel-ref">${esc(o.risk_reasons)}</div>` : ''}</td>
@@ -366,8 +368,8 @@ async function renderPushProblems(container) {
   const host = panel(container, `<h2 class="oms-step-heading">Answers the channel did not get <span class="text-muted">(${rows.length})</span></h2>
     <div class="table-wrapper"><table>
       <thead><tr><th>Order</th><th>Channel</th><th>Answer</th><th>Push</th><th>Why</th><th></th></tr></thead>
-      <tbody>${rows.map(o => `<tr><td class="oms-mono">${esc(o.order_number || o.order_id)}</td>
-        <td>${esc(o.channel)}${o.channel_order_id ? `<div class="oms-channel-ref">${esc(o.channel_order_id)}</div>` : ''}</td>
+      <tbody>${rows.map(o => `<tr><td class="oms-mono">${copyableCell(o.order_number || o.order_id, o.order_number || o.order_id)}</td>
+        <td>${esc(o.channel)}${o.channel_order_id ? `<div class="oms-channel-ref">${copyableCell(o.channel_order_id, o.channel_order_id)}</div>` : ''}</td>
         <td>${esc(o.push_decision)}</td><td><span class="badge badge-danger">${esc(o.push_status)}</span></td>
         <td class="oms-timeline-detail">${esc(o.push_error || '')}</td>
         <td><button type="button" class="btn btn-outline btn-sm" data-push-retry="${esc(o.order_id)}">Retry</button></td></tr>`).join('')}</tbody>
@@ -645,7 +647,7 @@ async function renderPack(container) {
   // Ready to pack: every line picked or short-picked. Packed but not yet
   // billed and booked: the one action stopped part-way, so Finish runs the rest.
   const work = tasks.filter(t => (['Pending', 'Picking'].includes(t.status) && pickDone(t) && packLeft(t) > 0) ||
-    (t.status === 'Packed' && !booked.has(taskID(t))));
+    (t.status === 'Packed' && !booked.has(taskID(t)) && !directPickup(t)));
   loadOrderBox(loadHost, 'pack', work, orders, async id => { openTask('pack', id); await showScanPanel('pack', scanHost, id, orders); });
   const shown = work.filter(t => !stepLocation || t.location_code === stepLocation);
   host.innerHTML = `
@@ -711,6 +713,17 @@ async function finishPack(task, orders, opts, out, say) {
   const bill = await post(`/api/v1/oms/shipping-packages/${encodeURIComponent(pkg.package_id)}/invoice`, {});
   if (bill.error) { show(`<p class="oms-scan-bad">The bill was not made: ${esc(bill.error)}</p>`); return; }
   done.push(`Bill ${esc(bill.bill_number || bill.bill_id)}`);
+  if (directPickup(task)) {
+    openTask('pack', '');
+    show(`<div class="oms-step-actions">
+      <button type="button" class="btn btn-primary btn-sm" data-print-bill>Print bill</button>
+      <button type="button" class="btn btn-outline btn-sm" data-to-pickup>Go to Store pickup</button>
+      <button type="button" class="btn btn-outline btn-sm" data-pack-more>Pack the next one</button></div>`);
+    out.querySelector('[data-print-bill]').addEventListener('click', () => printBill(bill));
+    out.querySelector('[data-to-pickup]').addEventListener('click', () => goStep('pickup'));
+    out.querySelector('[data-pack-more]').addEventListener('click', () => again('pack'));
+    return;
+  }
   const bookings = await getJSON(`/api/v1/doc/LogisticsBooking?fulfillment_task_id=${encodeURIComponent(id)}`, []);
   let booking = (bookings || []).find(b => !['Cancelled', 'RTO'].includes(b.status));
   let bookingNote = '';
@@ -860,7 +873,7 @@ async function renderShip(container, part = 'ship') {
     let context = null;
     try { context = JSON.parse(sessionStorage.getItem('erp_marketplace_booking_context') || 'null'); sessionStorage.removeItem('erp_marketplace_booking_context'); } catch (_) { context = null; }
 
-    const toBook = tasks.filter(t => t.status === 'Packed' && !bookedTasks.has(taskID(t)));
+    const toBook = tasks.filter(t => t.status === 'Packed' && !bookedTasks.has(taskID(t)) && !directPickup(t));
     const book = panel(container, `<h2 class="oms-step-heading">Book the courier <span class="text-muted">(${toBook.length})</span></h2>
       <div class="table-wrapper"><table>
         <thead><tr><th>Order</th><th>Location</th><th>Pincode</th><th>Courier</th><th></th></tr></thead>
@@ -907,7 +920,7 @@ async function renderShip(container, part = 'ship') {
           <div class="oms-console-head"><h3>${esc(g.carrier || 'No courier')} at ${esc(g.loc || 'no location')} <span class="text-muted">(${g.rows.length})</span></h3>
             ${g.loc ? `<button type="button" class="btn btn-primary btn-sm" data-manifest-carrier="${esc(g.carrier)}" data-manifest-loc="${esc(g.loc)}">Make manifest</button>` : '<span class="text-muted">Booked without a task - cannot be manifested</span>'}</div>
           <div class="table-wrapper"><table><thead><tr><th>Booking</th><th>Order</th><th>AWB</th><th>Label</th><th></th></tr></thead>
-          <tbody>${g.rows.map(b => `<tr><td class="oms-mono">${esc(b.code || b.id)}</td><td>${orderCell(b.order_id, orders[b.order_id])}</td><td class="oms-mono">${esc(b.awb_number || '')}${courierUnconfirmed(b) ? ' <span class="badge badge-warning">Unconfirmed</span>' : ''}${courierStepCells(b).badges}</td>
+          <tbody>${g.rows.map(b => `<tr><td class="oms-mono">${copyableCell(b.code || b.id, b.code || b.id)}</td><td>${orderCell(b.order_id, orders[b.order_id])}</td><td class="oms-mono">${copyableCell(b.awb_number, b.awb_number)}${courierUnconfirmed(b) ? ' <span class="badge badge-warning">Unconfirmed</span>' : ''}${courierStepCells(b).badges}</td>
             <td>${b.label_generated_at ? '<span class="badge badge-success">Printed</span>' : '<span class="badge badge-warning">Not printed</span>'}</td>
             <td class="oms-step-actions"><button type="button" class="action-btn" data-label-print="${esc(bookingID(b))}">Print label</button>${courierUnconfirmed(b) ? ` <button type="button" class="action-btn" data-courier-resolve="${esc(bookingID(b))}">Resolve</button>` : ''}${courierStepCells(b).buttons}</td></tr>`).join('')}</tbody></table></div>
         </div>`).join('')}`);
@@ -949,7 +962,7 @@ async function renderShip(container, part = 'ship') {
       const id = m.code || m.id, gp = passFor[id];
       const pass = gp ? `${esc(gp.status)} · ${esc(gp.vehicle_number || 'no vehicle')}${gp.status === 'Draft' ? ` <button type="button" class="action-btn" data-gp-issue="${esc(gp.id)}">Issue</button>` : ''}`
         : (m.status === 'Open' ? `<button type="button" class="action-btn" data-gp-new="${esc(id)}" data-gp-loc="${esc(m.location_code || '')}">Gate pass</button>` : '—');
-      return `<tr><td class="oms-mono">${esc(id)}</td><td>${esc(m.courier || '')}</td><td>${esc(m.location_code || '')}</td><td class="num">${num(m.shipment_count)}</td><td>${pass}</td>
+      return `<tr><td class="oms-mono">${copyableCell(id, id)}</td><td>${esc(m.courier || '')}</td><td>${esc(m.location_code || '')}</td><td class="num">${num(m.shipment_count)}</td><td>${pass}</td>
         <td><span class="badge ${m.status === 'Open' ? 'badge-warning' : 'badge-success'}">${esc(m.status)}</span></td>
         <td>${m.status === 'Open' ? `<button type="button" class="btn btn-primary btn-sm" data-handover="${esc(id)}">Hand over</button>` : ''}</td></tr>`;
     };
@@ -970,7 +983,7 @@ async function renderShip(container, part = 'ship') {
     // On the way: tracking until delivered or returned.
     const moving = bookings.filter(b => ['Handed Over', 'In-Transit'].includes(b.status));
     const closed = bookings.filter(b => ['Delivered', 'RTO'].includes(b.status)).slice(0, 50); // newest first
-    const trackRow = (b, actions) => `<tr><td class="oms-mono">${esc(b.code || b.id)}</td><td>${orderCell(b.order_id, orders[b.order_id])}</td><td>${esc(b.carrier || '')}</td><td class="oms-mono">${esc(b.awb_number || '')}</td>
+    const trackRow = (b, actions) => `<tr><td class="oms-mono">${copyableCell(b.code || b.id, b.code || b.id)}</td><td>${orderCell(b.order_id, orders[b.order_id])}</td><td>${esc(b.carrier || '')}</td><td class="oms-mono">${copyableCell(b.awb_number, b.awb_number)}</td>
       <td><span class="badge ${b.status === 'RTO' ? 'badge-danger' : b.status === 'Delivered' ? 'badge-success' : 'badge-secondary'}">${esc(b.status)}</span></td><td class="oms-step-actions">${actions}</td></tr>`;
     const thead = '<thead><tr><th>Booking</th><th>Order</th><th>Courier</th><th>AWB</th><th>Status</th><th></th></tr></thead>';
     const track = panel(container, `<h2 class="oms-step-heading">On the way <span class="text-muted">(${moving.length})</span></h2>
@@ -1026,7 +1039,62 @@ async function handOver(manifestID, gatePass) {
   again('manifests');
 }
 
-const STEPS = { pending: renderPending, 'on-hold': renderOnHold, unsent: renderPushProblems, pick: renderPick, pack: renderPack,
+// ---------------------------------------------------------------------------
+// 332.16 Pickup - parcels on their way to the store, then the customer collects.
+// The lists are orders, so a store sees parcels another store sent it.
+// ---------------------------------------------------------------------------
+
+async function renderStorePickup(container) {
+  await stepBar(container, 'Store pickup', 'pickup');
+  const list = (s) => getJSON(`/api/v1/doc/SalesOrder?pickup_status=${encodeURIComponent(s)}&limit=500`, null);
+  const [onWay, ready] = await Promise.all([list('On the way'), list('Ready for pickup')]);
+  if (!onWay || !ready) { renderErrorPanel(panel(container), 'Failed to load pickup orders.', () => again('pickup')); return; }
+  const here = (o) => !stepLocation || o.pickup_store === stepLocation;
+  const way = onWay.filter(here), waiting = ready.filter(here);
+  const top = panel(container, `<div class="oms-facets">${locationFilter([...onWay, ...ready].map(o => ({ location_code: o.pickup_store })), stepLocation)}</div>
+    <h2 class="oms-step-heading">Ready for pickup <span class="text-muted">(${waiting.length})</span></h2>
+    <div class="table-wrapper"><table>
+      <thead><tr><th>Order</th><th>Store</th><th>Waiting</th><th>Actions</th></tr></thead>
+      <tbody>${waiting.length === 0 ? emptyRow(4, 'Nothing to collect.') : waiting.map(o => `<tr><td>${orderCell(o.id, o)}${o.customer_phone ? `<div class="oms-channel-ref">${esc(o.customer_phone)}</div>` : ''}</td>
+        <td>${esc(o.pickup_store)}</td><td>${esc(ageText(o.ready_at))}</td>
+        <td class="oms-step-actions"><button type="button" class="btn btn-primary btn-sm" data-collect="${esc(o.id)}">Collected</button></td></tr>`).join('')}</tbody>
+    </table></div>`);
+  wireLocationFilter(top, 'pickup');
+  const way2 = panel(container, `<h2 class="oms-step-heading">Coming to the store <span class="text-muted">(${way.length})</span></h2>
+    <div class="table-wrapper"><table>
+      <thead><tr><th>Order</th><th>Store</th><th>Actions</th></tr></thead>
+      <tbody>${way.length === 0 ? emptyRow(3, 'Nothing coming.') : way.map(o => `<tr><td>${orderCell(o.id, o)}</td><td>${esc(o.pickup_store)}</td>
+        <td class="oms-step-actions"><button type="button" class="btn btn-outline btn-sm" data-received="${esc(o.id)}">Received</button></td></tr>`).join('')}</tbody>
+    </table></div>`);
+  way2.querySelectorAll('[data-received]').forEach(btn => btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    const r = await post(`/api/v1/orders/${encodeURIComponent(btn.dataset.received)}/pickup`, { action: 'received' });
+    if (r.error) { btn.disabled = false; await showCustomAlert(r.error, 'Received'); return; }
+    showToast('Received at the store.', { variant: 'success' });
+    again('pickup');
+  }));
+  top.querySelectorAll('[data-collect]').forEach(btn => btn.addEventListener('click', () => collectPickup(ready.find(o => o.id === btn.dataset.collect))));
+}
+
+// Collected asks for the code from the Ready for Pickup message, or Checked ID
+// and who collected it.
+async function collectPickup(o) {
+  if (!o) return;
+  const { posFormDialog } = await import('./view-pos-extras.js' + Q);
+  const picked = await posFormDialog('Collected', '',
+    '<div class="form-group"><label class="form-label" for="pk-code">Pickup code</label><input id="pk-code" class="form-input" inputmode="numeric" maxlength="6" autocomplete="off"></div>'
+    + '<div class="form-group"><label class="form-label"><input type="checkbox" id="pk-id"> Checked ID</label></div>'
+    + '<div class="form-group"><label class="form-label" for="pk-who">Collected by</label><input id="pk-who" class="form-input" maxlength="80" autocomplete="off"></div>',
+    (el) => ({ code: el.querySelector('#pk-code').value.trim(), checked_id: el.querySelector('#pk-id').checked, collected_by: el.querySelector('#pk-who').value.trim() }),
+    (el) => el.querySelector('#pk-code').focus());
+  if (!picked) return;
+  const r = await post(`/api/v1/orders/${encodeURIComponent(o.id)}/pickup`, { action: 'collected', ...picked });
+  if (r.error) { await showCustomAlert(r.error, 'Collected'); return; }
+  showToast(`${o.code || o.id} collected.`, { variant: 'success' });
+  again('pickup');
+}
+
+const STEPS = { pending: renderPending, 'on-hold': renderOnHold, unsent: renderPushProblems, pick: renderPick, pack: renderPack, pickup: renderStorePickup,
   ship: (c) => renderShip(c, 'ship'), manifest: (c) => renderShip(c, 'manifest'), manifests: (c) => renderShip(c, 'manifests'), tracking: (c) => renderShip(c, 'tracking') };
 
 export function isOMSStep(tab) { return Object.prototype.hasOwnProperty.call(STEPS, tab); }

@@ -305,10 +305,15 @@ func checkMagentoOrdersSince(tenantID string, cred map[string]string, channelCod
 					} `json:"shipping"`
 				} `json:"shipping_assignments"`
 			} `json:"extension_attributes"`
-			Items []struct {
+			// 346.7: the code typed at checkout and the rules' label.
+			CouponCode          string `json:"coupon_code"`
+			DiscountDescription string `json:"discount_description"`
+			Items               []struct {
 				SKU        string  `json:"sku"`
 				QtyOrdered float64 `json:"qty_ordered"`
-				Price      float64 `json:"price"`
+				Price      float64 `json:"price"` // before the discount
+				// DiscountAmount is what came off the whole line (346.7).
+				DiscountAmount float64 `json:"discount_amount"`
 			} `json:"items"`
 		} `json:"items"`
 	}
@@ -335,7 +340,17 @@ func checkMagentoOrdersSince(tenantID string, cred map[string]string, channelCod
 			if strings.TrimSpace(li.SKU) == "" {
 				continue
 			}
-			lines = append(lines, SalesOrderLineInput{SKU: li.SKU, Qty: int(li.QtyOrdered), UnitPrice: li.Price})
+			line := SalesOrderLineInput{SKU: li.SKU, Qty: int(li.QtyOrdered), UnitPrice: li.Price}
+			if off := round2(li.DiscountAmount); off > 0 && line.Qty > 0 {
+				kind := DiscountOfferItem
+				if code := strings.TrimSpace(o.CouponCode); code != "" {
+					kind, line.CouponCode = DiscountCoupon, code
+				}
+				line.UnitPrice = round2((li.Price*float64(line.Qty) - off) / float64(line.Qty))
+				line.OfferName = strings.TrimSpace(o.DiscountDescription)
+				addLineDiscount(&line, kind, off)
+			}
+			lines = append(lines, line)
 		}
 		if len(lines) == 0 {
 			continue

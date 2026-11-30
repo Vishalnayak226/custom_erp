@@ -121,6 +121,26 @@ export async function posCustomerFind(box = phoneEl() || displayEl()) {
   await openPOSCustomerForm({ phone: data.phone || num, title: 'New customer', name: typedName });
 }
 
+// 346.14: the Mobile box lists customers whose number holds the digits typed
+// (four or more), at most 10. A pick attaches the customer the way a pick from
+// the Name box does; Enter on a full number still looks it up.
+export async function posMobileMatches(q) {
+  const num = digits(q).replace('+', '');
+  if (num.length < 4) return null;
+  const res = await apiFetch(`/api/v1/doc/Customer?q=${encodeURIComponent(num)}&q_fields=phone&limit=10`);
+  if (!res || !res.ok) return null;
+  const rows = await res.json();
+  return Array.isArray(rows) && rows.length ? rows : null;
+}
+
+export function posPickCustomer(c) {
+  const hidden = hiddenEl(), display = displayEl();
+  if (!c || !hidden) return;
+  if (display) { display.value = c.name || c.id; display.dataset.resolved = '1'; }
+  hidden.value = c.code || c.id;
+  hidden.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
 export async function posAttachWalkIn() {
   // 76.10: with no connection the bill goes on with no customer; the server
   // bills the store's walk-in customer when the queued sale syncs (85.C3).
@@ -772,7 +792,7 @@ async function loadAdvanceList(pane) {
   const res = await apiFetch(`/api/v1/pos/advances?${qs}`).catch(() => null);
   const list = res && res.ok ? (await res.json().catch(() => [])) || [] : [];
   body.innerHTML = list.length ? list.map(a => `<tr>
-      <td>${esc(a.number)}</td><td>${esc(a.taken_at)}</td><td>${esc(a.customer_name)}</td><td>${esc(a.purpose)}${a.expected_date ? `<div class="txn-hint">by ${esc(a.expected_date)}</div>` : ''}</td>
+      <td>${copyableCell(a.number, a.number)}</td><td>${esc(a.taken_at)}</td><td>${esc(a.customer_name)}</td><td>${esc(a.purpose)}${a.expected_date ? `<div class="txn-hint">by ${esc(a.expected_date)}</div>` : ''}</td>
       <td>${money2(a.amount)}<div class="txn-hint">${esc(a.payment_mode)}${a.tax ? ` · GST ${money2(a.tax)}` : ''}</div></td>
       <td>${money2(a.applied)}</td><td>${money2(a.refunded)}</td><td><b>${money2(a.balance)}</b></td><td>${esc(a.status)}</td>
       <td class="s-86abda"><button type="button" class="action-btn" data-adv-print="${esc(a.number)}">Print</button>

@@ -123,6 +123,9 @@ func MergeCustomers(tenantID, primaryID, duplicateID, userID string) error {
 		return err
 	}
 
+	// 297.4.1: the duplicate's bills are now the primary's, so both stored
+	// tier spends are dropped and the next read adds the bills up again.
+	forgetTierSpendTx(tx, schema, primaryID, duplicateID)
 	if err := tx.Commit(); err != nil {
 		return err
 	}

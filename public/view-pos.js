@@ -164,10 +164,15 @@ function renderPOSView(container) {
       </div>
 
       <div class="txn-entry">
+        <!-- Ask 363.4: every word in every field (All), or one field or attribute. -->
+        <div class="form-group txn-entry-wide">
+          <label class="form-label" for="pos-search-by">Search by</label>
+          <select id="pos-search-by" class="form-input"><option value="all">All</option></select>
+        </div>
         <div class="form-group txn-entry-main">
           <label class="form-label" for="pos-sku-input">Scan or search</label>
           <input type="text" id="pos-sku-input" class="form-input pos-scan-input"
-                 placeholder="Scan a barcode, or type a design no., combination ID or name" autocomplete="off">
+                 placeholder="Scan, or type design no., combination ID, colour, size, name" autocomplete="off">
         </div>
         <button class="btn btn-primary" id="pos-add-btn">Add to Cart</button>
         <!-- Stage 72.4: shown only when a line's box (or other packaging) may
@@ -245,6 +250,11 @@ function renderPOSView(container) {
   // Ask 215.1/215.2: the Mobile box looks its number up; the GSTIN box makes
   // the bill B2B and opens the buyer's details.
   const phoneBox = document.getElementById('pos-customer-phone');
+  // 346.14: matching customers as the number is typed. Attached before the
+  // Enter lookup below, so Enter on a highlighted row picks it instead.
+  attachTypeahead(phoneBox, 'Customer', { limit: 10, labelFn: c => `${c.phone || ''} · ${c.name || c.id}`,
+    source: q => posSuggestOn() ? posCustomerMod().then(m => m.posMobileMatches(q)) : null,
+    onPick: c => posCustomerMod().then(m => m.posPickCustomer(c)) });
   phoneBox.addEventListener('input', () => { phoneBox.dataset.resolved = ''; });
   phoneBox.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); posCustomerMod().then(m => m.posCustomerFind(phoneBox)); }
@@ -262,6 +272,8 @@ function renderPOSView(container) {
   if (localStorage.getItem('erp_till_device_token')) posLazy('startPOSIdleLock')(); // 130.11
   document.getElementById('pos-sku-input').addEventListener('keydown', onPOSScanKeyDown);
   document.getElementById('pos-sku-input').addEventListener('input', onPOSScanInput);
+  document.getElementById('pos-search-by').addEventListener('change', onPOSSearchByChange);
+  loadPOSSearchBy();
   document.getElementById('pos-checkout-btn').addEventListener('click', submitPOSCheckout);
   document.getElementById('pos-loyalty-check-btn').addEventListener('click', checkPOSLoyaltyBalance);
   document.getElementById('pos-loyalty-redeem-btn').addEventListener('click', redeemPOSLoyaltyPoints);
@@ -467,8 +479,36 @@ function posExactBarcode(rows, term) {
 // Ask 262.1: each match carries ats, its sellable quantity at this store, so
 // the list shows only what can be sold here. Without the figures (the lookup
 // failed) the list shows every match, as before.
-async function fetchPOSProductMatches(term) {
-  const res = await apiFetch(`/api/v1/doc/Item?q=${encodeURIComponent(term)}&limit=100`);
+// Ask 363.4: what the box searches. All: every word typed must match the
+// item's design no., combination ID, barcode, name or any attribute, or its
+// design's. Or one of those alone. Kept per till.
+let posSearchBy = 'all';
+let posSearchByChoices = null;
+async function loadPOSSearchBy() {
+  const sel = document.getElementById('pos-search-by');
+  if (!sel) return;
+  if (!posSearchByChoices) {
+    const res = await apiFetch('/api/v1/items/search-by').catch(() => null);
+    const list = res && res.ok ? await res.json().catch(() => null) : null;
+    if (Array.isArray(list) && list.length) posSearchByChoices = list;
+  }
+  const choices = posSearchByChoices || [{ key: 'all', label: 'All' }];
+  let saved = 'all';
+  try { saved = localStorage.getItem('erp_pos_search_by') || 'all'; } catch (_) { /* storage off: All */ }
+  posSearchBy = choices.some(c => c.key === saved) ? saved : 'all';
+  if (!sel.isConnected) return;
+  sel.innerHTML = choices.map(c => `<option value="${cfgEsc(c.key)}"${c.key === posSearchBy ? ' selected' : ''}>${cfgEsc(c.label)}</option>`).join('');
+}
+
+function onPOSSearchByChange(e) {
+  posSearchBy = e.target.value || 'all';
+  try { localStorage.setItem('erp_pos_search_by', posSearchBy); } catch (_) { /* this visit only */ }
+  const input = document.getElementById('pos-sku-input');
+  if (input) { input.focus(); input.dispatchEvent(new Event('input')); }
+}
+
+async function fetchPOSProductMatches(term, by = posSearchBy) {
+  const res = await apiFetch(`/api/v1/doc/Item?q=${encodeURIComponent(term)}&q_by=${encodeURIComponent(by || 'all')}&limit=100`);
   if (!res) return null;
   if (!res.ok) return { error: true };
   const rows = (await res.json()) || [];
@@ -486,10 +526,14 @@ async function fetchPOSProductMatches(term) {
 const POS_LIST_MAX = 25;
 const posSellableRows = (rows) => rows.filter(r => r.ats === undefined || r.ats > 0).slice(0, POS_LIST_MAX);
 
+// 346.14: a client can turn suggest-as-you-type off (Settings > Point of Sale);
+// Enter still searches. Read per keystroke: the profile lands after the first view.
+const posSuggestOn = () => !(state.profile && state.profile.pos_suggest === false);
+
 function onPOSScanInput(e) {
   clearTimeout(posSearchTimer);
   const term = e.target.value.trim();
-  if (term.length < 2 || posCompletedSale || !posLocation) { clearPOSProductSearch(); return; }
+  if (term.length < 2 || posCompletedSale || !posLocation || !posSuggestOn()) { clearPOSProductSearch(); return; }
   posSearchTimer = setTimeout(async () => {
     const gen = posSearchGen;
     const found = await fetchPOSProductMatches(term);
@@ -581,13 +625,16 @@ function renderPOSSearchResults(all, term) {
     row.addEventListener('click', () => pickPOSSearchResult(parseInt(row.dataset.idx, 10)));
   });
   highlightPOSSearchResult(posSearchActiveIndex);
+  // 323.17: matches at 0 here, for "Asked, not in stock".
+  const gone = all.filter(r => r.ats !== undefined && !(r.ats > 0)).slice(0, 5), gen = posSearchGen;
+  if (gone.length) posExtras().then(m => m.posAskedNotInStock(posTill, el, gone, addResolvedItemToPOSCart, () => gen === posSearchGen && posSearchTerm === term)).catch(() => {});
 }
 
 function pickPOSSearchResult(idx) {
   const doc = posSearchResults[idx];
   if (!doc) return;
   clearPOSProductSearch();
-  addResolvedItemToPOSCart(doc.code || doc.id, doc.name || '');
+  addResolvedItemToPOSCart(doc.code || doc.id, doc.name || '', undefined, doc.design_no);
 }
 
 async function addSKUToPOSCart() {
@@ -632,9 +679,14 @@ async function addPOSScanTerm(term, errorEl) {
   // The scanner path. An exact barcode is unambiguous by construction, so it
   // never shows a list even when the same string also appears inside some
   // other product's details. Everything else is picked from the list (108.2).
-  const exact = posExactBarcode(rows, term);
+  let exact = posExactBarcode(rows, term);
+  // 363.4: a scan finds its item whatever the box is set to search by.
+  if (!exact && posSearchBy !== 'all') {
+    const any = await fetchPOSProductMatches(term, 'all');
+    exact = any && !any.error ? posExactBarcode(any.rows, term) : null;
+  }
   if (exact) {
-    await addResolvedItemToPOSCart(exact.code || exact.id, exact.name || '', term);
+    await addResolvedItemToPOSCart(exact.code || exact.id, exact.name || '', term, exact.design_no);
     return;
   }
   if (rows.length === 0) {
@@ -650,7 +702,7 @@ async function addPOSScanTerm(term, errorEl) {
 // for certain. Both entry points - the scanner's exact match and the cashier's
 // pick from the result list - come through here, so a line added by scanning
 // and a line added by searching are identical in every respect.
-async function addResolvedItemToPOSCart(sku, name, scanned) {
+async function addResolvedItemToPOSCart(sku, name, scanned, designNo) {
   const skuInput = document.getElementById('pos-sku-input');
   const errorEl = document.getElementById('pos-scan-error');
   if (!sku) return;
@@ -680,6 +732,8 @@ async function addResolvedItemToPOSCart(sku, name, scanned) {
     if (errorEl) {
       errorEl.textContent = `${name || sku}: ${sellable > 0 ? `only ${sellable} in stock here` : 'not in stock here'}. Not added.${heldText ? ` Not sellable here: ${heldText}.` : ''}`;
       errorEl.classList.remove('hidden');
+      const said = errorEl.textContent; // 323.17
+      posExtras().then(m => m.posAskedNotInStock(posTill, errorEl, [{ code: sku, name }], addResolvedItemToPOSCart, () => errorEl.textContent === said)).catch(() => {});
     }
     if (skuInput) { skuInput.value = ''; skuInput.focus(); }
     return;
@@ -698,7 +752,7 @@ async function addResolvedItemToPOSCart(sku, name, scanned) {
     // shape entirely - the till neither collects nor sends a cost.
     // Stage 94.6: the scanned code rides along - a receipt-date barcode
     // names the receipt, so the server knows the MRP printed on it.
-    posCart.push({ sku, name: name || sku, available: sellable, withheld, heldText, qty: 1, salePrice: 0, referencePrice: 0, priceSource: '', overrideId: '', unpriced: false, barcode: scanned && String(scanned).toLowerCase() !== String(sku).toLowerCase() ? String(scanned) : '', scanned: scanned || '' });
+    posCart.push({ sku, name: name || sku, designNo: designNo || '', available: sellable, withheld, heldText, qty: 1, salePrice: 0, referencePrice: 0, priceSource: '', overrideId: '', unpriced: false, barcode: scanned && String(scanned).toLowerCase() !== String(sku).toLowerCase() ? String(scanned) : '', scanned: scanned || '' });
   }
   if (skuInput) { skuInput.value = ''; skuInput.focus(); }
   if (errorEl) errorEl.classList.add('hidden');
@@ -743,12 +797,12 @@ function renderPOSCartTable(skipQuote) {
     total += lineTotal;
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td>
+      <td><div class="pos-line-item">${posLineThumb(line.sku)}<div>
         <div class="s-eed0f8">${cfgEsc(line.name || line.sku)}</div>
-        ${line.name && line.name !== line.sku ? `<div class="s-40ab95">${cfgEsc(line.sku)}</div>` : ''}
+        ${(line.name && line.name !== line.sku) || line.designNo ? `<div class="s-40ab95">${cfgEsc([line.designNo, line.sku].filter(Boolean).join(' · '))}</div>` : ''}
         ${line.namedCell?.() || ''}
         ${posMRPCell(line)}
-      </td>
+      </div></div></td>
       <td>${posAvailabilityCell(line)}</td>
       <!-- Stage 53.8: steppers beside the box, not instead of it - a cashier
            ringing up 12 of something still types 12. -->
@@ -766,6 +820,7 @@ function renderPOSCartTable(skipQuote) {
     `;
     body.appendChild(tr);
   });
+  if (posCart.length || body.dataset.thumbZoom) posExtras().then(m => m.posLoadLineThumbs(body, posThumbs)).catch(() => {});
 
   // Stage 30.2.5: a redemption on this cart is shown as its own line and
   // subtracted from the total the cashier reads out. 73.1.5: what the points
@@ -1006,6 +1061,15 @@ function posMRPCell(line) {
   }
   if (!line.mrp) return '';
   return `<div class="s-40ab95">MRP ${posMRPText(line.mrp)}${line.mrpPicked ? ` <button class="link-btn" type="button" ${actionAttrs('pickPOSLineMRP', [line.sku, 0])}>change</button>` : ''}</div>`;
+}
+
+// 338.1: a cart line's picture. posLoadLineThumbs (view-pos-extras.js) looks
+// each item up once a session: SKU -> {id, thumb}, or null when it has none.
+const posThumbs = new Map();
+function posLineThumb(sku) {
+  const t = posThumbs.get(sku);
+  if (t === null) return '';
+  return `<button type="button" class="pos-line-thumb" data-pos-thumb="${cfgEsc(sku)}" aria-label="Picture of ${cfgEsc(sku)}"${t ? '' : ' hidden'}>${t ? `<img src="${t.thumb}" alt="">` : ''}</button>`;
 }
 
 function pickPOSLineMRP(sku, mrp) {
@@ -1463,6 +1527,7 @@ async function submitPOSCheckoutInner() {
       loyaltyDiscount: Number(data.loyalty_discount) || 0,
       loyaltyPoints: Number(data.loyalty_points_redeemed) || 0,
       offerDiscount: Number(data.offer_discount) || 0,
+      discountTypes: data.discount_types || null, // 346.4: the receipt names each
       // Stage 72.8: read before freezePOSTill clears the tenders.
       giftCards: posGiftCardTenders.map(g => ({ card: g.card, amount: g.amount })),
       advanceUsed: (checkoutPayload.advances || []).reduce((sum, a) => sum + a.amount, 0),
@@ -1862,4 +1927,4 @@ async function dropPOSRefusedLine(res) {
   return true;
 }
 
-export { posMRPCell, pickPOSLineMRP, renderPOSView, refreshPOSSessionStatus, openPOSSessionFlow, closePOSSessionFlow, addSKUToPOSCart, removeSKUFromPOSCart, updatePOSCartLine, renderPOSCartTable, posCanOverridePrice, posPriceCell, openPOSPriceOverride, posCurrentCartNumber, currentPOSCouponCodes, refreshPOSQuote, submitPOSCheckout, submitPOSCheckoutInner, printPOSReceipt, checkPOSLoyaltyBalance, clearPOSRedemption, redeemPOSLoyaltyPoints, resetPOSTerminal, renderPOSCustomerNote, clearPOSProductSearch, onPOSScanKeyDown, highlightPOSSearchResult, renderPOSSearchResults, pickPOSSearchResult, addResolvedItemToPOSCart, stepPOSCartLine, posAvailabilityCell, renderPOSTender, posReceiptItems, freezePOSTill, startNewPOSSale, printCompletedPOSSale, posStoreLabel, loadPOSStoreProfile, clearPOSTillState };
+export { posSuggestOn, posMRPCell, pickPOSLineMRP, renderPOSView, refreshPOSSessionStatus, openPOSSessionFlow, closePOSSessionFlow, addSKUToPOSCart, removeSKUFromPOSCart, updatePOSCartLine, renderPOSCartTable, posCanOverridePrice, posPriceCell, openPOSPriceOverride, posCurrentCartNumber, currentPOSCouponCodes, refreshPOSQuote, submitPOSCheckout, submitPOSCheckoutInner, printPOSReceipt, checkPOSLoyaltyBalance, clearPOSRedemption, redeemPOSLoyaltyPoints, resetPOSTerminal, renderPOSCustomerNote, clearPOSProductSearch, onPOSScanKeyDown, highlightPOSSearchResult, renderPOSSearchResults, pickPOSSearchResult, addResolvedItemToPOSCart, stepPOSCartLine, posAvailabilityCell, renderPOSTender, posReceiptItems, freezePOSTill, startNewPOSSale, printCompletedPOSSale, posStoreLabel, loadPOSStoreProfile, clearPOSTillState };

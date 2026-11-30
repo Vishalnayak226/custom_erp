@@ -106,7 +106,7 @@ func publicAPIV1Routes() []publicAPIRoute {
 				{Name: "cursor", In: "query", Type: "string", Description: "The X-Next-Cursor of the previous page."},
 				{Name: "limit", In: "query", Type: "integer", Description: "Page size."},
 			},
-			Response: map[string]interface{}{},
+			Response: []map[string]interface{}{}, // 341.3: a bare array; X-Total-Count and X-Next-Cursor page it
 			Handler:  handlePublicRecords,
 		},
 		{
@@ -248,8 +248,8 @@ func publicAPIV1Routes() []publicAPIRoute {
 			Method: http.MethodGet, Path: "/api/public/v1/me", Scope: publicAPIKeySelfScope, ModuleKey: "core",
 			Summary:     "This key",
 			Description: "What this key is: owner, modules, limits left.",
-			Response: map[string]interface{}{},
-			Handler:  handlePublicMe,
+			Response:    map[string]interface{}{},
+			Handler:     handlePublicMe,
 		},
 	}
 }

@@ -95,11 +95,11 @@ function claimRows(claims) {
       OPEN_CLAIM.includes(c.status) ? `<button class="action-btn" data-claim="${esc(id)}" data-move="reject">Reject</button>` : '',
     ].join('');
     return `<tr>
-      <td class="s-355794">${esc(id)}</td>
-      <td class="s-355794">${esc(c.booking_id)}</td>
-      <td class="s-355794">${esc(c.order_id)}</td>
+      <td class="s-355794">${copyableCell(id, id)}</td>
+      <td class="s-355794">${copyableCell(c.booking_id, c.booking_id)}</td>
+      <td class="s-355794">${copyableCell(c.order_id, c.order_id)}</td>
       <td>${esc(c.carrier)}</td>
-      <td class="s-355794">${esc(c.awb)}</td>
+      <td class="s-355794">${copyableCell(c.awb, c.awb)}</td>
       <td>${esc(c.claim_type)}</td>
       <td class="num">${money(c.amount_claimed)}</td>
       <td class="num">${c.status === 'Settled' ? money(c.amount_settled) : ''}</td>
@@ -116,13 +116,13 @@ function lineRows(lines) {
     const st = lineStatus(l);
     const decided = st !== 'Unmatched' && st !== 'No booking';
     return `<tr>
-      <td>${esc(l.invoice_no)}</td>
-      <td class="s-355794">${esc(l.awb)}</td>
+      <td>${copyableCell(l.invoice_no, l.invoice_no)}</td>
+      <td class="s-355794">${copyableCell(l.awb, l.awb)}</td>
       <td>${esc(l.carrier)}</td>
       <td class="num">${money(l.charged_amount)}</td>
       <td class="num">${decided ? money(l.expected_amount) : ''}</td>
       <td class="num">${decided ? money(l.difference) : ''}</td>
-      <td class="s-355794">${esc(l.booking_id)}</td>
+      <td class="s-355794">${copyableCell(l.booking_id, l.booking_id)}</td>
       <td><span class="badge ${LINE_BADGE[st]}">${esc(st)}</span></td>
     </tr>`;
   }).join('');

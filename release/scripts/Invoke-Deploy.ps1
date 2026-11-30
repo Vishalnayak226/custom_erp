@@ -95,8 +95,51 @@ if ($last -and "$($last.tests)" -eq 'github' -and $last.commit) {
             Note "NOTE: GitHub is still testing release $($last.commit.Substring(0, 7)) - a real deploy waits for it: $($run.url)"
         } else {
             if ($run.status -ne 'completed') { Write-Host "   waiting for the GitHub run: $($run.url)" }
-            & gh run watch $run.databaseId --exit-status --interval 15 2>&1 | Select-Object -Last 3 | ForEach-Object { Write-Host "   $_" }
-            if ($LASTEXITCODE -ne 0) { Stop-Deploy "the GitHub run of release $($last.commit.Substring(0, 7)) failed, so main did not move - fix it and run Release.cmd again: $($run.url)" }
+            # 365.3: watch the run job by job instead of `gh run watch`, which stopped with no
+            # reason. A failed job's log names its failed tests at once; once every guard, build
+            # and test job has finished, a failure stops here without waiting ~10 min more for
+            # the browser budgets. The names go to release/board/github-failures.txt, which the
+            # next Release click runs on this laptop before it pushes (365.2).
+            $failNames = [System.Collections.Generic.List[string]]::new()
+            $failSaid = @{}
+            $watchStart = Get-Date
+            Push-Location $repo
+            try {
+                while ($true) {
+                    $view = $null
+                    try { $view = (& gh run view $run.databaseId --json status,conclusion,jobs 2>$null) -join "`n" | ConvertFrom-Json } catch { }
+                    if ($view) {
+                        foreach ($j in @($view.jobs | Where-Object { $_.conclusion -eq 'failure' -and -not $failSaid.ContainsKey("$($_.databaseId)") })) {
+                            $failSaid["$($j.databaseId)"] = $true
+                            $log = @(& gh api --allow-escape-sequences "repos/{owner}/{repo}/actions/jobs/$($j.databaseId)/logs" 2>$null | ForEach-Object { ("$_" -replace '\x1b\[[0-9;]*[A-Za-z]', '') -replace '^\S+Z ', '' })
+                            $tests = @($log | Where-Object { $_ -match '^##\[error\](?:guard: )?([\w/]+) (Test\w+|Example\w+|Fuzz\w+) failed' } | ForEach-Object { "$($Matches[1]) $($Matches[2])" } | Select-Object -Unique)
+                            if (-not $tests.Count) { $tests = @($log | Where-Object { $_ -match '^\s*--- FAIL: (\w+)' } | ForEach-Object { "? $($Matches[1])" } | Select-Object -Unique) }
+                            $why = @($log | Where-Object { ($_ -match '^##\[error\]' -and $_ -notmatch 'Process completed with exit code') -or $_ -match '^FAIL\s+\S' } | Select-Object -First 4)
+                            foreach ($t in $tests) { if (-not $failNames.Contains($t)) { $failNames.Add($t) } }
+                            $line = "GitHub job '$($j.name)' failed: $(if ($tests.Count) { ($tests -join ', ') } else { ($why -join ' | ') -replace '##\[error\]', '' })"
+                            Write-Host "   $line"
+                            if ($failSaid.Count -eq 1) { Send-PhoneNotice "ERP release $($last.commit.Substring(0, 7)): $line" | Out-Null }
+                        }
+                        if ($failNames.Count) {
+                            $board = Join-Path $repo 'release/board'
+                            $ff = Join-Path $board 'github-failures.txt'
+                            $old = @(if (Test-Path -LiteralPath $ff) { Get-Content -LiteralPath $ff | Where-Object { $_ -and $_ -notmatch '^#' } })
+                            $keep = @(@($old) + @($failNames | Where-Object { $_ -notlike '? *' } | ForEach-Object { "$_ # run $($run.databaseId)" }) | Select-Object -Unique)
+                            $keep = @($keep | Group-Object { ($_ -split ' # ')[0] } | ForEach-Object { $_.Group[-1] } | Select-Object -Last 60)
+                            if (Test-Path -LiteralPath $board) { [IO.File]::WriteAllText($ff, (@('# <package> <Test> # run: tests GitHub failed; the Release click runs them before it pushes (365.2)') + $keep -join "`n") + "`n", [Text.UTF8Encoding]::new($false)) }
+                        }
+                        if ($view.status -eq 'completed') { break }
+                        $early = @($view.jobs | Where-Object { $_.name -match '^(Guard|Build|Tests)' })
+                        if ($failSaid.Count -and $early.Count -and -not @($early | Where-Object { $_.status -ne 'completed' }).Count) { break }
+                    }
+                    if (((Get-Date) - $watchStart).TotalMinutes -ge 90) { Stop-Deploy "the GitHub run of release $($last.commit.Substring(0, 7)) is still not finished after 90 min: $($run.url)" }
+                    Start-Sleep -Seconds 20
+                }
+            } finally { Pop-Location }
+            if ($failSaid.Count -or $view.conclusion -ne 'success') {
+                $named = if ($failNames.Count) { " - failed: $($failNames -join ', ')" } else { '' }
+                Stop-Deploy "the GitHub run of release $($last.commit.Substring(0, 7)) failed, so main did not move$named - fix it and run Release.cmd again: $($run.url)"
+            }
             Invoke-Git @('fetch', '-q', 'origin') | Out-Null
             & git -C $repo merge-base --is-ancestor $last.commit origin/main 2>$null
             if ($LASTEXITCODE -ne 0) { Stop-Deploy "the GitHub run passed but main does not hold release $($last.commit.Substring(0, 7)) - see the promote job: $($run.url)" }

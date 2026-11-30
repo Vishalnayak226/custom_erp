@@ -26,6 +26,12 @@ type SalesOrderLineInput struct {
 	BundlePricingMode       string
 	// FloorReason says why a rate below the floor is accepted (148.26).
 	FloorReason string
+	// Discounts is what each kind of discount took off the whole line, a
+	// channel order's (346.7); UnitPrice is already after them. OfferName and
+	// CouponCode say which offer and which typed code.
+	Discounts  map[string]float64
+	OfferName  string
+	CouponCode string
 }
 
 // Hold-routing exception codes (Stage 26.12.1). Deliberately distinct from
@@ -192,6 +198,9 @@ type SalesOrderInput struct {
 	// SessionStore (337.1) is the store picked at the top, or the store taking
 	// the order: it numbers an order no store fulfils yet, instead of HQ.
 	SessionStore string
+	// PickupStore (332.16) is the store the customer collects from. Its own
+	// address becomes the ship-to; the order never hops (oms_store_pickup.go).
+	PickupStore string
 }
 
 // CreateSalesOrder validates then reserves stock for a new order, in the
@@ -208,6 +217,9 @@ type SalesOrderInput struct {
 // onto ImportChannelSalesOrder, which calls this. Every channel webhook,
 // poller and manual entry point therefore lands here.
 func CreateSalesOrder(tenantID string, in SalesOrderInput) (string, error) {
+	if err := applyPickupStore(tenantID, &in); err != nil {
+		return "", err
+	}
 	channel, channelOrderID := in.Channel, in.ChannelOrderID
 	customerName, shippingAddress, paymentStatus := in.CustomerName, in.ShippingAddress, in.PaymentStatus
 	lines := in.Lines
@@ -311,7 +323,11 @@ func CreateSalesOrder(tenantID string, in SalesOrderInput) (string, error) {
 	}
 	var plan *AllocationPlan
 	if holdReason == "" && ds == nil {
-		if in.PreferredLocation != "" {
+		if in.PreferredLocation != "" || in.PickupStore != "" {
+			want, strategy := in.PreferredLocation, "Channel Location"
+			if in.PickupStore != "" {
+				want, strategy = in.PickupStore, "Store Pickup" // 332.16: the pickup store first
+			}
 			items := make([]map[string]interface{}, 0, len(lines))
 			for _, line := range lines {
 				items = append(items, map[string]interface{}{"sku": line.SKU, "qty": line.Qty})
@@ -321,16 +337,20 @@ func CreateSalesOrder(tenantID string, in SalesOrderInput) (string, error) {
 				return "", errQ
 			}
 			for _, candidate := range candidates {
-				if candidate.code == in.PreferredLocation {
-					plan = &AllocationPlan{LineLocations: make([]string, len(lines)), Strategy: "Channel Location"}
+				if candidate.code == want {
+					plan = &AllocationPlan{LineLocations: make([]string, len(lines)), Strategy: strategy}
 					for i := range plan.LineLocations {
 						plan.LineLocations[i] = candidate.code
 					}
 					break
 				}
 			}
+			// 332.16: the store lacks it, so another store ships it to the store.
+			if plan == nil && in.PickupStore != "" {
+				plan, err = resolveAllocationPlanFor(tenantID, channel, shippingAddress, lines, nil, in.NoSplit)
+			}
 		} else {
-			plan, err = ResolveAllocationPlan(tenantID, channel, shippingAddress, lines)
+			plan, err = resolveAllocationPlanFor(tenantID, channel, shippingAddress, lines, nil, in.NoSplit)
 		}
 		if err != nil {
 			return "", err
@@ -379,6 +399,9 @@ func CreateSalesOrder(tenantID string, in SalesOrderInput) (string, error) {
 	}
 	if owner := strings.TrimSpace(in.OwnerID); owner != "" {
 		orderDoc["owner_id"] = owner // Stage 59.2
+	}
+	if in.PickupStore != "" {
+		orderDoc["pickup_store"] = in.PickupStore // 332.16
 	}
 	for k, v := range addressParts {
 		orderDoc[k] = v // Stage 76.3
@@ -502,6 +525,7 @@ func CreateSalesOrder(tenantID string, in SalesOrderInput) (string, error) {
 			"bundle_pricing_mode":  l.BundlePricingMode,
 		}
 		stampB2BLine(lineDoc, priceNotes, i, l)
+		stampLineDiscounts(lineDoc, l) // 346.7
 		// Stage 148.27: the promise, when the setting is on (reads only; nothing reserved).
 		if p := promises[i]; p.Date != "" || p.Reason != "" {
 			lineDoc["promise_date"], lineDoc["promise_reason"] = p.Date, p.Reason

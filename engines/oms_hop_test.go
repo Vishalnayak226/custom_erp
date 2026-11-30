@@ -20,7 +20,7 @@ type hop332 struct {
 	items          map[string]bool
 }
 
-var hop332Settings = []string{SettingHopAuto, SettingHopMaxHops, SettingHopManualChannels, SettingHopAcceptMinutes, SettingHopHoldStock}
+var hop332Settings = []string{SettingHopAuto, SettingHopMaxHops, SettingHopManualChannels, SettingHopAcceptMinutes, SettingHopHoldStock, SettingStoreHours}
 
 func newHop332(t *testing.T) *hop332 {
 	t.Helper()

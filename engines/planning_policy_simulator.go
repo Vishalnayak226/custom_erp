@@ -36,22 +36,22 @@ type SimPolicyInput struct {
 
 // PolicySimRow is one scenario's result.
 type PolicySimRow struct {
-	Location   string  `json:"location"`
-	Scenario   string  `json:"scenario"`
-	Policy     string  `json:"policy"`
-	ReorderAt  float64 `json:"reorder_at"`
-	UpTo       float64 `json:"order_up_to"`
-	Review     int     `json:"review_days"`
-	Lead       float64 `json:"lead_days"`
-	Demand     float64 `json:"demand"`
-	Sold       float64 `json:"sold"`
-	Fill       float64 `json:"fill_rate_pct"`
-	OutDays    int     `json:"stockout_days"`
-	InStock    float64 `json:"days_in_stock_pct"`
-	AvgStock   float64 `json:"avg_stock"`
-	AvgValue   float64 `json:"avg_stock_value"`
-	Orders     int     `json:"orders"`
-	Units      float64 `json:"units_ordered"`
+	Location  string  `json:"location"`
+	Scenario  string  `json:"scenario"`
+	Policy    string  `json:"policy"`
+	ReorderAt float64 `json:"reorder_at"`
+	UpTo      float64 `json:"order_up_to"`
+	Review    int     `json:"review_days"`
+	Lead      float64 `json:"lead_days"`
+	Demand    float64 `json:"demand"`
+	Sold      float64 `json:"sold"`
+	Fill      float64 `json:"fill_rate_pct"`
+	OutDays   int     `json:"stockout_days"`
+	InStock   float64 `json:"days_in_stock_pct"`
+	AvgStock  float64 `json:"avg_stock"`
+	AvgValue  float64 `json:"avg_stock_value"`
+	Orders    int     `json:"orders"`
+	Units     float64 `json:"units_ordered"`
 }
 
 // simulatePolicy replays sales against one trigger and target.
@@ -264,8 +264,8 @@ func init() {
 			{Key: "units_ordered", Label: "Units ordered"},
 		},
 		Params: []ReportParam{
-			{Key: "sku", Label: "Item", Type: "text"},
-			{Key: "location", Label: "Location", Type: "text"},
+			{Key: "sku", Label: "Item", Type: "text", Required: true}, // 341.3: SimulatePolicy needs both
+			{Key: "location", Label: "Location", Type: "text", Required: true},
 			{Key: "days", Label: "Days replayed (optional, 180)", Type: "text"},
 			{Key: "type", Label: "Candidate type (optional)", Type: "text"},
 			{Key: "min", Label: "Candidate min (optional)", Type: "text"},

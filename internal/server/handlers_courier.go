@@ -50,6 +50,9 @@ func handleCourierAllocateAWB(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "booking_id and a valid shipment payload are required")
 		return
 	}
+	if !requireRecordInScope(w, r, "LogisticsBooking", req.BookingID, "allocate awb") { // 319.3
+		return
+	}
 	result, err := engines.AllocateCourierAWB(r.Context(), r.Header.Get("Resolved-Tenant-ID"), r.PathValue("provider"), req.BookingID, req)
 	if err != nil {
 		writeCourierError(w, r, err)
@@ -95,6 +98,9 @@ func handleCourierResolveBooking(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, "GLOBAL-0011", "")
 		return
 	}
+	if !requireRecordInScope(w, r, "LogisticsBooking", req.BookingID, "resolve") { // 319.3
+		return
+	}
 	step := strings.ToLower(strings.TrimSpace(req.Step))
 	if step != "" && step != "booking" {
 		if err := engines.ResolveUnconfirmedCourierStep(tenantID, r.PathValue("provider"), req.BookingID, step, req.Outcome, req.AWB, r.Header.Get("Resolved-User-ID")); err != nil {
@@ -122,6 +128,9 @@ func handleCourierPickup(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "booking_id and pickup_at are required")
 		return
 	}
+	if !requireRecordInScope(w, r, "LogisticsBooking", req.BookingID, "pickup") { // 319.3
+		return
+	}
 	pickupAt, err := time.Parse(time.RFC3339, req.PickupAt)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "pickup_at must be RFC3339")
@@ -141,6 +150,9 @@ func handleCourierCancel(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.BookingID == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "booking_id is required")
+		return
+	}
+	if !requireRecordInScope(w, r, "LogisticsBooking", req.BookingID, "cancel") { // 319.3
 		return
 	}
 	if err := engines.CancelCourierShipment(r.Context(), r.Header.Get("Resolved-Tenant-ID"), r.PathValue("provider"), req.BookingID); err != nil {
@@ -210,6 +222,9 @@ func handleNDRResolve(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid NDR resolution payload")
+		return
+	}
+	if !requireRecordInScope(w, r, "NDRCase", r.PathValue("id"), "resolve") { // 319.3
 		return
 	}
 	var at time.Time

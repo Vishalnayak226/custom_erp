@@ -3,13 +3,17 @@
 // Routes: GET/PUT/POST/DELETE /api/v1/api-access/keys/{id}/... (plan, "Interfaces").
 // 297.1: imported with this module's own ?v= (a static import carries none, so a release would not reach it).
 const { buildModuleGrid } = await import('./view-api-access-grid.js' + new URL(import.meta.url).search);
-const { copyText, downloadText } = await import('./api-docs-viewer.js' + new URL(import.meta.url).search);
+const { copyText, downloadText, saveResponse } = await import('./api-docs-viewer.js' + new URL(import.meta.url).search);
 
 export const BASE = '/api/v1/api-access';
 const esc = (s) => escapeHTMLText(s);
 
-export async function call(path, method = 'GET', body) {
-  const opts = { method };
+// 341.1: a PDF of every module is made in a few seconds, more on a busy
+// server; it may take this long before apiFetch gives up (its usual is 30 s).
+export const PDF_WAIT_MS = 120000;
+
+export async function call(path, method = 'GET', body, extra) {
+  const opts = { ...extra, method };
   if (body !== undefined) opts.body = JSON.stringify(body);
   return apiFetch(BASE + path, opts);
 }
@@ -103,14 +107,15 @@ export function bindFix(host, items, onDone) {
 }
 
 // mountShareDocs: Share docs (link, days <= 90, withdraw), Download OpenAPI /
-// Postman and Send to developer for one key. Used on the Created page and the detail page.
+// Postman / PDF and Send to developer for one key. Used on the Created page and the detail page.
 export async function mountShareDocs(host, id) {
   host.innerHTML = `<div class="api-row"><div class="form-group"><label class="form-label" for="api-share-days-${esc(id)}">Link days</label>
     <input id="api-share-days-${esc(id)}" class="form-input" type="number" min="1" max="90" value="30"></div></div>
     <div class="api-actions"><button type="button" class="btn btn-outline btn-sm" data-share>Share docs</button>
     <button type="button" class="btn btn-outline btn-sm" data-share-mail>Send to developer</button>
     <button type="button" class="btn btn-outline btn-sm" data-dl="openapi">Download OpenAPI</button>
-    <button type="button" class="btn btn-outline btn-sm" data-dl="postman">Download Postman</button></div>
+    <button type="button" class="btn btn-outline btn-sm" data-dl="postman">Download Postman</button>
+    <button type="button" class="btn btn-outline btn-sm" data-dl="pdf">Download PDF</button></div>
     <div class="api-keybox" data-share-out hidden><span class="api-mono" data-share-url></span>
       <button type="button" class="btn btn-outline btn-sm" data-share-copy>Copy</button>
       <button type="button" class="btn btn-outline btn-sm" data-share-off>Withdraw</button>
@@ -154,10 +159,21 @@ export async function mountShareDocs(host, id) {
   });
   host.querySelectorAll('[data-dl]').forEach(btn => btn.addEventListener('click', async () => {
     const kind = btn.dataset.dl;
-    const r = await call(`/keys/${encodeURIComponent(id)}/${kind}.json`);
-    if (!r) return;
-    if (!r.ok) { await showApiError(r, 'The file could not be made.'); return; }
-    downloadText(kind === 'openapi' ? 'openapi.json' : 'postman.json', await r.text(), 'application/json');
+    if (btn.disabled) return;
+    const label = btn.textContent;
+    btn.disabled = true;
+    if (kind === 'pdf') btn.textContent = 'Making…';
+    try {
+      // 341.1: the PDF is the key's own modules, made on the server.
+      const r = await call(`/keys/${encodeURIComponent(id)}/${kind === 'pdf' ? 'openapi.pdf' : `${kind}.json`}`, 'GET', undefined, kind === 'pdf' ? { timeoutMs: PDF_WAIT_MS } : undefined);
+      if (!r) return;
+      if (!r.ok) { await showApiError(r, 'The file could not be made.'); return; }
+      if (kind === 'pdf') await saveResponse(r, 'api-docs.pdf');
+      else downloadText(kind === 'openapi' ? 'openapi.json' : 'postman.json', await r.text(), 'application/json');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
   }));
   const cur = await call(`/keys/${encodeURIComponent(id)}/share-docs`);
   if (cur && cur.ok) show(await cur.json().catch(() => null));

@@ -7,6 +7,9 @@ hand, in the same order. It commits and pushes only when every gate passes.
   pwsh release\scripts\Invoke-Release.ps1 -DryRun         # gates only; nothing committed
   pwsh release\scripts\Invoke-Release.ps1 -NoPush         # gates + local commit
   pwsh release\scripts\Invoke-Release.ps1 -QuietMinutes 0 # skip the "tree is quiet" wait
+  pwsh release\scripts\Invoke-Release.ps1 -DryRun -HoldExtra $env:TEMP\unfinished.txt
+                                                         # also hold these paths, this run only
+                                                         # (351.3: dry-run the finished work alone)
   pwsh release\scripts\Invoke-Release.ps1 -Wait           # also wait for the GitHub run
   pwsh release\scripts\Invoke-Release.ps1 -LocalTests     # build and test on this laptop
 
@@ -30,7 +33,9 @@ param(
     [int]$QuietMinutes = -1,
     [switch]$KeepWorktree,
     [switch]$LocalTests,
-    [switch]$Wait
+    [switch]$Wait,
+    [string[]]$HoldExtra = @(),  # more hold files in hold.txt's format, for this run only (351.3)
+    [switch]$WholeTree           # with -DryRun only: ignore hold.txt and check the whole tree, as the final "0 pending" release ships it (351)
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\ReleaseCommon.ps1"
@@ -165,16 +170,25 @@ $pgArgs = @('-w', '-h', $cfg.pgHost, '-p', "$($cfg.pgPort)", '-U', $cfg.pgUser, 
 Invoke-Native -Exe $cfg.psql -Arguments ($pgArgs + 'select 1') | Out-Null
 Note "Postgres on $($cfg.pgHost):$($cfg.pgPort) answers"
 
-# What the tree holds: " M"/"??" add or change a file, " D" deletes one.
-$raw = (& git -C $repo status --porcelain=v1 -z -uall) -join ''
-$entries = $raw -split "`0" | Where-Object { $_ }
-$changed = [System.Collections.Generic.List[object]]::new()
-foreach ($e in $entries) { $changed.Add([pscustomobject]@{ Code = $e.Substring(0, 2); Path = $e.Substring(3) }) }
-
 $holdFile = Join-Path $ReleaseDir 'hold.txt'
 $holds = @()
 if (Test-Path $holdFile) {
     $holds = Get-Content $holdFile | ForEach-Object { ($_ -replace '#.*$', '').Trim() } | Where-Object { $_ }
+}
+# 351.3: -HoldExtra adds paths for this run only, so a dry run can check the finished
+# work while other sessions are still building, without editing the shared hold.txt.
+# 351 (owner, 2026-11-30: "push with evrything in the branch 0 pending"): -WholeTree previews
+# that release while sessions still hold work. A real release never ignores hold.txt.
+if ($WholeTree) {
+    if (-not $DryRun) { Stop-Release '-WholeTree is for a dry run only; a release ships what hold.txt allows' }
+    if (@($holds).Count) { Note "whole tree: ignoring $(@($holds).Count) hold.txt line(s) for this dry run" }
+    $holds = @()
+}
+foreach ($hx in $HoldExtra) {
+    if (-not (Test-Path -LiteralPath $hx)) { Stop-Release "hold file not found: $hx" }
+    $more = @(Get-Content -LiteralPath $hx | ForEach-Object { ($_ -replace '#.*$', '').Trim() } | Where-Object { $_ })
+    $holds = @($holds) + $more
+    Note "also held for this run ($($more.Count) line(s) from $hx)"
 }
 # A docs run made with held work in the tree lists that work's outputs in these
 # manifests, and G7's orphan check then stops the release (2026-10-29: Stage
@@ -189,18 +203,74 @@ function Test-Held([string]$path) {
     }
     return $false
 }
+
+# G0 Handover budget (351.7): G7's doclint stops a release whose handover page is over 150
+# lines, 4 minutes in (2026-11-30 at 09:31: 151 lines). Count it here, before the wait.
+$handover = Join-Path $repo 'docs/ai_handover.md'
+if (-not (Test-Held 'docs/ai_handover.md') -and (Test-Path -LiteralPath $handover)) {
+    $hLines = [IO.File]::ReadAllText($handover).Split("`n").Count - 1
+    if ($hLines -gt 150) { Stop-Release "docs/ai_handover.md has $hLines lines, over its 150-line budget (doclint handover-budget): move released §6 entries, word for word, to the top of the list in the newest dated file under docs/archive/handovers/" }
+}
+
+# G0 Quiet tree (351.5): wait until no file that ships changed in the last QuietMinutes,
+# instead of stopping at once. Sessions write their records (tracker, handover) all day, and
+# on 2026-11-30 the click stopped at 09:26 on two status lines written a minute before. The
+# wait runs before the snapshot stop, so nobody is held while it waits; it stops only if the
+# tree is never quiet within the cap.
+if ($QuietMinutes -gt 0) {
+    $quietCap = [Math]::Max(30, 3 * $QuietMinutes)
+    $quietStart = Get-Date
+    $quietSaid = [datetime]::MinValue
+    while ($true) {
+        $cut = (Get-Date).AddMinutes(-$QuietMinutes)
+        $recent = [System.Collections.Generic.List[object]]::new()
+        $st = (& git -C $repo status --porcelain=v1 -z -uall) -join ''
+        foreach ($e in ($st -split "`0" | Where-Object { $_.Length -gt 3 })) {
+            $p = $e.Substring(3)
+            if ($e.Substring(0, 2) -eq ' D' -or (Test-Held $p)) { continue }
+            $f = Join-Path $repo $p
+            if (Test-Path -LiteralPath $f -PathType Leaf) {
+                $w = (Get-Item -LiteralPath $f).LastWriteTime
+                if ($w -gt $cut) { $recent.Add([pscustomobject]@{ Path = $p; At = $w }) }
+            }
+        }
+        if (-not $recent.Count) { break }
+        $waited = ((Get-Date) - $quietStart).TotalMinutes
+        if ($waited -ge $quietCap) { Stop-Release "the tree was not quiet for $QuietMinutes min within $quietCap min - a session is still working: $(($recent | Select-Object -First 8 | ForEach-Object Path) -join ', ')" }
+        if (((Get-Date) - $quietSaid).TotalMinutes -ge 2) {
+            Write-Host "   waiting for $QuietMinutes quiet min ($([int]$waited) of $quietCap): $(($recent | Sort-Object At -Descending | Select-Object -First 4 | ForEach-Object Path) -join ', ')"
+            $quietSaid = Get-Date
+        }
+        Start-Sleep -Seconds 20
+    }
+    $waited = [int]((Get-Date) - $quietStart).TotalMinutes
+    Note "tree quiet for $QuietMinutes min$(if ($waited) { " (waited $waited min)" })"
+}
+
+# G0b Snapshot stop (352.3): every Claude session's edits wait while the ship list is read
+# and the snapshot is copied (about a minute); the board-guard hook tells them to retry in
+# a minute. G11/G12 already keep edits made after the snapshot. A stop someone else raised
+# stays as it is.
+. "$PSScriptRoot/BoardCommon.ps1"
+$snapshotStop = $false
+$liveStop = Read-Freeze
+# A dry run commits nothing, so it never stops anyone (owner, 2026-11-29: "Do not ask anyone to stop building").
+if (-not $DryRun -and (-not $liveStop -or $liveStop.stale)) {
+    Write-Freeze -by 'Release' -reason 'Release snapshot: copying the files to ship' -kind 'snapshot' -ownerPid $PID -sid (Get-BoardSessionId)
+    $snapshotStop = $true
+    Note 'session edits held while the snapshot is copied'
+}
+
+# What the tree holds: " M"/"??" add or change a file, " D" deletes one.
+$raw = (& git -C $repo status --porcelain=v1 -z -uall) -join ''
+$entries = $raw -split "`0" | Where-Object { $_ }
+$changed = [System.Collections.Generic.List[object]]::new()
+foreach ($e in $entries) { $changed.Add([pscustomobject]@{ Code = $e.Substring(0, 2); Path = $e.Substring(3) }) }
+
 $ship = @($changed | Where-Object { -not (Test-Held $_.Path) })
 $held = @($changed | Where-Object { Test-Held $_.Path } | ForEach-Object Path)
 $state.held = $held
 if ($held.Count) { Note "held back ($($held.Count)): $($held -join ', ')" }
-
-if ($QuietMinutes -gt 0) {
-    $cut = (Get-Date).AddMinutes(-$QuietMinutes)
-    $busy = @($ship | Where-Object { $_.Code -ne ' D' } | Where-Object {
-        $f = Join-Path $repo $_.Path; (Test-Path -LiteralPath $f) -and ((Get-Item -LiteralPath $f).LastWriteTime -gt $cut) } | ForEach-Object Path)
-    if ($busy.Count) { Stop-Release "files changed in the last $QuietMinutes min - a session may still be working: $(($busy | Select-Object -First 8) -join ', ')" }
-    Note "tree quiet for $QuietMinutes min"
-}
 $ahead = [int](Invoke-Git @('rev-list', '--count', 'origin/main..main'))[0]
 if ($ship.Count -eq 0 -and $ahead -eq 0) {
     Write-Host 'Nothing to release: the tree matches origin/main.' -ForegroundColor Green
@@ -243,6 +313,7 @@ foreach ($c in $ship) {
     $snapHash[$c.Path] = Get-ContentHash $src
 }
 Note "worktree $wt"
+if ($snapshotStop) { Clear-Freeze; $snapshotStop = $false; Note 'session edits free again' }
 
 # ------------------------------------------------------------- G2 line endings
 # git apply / some editors write CRLF under core.autocrlf=true; the doc
@@ -449,7 +520,17 @@ function Test-BudgetReport([string]$text, [switch]$Binary) {
     if ($text -notmatch '"cold_core_gzip_bytes"' -or ($Binary -and $text -notmatch '"binary_stripped_bytes"[^{}]*\{[^{}]*"status":\s*"within_budget"')) {
         Stop-Release "releasebudget gave no full report:`n$(($text -split "`n" | Select-Object -Last 15) -join "`n")"
     }
+    # 351.6: warn at 90% of a limit, so the release before the one that crosses it says so
+    # (2026-11-30: the binary went 8 KB over 40 MiB with no warning and stopped the release).
+    foreach ($m in [regex]::Matches($text, '"(\w+)":\s*\{[^{}]*"value":\s*(\d+)[^{}]*"limit":\s*(\d+)[^{}]*"status":\s*"within_budget"')) {
+        $name = $m.Groups[1].Value; $v = [double]$m.Groups[2].Value; $lim = [double]$m.Groups[3].Value
+        if ($lim -gt 0 -and $v -ge 0.9 * $lim -and -not $script:budgetWarned.ContainsKey($name)) {
+            $script:budgetWarned[$name] = $true
+            Note "budget warning: $name is $([int](100 * $v / $lim))% of its limit ($v of $lim) - plan a trim or a reviewed raise before it stops a release"
+        }
+    }
 }
+$script:budgetWarned = @{}
 function Start-BudgetBuild {
     New-Item -ItemType Directory -Force -Path (Split-Path $budgetBin) | Out-Null
     Remove-Item -LiteralPath $budgetBin -ErrorAction SilentlyContinue
@@ -693,6 +774,13 @@ $testExes = [System.Collections.Generic.List[string]]::new()
 # 177.1: on GitHub the Release workflow builds, vets and compiles the same commit
 # before anything else, so the laptop only checks the JS here.
 $goJobs = @()
+# 365.1/365.2 (ask 365, "make sure nothing fails in github"): the Go packages and tests this
+# release changes. With tests on GitHub the laptop vets those packages here and runs those
+# tests with the guards in G10, so a vet error or a broken changed test costs minutes here,
+# not a ~17-minute GitHub round.
+$goChanged = @(((& git -C $wt status --porcelain=v1 -z -uall) -join '') -split "`0" | Where-Object { $_ -match '^[ MARCU?!]{2} ' -and $_.Substring(0, 2) -notmatch 'D' } | ForEach-Object { $_.Substring(3) } | Where-Object { $_ -like '*.go' -and $_ -notmatch '(^|/)testdata/' })
+$goPkgs = @($goChanged | ForEach-Object { (Split-Path $_ -Parent) -replace '\\', '/' } | Where-Object { $_ } | Select-Object -Unique | Where-Object { @(Get-ChildItem -LiteralPath (Join-Path $wt $_) -Filter '*.go' -File -ErrorAction SilentlyContinue).Count })
+if ($onGitHub -and $goPkgs.Count) { $goJobs += Start-GoJob 'vet changed packages' (@('vet') + @($goPkgs | ForEach-Object { "./$_" })) }
 if (-not $onGitHub) {
     $goJobs = @((Start-GoJob 'build' @('build', './...')), (Start-GoJob 'vet' @('vet', './...')))
     foreach ($p in @('engines', 'internal/server')) {
@@ -733,7 +821,7 @@ foreach ($j in $goJobs) {
     Remove-Item -LiteralPath $j.Log, "$($j.Log).err" -ErrorAction SilentlyContinue
     if ($j.Proc.ExitCode -ne 0) { Stop-Release "go $($j.Name) failed:`n$(($out | Select-Object -Last 20) -join "`n")" }
 }
-Note $(if ($onGitHub) { 'go build + go vet: in the GitHub run' } else { 'go build + go vet clean; test programs compiled' })
+Note $(if ($onGitHub) { "go vet clean on $($goPkgs.Count) changed package(s) (365.1); the whole build and vet in the GitHub run" } else { 'go build + go vet clean; test programs compiled' })
 
 # ---------------------------------------------------- G9 data-change scan
 Write-Gate 'G9 What this changes in client data'
@@ -824,7 +912,23 @@ if ($onGitHub) {
         $env:DATABASE_URL = Get-DbUrl $scratchDb; $env:TEST_DATABASE_URL = $env:DATABASE_URL
         $mig = Invoke-Native -Exe $guardExe -Arguments @('-migrate') -WorkDir $env:TEMP -AllowFail
         if ($LASTEXITCODE -ne 0) { Stop-Release "migrate from empty failed:`n$(($mig | Select-Object -Last 15) -join "`n")" }
-        $guardOut = @(& (Join-Path $PSScriptRoot 'Invoke-GuardTests.ps1') -Root $wt -Go $go)
+        # 365.2: every Test in a changed _test.go file, and the tests GitHub failed last
+        # (release/board/github-failures.txt, written by the Deploy click's watch, 365.3).
+        $also = @{}
+        foreach ($f in @($goChanged | Where-Object { $_ -like '*_test.go' })) {
+            $pkg = (Split-Path $f -Parent) -replace '\\', '/'
+            foreach ($m in [regex]::Matches([IO.File]::ReadAllText((Join-Path $wt $f)), '(?m)^func (Test\w+)\(t \*testing\.T\)')) { if (-not $also[$pkg]) { $also[$pkg] = [System.Collections.Generic.List[string]]::new() }; $also[$pkg].Add($m.Groups[1].Value) }
+        }
+        $ghFail = Join-Path $repo 'release/board/github-failures.txt'
+        $ghCount = 0
+        if (Test-Path -LiteralPath $ghFail) {
+            foreach ($l in Get-Content -LiteralPath $ghFail) {
+                if (($l -replace '#.*$', '').Trim() -match '^([\w./-]+)\s+(Test\w+)$') { if (-not $also[$Matches[1]]) { $also[$Matches[1]] = [System.Collections.Generic.List[string]]::new() }; $also[$Matches[1]].Add($Matches[2]); $ghCount++ }
+            }
+        }
+        $alsoN = 0; foreach ($k in @($also.Keys)) { $also[$k] = @($also[$k] | Select-Object -Unique); $alsoN += $also[$k].Count }
+        Note "before the push: the guard tests + $alsoN changed or last-failed test(s) ($ghCount from GitHub's last failures)"
+        $guardOut = @(& (Join-Path $PSScriptRoot 'Invoke-GuardTests.ps1') -Root $wt -Go $go -Also $also)
         if ($LASTEXITCODE -ne 0) { Stop-Release "$(($guardOut | Select-Object -Last 1) -join '') - fix and click Release again; nothing was pushed" }
         Note "$(($guardOut | Select-Object -Last 1) -join '') (on this laptop, before the push)"
     } finally {
@@ -1090,7 +1194,12 @@ $headTree = (Invoke-Git @('rev-parse', 'HEAD^{tree}') $wt)[0]
 if ((Invoke-Git @('rev-parse', 'HEAD'))[0] -ne $startHead) { Stop-Release 'HEAD moved during the release (another session committed) - run Release again' }
 if ((Invoke-Git @('diff', '--cached', '--name-only')) | Where-Object { $_ }) { Stop-Release 'the shared index gained staged files during the release - run Release again' }
 $moved = @($snapHash.Keys | Where-Object { (Get-ContentHash (Join-Path $repo $_)) -ne $snapHash[$_] })
-if ($moved.Count) { Stop-Release "files changed in the tree during the release: $(($moved | Select-Object -First 8) -join ', ') - run Release again" }
+# 351.9: an edit made after the snapshot no longer stops the release. The commit takes
+# the tested blobs, G12 syncs back only files nobody touched since the snapshot, and
+# Deploy builds from a clean worktree of the commit, so the newer edit is never lost or
+# shipped untested: it stays in the tree for the next release. 0.34.0 lost a 30-minute
+# click here to three tracker and script edits made after its snapshot.
+if ($moved.Count) { Note "$($moved.Count) file(s) changed in the tree after the snapshot: this commit ships the tested copy, the newer edits stay in the tree for the next release: $(($moved | Select-Object -First 8) -join ', ')$(if ($moved.Count -gt 8) { ', ...' })" }
 $newCommit = $startHead
 if ($tree -ne $headTree) {
     # The tested blobs go into the shared index as arguments, not through a
@@ -1272,4 +1381,5 @@ exit 0
 } finally {
     # exit inside the try still runs this, so every way out of a release frees the lock
     if ($lockHeld) { Remove-Item -LiteralPath $lockPath -Force -ErrorAction SilentlyContinue }
+    if ($snapshotStop) { Clear-Freeze }
 }

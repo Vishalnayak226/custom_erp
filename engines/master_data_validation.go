@@ -35,6 +35,8 @@ func ValidateMasterDataRules(tenantID, docID, doctype string, payload map[string
 		return validateDataQualityIssueRules(payload)
 	case "DataHeal":
 		return validateDataHealRules()
+	case POSBillCancelDoctype: // 346.9: raised by the till's Cancel only
+		return &ValidationError{Code: "POSOFF-1301", Message: "Bill cancel requests are raised at the till only."}
 	case "Item":
 		return validateItemMasterRules(tenantID, docID, payload)
 	case "Vendor":

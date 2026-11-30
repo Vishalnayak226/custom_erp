@@ -73,6 +73,8 @@ type PostingContext struct {
 // set them ("" = the event's own defaults).
 type PostingResolution struct {
 	Debit, Credit, Profile string
+	// 340.16: a side split by percent (finance_posting_rules.go).
+	DebitSplit, CreditSplit []PostingShare
 }
 
 // ResolvePostingAccounts returns the debit and credit accounts for event.
@@ -140,6 +142,15 @@ func ResolvePostingAccounts(tenantID, event string, ctx PostingContext, defaultD
 		if a := strings.TrimSpace(strField(bestData, "credit_account")); a != "" {
 			out.Credit = a
 		}
+		// 340.16: a split checked at save replaces that side's account.
+		if containsString(splittablePostingEvents, event) {
+			if s, err := parsePostingSplit(strField(bestData, "debit_split")); err == nil && len(s) > 0 {
+				out.DebitSplit, out.Debit = s, s[0].Account
+			}
+			if s, err := parsePostingSplit(strField(bestData, "credit_split")); err == nil && len(s) > 0 {
+				out.CreditSplit, out.Credit = s, s[0].Account
+			}
+		}
 		out.Profile = best
 	}
 	return out
@@ -152,7 +163,7 @@ func validatePostingProfileRules(tenantID string, payload map[string]interface{}
 		return &ValidationError{Code: "GLOBAL-0002", SubFor: "Event", Message: fmt.Sprintf("%q is not a posting event", ev)}
 	}
 	debit, credit := strings.TrimSpace(strField(payload, "debit_account")), strings.TrimSpace(strField(payload, "credit_account"))
-	if debit == "" && credit == "" {
+	if debit == "" && credit == "" && strings.TrimSpace(strField(payload, "debit_split")) == "" && strings.TrimSpace(strField(payload, "credit_split")) == "" {
 		return &ValidationError{Code: "GLOBAL-0002", SubFor: "Debit account", Message: "name the debit account, the credit account or both - a profile with neither changes nothing"}
 	}
 	schema, err := db.GetTenantSchema(tenantID)
@@ -170,6 +181,9 @@ func validatePostingProfileRules(tenantID string, payload map[string]interface{}
 		if !exists {
 			return &ValidationError{Code: "GLOBAL-0002", SubFor: a.label, Message: fmt.Sprintf("account %s is not in the chart of accounts", a.code)}
 		}
+	}
+	if err := validatePostingSplits(schema, payload); err != nil { // 340.16
+		return err
 	}
 	if from, to := strField(payload, "effective_from"), strField(payload, "effective_to"); from != "" && to != "" && to < from {
 		return &ValidationError{Code: "GLOBAL-0002", SubFor: "Effective to", Message: "the profile ends before it starts"}

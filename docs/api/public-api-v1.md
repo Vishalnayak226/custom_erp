@@ -123,15 +123,15 @@ limit, idempotency, traffic log):
 | Method | Endpoint | Needs | Returns |
 |---|---|---|---|
 | `GET` | `/me` | any key | `{name, key_prefix, auth_mode, status, owner{id,name,active}, modules, doctypes, can_approve, stores, expires_at, limits}` |
-| `GET` | `/records/{doctype}` | View | List; filters by field, `q`, `sort`, `limit`, `offset`; `changed_since` (RFC3339) with `cursor` from `X-Next-Cursor` |
+| `GET` | `/records/{doctype}` | View | List, as a JSON array (`X-Total-Count` gives the total); filters by field, `q`, `sort`, `limit`, `offset`; `changed_since` (RFC3339) with `cursor` from `X-Next-Cursor` |
 | `GET` | `/records/{doctype}/schema` | View | `{doctype, class, module, fields[{fieldname,label,type,required,options,read_only,max_length}]}` |
 | `GET` | `/records/{doctype}/{id}` | View | One record |
 | `POST`, `PUT`, `DELETE` | `/records/{doctype}[/{id}]` | Change | Create, change or delete a draft, as the owner |
 | `POST` | `/records/{doctype}/{id}/submit`, `/cancel` | Change | Moves the record on |
 | `POST` | `/records/{doctype}/{id}/approve`, `/reject` | Change + *Can approve* | Approval step |
 | `GET` | `/actions`, `POST /actions/{module}/{action}` | per action | Reviewed list of screen actions a key may run |
-| `GET` | `/reports`, `/reports/{id}?format=json\|csv` | View | Reports in the key's modules, through the report catalogue |
-| `GET` | `/docs/{token}` | none (link) | A key's OpenAPI spec for a shared docs link; no secret |
+| `GET` | `/reports`, `/reports/{id}?format=json\|csv` | View | Reports in the key's modules, through the report catalogue. A run that passes the 55 s request limit answers 504 `GLOBAL-0308`: narrow the filters |
+| `GET` | `/docs/{token}` | none (link) | A key's OpenAPI spec for a shared docs link; no secret. `?format=pdf` gives the same docs as a PDF, `&module=<key>` one module |
 | `POST` | `/developer-links/{token}/claim` | none (link) | A developer link's key, once; never stored |
 
 The screen side is under `/api/v1/api-access/*` (capability `api.share`; Admin always passes; a

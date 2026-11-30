@@ -328,7 +328,7 @@ async function loadCustomerContext(panel, id) {
   const c = await loyJSON(`/api/v1/pos/customer-context?customer_id=${encodeURIComponent(id)}`, null);
   if (!c || panel.querySelector('#loy-customer').value.trim() !== id) return;
   const money = n => Number(n || 0).toFixed(2);
-  const rows = (list, cells, empty, cols) => list.length ? list.map(x => `<tr>${cells(x).map(v => `<td>${loyEsc(v)}</td>`).join('')}</tr>`).join('')
+  const rows = (list, cells, empty, cols) => list.length ? list.map(x => `<tr>${cells(x).map(v => `<td>${v && v.copy !== undefined ? copyableCell(v.copy, v.copy) : loyEsc(v)}</td>`).join('')}</tr>`).join('')
     : `<tr><td colspan="${cols}" class="txn-hint">${empty}</td></tr>`;
   const offers = c.consent_sms || c.consent_whatsapp
     ? `Agreed to offers by ${[c.consent_sms ? 'SMS' : '', c.consent_whatsapp ? 'WhatsApp' : ''].filter(Boolean).join(' and ')}.`
@@ -337,9 +337,9 @@ async function loadCustomerContext(panel, id) {
       Spend counted for tiers: <strong>${money(c.spend)}</strong>${c.next_tier ? ` &middot; ${money(c.to_next_tier)} more reaches <strong>${loyEsc(c.next_tier)}</strong>` : ''}.</div>
     <div class="s-7edd3d">
       <div class="table-wrapper"><table><thead><tr><th>Last bills</th><th>Date</th><th>Amount</th><th>Lines</th></tr></thead>
-        <tbody>${rows(c.recent_bills || [], b => [b.cart_number, b.date, money(b.amount), b.lines], 'No bills yet.', 4)}</tbody></table></div>
+        <tbody>${rows(c.recent_bills || [], b => [{ copy: b.cart_number }, b.date, money(b.amount), b.lines], 'No bills yet.', 4)}</tbody></table></div>
       <div class="table-wrapper"><table><thead><tr><th>Returns</th><th>Bill</th><th>Status</th><th>Refund</th></tr></thead>
-        <tbody>${rows(c.recent_returns || [], r => [r.id, r.bill, r.status, r.refund ? money(r.refund) : '-'], 'No returns.', 4)}</tbody></table></div>
+        <tbody>${rows(c.recent_returns || [], r => [{ copy: r.id }, { copy: r.bill }, r.status, r.refund ? money(r.refund) : '-'], 'No returns.', 4)}</tbody></table></div>
       <div class="table-wrapper"><table><thead><tr><th>Vouchers to use</th><th>Gives</th><th>Expires</th></tr></thead>
         <tbody>${rows(c.vouchers || [], v => [v.code, v.offer, v.expires || '-'], 'None right now.', 3)}</tbody></table></div>
     </div>`;

@@ -3,6 +3,17 @@
 // OS; 'light'/'dark' force a choice. app.js reconciles this with the
 // server-stored per-user preference once /api/v1/me loads.
 (function () {
+  // 353.1: iPhone/iPad Safari zooms in when a box under 16px text takes focus,
+  // and boxes here are 12-14px. maximum-scale=1 stops that zoom; Safari still
+  // lets the user pinch-zoom. Not on Android: it would block pinch-zoom there,
+  // and Chrome does not zoom on focus.
+  try {
+    var ua = navigator.userAgent || '';
+    if (/iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) {
+      var vp = document.querySelector('meta[name="viewport"]');
+      if (vp && !/maximum-scale/.test(vp.content)) vp.content += ', maximum-scale=1';
+    }
+  } catch (e) {}
   try {
     var root = document.documentElement;
     root.setAttribute('data-theme', localStorage.getItem('erp-theme') || 'system');

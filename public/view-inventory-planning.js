@@ -185,7 +185,7 @@ function planningLineRow(p, pick) {
   const moved = isOpen(p) && p.latest_qty > 0 && p.latest_qty !== q ? ` <span class="text-muted" title="The latest run asks for this">now ${qty(p.latest_qty)}</span>` : '';
   const flags = `${p.urgent ? ' <span class="badge badge-danger">Urgent</span>' : ''}${p.pinned ? ' <span class="badge badge-secondary">Pinned</span>' : ''}`;
   const note = p.override_reason || p.reason || (p.exclude_until ? `Until ${p.exclude_until}` : '');
-  const target = p.target_id ? `<div class="text-muted">${h(p.target_id)}${p.target_status ? ` · ${h(p.target_status)}` : ''}</div>` : '';
+  const target = p.target_id ? `<div class="text-muted">${copyableCell(p.target_id, p.target_id)}${p.target_status ? ` · ${h(p.target_status)}` : ''}</div>` : '';
   const acts = [`<button class="action-btn" ${actionAttrs('planningWhy', [p.id])}>Why</button>`];
   if (isOpen(p) && mayPlan()) acts.push(`<button class="action-btn" ${actionAttrs('planningReview', [p.id])}>Review</button>`);
   return `<tr>

@@ -522,3 +522,7 @@ R3108	lost-sales	Lost sales at the till	Inventory
 R6078	hop-report	Hop report	OMS
 R6079	store-scorecard	Store scorecard	OMS
 R1036	discount-types	Discounts by type	Sales
+R5176	tds-form-140	Form 140 (TDS on vendors)	Finance
+R5177	store-day-books	Store-day books	Finance
+R5178	schedule3-balance-sheet	Balance Sheet (Schedule III)	Finance
+R5179	schedule3-profit-and-loss	Profit and Loss (Schedule III)	Finance

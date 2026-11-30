@@ -147,6 +147,10 @@ func lockBankLine(tx *sql.Tx, schema, lineID string) (*bankLineState, error) {
 		s.txnDate).Scan(&closed); err == nil {
 		return nil, &ValidationError{Code: "FIN-0511", Message: fmt.Sprintf("this line is dated in closed period '%s' - its reconciliation is part of that signed close; request a reopen first", closed)}
 	}
+	// 340.18: a month reopened for another area keeps its bank lines as closed.
+	if area := periodReopenAreaFor(tx, schema, s.txnDate); area != "" && area != "bank" {
+		return nil, &ValidationError{Code: "FIN-1744", Message: fmt.Sprintf("this line's month is open for %s only - reopen it for bank or all areas", area)}
+	}
 	return s, nil
 }
 
@@ -292,6 +296,9 @@ type BankMatchRule struct {
 	AmountTolerance float64 `json:"amount_tolerance"`
 	DateWindowDays  int     `json:"date_window_days"`
 	UseReference    bool    `json:"use_reference"`
+	// skipUnmatched leaves a line a person unmatched (340.13: the hourly pass
+	// must not match it straight back; the Rule match button still may).
+	skipUnmatched bool
 }
 
 type BankRuleMatchResult struct {
@@ -349,6 +356,9 @@ func RuleMatchBankStatement(tenantID, bankAccountID string, rule BankMatchRule, 
 		}
 		var d map[string]interface{}
 		if json.Unmarshal([]byte(dataStr), &d) != nil {
+			continue
+		}
+		if note, _ := d["resolution_note"].(string); rule.skipUnmatched && strings.HasPrefix(note, "unmatched by ") {
 			continue
 		}
 		l := lineRow{id: id, amount: RupeesToPaise(numFromInterface(d["amount"]))}
@@ -684,7 +694,13 @@ func MatchPOSPayout(tenantID, lineID, clearingAccount string, fee float64, actor
 
 	debits := map[string]int64{line.glAccount: line.amountPaise}
 	if feePaise > 0 {
-		debits["5230"] = feePaise
+		// 340.13: the acquirer's fee includes GST. With the rate set, the GST
+		// part is input credit (1500) and only the rest is the expense.
+		expensePaise, gstPaise := settlementFeeSplit(feePaise, GetSettingInt(tenantID, SettlementFeeGSTSetting))
+		debits["5230"] = expensePaise
+		if gstPaise > 0 {
+			debits["1500"] = gstPaise
+		}
 	}
 	credits := map[string]int64{clearingAccount: line.amountPaise + feePaise}
 	if err := PostDoubleEntryTx(tx, tenantID, schema, "BankStatementLine", lineID, debits, credits, line.txnDate, key); err != nil {

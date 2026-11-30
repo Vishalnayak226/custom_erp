@@ -159,12 +159,29 @@ var catTrial = &catSource{Label: "GL account", Rows: trialRows("TRUE"), StoreFie
 var catBalanceSheet = &catSource{Label: "GL account", Rows: func(tenantID, schema string, p map[string]string) ([]*catRow, error) {
 	asOf := map[string]string{"from": "1900-01-01", "to": firstNonEmpty(p["to"], BusinessToday())}
 	rows, err := trialRows("a.account_type IN ('Asset', 'Liability', 'Equity')")(tenantID, schema, asOf)
+	if err != nil {
+		return nil, err
+	}
 	for _, r := range rows {
 		if catStr(r.H["account_type"]) != "Asset" {
 			r.H["balance"] = -catNum(r.H["balance"]) // liabilities and equity read as credit balances
 		}
 	}
-	return rows, err
+	// Item 340.6: profit and loss sit in equity, as on the core balance sheet.
+	earlier, thisYear, err := profitAndLossInEquity(schema, asOf["to"], FinancialReportFilter{})
+	if err != nil {
+		return nil, err
+	}
+	for i, pl := range []struct {
+		name  string
+		paise int64
+	}{{plEarlierYearsLabel, earlier}, {plThisYearLabel, thisYear}} {
+		if pl.paise != 0 {
+			rows = append(rows, &catRow{ID: fmt.Sprintf("pl-%d", i), H: map[string]interface{}{"account": "", "account_name": pl.name,
+				"account_type": "Equity", "balance": PaiseToRupees(pl.paise)}})
+		}
+	}
+	return rows, nil
 }, StoreField: "-", Cols: glCols}
 
 // --- payables and receivables -------------------------------------------------
@@ -374,7 +391,7 @@ var catProposals = &catSource{Label: "Payment proposal", Doctype: "PaymentPropos
 
 // financePendingRows: finance documents waiting for an approval.
 var financeApprovalDoctypes = []string{"JournalVoucher", "VendorInvoice", "PaymentProposal", "ExpenseClaim", "IntercompanyTransaction",
-	"BackdatedPostingRequest", "PeriodReopenRequest", "IRNCancellation", "CreditNote", "DebitNote", "VendorCreditNote", "LandedCostVoucher", "Asset"}
+	"BackdatedPostingRequest", "PeriodReopenRequest", "PeriodCloseRequest", "CustomerWriteOff", "TallyOpening", "BankLineEntry", "AccountingException", "IRNCancellation", "CreditNote", "DebitNote", "VendorCreditNote", "LandedCostVoucher", "Asset"}
 
 func financePendingRows(tenantID, schema string, p map[string]string) ([]*catRow, error) {
 	rows, err := dbQuery(fmt.Sprintf(`SELECT id, doctype, data, created_at, COALESCE(created_by, '') FROM %s.documents

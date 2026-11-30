@@ -231,3 +231,48 @@ func handleCreateReplacementOrder(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{"order_id": orderID, "created": created})
 }
+
+// handleOrderPickup is 332.16: the pickup store's two steps on a pickup order.
+// action "received" records the parcels shipped to the store; "collected"
+// hands the order over, against the pickup code or Checked ID and a name. The
+// user must be allowed the pickup store (the order's own store scope).
+func handleOrderPickup(w http.ResponseWriter, r *http.Request) {
+	tenantID, orderID := r.Header.Get("Resolved-Tenant-ID"), r.PathValue("id")
+	var req struct {
+		Action      string `json:"action"`
+		Code        string `json:"code"`
+		CheckedID   bool   `json:"checked_id"`
+		CollectedBy string `json:"collected_by"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid payload")
+		return
+	}
+	store, err := engines.PickupOrderStore(tenantID, orderID)
+	if err != nil {
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+		return
+	}
+	if !requireStoreInScope(w, r, "FulfillmentTask", store) {
+		return
+	}
+	by := r.Header.Get("Resolved-User-ID")
+	switch req.Action {
+	case "received":
+		n, err := engines.ReceivePickupParcels(tenantID, orderID, by)
+		if err != nil {
+			writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"status": "received", "parcels": n})
+	case "collected":
+		if err := engines.CollectPickupOrder(tenantID, orderID, engines.PickupCollectInput{
+			Code: req.Code, CheckedID: req.CheckedID, CollectedBy: req.CollectedBy}, by); err != nil {
+			writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]string{"status": "collected"})
+	default:
+		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "action must be received or collected")
+	}
+}

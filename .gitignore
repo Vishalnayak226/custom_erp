@@ -83,3 +83,6 @@ docs/micro_checklist.pdf
 release/hold.txt
 release/security-ack.txt
 release/reports/
+# Ask 352: the session board (cards, ready reports) and the stop switch stay on this machine
+release/board/
+release/freeze.txt

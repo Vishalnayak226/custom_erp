@@ -19,24 +19,64 @@ applies_to: source registries; not release acceptance
 
 # Release notes
 
-Generated from `docs/project_ledger.md`'s own Stage sections - **367** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. For the full detail behind any entry, including what was verified and how, read the ledger itself.
+Generated from `docs/project_ledger.md`'s own Stage sections - **385** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. For the full detail behind any entry, including what was verified and how, read the ledger itself.
 
 Newest first. Earlier entries continue on:
 
-- [Part 2](release-notes-2.md) - 2026-09-12 to 2026-10-24
-- [Part 3](release-notes-3.md) - 2026-07-27 to 2026-09-11
+- [Part 2](release-notes-2.md) - 2026-09-16 to 2026-10-27
+- [Part 3](release-notes-3.md) - 2026-07-27 to 2026-09-16
+
+## 2026-11-30
+
+**"Add design number and combination id in all erp's screen ... POS search should work with design and combination color polish size barcode everything" - Design No and Combination ID on every item table and the sticker page; the till's universal search and Search by** *(engines + server + screens + guides, ask 363; 363.1-363.5 Done and archived; not committed, held)*
 
 ## 2026-11-29
 
+**"Build phase 3 and redraw what is required" - OMS hopping plan phase 3: store opening hours, and store pickup with ship-to-store** *(engines + server + screens + guides, ask 355; 332.15-332.16 Done and archived; not committed)*
+
+**"For earring need to buy square ring ... which printer I should buy cheap one ... I need two printer" - earring label stock and two sticker printers, checked against the PRN Square design** *(docs only, ask 362; 362.1 Done, 362.2 Needs decision)*
+
+**"Continue with all remaining 340 items" / "continue" - TDS under the Income-tax Act 2025: deposits with approval and challan, Form 140 and Form 131** *(engines + server + public + guides, ask 340; 340.8 Done; not committed, held)*
+
+**"Continue with all remaining 340 items" - a payment run waits for approval, and each bill is paid when the bank confirms it** *(engines + server + public + guides, ask 340; 340.12 Done; not committed, held)*
+
+**"Entire accounting needs to be automated ... approved one by one or in one click" / "All recommended, go ahead" - approve-all as one batch, waiting approvals on Home, profit and loss in the balance sheet's equity** *(engines + server + public + guides, ask 340; 340.1, 340.2, 340.6 Done; not committed, held)*
+
+**"348.4 approved as recommended, build it" - Inventory Valuation and Stock Ageing get a Store filter and keep a store-limited user to their stores; Ask passes the store** *(engines + guides, ask 360, first numbered 356; 348.4 Done; not committed, ships with ask 347)*
+
+**"Need to download pdf and share ... all doc and individual module wise. & Our api module should work seamlessly. Never failing" - API docs as a PDF, one module per section, and a test that every documented call works** *(server + frontend + docs, ask 341; 341.1-341.3 Done; not committed)*
+
+**"build next 10 open items" - the goods receipt line finds an item typed by name; seven open items verified and closed** *(frontend + tracker, ask 356; 356.1 Done, 356.2 Not started; not committed)*
+
+**Wholeops improvement roadmap** *(ask 359)*
+
+The roadmap records the POS cancellation retry and legacy-bin Heal attribution findings, both awaiting isolated runtime checks. It proposes a compact-screen pilot on POS, GRN and Returns, faster browser and server paths, measured operating cost, guided admin setup and an isolated developer sandbox. The first partner add-on uses the existing API and event foundations to attach an inspection note to a GRN. The roadmap specifies measurable acceptance and assigns the existing load, finance and release work to its current owners. This ask covers the plan.
+
+**"see if thing we can use or already using" - an Instagram reel and Anthropic's "Prompting 101" talk, checked against the ERP: nothing to build** *(docs only, ask 357; 357.1)*
+
+**"I need smart information about industry. Search what to know about org. How much in, worth, where, how to strategise, Any query by user should be able to answer." - Reports › Ask: a typed question answered from the client's own reports, plus dated industry notes, with no AI model** *(engines + server + screen + guides, ask 348; 348.1-348.2 Done and archived, 348.3 Not started, 348.4 Needs decision; not committed)*
+
+**"Need more helpful one. It should help the user easily like sql/java auto suggestive table and query" - the Query plan box suggests the client's tables, columns and SQL words while typing** *(engines + server + screen + guide, ask 349; 349.1 Done; not committed)*
+
+**"centralised controlled for asking progress/time. controll stop ... How to resume in 1 click or instruction" - a ready check per piece of work, one board of every session, one stop switch, one resume** *(release scripts + hooks + commands, ask 352; 352.1-352.2 Done, 352.3-352.5 Built, not verified; not committed)*
+
+**"I need suggestion everywhere for example in scheduled report" - every box that names a record, a report or a user lists the matches as you type** *(engines + server + screens + guides, ask 350; 350.1-350.3 Done and archived; held in release/hold.txt)*
+
+**"Read last telegram message ... its not smooth all. Make it mobile browser comparible as well" - the ERP in a phone's browser: no zoom on tap on an iPhone, screens fit between Safari's bars, swipes stay in the page** *(frontend + guides, ask 353; 353.1-353.3 Built, not verified; not committed)*
+
+**"build next 10 open items" - the tier check reads one running total; OMS and WMS actions refuse another store's record; two built items closed** *(engines + server + guides, ask 344; 297.4.1, 319.3, 73.B.7, 332.17 Done; held in release/hold.txt)*
+
+**"All recommended approved for 323.8 and 323.9" - stock that crosses legal entities books an intercompany sale and purchase at cost on each transfer receipt** *(engines + guides, ask 345; 323.8 Done, 323.9 closed with no build; not committed)*
+
 **"All recommended approved, build phase 2" - OMS hopping engine, phase 2: Best Score strategy, hop report, store scorecard** *(engines + guides, ask 343; 332.12-332.14 Done; not committed)*
 
-**"319.8 per business approved, build it" - a bin code names one bin in the business; a Heal renames the bins two stores share** *(engines + guides, ask 342; 319.8, 342.1-342.2 Done; not committed)*
+**"319.8 per business approved, build it" - a bin code names one bin in the business; a Heal renames the bins two stores share** *(engines + guides, ask 342; 319.8, 342.1-342.2 Done; 342.1 in 0.33.0 candidate 0d55c8f, the heal held with ask 346's data_healer.go)*
 
-**"Once all done push all relase all" / "Urgent release" / "push all & release" / "Its been 40 min why it is taking this long? How to prevent this" - 0.32.0 live on app and minn; guards before the push, budgets in parallel** *(release + .github + docs/qa + engines, asks 327, 333, 335; 327.1, 333.1-333.2, 335.1-335.4)*
+**"Once all done push all relase all" / "Urgent release" / "push all & release" / "Its been 40 min why it is taking this long? How to prevent this" - 0.32.0, then 0.33.0, live on app and minn; guards before the push, budgets in parallel** *(release + .github + docs/qa + engines, asks 327, 333, 335; 327.1, 333.1-333.2, 335.1-335.4)*
 
 **QA findings pasted ("Cross-store action authorization ... Bin operations can affect another store") / "need to fix once release is done. wait untill done" - warehouse, shipping and count actions refuse another store's record; a bin code two stores share stays in its store** *(engines + internal/server + guides, ask 336; 336.1-336.4 Done; 319.8 needs the owner; not committed)*
 
-**"Prefix bill all changes store to store" / "It will change once I change store right in top" - OMS numbers follow the store: orders with no store take the top store, manifests and packages get series** *(engines + internal/server + db/migrations + public + guides, ask 337; 337.1-337.4 Done, 337.5 the owner's setting; shipped in 0.33.0, c1a25a9)*
+**"Prefix bill all changes store to store" / "It will change once I change store right in top" - OMS numbers follow the store: orders with no store take the top store, manifests and packages get series** *(engines + internal/server + db/migrations + public + guides, ask 337; 337.1-337.5 Done, 337.6 needs decision; shipped in 0.33.0, c1a25a9)*
 
 ## 2026-11-28
 
@@ -525,56 +565,4 @@ The user: *"Yes, Acknowledged all as recommened"* - build 135.21 and 135.23, rou
 **Stage 140 — Guide runs the whole organisation cycle on app as user, BA, audit, accounts and customer** *(live run + docs; no ERP code changed)*
 
 The user asked Guide to go through every module as each kind of user, on app.wholeops.in, and to end with two documents: the process, and the enhancements filed in the tracker module by module. Guide got a new suite, `orgcycle`, for the cycles its existing suites did not cover: a customer's sales, advances, credit invoices, receipts, credit note and return; a website order through Accept, rack pick, label, handover and an OMS return; Shopify, Amazon and Myntra templates; CRM segment and campaign; and a before-and-after reconciliation of every report that ties to the GL. Each cycle was rehearsed on a local copy of 0.18.0 until only real findings were left. The user then approved the listed writes, and Guide ran `orgcycle`, HR and the procurement / quality / service flows on the test store, and finally all 421 reports.
-
-## 2026-10-27
-
-**The approved follow-ups: one statement per request, a lighter font, eight list columns; 0.18.0 released and deployed** *(code + tests + docs, NOT COMMITTED)*
-
-The user approved the §296 batch and its five open decisions. The batch shipped in 0.18.0 (`9a008cf`), with the parallel sessions' finished work, and was deployed to app and minn after a verified backup. Before the deploy, the data-change scan learned a check it had missed: a background sweep that starts deleting a table it never touched (the retention sweep had gained three) now counts as a data change. Release G9 and Deploy D1 both list it, and the deploy waits for YES. The user answered YES.
-
-**"Build next 20 items": fourteen Stage 47 / 49 slices** *(code + tests + docs, NOT COMMITTED - held in release/hold.txt)*
-
-The user: *"Build next 20 items"*, then *"go ahead"*. Stages 47 / 49 / 50 had no unblocked item left in tracker order, so the run took the six not-started Stage 135 findings and the fourteen Stage 47 / 49 items earlier runs had passed over. Item detail: micro_checklist header of 2026-10-27 and each item's entry.
-
-**Stage 135.10-135.22 — decisions, stock integrity and locking** *(code + tests + docs, released in 0.19.0 `efc6403`)*
-
-The user: *"Build all. All recommended one is approved"* - the open Stage 135 items, with the recommended answers to 135.10 and 135.18. Item detail: micro_checklist 135.10-135.22.
-
-**Stage 128.5.1 — minn and app configured from their Setup Workbooks** *(live data through Guide + one engine fix, fix released and deployed in 0.18.0 `9a008cf`)*
-
-The user asked for minn's complete setup, then app's, with a record of what was done in an .md file (`Downloads\MansoorBusiness\client-setup-minn-and-app.md`). Item detail: micro_checklist 128.5.1.
-
-## 2026-10-26
-
-**Stage 139 — ERP shortcuts: one Ctrl+K box, short codes, report numbers, standard keys** *(code + migration + docs, NOT COMMITTED - held in release/hold.txt)*
-
-The user asked for ERP shortcuts done the easy, best-practice way, a number for every report, and what else would make transactions easier. The plan (`docs/product/shortcuts-plan-2026-10-26.md`) was approved with "Build all of the above", with the shortcuts written up properly in the user help. Item detail: micro_checklist Stage 139.
-
-**"Build next 20 open items": Stage 49 finished, Stage 50's buildable packages** *(code + tests + docs, released in 0.18.0 `9a008cf` and deployed 2026-10-27)*
-
-The user asked for the next 20 open items. They were taken in tracker order after 49.17.4: the eleven left in Stage 49, then Stage 50's work packages that need no decision, host or real users (BLD-002, 028, 029, 032, 041, 044, 045, 053, 055). Four are fully done (49.18.3-49.18.6); the rest are built, with what is left written on each. Two packages (BLD-041 print pass, BLD-045 load time) ran as background agents. Release 0.17.0 (session erp-18) shipped while this was in progress, with this batch held.
-
-**"Build all" run, Stage 49: the next 20 items** *(code + tests + runbooks, released in 0.15.0 `21e7c99`)*
-
-The user asked for the next 20 open items, to start once release 0.14.0 (`0bcac93`) was pushed. They were taken in tracker order from 49.11.2, leaving out the items that need legal advice, live drills, a decision or real users. Five are fully done (49.11.3, 49.11.8, 49.12.2, 49.12.6, 49.12.7); fifteen are built in part, with what is left written on each entry.
-
-**Stage 138 — No "Switch product" box for a client** *(frontend + `/me/modules`, released in 0.14.0 `0bcac93`)*
-
-The user asked why minn's sidebar showed "Switch product..." and wanted a client to see app's clean layout with only the modules it lacks hidden. Stage 27's switcher appeared for a client with 2+ products but not every full-suite module, and picking one only changed the address bar. Removed the switcher, the server's `owned_packages` and its two helpers; the sidebar's existing module hiding is unchanged. Detail in `micro_checklist.md` 138.1; minn check after the deploy is open.
-
-## 2026-10-25
-
-**"Build all" run, Stages 47 / 49: the next 20 items** *(code + tests, NOT COMMITTED)*
-
-The user asked for the next 20 items. They were taken in tracker order from Stages 47 and 49, each built as a self-contained slice with its own test. The twelve items Stage 134 had already closed were ticked first. Five items are fully done. Fifteen are built in part, with what is left written on each entry.
-
-**Stage 137 — Printer presets and one PrintBridge for every computer** *(code + PrintBridge 0.2.0, NOT COMMITTED)*
-
-The user asked whether printing was ready: stickers came out misaligned, they wanted a preset set once in config that stops the asking, and PrintBridge had to work on any computer, wake when the ERP is used, and come back after a Quit. Decisions: stickers; the printer's roll wins over item template rules; one installer from the ERP; Windows. Built: a Printer preset (roll, shift, darkness, speed) applied on the server (`applyPrinterRoll`) and in the sticker engine, with Test alignment and Calibrate roll; PrintBridge 0.2.0 trusts every `*.wholeops.in` address, asks once about any other, registers a `printbridge:` link that the ERP opens to wake it; the installer is served from `public/downloads` and a release gate keeps its version current. Verified on a fresh scratch DB, the agent's tests and Chromium with a recording stub; the installer and the paper alignment wait on the user's PC. Detail: micro_checklist Stage 137.
-
-## 2026-10-24
-
-**Stage 90.6 — Releases in a few words** *(migration + deploy script, NOT COMMITTED)*
-
-The user found 0.13.0's automatic note too long and the older rows unchanged. The automatic note is now one line (each title's headline, first three, "+N more"); `db/migrations_stage90_6_release_notes.sql` rewrites 0.1.0-0.13.0 to a few words each at the next deploy, so no one runs anything by hand (Claude is blocked from production writes). Notes cell smaller and muted. Detail: micro_checklist 90.6.
 

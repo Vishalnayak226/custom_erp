@@ -223,7 +223,7 @@ function pastPreviewHTML(pv) {
         <td>${esc(label[t.doctype])}</td><td>${num(t.documents)}</td><td>${num(t.lines)}</td><td>${num(t.prints)}</td><td>${t.filed ? num(t.filed) : ''}</td></tr>`).join('')}</tbody></table></div>
     ${pv.documents ? '<div class="heal-form"><button type="button" class="btn btn-primary" data-pn-apply>Apply</button></div>' : ''}
     <div class="table-wrapper"><table><thead><tr><th>Type</th><th>Document</th><th>Date</th><th>Lines</th><th>Prints</th><th></th></tr></thead>
-      <tbody>${docs.map(d => `<tr><td>${esc(label[d.doctype] || d.doctype)}</td><td>${esc(d.id)}</td><td>${esc(d.date)}</td>
+      <tbody>${docs.map(d => `<tr><td>${esc(label[d.doctype] || d.doctype)}</td><td>${copyableCell(d.id, d.id)}</td><td>${esc(d.date)}</td>
         <td>${num(d.lines)}</td><td>${num(d.prints)}</td><td>${d.filed ? 'Filed, not changed' : ''}</td></tr>`).join('')}</tbody></table></div>
     ${docs.length < total ? `<p class="text-muted heal-sum">First ${num(docs.length)} of ${num(total)} shown</p>` : ''}`;
 }

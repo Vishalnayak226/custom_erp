@@ -26,7 +26,7 @@ async function crmInbox(host, st) {
       { label: 'From', html: c => `<a href="#" data-th="${crmEsc(c.id)}">${crmEsc(c.customer_name || c.phone)}</a>${c.unread ? ` <span class="badge">${c.unread}</span>` : ''}` },
       { label: 'Phone', key: 'phone' }, { label: 'Handled by', html: c => c.mode === 'human' ? crmEsc(c.assigned_to || 'a person') : 'Automatic replies' },
       { label: 'Reply window', html: c => c.window_open ? crmChip('Open', 'ok') : crmChip('Closed - templates only', 'muted') },
-      { label: 'Last message', html: c => crmDate(c.last_inbound_at || c.updated_at, true) }, { label: 'Ticket', key: 'ticket_id' }],
+      { label: 'Last message', html: c => crmDate(c.last_inbound_at || c.updated_at, true) }, { label: 'Ticket', html: c => copyableCell(c.ticket_id, c.ticket_id) }],
       r.conversations, { empty: 'No conversations.' });
     body.querySelectorAll('[data-th]').forEach(a => a.addEventListener('click', (e) => { e.preventDefault(); crmGo('inbox', 'thread', { id: a.dataset.th }); }));
   };
@@ -78,7 +78,7 @@ async function crmTickets(host, st) {
     const r = await crmApi('tickets?state=' + encodeURIComponent(crmVal(body, 'tk-s')));
     if (!r) return;
     body.querySelector('#tk-list').innerHTML = crmTable([
-      { label: 'Ticket', html: t => `<a href="#" data-tk="${crmEsc(t.id)}">${crmEsc(t.id)}</a><small class="crm-sub">${crmEsc((t.description || '').slice(0, 80))}</small>` },
+      { label: 'Ticket', html: t => `<span class="copyable-cell"><a href="#" data-tk="${crmEsc(t.id)}">${crmEsc(t.id)}</a>${copyableCell('', t.id)}</span><small class="crm-sub">${crmEsc((t.description || '').slice(0, 80))}</small>` },
       { label: 'Customer', html: t => crmCustLink(t.customer, t.customer_name) }, { label: 'Store', key: 'store' }, { label: 'State', html: t => crmStatus(t.state) },
       { label: 'Priority', key: 'priority' }, { label: 'Respond by', html: t => `${crmDate(t.first_response_due, true)}${t.first_response_late ? ' ' + crmChip('Late', 'bad') : ''}` },
       { label: 'Resolve by', html: t => `${crmDate(t.resolve_due, true)}${t.resolve_late ? ' ' + crmChip('Late', 'bad') : ''}` }],
@@ -98,6 +98,7 @@ async function crmTicketNew(host, p) {
     ${crmField('tn-d', 'What the customer needs', '<textarea class="form-input" id="tn-d" rows="3"></textarea>')}
     <div class="crm-form-actions"><button class="btn btn-primary" type="submit">Open the ticket</button></div></form>`;
   const pick = crmCustomerPicker(body.querySelector('#tn-c'), p.customer_id);
+  crmRecordPicker(body.querySelector('#tn-s'), 'Location'); // 350.3
   body.querySelector('#tn-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const t = await crmApi('tickets', { method: 'POST', body: { customer_id: pick(), bill_id: crmVal(body, 'tn-b'), store: crmVal(body, 'tn-s'), channel: crmVal(body, 'tn-ch'), priority: crmVal(body, 'tn-p'), description: body.querySelector('#tn-d').value.trim() } });
@@ -210,7 +211,7 @@ async function crmSurveySummary(host, id) {
   body.innerHTML = crmTable([{ label: 'Version', key: 'version', num: true }, { label: 'Question', key: 'question' }, { label: 'Asked', key: 'asked', num: true }, { label: 'Answers', key: 'responses', num: true },
     { label: 'Promoters', key: 'promoters', num: true }, { label: 'Detractors', key: 'detractors', num: true }, { label: 'NPS', html: v => v.nps == null ? (v.average == null ? '-' : 'avg ' + v.average) : String(v.nps), num: true }], r.versions) +
     `<h3 class="crm-section">Latest answers</h3>` + crmTable([{ label: 'When', html: x => crmDate(x.at, true) }, { label: 'Customer', key: 'customer' }, { label: 'Store', key: 'store' },
-      { label: 'Score', key: 'score', num: true }, { label: 'Comment', key: 'comment' }, { label: 'Ticket', key: 'ticket_id' }], r.recent, { empty: 'No answers yet.' });
+      { label: 'Score', key: 'score', num: true }, { label: 'Comment', key: 'comment' }, { label: 'Ticket', html: c => copyableCell(c.ticket_id, c.ticket_id) }], r.recent, { empty: 'No answers yet.' });
 }
 
 // --- worklist ------------------------------------------------------------------------
@@ -251,6 +252,7 @@ async function crmWorklist(host, st) {
     await load();
   } else if (view === 'appointments') {
     out.innerHTML = `<div class="crm-filters">${crmField('wa-s', 'Store (blank = all)', crmInput('wa-s'))}${crmField('wa-f', 'From', crmInput('wa-f', new Date().toISOString().slice(0, 10), 'type="date"'))}</div><div id="wa-list"></div>`;
+    crmRecordPicker(out.querySelector('#wa-s'), 'Location'); // 350.3
     const load = async () => {
       const r = await crmApi(`appointments?store=${encodeURIComponent(crmVal(out, 'wa-s'))}&from_date=${encodeURIComponent(crmVal(out, 'wa-f'))}`);
       if (!r) return;
@@ -309,6 +311,8 @@ async function crmTaskNew(host, p) {
     <div class="crm-form-row">${crmField('nt-d', 'Due', crmInput('nt-d', '', 'type="datetime-local"'))}${crmField('nt-o', 'For (blank = anyone at the store)', crmInput('nt-o'))}${crmField('nt-s', 'Store (blank = yours)', crmInput('nt-s'))}</div>
     <div class="crm-form-actions"><button class="btn btn-primary" type="submit">Add</button></div></form>`;
   const pick = crmCustomerPicker(body.querySelector('#nt-c'), p.customer_id);
+  crmUserList(body.querySelector('#nt-o')); // 350.3
+  crmRecordPicker(body.querySelector('#nt-s'), 'Location');
   body.querySelector('#nt-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const t = await crmApi('tasks', { method: 'POST', body: { kind: crmVal(body, 'nt-k'), customer_id: pick(), title: crmVal(body, 'nt-t'), due_at: crmVal(body, 'nt-d'), owner: crmVal(body, 'nt-o'), store: crmVal(body, 'nt-s'),
@@ -326,6 +330,7 @@ async function crmAppointmentNew(host, p) {
     <div id="na-slots" class="crm-slots"></div>${crmField('na-n', 'Note', crmInput('na-n'))}
     <div class="crm-form-actions"><button class="btn btn-primary" type="submit">Book</button></div></form>`;
   const pick = crmCustomerPicker(body.querySelector('#na-c'), p.customer_id);
+  crmRecordPicker(body.querySelector('#na-s'), 'Location'); // 350.3
   let slot = '';
   body.querySelector('#na-load').addEventListener('click', async () => {
     const r = await crmApi(`stores/${encodeURIComponent(crmVal(body, 'na-s'))}/slots/${encodeURIComponent(crmVal(body, 'na-d'))}`);
@@ -349,6 +354,8 @@ async function crmHoldNew(host, p) {
     <div class="crm-form-row">${crmField('nh-s', 'Store that keeps it (blank = yours)', crmInput('nh-s'))}${crmField('nh-q', 'Qty', crmInput('nh-q', '1', 'inputmode="numeric"'))}${crmField('nh-u', 'Keep until', crmInput('nh-u', '', 'type="date"'))}</div>
     ${crmField('nh-n', 'Note', crmInput('nh-n'))}<div class="crm-form-actions"><button class="btn btn-primary" type="submit">Ask the store</button></div></form>`;
   const pick = crmCustomerPicker(body.querySelector('#nh-c'), p.customer_id);
+  crmRecordPicker(body.querySelector('#nh-i'), 'Item'); // 350.3
+  crmRecordPicker(body.querySelector('#nh-s'), 'Location');
   body.querySelector('#nh-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const h = await crmApi('holds', { method: 'POST', body: { customer_id: pick(), item_code: crmVal(body, 'nh-i'), store: crmVal(body, 'nh-s'), qty: Number(crmVal(body, 'nh-q')) || 1, hold_until: crmVal(body, 'nh-u'), note: crmVal(body, 'nh-n') } });

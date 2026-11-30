@@ -7,7 +7,7 @@
 > **Generated 2026-09-10.** This page is produced from `engines`' report registry (`report_definitions.go`), for this source revision.
 > It is not release or tenant assurance. Hand edits are lost on the next run - change the source instead.
 
-Every report reachable from **Sales & Marketplace -> Reports**. There are **479**
+Every report reachable from **Sales & Marketplace -> Reports**. There are **486**
 across **28** categories.
 
 Pick one from the catalog list on that screen, fill in any parameter marked
@@ -30,7 +30,7 @@ table has the same shape whoever runs it.
 - [Exceptions](#exceptions) - 6 reports
 - [Expense Management](#expense-management) - 11 reports
 - [Expenses](#expenses) - 3 reports
-- [Finance](#finance) - 44 reports
+- [Finance](#finance) - 48 reports
 - [GST & Compliance](#gst--compliance) - 8 reports
 - [HR](#hr) - 3 reports
 - [HRMS](#hrms) - 15 reports
@@ -38,13 +38,13 @@ table has the same shape whoever runs it.
 - [MIS & Management](#mis--management) - 10 reports
 - [Manufacturing](#manufacturing) - 21 reports
 - [Master Data & Audit](#master-data--audit) - 11 reports
-- [OMS](#oms) - 25 reports
+- [OMS](#oms) - 27 reports
 - [PIM](#pim) - 9 reports
 - [PIM / PIMS](#pim--pims) - 16 reports
 - [Procurement](#procurement) - 29 reports
 - [Procurement & GRN](#procurement--grn) - 27 reports
 - [Quality](#quality) - 4 reports
-- [Sales](#sales) - 15 reports
+- [Sales](#sales) - 16 reports
 - [Sales & POS](#sales--pos) - 22 reports
 - [Service](#service) - 1 reports
 - [Stock Transfer](#stock-transfer) - 9 reports
@@ -1405,6 +1405,18 @@ table has the same shape whoever runs it.
 
 **Drill-down:** yes - a row's **View Details** opens the transactions behind it.
 
+### Balance Sheet (Schedule III)
+
+**Report id:** `schedule3-balance-sheet`
+
+**Parameters:**
+
+- **Financial year (e.g. 2025-26)** (`year`) - text, optional
+
+**Columns:** Ref · Particulars · This year *(sensitive)* · Last year *(sensitive)* · GL accounts
+
+**Drill-down:** no.
+
 ### Bank Book
 
 **Report id:** `bank-book`
@@ -1619,6 +1631,19 @@ table has the same shape whoever runs it.
 
 **Drill-down:** no.
 
+### Form 140 (TDS on vendors)
+
+**Report id:** `tds-form-140`
+
+**Parameters:**
+
+- **Financial year** (`fin_year`) - text, **required**
+- **Quarter** (`quarter`) - select, **required**, one of: Q1,Q2,Q3,Q4
+
+**Columns:** Section · Payment code · Vendor · Vendor name · PAN *(sensitive)* · PAN note · Bill · Paid on · Amount paid · Rate % · TDS · Challan · BSR code · Challan date
+
+**Drill-down:** no.
+
 ### GL Drill-down (by Account)
 
 **Report id:** `gl-drilldown`
@@ -1822,6 +1847,18 @@ table has the same shape whoever runs it.
 
 **Drill-down:** yes - a row's **View Details** opens the transactions behind it.
 
+### Profit and Loss (Schedule III)
+
+**Report id:** `schedule3-profit-and-loss`
+
+**Parameters:**
+
+- **Financial year (e.g. 2025-26)** (`year`) - text, optional
+
+**Columns:** Ref · Particulars · This year *(sensitive)* · Last year *(sensitive)* · GL accounts
+
+**Drill-down:** no.
+
 ### Project P&L (Job Costing)
 
 **Report id:** `project-pl`
@@ -1902,6 +1939,20 @@ table has the same shape whoever runs it.
 **Parameters:** none - it runs as soon as you pick it.
 
 **Columns:** Customer · Credited · Used · Balance · Store Credit Liability (GL)
+
+**Drill-down:** no.
+
+### Store-day books
+
+**Report id:** `store-day-books`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+- **Store** (`location`) - text, optional
+
+**Columns:** Store · Day · Bills · Posted · Held offline · Tills open · Exceptions · Status · Gaps
 
 **Drill-down:** no.
 
@@ -2568,7 +2619,9 @@ table has the same shape whoever runs it.
 
 **Report id:** `inventory-valuation`
 
-**Parameters:** none - it runs as soon as you pick it.
+**Parameters:**
+
+- **Store (optional)** (`location`) - text, optional
 
 **Columns:** SKU · Qty On Hand · Unit Cost (Avg) *(sensitive)* · Total Value *(sensitive)* · Costed · Rate From
 
@@ -2744,8 +2797,8 @@ table has the same shape whoever runs it.
 
 **Parameters:**
 
-- **Item** (`sku`) - text, optional
-- **Location** (`location`) - text, optional
+- **Item** (`sku`) - text, **required**
+- **Location** (`location`) - text, **required**
 - **Days replayed (optional, 180)** (`days`) - text, optional
 - **Candidate type (optional)** (`type`) - text, optional
 - **Candidate min (optional)** (`min`) - text, optional
@@ -2822,6 +2875,7 @@ table has the same shape whoever runs it.
 **Parameters:**
 
 - **Scan barcode or SKU (optional)** (`scan`) - text, optional
+- **Store (optional)** (`location`) - text, optional
 
 **Columns:** Item · On Hand · 0-30 days · 31-60 days · 61-90 days · 91-180 days · Over 180 days · Before batch numbers · Oldest Batch Held · Oldest Received On
 
@@ -3676,6 +3730,19 @@ table has the same shape whoever runs it.
 
 **Drill-down:** no.
 
+### Hop report
+
+**Report id:** `hop-report`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+
+**Columns:** Store · Pick tasks · Came by hop · Started · Rejected · Not on shelf · Damaged · No staff · Store closed · Other · Not accepted in time · Moved by a person · Reject % · Minutes to start · Orders waiting
+
+**Drill-down:** yes - a row's **View Details** opens the transactions behind it.
+
 ### OMS Exception Queue
 
 **Report id:** `oms-exception-queue`
@@ -3904,6 +3971,16 @@ table has the same shape whoever runs it.
 **Parameters:** none - it runs as soon as you pick it.
 
 **Columns:** SKU · Location · On Hand · Available · Reserved · Safety Stock · Blocked · QC Hold · Damaged · Channel Buffer · ATS (negative = over-committed)
+
+**Drill-down:** no.
+
+### Store scorecard
+
+**Report id:** `store-scorecard`
+
+**Parameters:** none - it runs as soon as you pick it.
+
+**Columns:** Store · Pick tasks · Rejected · Reject % · Ranked lower
 
 **Drill-down:** no.
 
@@ -5063,6 +5140,19 @@ table has the same shape whoever runs it.
 **Parameters:** none - it runs as soon as you pick it.
 
 **Columns:** Receipt voucher · Customer · Store · Taken · Expected · Balance · Age (days) · Age
+
+**Drill-down:** no.
+
+### Discounts by type
+
+**Report id:** `discount-types`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+
+**Columns:** Date · Bill · Source · Store · Cashier · Manual bill · Manual item · Offer bill · Offer item · Coupon · Loyalty · Return redemption · Voucher · Total
 
 **Drill-down:** no.
 

@@ -186,7 +186,7 @@ func TestStage170SourceLinesOnGRNPOSAndExpenseBills(t *testing.T) {
 	}
 	g := glSourceRows(t, e.schema, grn, "GRN:%RECEIPT_COST%")
 	wantSourceLines(t, "GRN", g, "1200", map[string]int64{"1": 20000, "2": 5000})
-	wantSourceLines(t, "GRN", g, "2100", map[string]int64{"1": -20000, "2": -5000})
+	wantSourceLines(t, "GRN", g, AccountGRNI, map[string]int64{"1": -20000, "2": -5000}) // 340.20
 	e.wantBalanced(grn)
 
 	// Till sale: line 1 sells A for 1000, line 2 sells B for 3000 (both exempt).

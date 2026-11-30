@@ -21,7 +21,7 @@ screens: [reports]
 # Report catalog (part 3)
 
 This page continues the [report catalog](report-catalog.md), which lists
-every category and explains how to run a report. It holds **123** reports, from
+every category and explains how to run a report. It holds **124** reports, from
 PIM / PIMS to Stock Transfer.
 
 ## Contents
@@ -30,7 +30,7 @@ PIM / PIMS to Stock Transfer.
 - [Procurement](#procurement) - 29 reports
 - [Procurement & GRN](#procurement-grn) - 27 reports
 - [Quality](#quality) - 4 reports
-- [Sales](#sales) - 15 reports
+- [Sales](#sales) - 16 reports
 - [Sales & POS](#sales-pos) - 22 reports
 - [Service](#service) - 1 reports
 - [Stock Transfer](#stock-transfer) - 9 reports
@@ -1073,6 +1073,19 @@ PIM / PIMS to Stock Transfer.
 **Parameters:** none - it runs as soon as you pick it.
 
 **Columns:** Receipt voucher · Customer · Store · Taken · Expected · Balance · Age (days) · Age
+
+**Drill-down:** no.
+
+### R1036 Discounts by type
+
+**Report id:** `discount-types`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+
+**Columns:** Date · Bill · Source · Store · Cashier · Manual bill · Manual item · Offer bill · Offer item · Coupon · Loyalty · Return redemption · Voucher · Total
 
 **Drill-down:** no.
 

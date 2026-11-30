@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 )
 
 // Ask 170 group F (170.22-170.25): appraisal calibration, the PF ECR file, the
@@ -69,7 +70,9 @@ func handleForm24Q(w http.ResponseWriter, r *http.Request) {
 		ann = "I"
 	}
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", attachmentDisposition(fmt.Sprintf("Form24Q-%s-%s-annexure-%s.csv", q.Get("fin_year"), q.Get("quarter"), ann)))
+	// 340.8: Form 138 from 2026-27 (Income-tax Act 2025), Form 24Q before.
+	form := strings.ReplaceAll(engines.SalaryTDSFormName(q.Get("fin_year")), " ", "")
+	w.Header().Set("Content-Disposition", attachmentDisposition(fmt.Sprintf("%s-%s-%s-annexure-%s.csv", form, q.Get("fin_year"), q.Get("quarter"), ann)))
 	_, _ = w.Write([]byte(csv))
 }
 

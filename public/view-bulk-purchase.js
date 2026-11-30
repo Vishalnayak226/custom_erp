@@ -410,9 +410,9 @@ function bpResultHtml(r, applied) {
   if (bills.length) {
     html += bpSection('Bills (goods receipts)', bpCount(bills, applied), `
       <table><thead><tr><th class="s-bd09c4">Row</th><th>Bill no</th><th>Vendor</th><th>Date</th><th class="s-54c2af">Total</th><th class="s-54c2af">Pcs</th><th class="s-c6fffd"></th><th>Goods receipt</th><th></th></tr></thead><tbody>
-      ${bills.map(b => `<tr><td>${b.row ? bpEsc(b.row) : ''}</td><td>${bpEsc(b.invoice)}</td><td>${bpEsc(b.vendor)}</td><td>${bpEsc(b.date)}</td>
+      ${bills.map(b => `<tr><td>${b.row ? bpEsc(b.row) : ''}</td><td>${copyableCell(b.invoice, b.invoice)}</td><td>${bpEsc(b.vendor)}</td><td>${bpEsc(b.date)}</td>
         <td class="s-54c2af">${bpMoney(b.total)}</td><td class="s-54c2af">${bpEsc(b.qty)}</td><td>${bpBadge(bpKind(b, applied))}</td>
-        <td class="s-86abda">${bpEsc(b.grn_code || '')}${b.step && b.step !== 'Posted' ? ` <span class="text-muted s-6cb285">${bpEsc(b.step)}</span>` : ''}
+        <td class="s-86abda">${copyableCell(b.grn_code, b.grn_code)}${b.step && b.step !== 'Posted' ? ` <span class="text-muted s-6cb285">${bpEsc(b.step)}</span>` : ''}
           ${b.to_number ? `<span class="s-6cb285"> → <b>${bpEsc(b.to_number)}</b> ${bpEsc(b.to_status || '')}</span>` : ''}
           ${applied && b.step === 'Posted' && (b.skus || []).length ? ` <button type="button" class="btn btn-outline btn-sm" data-bp-stickers="${bpEsc(b.grn_id)}" data-skus="${bpEsc((b.skus || []).join(','))}">Print stickers</button>` : ''}</td>
         <td>${bpMsg(b)}</td></tr>`).join('')}

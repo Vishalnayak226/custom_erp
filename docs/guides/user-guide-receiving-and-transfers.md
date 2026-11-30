@@ -84,7 +84,7 @@ A child holding goods **kept beyond the PO** waits until the approver decides it
 
 Once a PO is saved, add the product photos for what it orders: images for each **design** and for each **Combination ID** (its colour / size version).
 
-1. On **Purchase Orders**, click **Images** on the PO's row. It is there on every PO with lines except a cancelled one — draft, approved, sent or closed.
+1. On **Purchase Orders**, click **⋯** (More actions) at the right end of the PO's row, then **Images**. It is there on every PO with lines except a cancelled one — draft, approved, sent or closed. The search box at the top opens the PO itself, which has no Images; use the list.
 2. The page lists each **design** on the PO with the **combinations** ordered under it, then any line whose item has no design. The chip at the top says where the photos are kept: **your image drive** (your business's own storage, set up by your administrator — Admin Guide §B.3.0) or **the ERP server**.
 3. **A few photos:** click **+ Add images** under a design or a combination and choose one or more photos — JPG, PNG, WebP or GIF, up to 10 MB each.
 4. **A folder of photos:** drag them onto the box at the top, or click **Choose files** there. Each file goes to the design or combination it is **named after**:
@@ -222,7 +222,7 @@ A bill difference under ₹1 is left alone. So is a bill in another currency, wh
 - **A receipt done in steps** books only what the bill differs from the invoice keyed at **Receive**. The debit / credit note has settled the rest (§6.10).
 - **A deleted bill** takes back what it booked, split by what is in hand and what has been sold by then.
 
-**Where to see it.** **Reports → Inventory Valuation** shows each item's value, and **Rate From** says where its rate came from: **Average in hand**, **Own cost**, **Standard cost** or **No cost yet**.
+**Where to see it.** **Reports → Inventory Valuation** shows each item's value, and **Rate From** says where its rate came from: **Average in hand**, **Own cost**, **Standard cost** or **No cost yet**. Pick a **Store** to value one store's stock (several: codes separated by commas); blank values every store you work at. A store's value shows no control totals: only the whole company's stock ties to the Inventory Control account.
 
 ## 7. Moving Stock Between Locations (Stock Movement)
 
@@ -242,6 +242,7 @@ A bill difference under ₹1 is left alone. So is a bill in another currency, wh
    - Damaged, lost and extra units need a **reason** (reason codes of type *Transfer Discrepancy*; if there are none yet, **Add a reason code** opens Masters → Reason Codes). A code marked *(note needed)* wants a short note typed with it.
    - With **Units not entered here stay in transit** ticked (the default), anything you did not enter waits for the next delivery and the transfer shows **Partially Received**. Untick it to close the transfer now: what is not entered is recorded as lost, with the reason.
    - Damaged units are counted in the store's stock but kept out of sellable stock. Lost units leave the books. Extra units are added to the receiving store.
+   - **Between two companies?** When the two stores belong to different legal entities, each receipt also books an intercompany sale and purchase at item cost for the good and damaged units, with no margin. Lost and extra units are not in it. Finance sees it on the **Intercompany Reconciliation** report and in each company's ledger, as `ICT-<transfer>-R<receipt number>`. If either company has been made Inactive, the receipt is refused and nothing is received until it is Active again.
    - Pressing **Record Receipt** twice (or a retry after a dropped connection) records the delivery once.
 7. **Send it back.** While anything is still in transit, **Return to source** puts it back into the sending store's stock (choose the quantity, or the serial numbers, and a reason). Put returned lots away again there. A transfer whose goods all went back shows **Returned**.
 8. **Cancel** is on a transfer until it is dispatched (Draft, Pending Approval, Approved, Packed) and needs a reason code of type *Cancellation*. Nothing has moved, so nothing is reversed. Once dispatched, use **Return to source** instead.
@@ -281,7 +282,7 @@ A delivery runs **Appointment → Yard → RF Receiving → Putaway**, and each 
 
 **Warehouse setup (140.12).** A bin can be saved with a zone that does not exist yet - the zone is made on the Zone master with it (for anyone who may create zones). **Put away** from the waiting list sends the goods receipt the units came in on, so in a 3PL warehouse the owner is taken from it. A sellable customer return at a location with bins is given a suggested put-away bin.
 
-**Two stores with the same bin code (ask 336).** Putaway, bin capacity and a full count use your store's bin, never the other store's: a full count freezes only your store's bins. One item can sit in one bin code at only one store, so putting an item into a code where the other store already holds it is refused with *bin ... at ... already holds ... - give one of the two bins its own code*. Put the item in another bin.
+**Two stores with the same bin code (asks 336, 342).** A bin code names one bin in the business, so a new Bin cannot take a code another store uses. Bins made before that rule may still share a code; until your admin runs the *Bin codes shared by stores* heal, putaway, bin capacity and a full count use your store's bin, never the other store's, and a full count freezes only your store's bins. One item can sit in one bin code at only one store, so putting an item into a code where the other store already holds it is refused with *bin ... at ... already holds ... - give one of the two bins its own code*. Put the item in another bin. The heal renames your store's bin to your store's code plus the old one (`S2-A-01`); reprint its label.
 
 1. **Book it.** **WMS → Appointment Calendar → + New Appointment**: door, Inbound, carrier, trailer, the **ASN it brings** (its PO comes with it), date and time. No doors yet? The calendar's **Set up dock doors** opens the Dock Door list and brings you back. A delivery that will not come: open it under **Setup → Appointment** and set **Status** to *Cancelled* or *No show* (a checked-in one can only be *Cancelled*). *Checked in*, *In progress* and *Completed* are set by the Yard Board and receiving, never by hand (49.5.3).
 2. **At the gate.** **WMS → Yard Board → + Check In Trailer**. Pick the **Booked appointment** — trailer and carrier fill in — and **Check In**. The appointment becomes *Checked in*. A trailer already in the yard cannot be checked in again until it is checked out.

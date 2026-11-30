@@ -5,8 +5,8 @@ order: 70
 summary: Every posting is balanced double-entry against a period that can be locked shut, with multi-currency revaluation and 25 registered reports behind it - though several of the deepest entry points are API-only today.
 audience: accountant, finance manager, admin
 last_verified: 2026-11-15
-screens: [finance, module:finance, journal-vouchers, reports, configuration, einvoice, bank-files, approvals, vendor-invoices, payment-proposals, finance-notes, sales-invoices, bank-reconciliation]
-screen_sections: [journal-vouchers=manual-journal-entries-journal-vouchers, approvals=approvals-inbox, vendor-invoices=accounts-payable-vendor-invoices, payment-proposals=payment-proposals-paying-many-bills-at-once, finance-notes=debit-and-credit-notes, sales-invoices=accounts-receivable-sales-invoices, bank-reconciliation=bank-reconciliation]
+screens: [finance, module:finance, journal-vouchers, reports, configuration, einvoice, bank-files, approvals, vendor-invoices, payment-proposals, finance-notes, sales-invoices, bank-reconciliation, tds, tds-certificates, tally-opening]
+screen_sections: [tally-opening=opening-balances-from-tally, tds=tds-deposits-returns-and-certificates, tds-certificates=tds-deposits-returns-and-certificates, journal-vouchers=manual-journal-entries-journal-vouchers, approvals=approvals-inbox, vendor-invoices=accounts-payable-vendor-invoices, payment-proposals=payment-proposals-paying-many-bills-at-once, finance-notes=debit-and-credit-notes, sales-invoices=accounts-receivable-sales-invoices, bank-reconciliation=bank-reconciliation]
 doc_id: DOC-DDBD8E5B5F
 type: procedure
 status: draft
@@ -176,6 +176,28 @@ through an explicit, named exception: a `BackdatedPostingRequest` naming the
 exact document/date it authorizes, itself an approval-gated document. There
 is no blanket override — each one is scoped to one specific posting.
 
+## Opening balances from Tally
+
+> [!WHAT]
+> Loads Tally's closing books once, at cut-over: the trial balance, open
+> debtor bills and open creditor bills, posted as on one date.
+
+> [!HOW]
+
+1. Open **Financial Accounting → Tally Opening**.
+2. Choose the CSV file (sections `TB`, `AR`, `AP`, `ASSET`, `GST`, `TDS`,
+   `BANK`) and the **as-on date**, then click **Preview**. Nothing is saved.
+3. Fix every problem the preview lists, with its row number, and preview
+   again until none is left.
+4. Click **Send for approval**. The opening waits in **Home → Approvals** and
+   is approved on its own, never with **Approve all**.
+5. **Approve** posts the opening entry and every open bill. **Reject** posts
+   nothing, and a corrected file may be sent.
+
+An opening is loaded once. Stock is never posted again: a difference between
+Tally stock and ERP stock is shown as a check, to settle with a stock count.
+The file layout is in the user guide, *Opening balances from Tally*.
+
 ## Trial Balance
 
 The Trial Balance page (Financial Accounting → General ledger) is **as-of-a-date**, not "since the beginning of
@@ -298,17 +320,33 @@ bill.
 1. Open **Financial Accounting → Payment Proposals**.
 2. Click **+ New Proposal** and tick the matched bills to pay.
 3. Click **Create Proposal from Selected**.
-4. Click **Execute** on the proposal and confirm.
+4. Click **Send for approval**. The run waits in **Home → Approvals**, where
+   it is approved on its own, never in a batch.
+5. Once it is **Approved**, click **Bank file** and upload the file to your
+   bank.
+6. Load the bank's response file in
+   [Bank files](#bank-files-statements-and-bank-responses). Each bill is paid
+   when the bank confirms it; **Lines** shows each payee's status and UTR.
 
-Any bill that could not be paid is listed with its reason; the others are
-paid.
+A rejected run releases its bills, so they can go into another run.
 
-> [!WARNING]
-> **The bank payment file has no button yet.** `GET
-> /api/v1/finance/payment-proposal/{id}/payment-file` works but nothing in
-> the app calls it, so producing the file your bank needs takes a direct API
-> call today. The UTRs that come back are recorded from the screen: load the
-> bank's response file in [Bank files](#bank-files-statements-and-bank-responses).
+## TDS: deposits, returns and certificates
+
+> [!WHAT]
+> One row per month and TDS section: what was deducted, deposited, waiting
+> for approval and still open, with its due date.
+
+> [!HOW]
+
+1. Open **Financial Accounting → TDS**.
+2. Pick the bank on an **Open** row and click **Pay**. The deposit waits in
+   **Home → Approvals**.
+3. Once it is approved, pay the challan on the income-tax portal.
+4. Click **Record challan** and enter the challan number, the BSR code and
+   the date. This posts Dr 2300 TDS Payable, Cr the bank.
+5. **Form 140** gives the quarter's return data for your CA.
+6. **Form 131** lists the vendors with TDS in a quarter: **Add PDF** attaches
+   each certificate from TRACES and **Mark received** closes it.
 
 ## Debit and credit notes
 

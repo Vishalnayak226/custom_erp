@@ -40,6 +40,7 @@ var dangerousDoctypes = map[string]dangerousDoctype{
 	"JournalVoucher":  {Category: "finance posting", Minimum: AccessOperate},
 	"GLPost":          {Category: "finance posting", Minimum: AccessOperate},
 	"PaymentProposal": {Category: "finance posting", Minimum: AccessOperate},
+	"TDSDeposit":      {Category: "finance posting", Minimum: AccessOperate}, // 340.8
 	"VendorInvoice":   {Category: "finance posting", Minimum: AccessOperate},
 	// Changing where money is paid to.
 	"BankAccount": {Category: "finance posting", Minimum: AccessOperate},

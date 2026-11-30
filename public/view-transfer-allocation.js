@@ -54,6 +54,8 @@ export async function renderTransferAllocationView(container) {
   container.appendChild(box);
   const q = (s) => document.getElementById(s);
   q('ta-grn').addEventListener('input', () => { q('ta-grn-sheet').disabled = !q('ta-grn').value.trim(); });
+  // 350.3: suggests receipts; the sheet looks a receipt up by its id.
+  attachLinkTypeahead(q('ta-grn'), 'GRN', { noSetupHint: true, onPick: doc => { q('ta-grn').value = doc.id || ''; q('ta-grn-sheet').disabled = !doc.id; } });
   q('ta-grn-sheet').addEventListener('click', () => taGRNSheet(q('ta-grn-sheet')));
   q('ta-file').addEventListener('change', (e) => {
     taFile = e.target.files[0] || null;
@@ -141,7 +143,7 @@ async function taShowRun() {
   box.innerHTML = `
     <p class="s-b5b844">${esc(taRun)}: ${transfers.length} transfer(s)</p>
     <table class="data-table"><thead><tr><th>Transfer</th><th>Store</th><th>Lines</th><th>Status</th></tr></thead>
-    <tbody>${transfers.map(t => `<tr><td>${esc(t.id)}</td><td>${esc(t.store)}</td><td>${t.lines}</td><td>${esc(t.status)}</td></tr>`).join('')}</tbody></table>
+    <tbody>${transfers.map(t => `<tr><td>${copyableCell(t.id, t.id)}</td><td>${esc(t.store)}</td><td>${t.lines}</td><td>${esc(t.status)}</td></tr>`).join('')}</tbody></table>
     <div class="s-918f5b">
       <button class="btn" id="ta-submit">Submit all</button>
       <button class="btn btn-primary" id="ta-approve">Approve all</button>

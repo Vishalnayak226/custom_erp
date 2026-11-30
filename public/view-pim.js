@@ -130,7 +130,7 @@ async function renderPIMMediaLibraryTab(container) {
     <div class="s-b0e775">
       <div class="form-group s-ef0b7a">
         <label class="form-label" for="pim-medlib-item">Item code</label>
-        <input type="text" id="pim-medlib-item" class="form-input s-28c0f6" placeholder="e.g. SKU-001">
+        <input type="text" id="pim-medlib-item" class="form-input s-28c0f6" placeholder="e.g. SKU-001" autocomplete="off">
       </div>
       <div class="form-group s-ef0b7a">
         <label class="form-label" for="pim-medlib-role">Role</label>
@@ -172,6 +172,7 @@ async function renderPIMMediaLibraryTab(container) {
     <div id="pim-medlib-grid" class="s-c79bb0"></div>
   `;
   container.appendChild(panel);
+  attachLinkTypeahead(panel.querySelector('#pim-medlib-item'), 'Item', { noSetupHint: true }); // 350.3
   // 146.5.9: image order per channel
   try { await (await loadViewModule('/view-pim-stewardship.js' + new URL(import.meta.url).search)).mountChannelOrder(container); } catch (e) { console.error('channel order', e); }
 
@@ -1320,6 +1321,7 @@ async function renderPIMDetailPanel(container, itemCode) {
   document.getElementById('pim-attr-save-btn').addEventListener('click', () => savePIMAttributeValue(itemCode));
   document.getElementById('pim-content-assist-btn').addEventListener('click', () => runPIMContentAssist(itemCode));
   document.getElementById('pim-content-save-btn').addEventListener('click', () => savePIMContent(itemCode, 'Draft'));
+  loadPickers().then(() => window.attachFieldSuggestList?.(document.getElementById('pim-content-owner'), 'user')); // 350.3
   document.getElementById('pim-content-submit-btn').addEventListener('click', () => submitPIMContent(itemCode));
   document.getElementById('pim-content-lang').addEventListener('change', async () => {
     await loadPIMContentDraft(itemCode);

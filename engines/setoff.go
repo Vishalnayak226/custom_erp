@@ -792,6 +792,13 @@ func reopenSalesInvoiceTx(tx *sql.Tx, tenantID, schema, invoiceID, voucherID, us
 }
 
 func reopenVendorBillTx(tx *sql.Tx, schema, billID, voucherID, userID, key, date string, legs map[string]int64) error {
+	return reopenVendorBillKindTx(tx, schema, billID, voucherID, userID, key, date, legs, settlementKindSetOffReversed)
+}
+
+// reopenVendorBillKindTx takes legs back off what a bill has cleared and
+// reopens it Matched, recording the reversal under kind (340.12 adds
+// "Payment returned" for a transfer the bank sent back).
+func reopenVendorBillKindTx(tx *sql.Tx, schema, billID, voucherID, userID, key, date string, legs map[string]int64, kind string) error {
 	var raw []byte
 	if err := tx.QueryRow(fmt.Sprintf(`SELECT data FROM %s.documents WHERE doctype = 'VendorInvoice' AND id = $1 FOR UPDATE`, schema), billID).Scan(&raw); err != nil {
 		return err
@@ -821,7 +828,7 @@ func reopenVendorBillTx(tx *sql.Tx, schema, billID, voucherID, userID, key, date
 	bill["payment_cleared_paise"] = cleared
 	bill["paid_amount"] = PaiseToRupees(paid)
 	bill["outstanding_amount"] = PaiseToRupees(outstanding)
-	bill["payments"] = append(entries, SettlementEntry{Reference: voucherID, Kind: settlementKindSetOffReversed, Amount: -PaiseToRupees(sum), Legs: neg,
+	bill["payments"] = append(entries, SettlementEntry{Reference: voucherID, Kind: kind, Amount: -PaiseToRupees(sum), Legs: neg,
 		Date: date, By: userID, PostingKey: key, RecordedAt: time.Now().UTC().Format(time.RFC3339)})
 	bill["status"] = "Matched"
 	bb, _ := json.Marshal(bill)

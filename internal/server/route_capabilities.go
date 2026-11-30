@@ -117,6 +117,8 @@ var routeCapabilities = map[string]RouteClassification{
 	"PUT /api/v1/api-access/keys/{id}/limits":                          {LevelAdmin, "api.share"},
 	"GET /api/v1/api-access/openapi.json":                              {LevelAdmin, "api.share"},
 	"GET /api/v1/api-access/keys/{id}/openapi.json":                    {LevelAdmin, "api.share"},
+	"GET /api/v1/api-access/openapi.pdf":                               {LevelAdmin, "api.share"},
+	"GET /api/v1/api-access/keys/{id}/openapi.pdf":                     {LevelAdmin, "api.share"},
 	"GET /api/v1/api-access/keys/{id}/postman.json":                    {LevelAdmin, "api.share"},
 	"GET /api/v1/api-access/keys/{id}/share-docs":                      {LevelAdmin, "api.share"},
 	"POST /api/v1/api-access/keys/{id}/share-docs":                     {LevelAdmin, "api.share"},
@@ -215,12 +217,15 @@ var routeCapabilities = map[string]RouteClassification{
 	"GET /api/v1/admin/users":                                          {LevelAdmin, "admin.users"},
 	"GET /api/v1/admin/users/stores":                                   {LevelAdmin, "admin.users"},
 	"GET /api/v1/approval/log":                                         {LevelAuthenticated, "approval.default"},
+	"GET /api/v1/finance/dry-run":                                      {LevelAuthenticated, "approval.default"}, // 340.16
 	"GET /api/v1/approval/pending":                                     {LevelAuthenticated, "approval.default"},
 	"GET /api/v1/assets/register":                                      {LevelAuthenticated, "assets.manage"},
 	"GET /api/v1/assets/{id}/lifecycle":                                {LevelAuthenticated, "assets.manage"},
 	"GET /api/v1/assets/{id}/disposal-preview":                         {LevelAuthenticated, "assets.manage"},
 	"GET /api/v1/assets/{id}/cwip":                                     {LevelAuthenticated, "assets.manage"},
 	"GET /api/v1/availability":                                         {LevelAuthenticated, "availability.default"},
+	"GET /api/v1/items/describe":                                       {LevelAuthenticated, "availability.default"}, // ask 363.1
+	"GET /api/v1/items/search-by":                                      {LevelAuthenticated, "availability.default"}, // ask 363.4
 	"GET /api/v1/store-app/item":                                       {LevelAuthenticated, "availability.default"},
 	"GET /api/v1/store-app/push/key":                                   {LevelAuthenticated, "store_app.default"},
 	"GET /api/v1/store-app/push":                                       {LevelAuthenticated, "store_app.default"},
@@ -268,6 +273,8 @@ var routeCapabilities = map[string]RouteClassification{
 	"GET /api/v1/finance/fx-revaluation":                               {LevelAuthenticated, "finance.default"},
 	"GET /api/v1/finance/payment-proposal/{id}/payment-file":           {LevelAuthenticated, "finance.default"},
 	"GET /api/v1/finance/payment-proposal/{id}/utrs":                   {LevelAuthenticated, "finance.default"},
+	"GET /api/v1/finance/tds/due":                                      {LevelAuthenticated, "finance.default"}, // 340.8
+	"GET /api/v1/finance/tds/certificates":                             {LevelAuthenticated, "finance.default"},
 	"GET /api/v1/finance/periods":                                      {LevelAuthenticated, "finance.default"},
 	"GET /api/v1/finance/gstr1-filed":                                  {LevelAuthenticated, "finance.default"},
 	"GET /api/v1/finance/set-off/suggestions":                          {LevelAuthenticated, "finance.default"},
@@ -278,6 +285,7 @@ var routeCapabilities = map[string]RouteClassification{
 	"GET /api/v1/finance/bank-reconciliation/workbench":                {LevelAuthenticated, "finance.default"},
 	"GET /api/v1/finance/bank-reconciliation/lines/{id}/candidates":    {LevelAuthenticated, "finance.default"},
 	"GET /api/v1/finance/trial-balance":                                {LevelAuthenticated, "finance.statements"},
+	"GET /api/v1/finance/auditor-pack":                                 {LevelAuthenticated, "finance.statements"}, // 340.7
 	"GET /api/v1/finance/trial-balance/presentation":                   {LevelAuthenticated, "finance.statements"},
 	"GET /api/v1/health":                                               {LevelPublic, "health.default"},
 	"GET /api/v1/ready":                                                {LevelPublic, "health.default"},
@@ -494,6 +502,7 @@ var routeCapabilities = map[string]RouteClassification{
 	"GET /api/v1/print/catalog":                                  {LevelAuthenticated, "doc.default"},
 	"GET /api/v1/procurement/purchase-order/{id}/excel":          {LevelAuthenticated, "procurement.default"},
 	"GET /api/v1/procurement/purchase-order/{id}/reconciliation": {LevelAuthenticated, "procurement.default"},
+	"GET /api/v1/reports/ask":                                    {LevelAuthenticated, "reports.default"},
 	"GET /api/v1/reports/catalog":                                {LevelAuthenticated, "reports.default"},
 	"GET /api/v1/reports/current-stock":                          {LevelAuthenticated, "reports.default"},
 	"GET /api/v1/reports/drilldown/{id}":                         {LevelAuthenticated, "reports.default"},
@@ -621,6 +630,7 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/admin/users/supplier":                          {LevelAdmin, "admin.users"},
 	"POST /api/v1/admin/users/stores":                            {LevelAdmin, "admin.users"},
 	"POST /api/v1/approval/bulk-decide":                          {LevelAuthenticated, "approval.default"},
+	"POST /api/v1/approval/decide-batch":                         {LevelAuthenticated, "approval.default"},
 	"POST /api/v1/approval/decide":                               {LevelAuthenticated, "approval.default"},
 	"POST /api/v1/approval/submit":                               {LevelAuthenticated, "approval.default"},
 	"POST /api/v1/assets/capitalize":                             {LevelAuthenticated, "assets.manage"},
@@ -736,6 +746,8 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/finance/periods/{id}/close-tasks/{task}/{action}": {LevelAuthenticated, "finance.post"},
 	"POST /api/v1/finance/periods/{id}/reopen-request":              {LevelAuthenticated, "finance.post"},
 	"POST /api/v1/finance/period-reopen/{request}/apply":            {LevelAuthenticated, "finance.post"},
+	"POST /api/v1/finance/periods/{id}/close-request":               {LevelAuthenticated, "finance.post"}, // 340.4
+	"POST /api/v1/finance/period-close/{request}/apply":             {LevelAuthenticated, "finance.post"},
 	"POST /api/v1/finance/bank-reconciliation/lines/{id}/{action}":  {LevelAuthenticated, "finance.post"},
 	"POST /api/v1/finance/bank-reconciliation/rule-match":           {LevelAuthenticated, "finance.post"},
 	"POST /api/v1/finance/bank-statement/import":                    {LevelAuthenticated, "finance.post"},
@@ -755,6 +767,10 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/finance/payment-proposal/{id}/execute":            {LevelAuthenticated, "finance.post"},
 	"POST /api/v1/finance/payment-proposal/{id}/record-utr":         {LevelAuthenticated, "finance.post"},
 	"POST /api/v1/finance/payment-proposal/{id}/bank-response":      {LevelAuthenticated, "finance.post"},
+	"POST /api/v1/finance/tds/deposit":                              {LevelAuthenticated, "finance.post"}, // 340.8
+	"POST /api/v1/finance/tds/deposit/{id}/challan":                 {LevelAuthenticated, "finance.post"},
+	"POST /api/v1/finance/tds/certificates":                         {LevelAuthenticated, "finance.post"},
+	"POST /api/v1/finance/tds/certificates/{id}/received":           {LevelAuthenticated, "finance.post"},
 	"POST /api/v1/finance/periods":                                  {LevelAuthenticated, "finance.post"},
 	"POST /api/v1/finance/periods/{id}/close":                       {LevelAuthenticated, "finance.post"},
 	"POST /api/v1/finance/periods/{id}/hold":                        {LevelAuthenticated, "finance.post"},
@@ -764,6 +780,10 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/finance/set-off/{id}/reverse":                     {LevelAuthenticated, "finance.post"},
 	"POST /api/v1/finance/sales-invoice/{id}/post":                  {LevelAuthenticated, "finance.post"},
 	"POST /api/v1/finance/sales-invoice/{id}/settle":                {LevelAuthenticated, "finance.post"},
+	"POST /api/v1/finance/sales-invoice/{id}/write-off":             {LevelAuthenticated, "finance.post"},        // 340.19
+	"POST /api/v1/finance/tally-opening/preview":                    {LevelAuthenticated, "finance.post"},        // 340.10
+	"POST /api/v1/finance/tally-opening/send":                       {LevelAuthenticated, "finance.post"},        // 340.10
+	"GET /api/v1/finance/tally-opening":                             {LevelAuthenticated, "finance.default"},     // 340.10
 	"POST /api/v1/finance/sales-invoice/{id}/payment-link":          {LevelAuthenticated, "finance.post"},        // 185.3
 	"GET /api/v1/razorpay/credentials":                              {LevelAdmin, "admin.integrations"},          // 185.3
 	"POST /api/v1/razorpay/credentials":                             {LevelAdmin, "admin.integrations"},          // 185.3
@@ -937,6 +957,7 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/oms/carrier-claims/{id}/move":                     {LevelAuthenticated, "oms.default"}, // 73.4.2.6
 	"POST /api/v1/oms/freight/reconcile":                            {LevelAuthenticated, "oms.default"}, // 73.4.2.7
 	"POST /api/v1/orders/{id}/priority":                             {LevelAuthenticated, "oms.default"},
+	"POST /api/v1/orders/{id}/pickup":                               {LevelAuthenticated, "oms.default"}, // 332.16
 	"POST /api/v1/orders/{id}/release-hold":                         {LevelAuthenticated, "oms.default"},
 	"POST /api/v1/orders/{id}/margin-release":                       {LevelAuthenticated, "oms.default"},
 	"POST /api/v1/pricing/line":                                     {LevelAuthenticated, "pos.default"},
@@ -944,6 +965,7 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/pricing/endings/preview":                          {LevelAuthenticated, "pos.default"},
 	"POST /api/v1/pricing/endings/apply":                            {LevelAuthenticated, "pos.default"},
 	"POST /api/v1/orders/{id}/release-to-fulfillment":               {LevelAuthenticated, "oms.default"},
+	"POST /api/v1/orders/{id}/convert-to-bill":                      {LevelAuthenticated, "oms.default"}, // 346.8
 	"POST /api/v1/orders/{id}/replacement":                          {LevelAuthenticated, "oms.default"},
 	"POST /api/v1/orders/{id}/split":                                {LevelAuthenticated, "oms.default"},
 	"POST /api/v1/orders/{id}/switch-facility":                      {LevelAuthenticated, "oms.default"},
@@ -1244,6 +1266,7 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/platform/tenants/{tenant}/open":                    {LevelAdmin, "platform.console"},
 	"POST /api/v1/platform/query-baseline":                           {LevelAdmin, "platform.console"},
 	"POST /api/v1/platform/tenants/{tenant}/query-plan":              {LevelAdmin, "platform.console"},
+	"GET /api/v1/platform/tenants/{tenant}/query-schema":             {LevelAdmin, "platform.console"},
 	"GET /api/v1/platform/tenants/{tenant}/attribute-library":        {LevelAdmin, "platform.console"},
 	"POST /api/v1/platform/tenants/{tenant}/attribute-library":       {LevelAdmin, "platform.console"},
 	"POST /api/v1/platform/tenants/{tenant}/attribute-library/rules": {LevelAdmin, "platform.console"},

@@ -136,7 +136,7 @@ func TestStage1484NoRulePostingsUnchanged(t *testing.T) {
 		t.Fatalf("POS revenue and COGS: got %v, want %v", got, wantPOS)
 	}
 
-	wantGRN := map[string]int64{"D:1200": 40000, "C:2100": 40000}
+	wantGRN := map[string]int64{"D:1200": 40000, "C:2120": 40000} // 340.20: a receipt waits in GRNI
 	if got := f.grn(t, "GRN-1484-A", "V1484"); !reflect.DeepEqual(got, wantGRN) {
 		t.Fatalf("GRN receipt: got %v, want %v", got, wantGRN)
 	}
@@ -187,11 +187,11 @@ func TestStage1484RuleMovesOneItemGroupRevenue(t *testing.T) {
 
 	f.profile(t, "PP-1484-GRN", map[string]interface{}{"event": "grn_receipt", "vendor_group": "Imports", "debit_account": "1210"})
 	f.insert("V1484I", "Vendor", "Active", "system", map[string]interface{}{"code": "V1484I", "name": "Importer", "vendor_group": "Imports"})
-	if got, wantG := f.grn(t, "GRN-1484-B", "V1484I"), (map[string]int64{"D:1210": 40000, "C:2100": 40000}); !reflect.DeepEqual(got, wantG) {
+	if got, wantG := f.grn(t, "GRN-1484-B", "V1484I"), (map[string]int64{"D:1210": 40000, "C:2120": 40000}); !reflect.DeepEqual(got, wantG) {
 		t.Fatalf("vendor-group rule: got %v, want %v", got, wantG)
 	}
 	// Another vendor keeps 1200.
-	if got, wantG := f.grn(t, "GRN-1484-C", "V1484"), (map[string]int64{"D:1200": 40000, "C:2100": 40000}); !reflect.DeepEqual(got, wantG) {
+	if got, wantG := f.grn(t, "GRN-1484-C", "V1484"), (map[string]int64{"D:1200": 40000, "C:2120": 40000}); !reflect.DeepEqual(got, wantG) {
 		t.Fatalf("other vendor: got %v, want %v", got, wantG)
 	}
 }
@@ -333,8 +333,10 @@ func TestStage1484bReceivableByCustomerGroup(t *testing.T) {
 	}
 }
 
-// Stage 148.4b: a payable profile for a vendor group moves that group's goods
-// receipts off 2100, and a bill naming the receipt clears the same account.
+// Stage 148.4b: a payable profile for a vendor group moves that group's
+// payables off 2100. Since 340.20 a receipt waits in GRNI (2120); the bill's
+// GRNI clearing lands in the group's account, and a payment naming the
+// receipt clears the same account.
 func TestStage1484bPayableByVendorGroup(t *testing.T) {
 	f := stage1484Setup(t)
 	f.copyAccount(t, "2105", "Import Payables", "2100")
@@ -342,17 +344,32 @@ func TestStage1484bPayableByVendorGroup(t *testing.T) {
 	f.profile(t, "PP-1484-AP", map[string]interface{}{"event": PostingEventPayableControl, "vendor_group": "Import", "credit_account": "2105"})
 
 	got := f.grn(t, "GRN-1484B-I", "V1484I")
-	if got["C:2105"] == 0 || got["C:2100"] != 0 {
-		t.Fatalf("the Import vendor's receipt must credit 2105: %v", got)
+	value := got["C:"+AccountGRNI]
+	if value == 0 || got["C:2105"] != 0 || got["C:2100"] != 0 {
+		t.Fatalf("the Import vendor's receipt must wait in GRNI: %v", got)
 	}
-	if other := f.grn(t, "GRN-1484B-O", "V1484O"); other["C:2100"] == 0 || other["C:2105"] != 0 {
-		t.Fatalf("a vendor outside the group stays on 2100: %v", other)
+	if other := f.grn(t, "GRN-1484B-O", "V1484O"); other["C:"+AccountGRNI] == 0 || other["C:2105"] != 0 {
+		t.Fatalf("a vendor outside the group waits in GRNI too: %v", other)
 	}
-	f.insert("VI-1484B", "VendorInvoice", "Matched", "system", map[string]interface{}{"vendor": "V1484O", "grn_id": "GRN-1484B-I"})
-	if err := PostDoubleEntry(f.tenantID, "VendorInvoice", "VI-1484B", map[string]int64{"2100": got["C:2105"]}, map[string]int64{"1100": got["C:2105"]}, "", "VI-1484B:PAY"); err != nil {
+	tx, err := db.DB.Begin()
+	if err != nil {
 		t.Fatal(err)
 	}
-	if paid := stage1484Posted(t, f.schema, "VendorInvoice", "VI-1484B"); paid["D:2105"] != got["C:2105"] || paid["D:2100"] != 0 {
+	if n, err := grniReclassTx(tx, f.tenantID, f.schema, "GRN-1484B-I", value, "VendorInvoice:VI-1484B:GRNI:1"); err != nil || n != value {
+		tx.Rollback()
+		t.Fatalf("GRNI clearing moved %d of %d: %v", n, value, err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if cleared := stage1484Posted(t, f.schema, "GRN", "GRN-1484B-I"); cleared["C:2105"] != value || cleared["C:2100"] != 0 {
+		t.Fatalf("the bill's GRNI clearing must land in 2105: %v", cleared)
+	}
+	f.insert("VI-1484B", "VendorInvoice", "Matched", "system", map[string]interface{}{"vendor": "V1484O", "grn_id": "GRN-1484B-I"})
+	if err := PostDoubleEntry(f.tenantID, "VendorInvoice", "VI-1484B", map[string]int64{"2100": value}, map[string]int64{"1100": value}, "", "VI-1484B:PAY"); err != nil {
+		t.Fatal(err)
+	}
+	if paid := stage1484Posted(t, f.schema, "VendorInvoice", "VI-1484B"); paid["D:2105"] != value || paid["D:2100"] != 0 {
 		t.Fatalf("a bill naming the receipt must clear 2105: %v", paid)
 	}
 }

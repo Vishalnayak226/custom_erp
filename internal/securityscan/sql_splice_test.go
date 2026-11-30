@@ -20,6 +20,7 @@ var reviewedSQLSplices = map[string]struct {
 	Reason string
 }{
 	"engines/approval_reminders.go":                {1, "step.stamp is approval_reminded_at or approval_escalated_at, from the loop's own table"},
+	"engines/approval_send_back.go":                {1, "the approval action constant ApprovalSentBack; the schema is the checked tenant schema"},
 	"engines/asset_depreciation.go":                {2, "the account constant assetAccAccumulated (1410)"},
 	"engines/budgeting.go":                         {1, "amountField is total_amount or invoice_amount, literals at both callers"},
 	"engines/connector_disconnect.go":              {1, "k is one of the job's payload keys, a list in code"},
@@ -33,6 +34,7 @@ var reviewedSQLSplices = map[string]struct {
 	"engines/dashboard_sales.go":                   {3, "array, field and origDoctype are literals at every call"},
 	"engines/deferred_prepaid.go":                  {2, "linkedIDField is sales_invoice_id or expense_account_code, literals"},
 	"engines/finance_cash_position.go":             {1, "amountField is total_amount or invoice_amount, literals at both callers"},
+	"engines/finance_exceptions.go":                {5, "to_regclass on the checked tenant schema, and the constants OfflineSalePending, AccountingExceptionDoctype and exceptionOpenStatuses (340.14)"},
 	"engines/inventory_stock_requests.go":          {1, "field is to_warehouse or from_warehouse, set just above"},
 	"engines/item_attribute_map.go":                {1, "field is product_type or category, set just above"},
 	"engines/location_cost_center.go":              {1, "keys come from locationRefKeys and locationParentKeys, lists in code"},

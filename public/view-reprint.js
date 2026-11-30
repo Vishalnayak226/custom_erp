@@ -86,7 +86,7 @@ async function loadReprintRows() {
   rpRows = await res.json();
   const label = (r) => r.title || (typeof getDoctypeLabel === 'function' ? getDoctypeLabel(r.doctype) : r.doctype);
   body.innerHTML = rpRows.length ? rpRows.map((r, i) => `<tr>
-      <td class="s-1cd2ee">${esc(when(r.printed_at))}</td><td>${esc(label(r))}</td><td>${esc(r.number || r.doc_id)}</td>
+      <td class="s-1cd2ee">${esc(when(r.printed_at))}</td><td>${esc(label(r))}</td><td>${copyableCell(r.number || r.doc_id, r.number || r.doc_id)}</td>
       <td>${esc(r.store)}</td><td>${esc(r.action)}${r.reprinted && r.action !== 'Reprint' ? ' (again)' : ''}${printRunNote(r)}</td><td>${esc(r.printed_by)}</td><td>${esc(r.reprint_reason || '')}</td>
       <td><button class="action-btn" type="button" data-rp="${i}">Reprint</button></td></tr>`).join('')
     : '<tr><td colspan="8" class="text-muted">Nothing printed yet matches.</td></tr>';

@@ -115,10 +115,16 @@ func PayVendorInvoiceWithTDS(tenantID, invoiceID, sectionCode, userID string) (n
 	if expense {
 		tdsBase = amount - expenseBillGST(data, amount)
 	}
-	tdsF, _, err := CalculateTDS(tenantID, sectionCode, tdsBase)
+	// 340.8: with a yearly threshold on the section, the vendor's earlier
+	// payments of the year decide the TDS; the working stays on the bill for
+	// the rest of the year and Form 140.
+	tdsDate := BusinessToday()
+	working, err := tdsForPaymentTx(tx, schema, tenantID, sectionCode, firstNonEmpty(strField(data, "vendor_id"), strField(data, "vendor")), invoiceID, tdsBase, tdsDate)
 	if err != nil {
 		return 0, 0, err
 	}
+	tdsF := working.TDS
+	stampTDSWorking(data, working, tdsDate)
 	netF := amount - tdsF
 	tdsAmount = int(tdsF)
 	netPaid = int(netF)

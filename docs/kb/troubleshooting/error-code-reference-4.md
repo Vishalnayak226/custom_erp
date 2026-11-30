@@ -20,14 +20,14 @@ applies_to: source registries; not release acceptance
 # Error code reference (part 4)
 
 This page continues the [error code reference](error-code-reference.md), which
-lists every area and explains how to read a code. It holds **141** codes, from
+lists every area and explains how to read a code. It holds **142** codes, from
 Sales / POS to WMS / Logistics.
 
 ## Contents
 
 - [Sales / POS](#sales-pos) - 40 codes
 - [Sales Return](#sales-return) - 9 codes
-- [Security](#security) - 9 codes
+- [Security](#security) - 10 codes
 - [Security / AI assistant access](#security-ai-assistant-access) - 10 codes
 - [Security / Rate Limit](#security-rate-limit) - 6 codes
 - [Stock Transfer](#stock-transfer) - 18 codes
@@ -102,6 +102,7 @@ Sales / POS to WMS / Logistics.
 |---|---|---|---|---|---|
 | `SEC-1700` | Retention rule not valid (record type, unit, action or field missing) | The retention rule is not valid. | Fill the record type, a keep period, and the field for a clear-field rule. | Medium | 422 |
 | `SEC-1701` | Retention below the statutory floor (audit address 180 days) | That record must be kept longer. | Use the minimum shown in the message or more. | Medium | 422 |
+| `SEC-1702` | Retention rule on a books record or voucher shorter than 8 years after its year ends (Companies Act s.128) | Books are kept 8 years after their year ends. | Set at least 9 years, 108 months or 3,288 days, or 0 to switch a clear-field rule off. | Medium | 422 |
 | `SEC-1705` | Erasure of an employee or vendor refused: legal hold | This record is under legal hold. | Lift the hold first, or leave it as it is. | Medium | 422 |
 | `SEC-1706` | Erasure of an employee refused: still active | The employee is still active. | Set the exit date and status first. | Medium | 422 |
 | `SEC-1707` | Erasure of an employee refused: inside the payroll retention window | Payroll records must be kept longer. | Try again after the date in the message. | Medium | 422 |

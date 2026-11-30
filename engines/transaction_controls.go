@@ -30,7 +30,7 @@ func init() {
 		Columns: []ReportColumn{{Key: "number", Label: "Receipt voucher"}, {Key: "customer_name", Label: "Customer"}, {Key: "location", Label: "Store"},
 			{Key: "taken_at", Label: "Taken"}, {Key: "expected_date", Label: "Expected"}, {Key: "balance", Label: "Balance"}, {Key: "age_days", Label: "Age (days)"},
 			{Key: "bucket", Label: "Age"}},
-		Run: advanceOutstandingAgeing})
+		Run: advanceOutstandingAgeing, EachRow: eachOpenAdvanceRow})
 	RegisterReport(ReportDefinition{ID: "transfer-shortage-by-reason", Label: "Transfer shortages by reason", Category: "Inventory",
 		Params: []ReportParam{{Key: "from", Label: "From", Type: "date"}, {Key: "to", Label: "To", Type: "date"}},
 		Columns: []ReportColumn{{Key: "reason", Label: "Reason"}, {Key: "transfers", Label: "Transfers"}, {Key: "damaged", Label: "Damaged"}, {Key: "lost", Label: "Lost"},
@@ -72,12 +72,25 @@ func liabilityControlTotals(tenantID string, rows []map[string]interface{}, key,
 
 // --- registers ------------------------------------------------------------------
 
-func advanceOutstandingAgeing(tenantID string, _ map[string]string) ([]map[string]interface{}, error) {
-	list, err := ListCustomerAdvances(tenantID, "", "", true)
-	if err != nil {
+func advanceOutstandingAgeing(tenantID string, p map[string]string) ([]map[string]interface{}, error) {
+	var out []map[string]interface{}
+	if err := eachOpenAdvanceRow(tenantID, p, func(r map[string]interface{}) error {
+		out = append(out, r)
+		return nil
+	}); err != nil {
 		return nil, err
 	}
-	var out []map[string]interface{}
+	sort.Slice(out, func(i, j int) bool { return out[i]["age_days"].(int) > out[j]["age_days"].(int) })
+	return out, nil
+}
+
+// eachOpenAdvanceRow is the ageing's EachRow (329.8): every open advance, for
+// the nightly check, which reads past 20,000.
+func eachOpenAdvanceRow(tenantID string, _ map[string]string, fn func(map[string]interface{}) error) error {
+	list, err := ListCustomerAdvances(tenantID, "", "", true)
+	if err != nil {
+		return err
+	}
 	for _, a := range list {
 		if a.Balance <= 0 {
 			continue
@@ -97,11 +110,12 @@ func advanceOutstandingAgeing(tenantID string, _ map[string]string) ([]map[strin
 		case age > 30:
 			bucket = "31-90 days"
 		}
-		out = append(out, map[string]interface{}{"number": a.Number, "customer_name": a.CustomerName, "location": a.Location, "taken_at": a.TakenAt,
-			"expected_date": a.ExpectedDate, "balance": a.Balance, "age_days": age, "bucket": bucket})
+		if err := fn(map[string]interface{}{"number": a.Number, "customer_name": a.CustomerName, "location": a.Location, "taken_at": a.TakenAt,
+			"expected_date": a.ExpectedDate, "balance": a.Balance, "age_days": age, "bucket": bucket}); err != nil {
+			return err
+		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i]["age_days"].(int) > out[j]["age_days"].(int) })
-	return out, nil
+	return nil
 }
 
 func transferShortageByReason(tenantID string, p map[string]string) ([]map[string]interface{}, error) {
@@ -240,8 +254,9 @@ func RunReconciliationChecks(tenantID string, force bool) ([]ReconciliationResul
 	for _, id := range ids {
 		// 329.7: the check reads like an export, up to maxReportRunRows, not the
 		// on-screen setting. The sales register has no dates, so at 5,000 a shop
-		// selling 170 a day stopped being checked within a month.
-		ctx, cancel := context.WithTimeout(withReportExport(context.Background()), 2*time.Minute)
+		// selling 170 a day stopped being checked within a month. 329.8: a report
+		// with an EachRow is only totalled, in one pass, so it is checked at any size.
+		ctx, cancel := context.WithTimeout(withReportTotals(withReportExport(context.Background())), 2*time.Minute)
 		def, _, _, c, err := RunReportWithControlTotals(ctx, tenantID, id, RoleSuperAdmin, "system", reconciliationParams(id, now))
 		cancel()
 		label := id

@@ -959,6 +959,7 @@ func ImportShopifyOrder(ctx context.Context, tenantID, channel string, o Shopify
 		}
 	}
 	lines := make([]SalesOrderLineInput, 0, len(o.Lines))
+	allVouchers := shopifyCodesAreVouchers(schema, o.DiscountCodes)
 	for _, l := range o.Lines {
 		if l.Qty <= 0 {
 			continue
@@ -967,7 +968,9 @@ func ImportShopifyOrder(ctx context.Context, tenantID, channel string, o Shopify
 		if l.Discount > 0 {
 			unit = round2((l.UnitPrice*float64(l.Qty) - l.Discount) / float64(l.Qty))
 		}
-		lines = append(lines, SalesOrderLineInput{SKU: l.SKU, Qty: l.Qty, UnitPrice: unit})
+		in := SalesOrderLineInput{SKU: l.SKU, Qty: l.Qty, UnitPrice: unit}
+		shopifyLineDiscounts(&in, l, o.DiscountCodes, allVouchers) // 346.7
+		lines = append(lines, in)
 	}
 	name := strings.TrimSpace(o.FirstName + " " + o.LastName)
 	orderID, err = ImportChannelSalesOrder(tenantID, ChannelOrderInput{Channel: channel, ChannelOrderID: o.ID, CustomerName: firstNonEmpty(name, o.Ship.Name),
@@ -1631,4 +1634,40 @@ func RegisterShopifyWebhooks(ctx context.Context, tenantID, channel, callback, a
 	_ = saveShopifySettings(tenantID, channel, s)
 	LogAuditEvent(tenantID, actor, "INTEGRATION", "SHOPIFY_WEBHOOKS_REGISTERED", fmt.Sprintf("channel %s: %s", channel, strings.Join(topics, ", ")))
 	return topics, nil
+}
+
+// shopifyLineDiscounts names what Shopify took off one line by discount type
+// (346.7). A line without allocations is a coupon when a code was typed, else
+// an offer on the item. When every code typed is one of the ERP's vouchers,
+// the coupon share is a voucher discount.
+func shopifyLineDiscounts(in *SalesOrderLineInput, l ShopifyOrderLine, codes []string, allVouchers bool) {
+	in.OfferName = l.Offer
+	if len(l.Discounts) == 0 {
+		addLineDiscount(in, ChannelDiscountType("", len(codes) > 0), l.Discount)
+	}
+	for k, v := range l.Discounts {
+		addLineDiscount(in, k, v)
+	}
+	if c := in.Discounts[DiscountCoupon]; c > 0 && len(codes) > 0 {
+		in.CouponCode = strings.Join(codes, ", ")
+		if allVouchers {
+			delete(in.Discounts, DiscountCoupon)
+			addLineDiscount(in, DiscountVoucher, c)
+		}
+	}
+}
+
+// shopifyCodesAreVouchers is true when every code is one of the ERP's
+// vouchers, looked up as the redemption looks them up.
+func shopifyCodesAreVouchers(schema string, codes []string) bool {
+	if len(codes) == 0 {
+		return false
+	}
+	for _, code := range codes {
+		var n int
+		if db.DB.QueryRow(fmt.Sprintf(`SELECT COUNT(*) FROM %s.documents WHERE doctype = 'Voucher' AND UPPER(data->>'code') = UPPER($1)`, schema), code).Scan(&n) != nil || n == 0 {
+			return false
+		}
+	}
+	return true
 }

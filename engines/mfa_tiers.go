@@ -85,6 +85,7 @@ func MFATierPolicy(tenantID string) string {
 var mfaFinanceApprovalRoutes = map[string]bool{
 	"POST /api/v1/approval/decide":                          true,
 	"POST /api/v1/approval/bulk-decide":                     true,
+	"POST /api/v1/approval/decide-batch":                    true, // 340.1
 	"POST /api/v1/refunds/{id}/approve":                     true,
 	"POST /api/v1/finance/payment-proposal/{id}/execute":    true,
 	"POST /api/v1/finance/payment-proposal/{id}/record-utr": true,

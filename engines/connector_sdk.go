@@ -25,10 +25,17 @@ type ConnectorDescriptor struct {
 	PrivateContract  bool   `json:"private_contract"`
 }
 
+// ConnectorOrderLine is one line of a pulled order. UnitPrice is what the
+// buyer pays for one unit after the line's own Discount (346.7): Discount is
+// the whole line's, named by DiscountType (one of the discount types, or empty
+// for the channel's offer) and OfferName, so the OMS bill can say what it was.
 type ConnectorOrderLine struct {
-	ChannelSKU string  `json:"channel_sku"`
-	Quantity   int     `json:"quantity"`
-	UnitPrice  float64 `json:"unit_price"`
+	ChannelSKU   string  `json:"channel_sku"`
+	Quantity     int     `json:"quantity"`
+	UnitPrice    float64 `json:"unit_price"`
+	Discount     float64 `json:"discount,omitempty"`
+	DiscountType string  `json:"discount_type,omitempty"`
+	OfferName    string  `json:"offer_name,omitempty"`
 }
 
 type ConnectorOrder struct {
@@ -41,8 +48,13 @@ type ConnectorOrder struct {
 	LocationCode    string `json:"location_code"`
 	// MarketplaceInvoiceNo is the invoice number the marketplace itself
 	// issued (146.4.1); empty until it has invoiced.
-	MarketplaceInvoiceNo string               `json:"marketplace_invoice_no,omitempty"`
-	Lines                []ConnectorOrderLine `json:"lines"`
+	MarketplaceInvoiceNo string `json:"marketplace_invoice_no,omitempty"`
+	// CouponCode is the code the buyer typed (346.7). OrderDiscount is a
+	// discount on the whole order that the lines' prices do not already
+	// carry; the import spreads it over the lines by value.
+	CouponCode    string               `json:"coupon_code,omitempty"`
+	OrderDiscount float64              `json:"order_discount,omitempty"`
+	Lines         []ConnectorOrderLine `json:"lines"`
 }
 
 type ConnectorPullRequest struct {

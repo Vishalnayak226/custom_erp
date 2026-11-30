@@ -313,10 +313,19 @@ func finalizeStepGRN(tenantID, userID, storeCode, grnID string) {
 		}
 		// Input credit moves from the bill's GST to ours: for a new vendor credit
 		// note the leg posts in the transaction that inserts the note (162.9).
+		// 340.20: the note's goods are paid on top of the bill, so they are owed
+		// now and leave GRNI with it.
 		var legWithNote noteLegFunc
-		if doctype == "VendorCreditNote" && billID != "" {
+		if doctype == "VendorCreditNote" {
 			gstDelta := numFromInterface(data["our_gst"]) - billGST
+			goods := RupeesToPaise(taxable)
 			legWithNote = func(tx *sql.Tx, schema, noteID string) error {
+				if _, err := grniReclassTx(tx, tenantID, schema, grnID, goods, fmt.Sprintf("VendorCreditNote:%s:GRNI", noteID)); err != nil {
+					return fmt.Errorf("vendor credit note %s: its GRNI clearing could not be booked: %v", noteID, err)
+				}
+				if billID == "" {
+					return nil
+				}
 				return postVCNGSTLegTx(tx, tenantID, schema, noteID, gstDelta)
 			}
 		}
@@ -925,10 +934,14 @@ func payStepBillWithTDSTx(tx *sql.Tx, schema, tenantID, userID, billID, section,
 	if total <= 0 {
 		return 0, nil, nothingOutstandingError("vendor invoice", billID)
 	}
-	tdsF, _, err := CalculateTDS(tenantID, section, PaiseToRupees(open["2100"]))
+	// 340.8: the vendor's year under the section decides the TDS (yearly threshold).
+	tdsDate := firstNonEmpty(dateOnly(date), BusinessToday())
+	working, err := tdsForPaymentTx(tx, schema, tenantID, section, firstNonEmpty(strField(data, "vendor_id"), strField(data, "vendor")), billID, PaiseToRupees(open["2100"]), tdsDate)
 	if err != nil {
 		return 0, nil, err
 	}
+	tdsF := working.TDS
+	stampTDSWorking(data, working, tdsDate)
 	tdsP := RupeesToPaise(tdsF)
 	key := fmt.Sprintf("VendorInvoice:%s:PAY_TDS:%s", billID, ref)
 	if err := PostDoubleEntryTx(tx, tenantID, schema, "VendorInvoice", billID, open, map[string]int64{"1100": total - tdsP, "2300": tdsP}, date, key); err != nil {
@@ -1120,12 +1133,22 @@ func CorrectGRNStep(tenantID, userID, storeCode, grnID string, in GRNCorrectionI
 		}
 	}
 	if p := RupeesToPaise(eff.ValueDelta); p != 0 {
-		debits, credits := map[string]int64{"1200": p}, map[string]int64{"2100": p}
+		creditAcct, err := grniCreditAccountTx(g.tx, g.schema, grnID)
+		if err != nil {
+			return nil, fmt.Errorf("the correction's stock value change could not be booked: %w", err)
+		}
+		debits, credits := map[string]int64{"1200": p}, map[string]int64{creditAcct: p}
 		if p < 0 {
 			debits, credits = map[string]int64{"2100": -p}, map[string]int64{"1200": -p}
 		}
 		if err := PostDoubleEntryTx(g.tx, tenantID, g.schema, "GRN", grnID, debits, credits, "", fmt.Sprintf("GRN:%s:CORR:%d", grnID, n)); err != nil {
 			return nil, fmt.Errorf("the correction's stock value change could not be booked: %w", err)
+		}
+		if p < 0 {
+			// 340.20: goods taken off an unbilled GRN come out of GRNI.
+			if _, err := grniReclassTx(g.tx, tenantID, g.schema, grnID, -p, fmt.Sprintf("GRN:%s:CORR:%d:GRNI", grnID, n)); err != nil {
+				return nil, fmt.Errorf("the correction's GRNI clearing could not be booked: %w", err)
+			}
 		}
 	}
 	if err := g.save(tenantID, userID, "Correct", in.Reason); err != nil {

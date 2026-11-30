@@ -567,7 +567,7 @@ The planning run proposes what each location in one legal entity should get: mov
 | Planning: outcome window | `planning.outcome_days` | 30 | Days after a move during which its sales count. |
 | Planning: history kept for forecasts | `planning.history_days` | 400 | Days of daily stock history. |
 | Planning: one tag marks | `planning.tag_marks` | An item at a location | Whether one RFID tag stands for an item at a location or for one piece (a serial). |
-| Transfers between legal entities | `inventory.cross_entity_transfer` | Allow, list on Planning | **Refuse** stops a transfer between two entities; Readiness lists any already open. |
+| Transfers between legal entities | `inventory.cross_entity_transfer` | Allow, as intercompany at cost | Each receipt books an intercompany sale (sender) and purchase (receiver) at item cost. Both entities must be set up and Active, or the transfer is refused when it is created. **Refuse** stops a transfer between two entities. Readiness lists any open transfer between entities. |
 | Open-to-buy: buyer role | `planning.otb_approver_role` | blank | The role that approves a planned buy over its budget. Blank: administrators only. |
 | Season buy: end-of-season value | `planning.season_salvage_pct` | 30 | % of cost an unsold piece fetches after the season. |
 

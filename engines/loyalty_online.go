@@ -46,20 +46,27 @@ func loyaltyOnlineOrderDelivered(tenantID, orderID string) error {
 	if err != nil {
 		return err
 	}
-	var open, delivered int
-	if err := db.DB.QueryRow(fmt.Sprintf(`
-		SELECT COUNT(*) FILTER (WHERE COALESCE(status, '') NOT IN ('Delivered', 'Cancelled', 'RTO')),
-		       COUNT(*) FILTER (WHERE status = 'Delivered')
-		FROM %s.documents WHERE doctype = 'LogisticsBooking' AND data->>'order_id' = $1
-		  AND COALESCE(data->>'shipment_direction', '') <> 'Reverse' AND deleted_at IS NULL`, schema), orderID).Scan(&open, &delivered); err != nil {
-		return err
-	}
-	if open > 0 || delivered == 0 {
-		return nil
-	}
 	_, order, err := fetchSalesOrder(tenantID, orderID)
 	if err != nil {
 		return err
+	}
+	if strField(order, "pickup_store") != "" {
+		// 332.16: a pickup order earns when the customer collects it.
+		if strField(order, "pickup_status") != PickupCollected {
+			return nil
+		}
+	} else {
+		var open, delivered int
+		if err := db.DB.QueryRow(fmt.Sprintf(`
+			SELECT COUNT(*) FILTER (WHERE COALESCE(status, '') NOT IN ('Delivered', 'Cancelled', 'RTO')),
+			       COUNT(*) FILTER (WHERE status = 'Delivered')
+			FROM %s.documents WHERE doctype = 'LogisticsBooking' AND data->>'order_id' = $1
+			  AND COALESCE(data->>'shipment_direction', '') <> 'Reverse' AND deleted_at IS NULL`, schema), orderID).Scan(&open, &delivered); err != nil {
+			return err
+		}
+		if open > 0 || delivered == 0 {
+			return nil
+		}
 	}
 	customerID := loyaltyOnlineCustomer(tenantID, order)
 	if customerID == "" || IsWalkInCustomer(tenantID, customerID) {

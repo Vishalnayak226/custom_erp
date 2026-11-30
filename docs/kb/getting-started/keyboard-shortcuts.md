@@ -226,6 +226,11 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Money | `TB` | Trial Balance |
 | Money | `COA` | Chart of Accounts |
 | Money | `PER` | Accounting Periods |
+| Money | `CTK` | Close Tasks |
+| Money | `EXC` | Exceptions |
+| Money | `TDS` | TDS |
+| Money | `TDSC` | TDS Certificates |
+| Money | `TLY` | Tally Opening |
 | Money | `JV` | Journal Voucher |
 | Money | `VCN` | Vendor Credit Notes |
 | Money | `PAY` | Payment Proposal |

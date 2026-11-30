@@ -486,6 +486,11 @@ func dateOfflineSaleTx(tx *sql.Tx, schema, cartNumber string, soldAt time.Time) 
 			return fmt.Errorf("offline sale %s posted but not dated to the till's day: %w", cartNumber, err)
 		}
 	}
+	// 297.4.1: the bill's new date may fall outside the tier window, so the
+	// customer's stored tier spend is dropped and the next read adds it up again.
+	var customerID string
+	_ = tx.QueryRow(fmt.Sprintf(`SELECT COALESCE(data->>'customer_id', '') FROM %s.documents WHERE doctype = 'POSCart' AND id = $1`, schema), cartNumber).Scan(&customerID)
+	forgetTierSpendTx(tx, schema, customerID)
 	return nil
 }
 

@@ -111,6 +111,9 @@ func SaveRetentionPolicy(tenantID, actor string, p RetentionPolicy) error {
 	if err != nil {
 		return err
 	}
+	if err := checkBooksRetention(schema, p); err != nil { // 340.21: books kept 8 years
+		return err
+	}
 	_, err = db.DB.Exec(fmt.Sprintf(`INSERT INTO %s.retention_policies (record_type, field_name, keep_for, keep_unit, then_action, legal_basis, note, updated_by, updated_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,CURRENT_TIMESTAMP)
 		ON CONFLICT (record_type, field_name) DO UPDATE SET keep_for=EXCLUDED.keep_for, keep_unit=EXCLUDED.keep_unit,
@@ -131,6 +134,10 @@ func extraFieldClearings(tenantID string) []personalFieldClearing {
 	if err != nil {
 		return nil
 	}
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return nil
+	}
 	var out []personalFieldClearing
 	for _, p := range pols {
 		if p.ThenAction != "clear field" || p.FieldName == "" || p.KeepForDays <= 0 {
@@ -146,7 +153,8 @@ func extraFieldClearings(tenantID string) []personalFieldClearing {
 			}
 		}
 		if !known {
-			out = append(out, personalFieldClearing{Doctype: p.RecordType, Field: p.FieldName, Days: p.KeepForDays})
+			// 340.21: an older, shorter row on a books record waits the books floor.
+			out = append(out, personalFieldClearing{Doctype: p.RecordType, Field: p.FieldName, Days: booksClearingDays(schema, p.RecordType, p.KeepForDays)})
 		}
 	}
 	return out

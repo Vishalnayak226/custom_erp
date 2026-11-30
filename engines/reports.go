@@ -155,7 +155,7 @@ func salesRegisterPage(tenantID string, page ReportPage) ([]SalesRegisterEntry, 
 	if err != nil {
 		return nil, 0, err
 	}
-	where, args := "doctype = 'POSCart' AND status IN ('Paid', 'Settled')", []interface{}{}
+	where, args := salesRegisterWhere, []interface{}{}
 	if page.StoreCut {
 		args = append(args, pq.Array(page.Stores))
 		where += " AND data->>'location' = ANY($1)"
@@ -184,45 +184,81 @@ func salesRegisterPage(tenantID string, page ReportPage) ([]SalesRegisterEntry, 
 		if err := rows.Scan(&id, &dataStr, &status, &createdAt); err != nil {
 			return nil, 0, err
 		}
-		var cart struct {
-			Location    string `json:"location"`
-			PaymentMode string `json:"payment_mode"`
-			Items       []struct {
-				Qty       float64 `json:"qty"`
-				SalePrice float64 `json:"sale_price"`
-			} `json:"items"`
-		}
-		if err := json.Unmarshal([]byte(dataStr), &cart); err != nil {
-			// 24.18: distinct from the already-covered "old-shaped record
-			// with no items field" case (valid JSON, just a different
-			// shape, which unmarshals with err == nil and cart.Items empty
-			// - that's the report's existing, verified "degrades to 0, not
-			// a crash" behavior). This branch is genuinely malformed JSON.
-			//
-			// Stage 30.2.3: it used to `continue`, dropping the row entirely.
-			// In a financial register that is the worst of the three options -
-			// the sale silently vanishes from the report and from its total,
-			// and only a server log nobody reads says why. It is now listed
-			// with a zero total and an explicit data_issue, so a corrupt sale
-			// is visible to the person who can go fix it.
-			log.Printf("[REPORTS] corrupt POSCart %s: %v", id, err)
-			results = append(results, SalesRegisterEntry{
-				CartNumber: id, Status: status, CreatedAt: createdAt,
-				DataIssue: "cart data is unreadable - this sale's total could not be computed",
-			})
-			continue
-		}
-
-		saleTotal := 0.0
-		for _, item := range cart.Items {
-			saleTotal += item.Qty * item.SalePrice
-		}
-		results = append(results, SalesRegisterEntry{
-			CartNumber: id, Location: cart.Location, PaymentMode: cart.PaymentMode,
-			Status: status, SaleTotal: saleTotal, CreatedAt: createdAt,
-		})
+		results = append(results, salesRegisterEntryFrom(id, dataStr, status, createdAt))
 	}
 	return results, total, rows.Err()
+}
+
+// salesRegisterWhere is which documents are completed sales.
+const salesRegisterWhere = "doctype = 'POSCart' AND status IN ('Paid', 'Settled')"
+
+// eachSalesRegisterRow is the register's EachRow (329.8): every completed sale,
+// read once and kept nowhere, for a reconciliation that totals past 20,000 rows.
+func eachSalesRegisterRow(tenantID string, _ map[string]string, fn func(map[string]interface{}) error) error {
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return err
+	}
+	rows, err := db.DB.Query(fmt.Sprintf(`SELECT id, data, status, created_at FROM %s.documents WHERE %s`, schema, salesRegisterWhere))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, status, dataStr string
+		var createdAt time.Time
+		if err := rows.Scan(&id, &dataStr, &status, &createdAt); err != nil {
+			return err
+		}
+		row, err := structsToRows(salesRegisterEntryFrom(id, dataStr, status, createdAt))
+		if err != nil {
+			return err
+		}
+		if err := fn(row[0]); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}
+
+// salesRegisterEntryFrom reads one sale's register row from its stored cart.
+func salesRegisterEntryFrom(id, dataStr, status string, createdAt time.Time) SalesRegisterEntry {
+	var cart struct {
+		Location    string `json:"location"`
+		PaymentMode string `json:"payment_mode"`
+		Items       []struct {
+			Qty       float64 `json:"qty"`
+			SalePrice float64 `json:"sale_price"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(dataStr), &cart); err != nil {
+		// 24.18: distinct from the already-covered "old-shaped record
+		// with no items field" case (valid JSON, just a different
+		// shape, which unmarshals with err == nil and cart.Items empty
+		// - that's the report's existing, verified "degrades to 0, not
+		// a crash" behavior). This branch is genuinely malformed JSON.
+		//
+		// Stage 30.2.3: it used to `continue`, dropping the row entirely.
+		// In a financial register that is the worst of the three options -
+		// the sale silently vanishes from the report and from its total,
+		// and only a server log nobody reads says why. It is now listed
+		// with a zero total and an explicit data_issue, so a corrupt sale
+		// is visible to the person who can go fix it.
+		log.Printf("[REPORTS] corrupt POSCart %s: %v", id, err)
+		return SalesRegisterEntry{
+			CartNumber: id, Status: status, CreatedAt: createdAt,
+			DataIssue: "cart data is unreadable - this sale's total could not be computed",
+		}
+	}
+
+	saleTotal := 0.0
+	for _, item := range cart.Items {
+		saleTotal += item.Qty * item.SalePrice
+	}
+	return SalesRegisterEntry{
+		CartNumber: id, Location: cart.Location, PaymentMode: cart.PaymentMode,
+		Status: status, SaleTotal: saleTotal, CreatedAt: createdAt,
+	}
 }
 
 // GetVendorLedgerReport lists PurchaseOrders, optionally filtered to one

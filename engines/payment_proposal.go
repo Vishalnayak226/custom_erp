@@ -41,7 +41,7 @@ func CreatePaymentProposal(tenantID string, invoiceIDs []string, userID string) 
 			return "", 0, fmt.Errorf("vendor invoice %s not found: %v", invID, err)
 		}
 		if status != "Matched" {
-			return "", 0, fmt.Errorf("vendor invoice %s is not Matched (status: %s) - only Matched invoices can join a payment proposal", invID, status)
+			return "", 0, paymentRunErr("FIN-1733", "vendor invoice %s is not Matched (status: %s) - only Matched invoices can join a payment proposal", invID, status)
 		}
 		var data map[string]interface{}
 		if err := json.Unmarshal([]byte(dataStr), &data); err != nil {
@@ -50,6 +50,13 @@ func CreatePaymentProposal(tenantID string, invoiceIDs []string, userID string) 
 			// total_amount for the whole proposal - a real financial
 			// correctness risk, not just a display glitch. Reject instead.
 			return "", 0, fmt.Errorf("vendor invoice %s has corrupt stored data: %v", invID, err)
+		}
+		// 340.12: a bill another run holds, or a foreign bill, cannot join.
+		if run, held := paymentRunHolds(db.DB, schema, data); held {
+			return "", 0, paymentRunErr("FIN-1728", "vendor invoice %s is already in payment run %s", invID, run)
+		}
+		if pos := documentFXPosition(tenantID, data, "invoice_amount"); pos.Foreign {
+			return "", 0, paymentRunErr("FIN-1729", "vendor invoice %s is in %s - pay a foreign-currency bill on its own with Pay", invID, pos.Currency)
 		}
 		// Stage 73 / 55.10: what is still owed - a part-paid bill pays only its
 		// outstanding balance when the proposal executes.
@@ -84,93 +91,13 @@ func CreatePaymentProposal(tenantID string, invoiceIDs []string, userID string) 
 	return proposalID, total, nil
 }
 
-// ExecutePaymentProposal pays every invoice in a Draft proposal via the
-// existing PayVendorInvoice, one invoice at a time. Each invoice pay is
-// already its own atomic transaction (PayVendorInvoice locks and commits
-// per-invoice) - this does not attempt to wrap the whole batch in one
-// larger transaction, so a failure partway through is reported per-invoice
-// rather than rolling back invoices already paid. The proposal always moves
-// to Executed once run (not retryable as a whole), with the full per-line
-// outcome stored on the document for audit visibility.
+// ExecutePaymentProposal used to pay every bill of a Draft run at once.
+// Since 340.12 a run is money leaving the bank, so it is sent for approval
+// (POST /api/v1/approval/submit) and each bill is paid when the bank
+// confirms it (payment_run_approval.go). This now only says so.
 func ExecutePaymentProposal(tenantID, proposalID, userID string) ([]PaymentProposalResultLine, error) {
-	schema, err := db.GetTenantSchema(tenantID)
-	if err != nil {
-		return nil, err
+	if _, status, err := fetchDocData(tenantID, paymentRunDoctype, proposalID); err != nil || status == "" {
+		return nil, paymentRunErr("FIN-1733", "payment run %s was not found", proposalID)
 	}
-	var dataStr, status string
-	if err := db.DB.QueryRow(fmt.Sprintf(
-		`SELECT data, status FROM %s.documents WHERE doctype = 'PaymentProposal' AND id = $1`, schema), proposalID).
-		Scan(&dataStr, &status); err != nil {
-		return nil, fmt.Errorf("payment proposal not found: %v", err)
-	}
-	if status != "Draft" {
-		return nil, fmt.Errorf("payment proposal is not Draft (status: %s) - already executed", status)
-	}
-	var data map[string]interface{}
-	if err := json.Unmarshal([]byte(dataStr), &data); err != nil {
-		return nil, err
-	}
-	idsStr, _ := data["invoice_ids"].(string)
-	var invoiceIDs []string
-	if err := json.Unmarshal([]byte(idsStr), &invoiceIDs); err != nil {
-		return nil, fmt.Errorf("could not parse proposal's invoice_ids: %v", err)
-	}
-
-	var results []PaymentProposalResultLine
-	var totalPaise int64
-	for _, invID := range invoiceIDs {
-		// No override_reason - CreatePaymentProposal already required every
-		// invoice to be Matched, so this should never hit 24.11's
-		// approval-routing branch; pendingApproval is checked anyway rather
-		// than assumed, in case an invoice's status changed out from under
-		// the proposal between creation and execution.
-		if _, derr := applyEarlyPaymentDiscount(tenantID, userID, invID); derr != nil { // Stage 148.9
-			results = append(results, PaymentProposalResultLine{InvoiceID: invID, Paid: false, Error: derr.Error()})
-			continue
-		}
-		paise, pendingApproval, err := payVendorInvoice(tenantID, invID, userID, "", "")
-		if err != nil {
-			results = append(results, PaymentProposalResultLine{InvoiceID: invID, Paid: false, Error: err.Error()})
-			continue
-		}
-		if pendingApproval {
-			results = append(results, PaymentProposalResultLine{InvoiceID: invID, Paid: false, Error: "invoice is no longer Matched and requires override approval"})
-			continue
-		}
-		totalPaise += paise
-		results = append(results, PaymentProposalResultLine{InvoiceID: invID, Paid: true, Amount: roundToRupees(PaiseToRupees(paise)), AmountPaise: paise})
-	}
-
-	resultsJSON, err := json.Marshal(results)
-	if err != nil {
-		return nil, err
-	}
-	data["status"] = "Executed"
-	totalPaid := PaiseToRupees(totalPaise)
-	data["total_paid"] = totalPaid
-	data["execution_results"] = json.RawMessage(resultsJSON)
-	updatedBytes, err := json.Marshal(data)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := db.DB.Exec(fmt.Sprintf(
-		`UPDATE %s.documents SET data = $1, status = 'Executed', updated_at = CURRENT_TIMESTAMP WHERE doctype = 'PaymentProposal' AND id = $2`, schema),
-		updatedBytes, proposalID); err != nil {
-		return nil, err
-	}
-	LogAuditEvent(tenantID, userID, "EXECUTE_PAYMENT_PROPOSAL", "SUCCESS",
-		fmt.Sprintf("Executed payment proposal %s: %d/%d invoices paid, total %.2f", proposalID, paidCount(results), len(invoiceIDs), totalPaid))
-	return results, nil
-}
-
-// paidCount is how many of a run's invoices were paid. The audit line used to
-// print the total amount in this place.
-func paidCount(results []PaymentProposalResultLine) int {
-	n := 0
-	for _, r := range results {
-		if r.Paid {
-			n++
-		}
-	}
-	return n
+	return nil, paymentRunErr("FIN-1727", "payment run %s is paid through approval: send it for approval, then give the bank the bank file", proposalID)
 }

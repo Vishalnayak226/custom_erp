@@ -20,7 +20,7 @@ screens: [reports]
 
 # Report catalog
 
-**479** reports across **28** categories, all reachable from
+**486** reports across **28** categories, all reachable from
 **Sales & Marketplace » Reports**.
 
 Pick one from the catalog list on that screen, fill in any parameter marked
@@ -51,7 +51,7 @@ open the right page.
 - [Exceptions](#exceptions) - 6 reports
 - [Expense Management](#expense-management) - 11 reports
 - [Expenses](#expenses) - 3 reports
-- [Finance](#finance) - 44 reports
+- [Finance](#finance) - 48 reports
 - [GST & Compliance](#gst-compliance) - 8 reports
 - [HR](#hr) - 3 reports
 - [HRMS](report-catalog-2.md#hrms) - 15 reports
@@ -59,13 +59,13 @@ open the right page.
 - [MIS & Management](report-catalog-2.md#mis-management) - 10 reports
 - [Manufacturing](report-catalog-2.md#manufacturing) - 21 reports
 - [Master Data & Audit](report-catalog-2.md#master-data-audit) - 11 reports
-- [OMS](report-catalog-2.md#oms) - 25 reports
+- [OMS](report-catalog-2.md#oms) - 27 reports
 - [PIM](report-catalog-2.md#pim) - 9 reports
 - [PIM / PIMS](report-catalog-3.md#pim-pims) - 16 reports
 - [Procurement](report-catalog-3.md#procurement) - 29 reports
 - [Procurement & GRN](report-catalog-3.md#procurement-grn) - 27 reports
 - [Quality](report-catalog-3.md#quality) - 4 reports
-- [Sales](report-catalog-3.md#sales) - 15 reports
+- [Sales](report-catalog-3.md#sales) - 16 reports
 - [Sales & POS](report-catalog-3.md#sales-pos) - 22 reports
 - [Service](report-catalog-3.md#service) - 1 reports
 - [Stock Transfer](report-catalog-3.md#stock-transfer) - 9 reports
@@ -1415,6 +1415,18 @@ open the right page.
 
 **Drill-down:** yes - a row's **View Details** opens the transactions behind it.
 
+### R5178 Balance Sheet (Schedule III)
+
+**Report id:** `schedule3-balance-sheet`
+
+**Parameters:**
+
+- **Financial year (e.g. 2025-26)** (`year`) - text, optional
+
+**Columns:** Ref · Particulars · This year *(sensitive)* · Last year *(sensitive)* · GL accounts
+
+**Drill-down:** no.
+
 ### R5078 Bank Book
 
 **Report id:** `bank-book`
@@ -1629,6 +1641,19 @@ open the right page.
 
 **Drill-down:** no.
 
+### R5176 Form 140 (TDS on vendors)
+
+**Report id:** `tds-form-140`
+
+**Parameters:**
+
+- **Financial year** (`fin_year`) - text, **required**
+- **Quarter** (`quarter`) - select, **required**, one of: Q1,Q2,Q3,Q4
+
+**Columns:** Section · Payment code · Vendor · Vendor name · PAN *(sensitive)* · PAN note · Bill · Paid on · Amount paid · Rate % · TDS · Challan · BSR code · Challan date
+
+**Drill-down:** no.
+
 ### R5062 GL Drill-down (by Account)
 
 **Report id:** `gl-drilldown`
@@ -1832,6 +1857,18 @@ open the right page.
 
 **Drill-down:** yes - a row's **View Details** opens the transactions behind it.
 
+### R5179 Profit and Loss (Schedule III)
+
+**Report id:** `schedule3-profit-and-loss`
+
+**Parameters:**
+
+- **Financial year (e.g. 2025-26)** (`year`) - text, optional
+
+**Columns:** Ref · Particulars · This year *(sensitive)* · Last year *(sensitive)* · GL accounts
+
+**Drill-down:** no.
+
 ### R5073 Project P&L (Job Costing)
 
 **Report id:** `project-pl`
@@ -1912,6 +1949,20 @@ open the right page.
 **Parameters:** none - it runs as soon as you pick it.
 
 **Columns:** Customer · Credited · Used · Balance · Store Credit Liability (GL)
+
+**Drill-down:** no.
+
+### R5177 Store-day books
+
+**Report id:** `store-day-books`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+- **Store** (`location`) - text, optional
+
+**Columns:** Store · Day · Bills · Posted · Held offline · Tills open · Exceptions · Status · Gaps
 
 **Drill-down:** no.
 

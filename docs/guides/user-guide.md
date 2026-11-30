@@ -247,6 +247,7 @@ Jump straight to the thing you're trying to do.
       - [9.1 Your report catalog](user-guide-reports-and-orders.md#91-your-report-catalog)
       - [9.1a Merge duplicates, order-to-cash mismatches, setup history (Stages 47.13.5, 49.5.5, 47.12.4)](user-guide-reports-and-orders.md#91a-merge-duplicates-order-to-cash-mismatches-setup-history-stages-47135-4955-47124)
       - [9.2 Custom dashboards — your own charts and numbers](user-guide-reports-and-orders.md#92-custom-dashboards--your-own-charts-and-numbers)
+      - [9.3 Ask — a question about your business (348.1, 348.2)](user-guide-reports-and-orders.md#93-ask--a-question-about-your-business-3481-3482)
    - [9A. Orders (OMS) — taking and processing customer orders](user-guide-reports-and-orders.md#9a-orders-oms--taking-and-processing-customer-orders)
       - [9A.1 Placing a manual order](user-guide-reports-and-orders.md#9a1-placing-a-manual-order)
       - [9A.2 Finding an order, and seeing that it reached the ERP](user-guide-reports-and-orders.md#9a2-finding-an-order-and-seeing-that-it-reached-the-erp)

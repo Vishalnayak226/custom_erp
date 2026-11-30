@@ -66,6 +66,12 @@ func reevaluateLoyaltyTiersForSchema(schema string) int {
 	rows.Close()
 	changed := 0
 	for _, id := range ids {
+		// 297.4.1: the stored spend is added up again from the bills first,
+		// so a bill that aged out of the window, or one that reached it some
+		// way other than the till, counts as the bills say.
+		if _, err := rebuildCustomerTierSpend(schema, id, window); err != nil {
+			log.Printf("[LOYALTY-TIER] tier spend for %s in %s: %v", id, schema, err)
+		}
 		if _, moved, err := recomputeLoyaltyTierChanged(tenantID, id); err != nil {
 			log.Printf("[LOYALTY-TIER] %s in %s: %v", id, schema, err)
 		} else if moved {

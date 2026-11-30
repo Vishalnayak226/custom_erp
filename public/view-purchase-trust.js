@@ -32,7 +32,7 @@ export function attachRateHistory(body, record) {
     const rows = (await res.json()).history || [];
     host.innerHTML = rows.length
       ? `<table><thead><tr><th>When</th><th>By</th><th class="num">Old</th><th class="num">New</th><th>Bill</th><th>Reason</th></tr></thead><tbody>${rows.map(r =>
-        `<tr><td>${e(String(r.changed_at || '').slice(0, 16).replace('T', ' '))}</td><td>${e(r.changed_by)}</td><td class="num">${rupees(r.old_rate)}</td><td class="num">${rupees(r.new_rate)}</td><td>${e(r.source_ref || r.source_id)}</td><td>${e(r.reason || '')}</td></tr>`).join('')}</tbody></table>`
+        `<tr><td>${e(String(r.changed_at || '').slice(0, 16).replace('T', ' '))}</td><td>${e(r.changed_by)}</td><td class="num">${rupees(r.old_rate)}</td><td class="num">${rupees(r.new_rate)}</td><td>${copyableCell(r.source_ref || r.source_id, r.source_ref || r.source_id)}</td><td>${e(r.reason || '')}</td></tr>`).join('')}</tbody></table>`
       : '<span class="s-d59bb5">No changes yet</span>';
   });
 }

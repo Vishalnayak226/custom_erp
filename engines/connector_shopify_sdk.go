@@ -214,6 +214,59 @@ type ShopifyOrderLine struct {
 	UnitPrice float64          `json:"unit_price"` // before discounts
 	Discount  float64          `json:"discount"`   // the whole line's
 	Tax       []ShopifyTaxLine `json:"tax"`
+	// Discounts is Discount by discount type, from the line's discount
+	// allocations, which carry order-level codes too (346.7). Offer names the
+	// largest of them (its code or title).
+	Discounts map[string]float64 `json:"discounts,omitempty"`
+	Offer     string             `json:"offer,omitempty"`
+}
+
+// shopifyAllocation is one discount's share of a line.
+type shopifyAllocation struct {
+	amount     float64
+	kind, name string
+}
+
+// allocate sets the line's discount from its allocations, when it has any.
+func (l *ShopifyOrderLine) allocate(allocs []shopifyAllocation) {
+	var total, top float64
+	for _, a := range allocs {
+		if a.amount <= 0 {
+			continue
+		}
+		if l.Discounts == nil {
+			l.Discounts = map[string]float64{}
+		}
+		l.Discounts[a.kind] = round2(l.Discounts[a.kind] + a.amount)
+		total += a.amount
+		if a.amount > top {
+			top, l.Offer = a.amount, strings.TrimSpace(a.name)
+		}
+	}
+	if total > 0 {
+		l.Discount = round2(total)
+	}
+}
+
+// shopifyDiscountKind names a Shopify discount application as a discount type
+// (346.7). kind is the REST type or the GraphQL __typename; target is its
+// target selection. A typed code is a coupon; a manual or automatic discount
+// is on the bill when it targets every line, else on the item.
+func shopifyDiscountKind(kind, target string) string {
+	all := strings.EqualFold(target, "all")
+	switch strings.ToLower(kind) {
+	case "discount_code", "discountcodeapplication":
+		return DiscountCoupon
+	case "manual", "manualdiscountapplication":
+		if all {
+			return DiscountManualBill
+		}
+		return DiscountManualItem
+	}
+	if all {
+		return DiscountOfferBill
+	}
+	return DiscountOfferItem
 }
 
 // ShopifyOrder is a Shopify order as the ERP keeps it (99.5.1).
@@ -276,6 +329,9 @@ const shopifyOrderFields = `id legacyResourceId name email phone createdAt updat
   billingAddress { name address1 address2 city province provinceCode zip country phone }
   lineItems(first: 100) { edges { node { id sku title quantity
     originalUnitPriceSet { shopMoney { amount } } totalDiscountSet { shopMoney { amount } }
+    discountAllocations { allocatedAmountSet { shopMoney { amount } }
+      discountApplication { __typename targetSelection ... on DiscountCodeApplication { code } ... on AutomaticDiscountApplication { title }
+        ... on ManualDiscountApplication { title } ... on ScriptDiscountApplication { title } } }
     taxLines { title rate priceSet { shopMoney { amount } } } } } }`
 
 type shopifyGQLAddress struct {
@@ -350,6 +406,16 @@ type shopifyGQLOrder struct {
 				Price    shopifyMoney    `json:"originalUnitPriceSet"`
 				Discount shopifyMoney    `json:"totalDiscountSet"`
 				TaxLines []shopifyGQLTax `json:"taxLines"`
+				// 346.7: every discount's share of the line, order-level codes too.
+				Allocations []struct {
+					Amount shopifyMoney `json:"allocatedAmountSet"`
+					App    struct {
+						Type   string `json:"__typename"`
+						Target string `json:"targetSelection"`
+						Code   string `json:"code"`
+						Title  string `json:"title"`
+					} `json:"discountApplication"`
+				} `json:"discountAllocations"`
 			} `json:"node"`
 		} `json:"edges"`
 	} `json:"lineItems"`
@@ -366,8 +432,14 @@ func (g shopifyGQLOrder) order() ShopifyOrder {
 	}
 	for _, e := range g.LineItems.Edges {
 		n := e.Node
-		o.Lines = append(o.Lines, ShopifyOrderLine{LineID: shopifyGIDNumber(n.ID), SKU: n.SKU, Title: n.Title, Qty: n.Quantity,
-			UnitPrice: n.Price.f(), Discount: n.Discount.f(), Tax: gqlTaxes(n.TaxLines)})
+		line := ShopifyOrderLine{LineID: shopifyGIDNumber(n.ID), SKU: n.SKU, Title: n.Title, Qty: n.Quantity,
+			UnitPrice: n.Price.f(), Discount: n.Discount.f(), Tax: gqlTaxes(n.TaxLines)}
+		allocs := make([]shopifyAllocation, 0, len(n.Allocations))
+		for _, a := range n.Allocations {
+			allocs = append(allocs, shopifyAllocation{amount: a.Amount.f(), kind: shopifyDiscountKind(a.App.Type, a.App.Target), name: firstNonEmpty(a.App.Code, a.App.Title)})
+		}
+		line.allocate(allocs)
+		o.Lines = append(o.Lines, line)
 	}
 	return o
 }
@@ -463,10 +535,21 @@ func ParseShopifyOrderWebhook(body []byte) (ShopifyOrder, error) {
 			Price         shopifyRESTMoney `json:"price"`
 			TotalDiscount shopifyRESTMoney `json:"total_discount"`
 			TaxLines      []shopifyRESTTax `json:"tax_lines"`
+			// 346.7: every discount's share of the line, order-level codes too.
+			DiscountAllocations []struct {
+				Amount shopifyRESTMoney `json:"amount"`
+				Index  int              `json:"discount_application_index"`
+			} `json:"discount_allocations"`
 		} `json:"line_items"`
 		DiscountCodes []struct {
 			Code string `json:"code"`
 		} `json:"discount_codes"`
+		DiscountApplications []struct {
+			Type   string `json:"type"`
+			Target string `json:"target_selection"`
+			Code   string `json:"code"`
+			Title  string `json:"title"`
+		} `json:"discount_applications"`
 	}
 	if err := json.Unmarshal(body, &w); err != nil {
 		return ShopifyOrder{}, fmt.Errorf("not a Shopify order: %v", err)
@@ -496,8 +579,19 @@ func ParseShopifyOrderWebhook(body []byte) (ShopifyOrder, error) {
 		o.Email, o.Phone = firstNonEmpty(o.Email, w.Customer.Email), firstNonEmpty(o.Phone, w.Customer.Phone)
 	}
 	for _, l := range w.LineItems {
-		o.Lines = append(o.Lines, ShopifyOrderLine{LineID: l.ID.String(), SKU: l.SKU, Title: l.Title, Qty: l.Quantity, UnitPrice: float64(l.Price),
-			Discount: float64(l.TotalDiscount), Tax: restTaxes(l.TaxLines)})
+		line := ShopifyOrderLine{LineID: l.ID.String(), SKU: l.SKU, Title: l.Title, Qty: l.Quantity, UnitPrice: float64(l.Price),
+			Discount: float64(l.TotalDiscount), Tax: restTaxes(l.TaxLines)}
+		allocs := make([]shopifyAllocation, 0, len(l.DiscountAllocations))
+		for _, a := range l.DiscountAllocations {
+			al := shopifyAllocation{amount: float64(a.Amount), kind: DiscountOfferItem}
+			if a.Index >= 0 && a.Index < len(w.DiscountApplications) {
+				app := w.DiscountApplications[a.Index]
+				al.kind, al.name = shopifyDiscountKind(app.Type, app.Target), firstNonEmpty(app.Code, app.Title)
+			}
+			allocs = append(allocs, al)
+		}
+		line.allocate(allocs)
+		o.Lines = append(o.Lines, line)
 	}
 	return o, nil
 }

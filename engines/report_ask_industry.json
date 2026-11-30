@@ -1,0 +1,364 @@
+{
+  "as_of": "2026-06",
+  "basis": "General knowledge of Indian trade, written into the ERP. Figures are rounded; check before a big decision.",
+  "industries": {
+    "GENERAL": {
+      "name": "Retail and trading",
+      "market": [
+        "Most Indian retail is still small independent stores; organised chains and online are growing fast.",
+        "UPI is the most used way to pay digitally, even for small bills.",
+        "Customers check prices online before they buy, so price gaps show quickly."
+      ],
+      "seasons": [
+        "Navratri to Diwali is the peak for most retail.",
+        "Wedding seasons lift gifting, clothing, jewellery and electronics.",
+        "The first days of a month, after salaries, are busier than the last.",
+        "End-of-season sales clear summer stock around June-July and winter stock around January."
+      ],
+      "measures": [
+        "Gross margin % by item, not only overall.",
+        "Days of stock: how long today's stock lasts at today's sales.",
+        "Average bill value and bills per day.",
+        "Share of sales from repeat customers."
+      ],
+      "strategy": [
+        "Keep your best sellers in stock in every store, always.",
+        "Mark slow stock down early, while it still sells.",
+        "Reorder little and often instead of in big lots.",
+        "Know your top customers and give them a reason to come back.",
+        "Move stock from a store where it sits to one where it sells."
+      ],
+      "risks": [
+        "Cash tied up in stock that does not sell.",
+        "Credit to customers that is not collected.",
+        "Shrinkage: theft, damage and counting errors.",
+        "GST returns filed late or not matching suppliers' filings."
+      ]
+    },
+    "JEWELRY": {
+      "name": "Jewellery",
+      "market": [
+        "India is one of the two largest gold buyers in the world.",
+        "Branded chains are growing, but family-run stores still make most sales.",
+        "Hallmarking with a HUID is mandatory for gold jewellery in notified districts.",
+        "Lab-grown diamonds are growing fast and pulling natural diamond prices down.",
+        "When gold prices jump, buyers move to lighter designs and old-gold exchange."
+      ],
+      "seasons": [
+        "Akshaya Tritiya and Dhanteras-Diwali are the biggest buying days.",
+        "Wedding muhurat dates drive bridal sales; they vary by region and year.",
+        "Shraadh (Pitru Paksha) and Kharmas are slow in many regions."
+      ],
+      "measures": [
+        "Making charges and wastage are where the margin is; gold itself earns little.",
+        "Stock turns slowly, often once or twice a year: watch design age.",
+        "Share of sales paid with old gold.",
+        "Weight in and weight out with every karigar."
+      ],
+      "strategy": [
+        "Show making charges clearly, per gram or per piece.",
+        "Gold saving schemes lock in festival demand; follow the rules for deposits.",
+        "Push lightweight and daily-wear lines when gold is high.",
+        "Remake or melt designs that have not sold in a year.",
+        "Use exchange offers to bring old gold back in."
+      ],
+      "risks": [
+        "Gold price swings change your stock value every day; keep stock lean or hedge.",
+        "PAN and KYC rules on large cash sales.",
+        "GST on jewellery is 3%; check the current rate on making charges.",
+        "Gold lost at karigars without weight records."
+      ]
+    },
+    "FOOD_BEV": {
+      "name": "Food and beverages",
+      "market": [
+        "Food and groceries are the largest share of what Indians spend in shops.",
+        "Quick-commerce apps are taking the small top-up basket in big cities.",
+        "Kirana stores still sell most food; modern trade and D2C brands are growing.",
+        "Margins are thin, so wastage and stock days decide profit."
+      ],
+      "seasons": [
+        "Diwali, Navratri, Eid, Christmas and Pongal-Sankranti lift sweets, dry fruits and gifting.",
+        "Summer lifts beverages, ice cream and dairy.",
+        "Monsoon lifts tea and hot snacks, but heavy rain cuts footfall.",
+        "Salary days at month start are busier than month end."
+      ],
+      "measures": [
+        "Expiry and wastage as % of sales.",
+        "Days of stock: days, not months.",
+        "Supplier fill rate: how much of each order arrived.",
+        "Margin by category and average basket size."
+      ],
+      "strategy": [
+        "Sell first-expiry-first-out on every shelf.",
+        "Order little and often; fresh small stock beats big old stock.",
+        "Put near-expiry items into offers before they spoil.",
+        "Keep your top fifth of items always in stock.",
+        "Own-label staples earn more than brands."
+      ],
+      "risks": [
+        "FSSAI licence, labelling and expiry rules.",
+        "Cold-chain breaks spoil whole lots.",
+        "Price wars from quick-commerce apps.",
+        "GST rates differ by item; check the current rate."
+      ]
+    },
+    "AUTO": {
+      "name": "Automotive",
+      "market": [
+        "India is one of the largest two-wheeler and car markets in the world.",
+        "Electric vehicles are growing fastest in two- and three-wheelers.",
+        "Spares, tyres, lubricants and service are steadier than new vehicle sales.",
+        "Parts have a long tail: a few sell daily, most sell rarely."
+      ],
+      "seasons": [
+        "Navratri to Diwali is the peak for new vehicles.",
+        "Rural demand follows the monsoon and the harvest.",
+        "Before the monsoon: tyres, wipers and batteries.",
+        "December discounts and January model-year changes."
+      ],
+      "measures": [
+        "Fill rate: parts asked for against parts in stock.",
+        "Stock turns by part class, and parts unsold for a year.",
+        "Service customers who come back."
+      ],
+      "strategy": [
+        "Stock fast movers deep and the long tail thin; order rare parts on demand.",
+        "Return or swap dead parts under the distributor's schemes.",
+        "Sell service plans and extended warranties with vehicles.",
+        "Stock for the vehicle models common around your stores."
+      ],
+      "risks": [
+        "Model changes make parts obsolete.",
+        "Counterfeit parts.",
+        "The move to EVs slowly cuts demand for engine parts.",
+        "Credit to garages and fleets."
+      ]
+    },
+    "CLOTHING": {
+      "name": "Clothing and fashion",
+      "market": [
+        "Apparel is one of India's biggest retail categories; value fashion grows fastest.",
+        "Online and fast-fashion brands make trends change faster.",
+        "Ethnic wear is a large share and follows weddings and festivals.",
+        "Sizes and colours multiply items; broken size sets are the usual stuck stock."
+      ],
+      "seasons": [
+        "Festive and wedding seasons are the peaks.",
+        "End-of-season sales: summer around June-July, winter around January.",
+        "Winter wear sells for a short window, mostly in the north.",
+        "School reopening lifts kids' wear and uniforms."
+      ],
+      "measures": [
+        "Sell-through % per season, before the sale starts.",
+        "Share sold at full price against marked down.",
+        "Weeks of stock cover.",
+        "Broken size sets per store."
+      ],
+      "strategy": [
+        "Buy a small first lot, then repeat what sells.",
+        "Move stock between stores to complete size sets.",
+        "Mark down early in the season, not all at the end.",
+        "Keep core basics in stock all year.",
+        "Use customer history for wedding and festival offers."
+      ],
+      "risks": [
+        "Leftover season stock loses value fast.",
+        "Online returns.",
+        "Fabric and dye cost swings.",
+        "GST on apparel depends on the price band; check the current rate."
+      ]
+    },
+    "PHARMA": {
+      "name": "Pharmacy",
+      "market": [
+        "India makes a large share of the world's generic medicines.",
+        "Most retail is independent chemists; chains and e-pharmacies are growing.",
+        "Jan Aushadhi stores and trade generics compete on price.",
+        "Prices of scheduled medicines are capped by the NPPA."
+      ],
+      "seasons": [
+        "Monsoon brings fevers and infections: stock anti-infectives and ORS.",
+        "Winter brings coughs, colds and breathing problems.",
+        "Summer lifts ORS, sunscreen and digestives.",
+        "Chronic medicines sell evenly all year."
+      ],
+      "measures": [
+        "Value of stock near expiry.",
+        "Prescriptions filled in full.",
+        "Share of chronic, repeat patients.",
+        "Margin on generics against brands."
+      ],
+      "strategy": [
+        "Pick first-expiry-first-out; return near-expiry stock to suppliers in time.",
+        "Remind chronic patients to refill; they are your steadiest income.",
+        "Stock generics for margin and brands for trust.",
+        "Keep Schedule H, H1 and X records clean."
+      ],
+      "risks": [
+        "Drug licence, a pharmacist on duty and Schedule H1 registers.",
+        "Price caps under the DPCO.",
+        "Expired stock written off.",
+        "Fake medicines: buy only from licensed distributors."
+      ]
+    },
+    "METAL": {
+      "name": "Metals and steel",
+      "market": [
+        "India is the world's second largest steel maker.",
+        "Infrastructure and construction drive most demand.",
+        "Prices follow iron ore, coal and import duties, and swing month to month.",
+        "Trading margins are thin; credit and working capital decide profit."
+      ],
+      "seasons": [
+        "Demand dips in the monsoon, when building slows.",
+        "It picks up after the monsoon and before March, when government spending peaks."
+      ],
+      "measures": [
+        "Stock in tonnes and in days.",
+        "Margin per tonne.",
+        "Days customers take to pay.",
+        "Your price against the mill's list."
+      ],
+      "strategy": [
+        "Keep stock lean while prices fall; buy ahead only when sure they will rise.",
+        "Give credit only within limits, and collect on time.",
+        "Weigh every receipt.",
+        "Offer cutting and processing to earn more per tonne."
+      ],
+      "risks": [
+        "Price falls on stock you hold.",
+        "Bad debts from builders.",
+        "E-way bills and GST invoice matching; avoid suppliers with fake invoices.",
+        "Weight loss and theft."
+      ]
+    },
+    "CONSTRUCTION": {
+      "name": "Construction",
+      "market": [
+        "Government infrastructure spending and housing drive demand.",
+        "RERA governs real-estate projects.",
+        "Materials are a large part of cost, and their prices move.",
+        "Payments are slow; work is billed by milestones."
+      ],
+      "seasons": [
+        "The monsoon slows site work; October to May is the main season.",
+        "January to March brings the government year-end rush.",
+        "Labour is short around festivals and harvests, when workers go home."
+      ],
+      "measures": [
+        "Cost against budget per project.",
+        "Material wastage per site.",
+        "Days to get paid, and retention money held.",
+        "Progress against plan."
+      ],
+      "strategy": [
+        "Buy material for each stage, not all at once.",
+        "Track material issued against used per site.",
+        "Bill milestones promptly and chase retentions.",
+        "Keep a few suppliers on rate contracts."
+      ],
+      "risks": [
+        "Cost overruns when material prices rise.",
+        "Delayed payments.",
+        "Theft at sites.",
+        "Safety and labour law compliance."
+      ]
+    },
+    "MEDICAL": {
+      "name": "Medical devices and supplies",
+      "market": [
+        "India imports much of its medical devices; local making is being pushed by government schemes.",
+        "Hospitals and diagnostic chains are the main buyers; tenders matter.",
+        "Devices need CDSCO registration under the Medical Device Rules.",
+        "Some items, such as stents and knee implants, have price caps."
+      ],
+      "seasons": [
+        "Demand is mostly steady.",
+        "Monsoon and winter bring more infections and admissions.",
+        "Government buying peaks from January to March."
+      ],
+      "measures": [
+        "Consumables near expiry.",
+        "Service contract income.",
+        "Hospital orders filled in full.",
+        "Days hospitals take to pay."
+      ],
+      "strategy": [
+        "Track batch and expiry for every consumable.",
+        "Sell service and maintenance contracts with equipment.",
+        "Keep fast movers on consignment at the hospital.",
+        "Win repeat orders with fast delivery."
+      ],
+      "risks": [
+        "Licences and device registration.",
+        "Recalls: keep batch traceability.",
+        "Slow payment from hospitals and government.",
+        "Price caps."
+      ]
+    },
+    "SEMICONDUCTOR": {
+      "name": "Electronics and components",
+      "market": [
+        "India is building chip assembly and test plants with government incentives; most chips are still imported.",
+        "Electronics manufacturing, phones most of all, is growing fast.",
+        "Supply swings between shortage, with long lead times, and glut.",
+        "Parts reach buyers through authorised distributors and brokers."
+      ],
+      "seasons": [
+        "Demand follows device makers' builds, ahead of Diwali and new launches.",
+        "Global shortage and glut cycles matter more than seasons."
+      ],
+      "measures": [
+        "Lead time by part.",
+        "Stock against forecast.",
+        "End-of-life parts still in stock.",
+        "Margin per line."
+      ],
+      "strategy": [
+        "Buy from authorised sources to avoid fakes.",
+        "Watch end-of-life notices and place last-time buys.",
+        "Hold safety stock of long-lead parts your customers depend on.",
+        "Track lot and date codes."
+      ],
+      "risks": [
+        "Counterfeit parts.",
+        "Price swings across shortage and glut.",
+        "Import duty and rule changes.",
+        "Moisture-sensitive parts need proper storage."
+      ]
+    },
+    "AGRICULTURE": {
+      "name": "Agriculture inputs",
+      "market": [
+        "Farming employs a large share of India's workers.",
+        "Seeds, fertiliser and pesticides sell through dealers; fertiliser prices are subsidised and controlled.",
+        "The monsoon decides the year.",
+        "Farmers buy on credit and pay after harvest."
+      ],
+      "seasons": [
+        "Kharif: sowing with the monsoon in June-July, harvest in September-October.",
+        "Rabi: sowing from October to December, harvest in March-April.",
+        "Input sales peak just before sowing."
+      ],
+      "measures": [
+        "Stock in place before the season starts.",
+        "Credit given and collected after harvest.",
+        "Seeds and pesticides near expiry.",
+        "Margin per product."
+      ],
+      "strategy": [
+        "Stock up before sowing, guided by the monsoon forecast.",
+        "Collect dues right after harvest.",
+        "Advise farmers well; trust brings them back.",
+        "Return unsold seed within the supplier's window."
+      ],
+      "risks": [
+        "A weak monsoon cuts both sales and repayments.",
+        "Dealer licences for seeds, fertiliser and pesticides.",
+        "Fake inputs.",
+        "Subsidy changes."
+      ]
+    }
+  }
+}

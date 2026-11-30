@@ -465,7 +465,7 @@ function openWidgetEditor(widget, f) {
         <div class="form-group"><label class="form-label" for="dwe-source">Data from</label><select id="dwe-source" class="form-select">${opt([['dataset', 'A dataset (choose fields)'], ['report', 'A report']], w.source)}</select></div>
         ${w.source === 'report' ? `
           <div class="form-group"><label class="form-label" for="dwe-report">Report</label><select id="dwe-report" class="form-select">${opt(catalog.map(d => [d.id, `${d.category} · ${d.label}`]), w.report_id, 'Choose a report…')}</select></div>
-          ${(rep?.params || []).map(p => `<div class="form-group"><label class="form-label" for="dwe-p-${esc(p.key)}">${esc(p.label)}</label><input id="dwe-p-${esc(p.key)}" data-dwe-param="${esc(p.key)}" class="form-input" type="${p.type === 'date' ? 'date' : 'text'}" value="${esc((w.report_params || {})[p.key] || '')}"></div>`).join('')}
+          ${(rep?.params || []).map(p => `<div class="form-group"><label class="form-label" for="dwe-p-${esc(p.key)}">${esc(p.label)}</label><input id="dwe-p-${esc(p.key)}" data-dwe-param="${esc(p.key)}"${p.type === 'link' && p.options ? ` data-dwe-link="${esc(p.options)}" autocomplete="off"` : ''} class="form-input" type="${p.type === 'date' ? 'date' : 'text'}" value="${esc((w.report_params || {})[p.key] || '')}"></div>`).join('')}
           <div class="form-group"><label class="form-label" for="dwe-kind">Show as</label><select id="dwe-kind" class="form-select">${opt([['table', 'Table'], ['bar', 'Bar'], ['number', 'Number']], w.kind)}</select></div>`
         : `
           <div class="form-group"><label class="form-label" for="dwe-dataset">Dataset</label><select id="dwe-dataset" class="form-select">${opt(meta.datasets.map(d => [d.key, d.label]), q.dataset)}</select><div class="dash-note">${esc(ds.about || '')}</div></div>
@@ -569,6 +569,12 @@ function openWidgetEditor(widget, f) {
     };
     const wire = (box) => {
       const body = box.querySelector('.dash-editor');
+      // 350.3: a report filter that names a store, item or vendor suggests the list.
+      body.querySelectorAll('[data-dwe-link]').forEach(el => {
+        const code = el.value;
+        window.attachLinkTypeahead?.(el, el.dataset.dweLink, { noSetupHint: true });
+        if (code) el.value = code;
+      });
       body.addEventListener('change', () => { read(box); if (!redrawing) redraw(box); });
       body.addEventListener('input', (e) => { if (e.target.id === 'dwe-title') return; clearTimeout(timer); timer = setTimeout(() => { read(box); preview(box); }, 600); });
       body.querySelector('#dwe-madd')?.addEventListener('click', () => { read(box); w.query.measures.push({ agg: 'sum', field: '' }); read(box); redraw(box); });

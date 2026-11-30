@@ -411,7 +411,7 @@ func TestStage1488NoCodesNoChange(t *testing.T) {
 	sku := c.item(nil)
 	grn, po := c.receive(sku, 10, 100)
 	c.wantGL(grn, "1200", 100000)
-	c.wantGL(grn, "2100", -100000)
+	c.wantGL(grn, AccountGRNI, -100000) // 340.20: a receipt waits in GRNI until its bill
 	c.wantBalanced(grn)
 	c.wantAvg(sku, 10000, "a receipt with no codes on file")
 	if got := c.entries(grn); len(got) != 0 {
@@ -458,9 +458,9 @@ func TestStage1488ValueSplitLandsInCostAtGRN(t *testing.T) {
 	c.wantGL(id, "1200", 40000)
 	c.wantGL(id, "2100", -40000) // the vendor is paid: it joins what the vendor is owed
 	c.wantBalanced(id)
-	// The goods themselves post as they always have.
+	// The goods themselves post as they always have, into GRNI (340.20).
 	c.wantGL(grn, "1200", 400000)
-	c.wantGL(grn, "2100", -400000)
+	c.wantGL(grn, AccountGRNI, -400000)
 }
 
 // A GRN row replaces the PO's for the same code.

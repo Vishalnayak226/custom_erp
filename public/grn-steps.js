@@ -415,7 +415,7 @@ function payHTML(v) {
   ].filter(Boolean).join(' &middot; ');
   const payments = (v.payments || []).length ? `<div class="txn-grid"><table>
       <thead><tr><th>Date</th><th>Paid by</th><th>Reference</th><th class="num">Amount</th><th class="num">TDS</th></tr></thead>
-      <tbody>${v.payments.map(p => `<tr><td>${esc(p.date)}</td><td>${esc(p.mode)}</td><td>${esc(p.reference)}</td><td class="num">${money(p.amount)}</td><td class="num">${p.tds ? money(p.tds) : ''}</td></tr>`).join('')}</tbody>
+      <tbody>${v.payments.map(p => `<tr><td>${esc(p.date)}</td><td>${esc(p.mode)}</td><td>${copyableCell(p.reference, p.reference)}</td><td class="num">${money(p.amount)}</td><td class="num">${p.tds ? money(p.tds) : ''}</td></tr>`).join('')}</tbody>
     </table></div>` : '';
   const form = v.net_payable > 0.004 && canDo('pay') ? `
     <div class="gs-form-row">
@@ -715,7 +715,7 @@ export function renderGRNInbox(el, rows, onOpen, tab) {
       ${t.label} <span class="txn-count">${counts[t.key].n}</span>${t.key !== 'done' && counts[t.key].n ? `<span class="text-muted"> oldest ${ageText(counts[t.key].oldest)}</span>` : ''}</button>`).join('')}</div>
     <table><thead><tr><th>GRN</th><th>Vendor</th><th>Invoice</th><th class="num">Invoice total</th><th>Waiting</th><th></th></tr></thead>
     <tbody>${list.length ? list.map(r => `<tr>
-      <td class="s-355794">${esc(r.code)}</td><td>${esc(r.vendor_name || r.vendor)}</td><td>${esc(r.vendor_invoice_no)}</td>
+      <td class="s-355794">${copyableCell(r.code, r.code)}</td><td>${esc(r.vendor_name || r.vendor)}</td><td>${copyableCell(r.vendor_invoice_no, r.vendor_invoice_no)}</td>
       <td class="num">${money(r.vendor_invoice_amount)}</td>
       <td>${esc(ageText(r.age_hours))}${r.excess_pending ? ' <span class="gs-amber">approval pending</span>' : ''}${r.payment_status ? ` &middot; ${esc(r.payment_status)}` : ''}</td>
       <td><button type="button" class="btn btn-outline btn-sm" data-gs-open="${esc(r.id)}">Open</button></td></tr>`).join('')

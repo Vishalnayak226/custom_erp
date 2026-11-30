@@ -1,0 +1,36 @@
+/* Ask page (items 348.1 / 348.2), loaded by view-ask.js. Tables, buttons and
+   inputs use the shared styles; this file only lays the answer out. */
+.ask-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ask-form { display: flex; gap: 8px; align-items: center; max-width: 760px; }
+.ask-form .form-input { flex: 1 1 auto; min-width: 0; }
+.ask-form .btn { flex: none; }
+.ask-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ask-chip {
+  font: inherit; font-size: 13.5px; color: var(--primary-color); background: var(--panel-bg);
+  border: 1px solid var(--border-color); border-radius: 999px; padding: 4px 12px; cursor: pointer;
+  max-width: 100%; overflow-wrap: anywhere; text-align: left;
+}
+.ask-chip:hover, .ask-chip:focus-visible { background: var(--primary-light); }
+#ask-answer { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ask-understood { display: flex; flex-wrap: wrap; gap: 6px; }
+.ask-tag { font-size: 12px; border-radius: 6px; padding: 2px 8px; background: var(--primary-light); }
+.ask-tag-key { color: var(--text-muted); }
+.ask-text { font-size: 18px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+.ask-wait, .ask-asof { color: var(--text-muted); margin: 0; font-size: 13.5px; }
+.ask-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.ask-fact {
+  display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; min-width: 0;
+  background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 8px;
+}
+.ask-fact-label { font-size: 12px; color: var(--text-muted); }
+.ask-fact-value { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.ask-points, .ask-note ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.ask-table { max-width: 100%; overflow-x: auto; }
+.ask-notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.ask-note { padding: 10px 12px; background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 8px; min-width: 0; }
+.ask-note h3 { font-size: 14px; margin: 0 0 6px; }
+.ask-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 520px) {
+  .ask-form { flex-wrap: wrap; }
+  .ask-form .btn { flex: 1 1 100%; }
+}

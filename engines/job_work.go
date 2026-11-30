@@ -780,7 +780,7 @@ func PostJobWorkCharge(tenantID, id, userID, billNo string, amount float64) erro
 	}
 	location := strField(data, "location")
 	acc := ResolvePostingAccounts(tenantID, PostingEventJobworkCharge, PostingContext{LegalEntity: locationLegalEntity(tenantID, location)}, accountJobworkCharge, AccountAPSuspense)
-	if err := PostDoubleEntryTx(tx, tenantID, schema, "SubcontractOrder", id, map[string]int64{acc.Debit: paise}, map[string]int64{acc.Credit: paise}, "", "JobWorkCharge:"+id+":"+billNo); err != nil {
+	if err := PostDoubleEntryTx(tx, tenantID, schema, "SubcontractOrder", id, acc.Dr(paise), acc.Cr(paise), "", "JobWorkCharge:"+id+":"+billNo); err != nil {
 		return err
 	}
 	events = append(events, challanEvent{Key: billNo, Kind: "charge", At: time.Now().UTC().Format(time.RFC3339), By: userID,

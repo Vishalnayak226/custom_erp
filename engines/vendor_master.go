@@ -101,6 +101,13 @@ func checkVendorNoNewPO(tenantID, vendorRef string) error {
 // change is still waiting for approval, is refused. Cancellations are let
 // through, as the account check does.
 func checkVendorPaymentAllowedTx(tx *sql.Tx, schema, docType, docID, postingKey string) error {
+	// 340.12: a bill held by a payment run is cleared only by that run.
+	if docType == "VendorInvoice" && billSettlingKey(postingKey) {
+		settled, err := paymentRunAllowsTx(tx, schema, docID, postingKey)
+		if err != nil || settled {
+			return err
+		}
+	}
 	if (docType != "VendorInvoice" && docType != "GRN" && docType != VendorAdvanceDoctype) || !strings.Contains(postingKey, ":PAY") || strings.Contains(postingKey, ":CANCEL") {
 		return nil
 	}
@@ -108,7 +115,13 @@ func checkVendorPaymentAllowedTx(tx *sql.Tx, schema, docType, docID, postingKey 
 	if err := tx.QueryRow(fmt.Sprintf(`SELECT COALESCE(NULLIF(data->>'vendor_id', ''), data->>'vendor', '') FROM %s.documents WHERE doctype = $1 AND id = $2`, schema), docType, docID).Scan(&ref); err != nil {
 		return nil
 	}
-	vid, v, ok := findVendorRow(tx, schema, ref)
+	return vendorPaymentBlocked(tx, schema, ref)
+}
+
+// vendorPaymentBlocked says a vendor cannot be paid now: it is on hold for
+// payment, or a change to it is waiting for approval.
+func vendorPaymentBlocked(q docQuerier, schema, ref string) error {
+	vid, v, ok := findVendorRow(q, schema, ref)
 	if !ok {
 		return nil
 	}
@@ -118,7 +131,7 @@ func checkVendorPaymentAllowedTx(tx *sql.Tx, schema, docType, docID, postingKey 
 			"Vendor %s is on hold for payment - take the hold off the vendor first", name)}
 	}
 	var waiting bool
-	_ = tx.QueryRow(fmt.Sprintf(`SELECT EXISTS (SELECT 1 FROM %s.documents WHERE doctype = 'VendorChange' AND deleted_at IS NULL AND status = 'Pending Approval' AND data->>'vendor_id' = $1)`, schema), vid).Scan(&waiting)
+	_ = q.QueryRow(fmt.Sprintf(`SELECT EXISTS (SELECT 1 FROM %s.documents WHERE doctype = 'VendorChange' AND deleted_at IS NULL AND status = 'Pending Approval' AND data->>'vendor_id' = $1)`, schema), vid).Scan(&waiting)
 	if waiting {
 		return &ValidationError{Code: VendorChangeWaitCode, SubFor: "Vendor", Message: fmt.Sprintf(
 			"A change to vendor %s is waiting for approval - payments to it resume once it is decided", name)}
@@ -191,7 +204,8 @@ func paymentTermDiscount(tenantID, term string) (int, float64) {
 	return int(numFromInterface(t["discount_days"])), numFromInterface(t["discount_pct"])
 }
 
-// applyEarlyPaymentDiscount is the payment run's pre-step: a Matched bill paid
+// applyEarlyPaymentDiscount takes the discount outside a run (since 340.12 a
+// run takes it when the bank confirms, in settlePaymentRunLine): a Matched bill paid
 // inside its term's discount window has the discount taken off its goods leg
 // (Dr 2100 GRN Suspense / Cr 5150), recorded as a settlement on the bill, so
 // the payment that follows clears only the remainder. Returns the discount in
@@ -206,16 +220,9 @@ func applyEarlyPaymentDiscount(tenantID, userID, billID string) (int64, error) {
 	if err != nil || bill == nil || status != "Matched" {
 		return 0, nil
 	}
-	days, pct := paymentTermDiscount(tenantID, billPaymentTerm(tenantID, bill))
-	if days <= 0 || pct <= 0 {
-		return 0, nil
-	}
-	inv, perr := time.ParseInLocation("2006-01-02", strings.TrimSpace(strField(bill, "invoice_date")), time.Local)
-	if perr != nil {
-		return 0, nil
-	}
 	today := BusinessToday()
-	if today > inv.AddDate(0, 0, days).Format("2006-01-02") {
+	days, pct, inWindow := earlyDiscountTerms(tenantID, bill, today)
+	if !inWindow {
 		return 0, nil
 	}
 	tx, err := db.DB.Begin()
@@ -239,7 +246,7 @@ func applyEarlyPaymentDiscount(tenantID, userID, billID string) (int64, error) {
 		return 0, err
 	}
 	ref := "EPD:" + billID
-	if _, done := findSettlementByReference(entries, ref); done {
+	if earlyDiscountTaken(entries, billID) {
 		return 0, nil
 	}
 	position := documentFXPosition(tenantID, data, "invoice_amount")
@@ -253,7 +260,7 @@ func applyEarlyPaymentDiscount(tenantID, userID, billID string) (int64, error) {
 	if err := PostDoubleEntryTx(tx, tenantID, schema, "VendorInvoice", billID, map[string]int64{"2100": disc}, map[string]int64{earlyDiscountAccount: disc}, today, key); err != nil {
 		return 0, err
 	}
-	noteVendorPayment(data, entries, "Early-payment discount", ref, key, userID, today, map[string]int64{"2100": disc}, position, 0)
+	noteVendorPayment(data, entries, settlementKindEarlyDiscount, ref, key, userID, today, map[string]int64{"2100": disc}, position, 0)
 	b, _ := json.Marshal(data)
 	if _, err := tx.Exec(fmt.Sprintf(`UPDATE %s.documents SET data = $1, updated_at = CURRENT_TIMESTAMP WHERE doctype = 'VendorInvoice' AND id = $2`, schema), b, billID); err != nil {
 		return 0, err

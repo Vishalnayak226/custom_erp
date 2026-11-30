@@ -37,6 +37,8 @@ var apiDoctypeClasses = map[string]string{
 	"BackflushRule":                  APIDoctypeRW,
 	"BankAccount":                    APIDoctypeRW,
 	"BankStatementLine":              APIDoctypeRO,
+	"BankLineEntry":                  APIDoctypeRO, // 340.5
+	"BankPostingRule":                APIDoctypeRO, // 340.5
 	"Batch":                          APIDoctypeRW,
 	"BenefitEnrolment":               APIDoctypeRW,
 	"BenefitPlan":                    APIDoctypeRW,
@@ -83,6 +85,8 @@ var apiDoctypeClasses = map[string]string{
 	"CustomOrderRule":                APIDoctypeRW,
 	"Customer":                       APIDoctypeRW,
 	"CustomerMerge":                  APIDoctypeNever,
+	"CustomerWriteOff":               APIDoctypeRO, // 340.19
+	"TallyOpening":                   APIDoctypeRO, // 340.10
 	"CycleClass":                     APIDoctypeRW,
 	"CycleCountLine":                 APIDoctypeRW,
 	"DashboardDigest":                APIDoctypeNever,
@@ -205,6 +209,7 @@ var apiDoctypeClasses = map[string]string{
 	"PIMWorkflowDefinition":          APIDoctypeRW,
 	"PIMWorkflowRun":                 APIDoctypeRW,
 	"PORoutingRule":                  APIDoctypeRW,
+	"POSBillCancel":                  APIDoctypeRO,
 	"POSCart":                        APIDoctypeRO,
 	"POSCashMovement":                APIDoctypeRO,
 	"POSCostingGap":                  APIDoctypeRO,
@@ -224,6 +229,9 @@ var apiDoctypeClasses = map[string]string{
 	"PaymentProposal":                APIDoctypeRW,
 	"PaymentTerm":                    APIDoctypeRW,
 	"Payslip":                        APIDoctypeRO,
+	"PeriodCloseRequest":             APIDoctypeRO, // 340.4
+	"AccountingException":            APIDoctypeRO, // 340.14
+	"PeriodCloseTaskRule":            APIDoctypeRO, // 340.18
 	"PeriodReopenRequest":            APIDoctypeRO,
 	"PhysicalInventory":              APIDoctypeRW,
 	"PinCode":                        APIDoctypeRW,
@@ -315,6 +323,8 @@ var apiDoctypeClasses = map[string]string{
 	"SupplierCAR":                    APIDoctypeRW,
 	"SupplierSubmission":             APIDoctypeRW,
 	"SupplyProposal":                 APIDoctypeRW,
+	"TDSCertificate":                 APIDoctypeRO, // 340.8: opened and closed by the TDS endpoints
+	"TDSDeposit":                     APIDoctypeRO, // 340.8: approval and challan only
 	"TDSSection":                     APIDoctypeRW,
 	"TaskCompletionLog":              APIDoctypeRO,
 	"TaskDispatchStrategy":           APIDoctypeRW,

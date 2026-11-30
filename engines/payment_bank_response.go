@@ -19,7 +19,9 @@ import (
 // the file carried), UTR, status and reason. A paid row records the UTR
 // (RecordPaymentUTR); a rejected row is kept with its reason and raises a bank
 // exception for someone to deal with. Nothing is reversed on a rejection - the
-// ledger is left as it is until a person decides. A reference the proposal does
+// ledger is left as it is until a person decides. (On a run sent for approval
+// after 340.12 nothing has posted before the bank answers, so a paid row pays
+// the bill and a rejected row releases it - ackRunLine.) A reference the proposal does
 // not hold is listed, not fatal; the same answer sent twice is skipped.
 
 // PaymentAckRow is what happened to one row of the bank's file.
@@ -66,15 +68,21 @@ func ImportPaymentBankResponse(tenantID, proposalID, bankAccountID, content, act
 	if err := db.DB.QueryRow(fmt.Sprintf(`SELECT data, status FROM %s.documents WHERE doctype = 'PaymentProposal' AND id = $1`, schema), proposalID).Scan(&dataStr, &status); err != nil {
 		return nil, importErr("FIN-1706", "payment proposal not found")
 	}
-	if status != "Executed" {
+	var data map[string]interface{}
+	if err := json.Unmarshal([]byte(dataStr), &data); err != nil {
+		return nil, fmt.Errorf("proposal %s has corrupt stored data: %v", proposalID, err)
+	}
+	// 340.12: on a run sent for approval the bank's answer pays or returns
+	// each bill (ackRunLine). Older runs keep the 170.4 path (ackOne).
+	runLines, isRun := paymentRunLinesOf(data)
+	if isRun && status != "Approved" && status != "Executed" {
+		return nil, paymentRunErr("FIN-1732", "payment run %s is %s - the bank's response is loaded once the run is approved", proposalID, status)
+	}
+	if !isRun && status != "Executed" {
 		return nil, importErr("FIN-1706", fmt.Sprintf("a bank response can only be loaded for an Executed proposal (this one is %s)", status))
 	}
 	if _, err := bankAccountGLAccount(schema, bankAccountID); err != nil {
 		return nil, err
-	}
-	var data map[string]interface{}
-	if err := json.Unmarshal([]byte(dataStr), &data); err != nil {
-		return nil, fmt.Errorf("proposal %s has corrupt stored data: %v", proposalID, err)
 	}
 	raw, _ := json.Marshal(data["execution_results"])
 	var results []PaymentProposalResultLine
@@ -136,6 +144,8 @@ func ImportPaymentBankResponse(tenantID, proposalID, bankAccountID, content, act
 			out.Result, out.Detail = "Error", "no payment reference"
 		case out.Status == "":
 			out.Result, out.Detail = "Error", "status not understood"
+		case isRun:
+			ackRunLine(tenantID, schema, proposalID, actor, bankDate(pickCol(idx, rec, "value_date", "txn_date", "date")), runLines, &out)
 		default:
 			ackOne(tenantID, schema, proposalID, bankAccountID, actor, known, &out)
 		}
@@ -160,6 +170,46 @@ func ImportPaymentBankResponse(tenantID, proposalID, bankAccountID, content, act
 	}
 	LogAuditEvent(tenantID, actor, "PAYMENT_BANK_RESPONSE", "SUCCESS", fmt.Sprintf("Bank response for %s: %d paid, %d rejected, %d skipped, %d unknown, %d errors", proposalID, res.Paid, res.Rejected, res.Skipped, res.Unknown, res.Errors))
 	return res, nil
+}
+
+// ackRunLine is one row of the bank's answer on a run sent for approval: a
+// paid row pays the bill (settlePaymentRunLine), a rejected row releases it,
+// or reverses it if a statement had already paid it (returnPaymentRunLine).
+func ackRunLine(tenantID, schema, runID, actor, date string, lines []PaymentRunLine, out *PaymentAckRow) {
+	if findRunLine(lines, out.Reference) < 0 {
+		out.Result, out.Detail = "Unknown reference", "this run has no bill with that reference"
+		return
+	}
+	var replayed bool
+	var err error
+	if out.Status == "Paid" {
+		if strings.TrimSpace(out.UTR) == "" {
+			out.Result, out.Detail = "Error", "a paid row needs a UTR"
+			return
+		}
+		replayed, err = settlePaymentRunLine(tenantID, runID, out.Reference, out.UTR, date, actor, nil)
+	} else {
+		replayed, err = returnPaymentRunLine(tenantID, runID, out.Reference, out.Reason, date, actor, nil)
+	}
+	if err != nil {
+		out.Result, out.Detail = "Error", err.Error()
+		return
+	}
+	if replayed {
+		out.Result, out.Detail = "Skipped", "already recorded"
+		return
+	}
+	reason := strings.TrimSpace(out.Reason)
+	if out.Status == "Rejected" && reason == "" {
+		reason = "rejected by the bank"
+	}
+	if _, err := db.DB.Exec(fmt.Sprintf(`INSERT INTO %s.payment_bank_response (proposal_id, invoice_id, status, utr, reason, recorded_by) VALUES ($1, $2, $3, NULLIF($4, ''), NULLIF($5, ''), $6)
+		ON CONFLICT (proposal_id, invoice_id) DO UPDATE SET status = EXCLUDED.status, utr = COALESCE(EXCLUDED.utr, %s.payment_bank_response.utr), reason = EXCLUDED.reason, recorded_by = EXCLUDED.recorded_by, recorded_at = CURRENT_TIMESTAMP`, schema, schema),
+		runID, out.Reference, out.Status, out.UTR, reason, actor); err != nil {
+		out.Result, out.Detail = "Error", err.Error()
+		return
+	}
+	out.Result, out.Reason = "Recorded", reason
 }
 
 func ackOne(tenantID, schema, proposalID, bankAccountID, actor string, known map[string]PaymentProposalResultLine, out *PaymentAckRow) {

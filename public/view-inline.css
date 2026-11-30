@@ -1277,3 +1277,19 @@
 .pim-step:visited { color: var(--text-main); }
 .pim-step:hover, .pim-step:focus-visible { border-color: var(--primary-color); background-color: var(--primary-light); color: var(--text-main); }
 .pim-step-num { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background-color: var(--primary-color); color: var(--panel-bg); font-size: 12px; font-weight: 700; }
+/* 340.2: Home's waiting approvals (view-home-approvals.js). */
+.home-approvals-card { cursor: pointer; }
+.home-approvals-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+.home-approvals-head h2 { margin: 0; font-size: 18px; }
+.home-approvals .badge { margin-left: 6px; }
+.home-approvals-actions { white-space: nowrap; text-align: right; }
+/* 340.15: a waiting reference and its details drawer (approval-drawer.js). */
+.approval-ref { border: 0; background: none; padding: 0; color: var(--primary-color); cursor: pointer; font: inherit; text-decoration: underline; text-align: left; }
+.approval-drawer-container { width: min(760px, 94vw); max-width: 94vw; }
+.approval-drawer-container .modal-body { max-height: 70vh; overflow-y: auto; }
+.approval-drawer-container h4 { margin: 16px 0 6px; font-size: 14px; }
+.approval-drawer-fields { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 4px 16px; margin: 0; }
+.approval-drawer-fields dt { color: var(--text-muted); }
+.approval-drawer-fields dd { margin: 0; overflow-wrap: anywhere; }
+.approval-drawer-total td { font-weight: 600; }
+@media (max-width: 480px) { .approval-drawer-fields { grid-template-columns: 1fr; } .approval-drawer-fields dd { margin-bottom: 6px; } }

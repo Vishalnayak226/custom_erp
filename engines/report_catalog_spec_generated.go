@@ -1108,4 +1108,8 @@ var reportNumbers = map[string]string{
 	"hop-report":                                               "R6078",
 	"store-scorecard":                                          "R6079",
 	"discount-types":                                           "R1036",
+	"tds-form-140":                                             "R5176",
+	"store-day-books":                                          "R5177",
+	"schedule3-balance-sheet":                                  "R5178",
+	"schedule3-profit-and-loss":                                "R5179",
 }

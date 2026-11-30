@@ -189,7 +189,10 @@ func exchangeCreditForReturn(tenantID, returnID string) (*ExchangeCredit, error)
 // here as an Open credit for the new sale.
 func createExchangeCreditTx(tx *sql.Tx, schema, refundRequestID, returnRequestID, originalOrderID string, amountPaise int64, points int) error {
 	var location, customer string
-	_ = tx.QueryRow(fmt.Sprintf(`SELECT COALESCE(data->>'return_location', '') FROM %s.documents WHERE doctype = 'ReturnRequest' AND id = $1`, schema), returnRequestID).Scan(&location)
+	// 346.13: the till that took the items back spends the credit. A
+	// centralised return is booked at the selling store (return_location)
+	// but collected at this one, so collected_at comes first.
+	_ = tx.QueryRow(fmt.Sprintf(`SELECT COALESCE(NULLIF(data->>'collected_at', ''), data->>'return_location', '') FROM %s.documents WHERE doctype = 'ReturnRequest' AND id = $1`, schema), returnRequestID).Scan(&location)
 	_ = tx.QueryRow(fmt.Sprintf(`SELECT COALESCE(data->>'customer_id', '') FROM %s.documents WHERE doctype = 'POSCart' AND id = $1`, schema), originalOrderID).Scan(&customer)
 	id := "EXC-" + refundRequestID
 	data, _ := json.Marshal(map[string]interface{}{

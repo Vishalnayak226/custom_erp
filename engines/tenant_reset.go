@@ -97,6 +97,7 @@ var tenantResetClear = map[string]string{
 	"import_staging_rows":               "staged import rows (Stage 47.13.1)",
 	"resumable_uploads":                 "files being uploaded for import (297.2)",
 	"period_close_tasks":                "period close tasks",
+	"period_close_snapshots":            "month-end trial balance snapshots (340.18)",
 	"inventory_availability":            "stock",
 	"inventory_reservation":             "stock reservations",
 	"stock_location_balance":            "stock by location",
@@ -124,6 +125,7 @@ var tenantResetClear = map[string]string{
 	"customer_advance_refunds":          "customer advance refunds",
 	"loyalty_point_ledger":              "loyalty points",
 	"loyalty_redemption_otp_challenges": "loyalty redemption codes",
+	"customer_tier_spend":               "customers' tier spend totals", // 297.4.1
 	"stored_value_instruments":          "gift cards and credits",
 	"stored_value_ledger":               "gift card and credit movements",
 	"pos_offline_heartbeats":            "till heartbeats",

@@ -79,9 +79,9 @@ async function renderWorkbench(container) {
          ? `<tr><td colspan="9" class="s-306094">Nothing here. Posted invoices and credit notes of a GSTIN with e-invoicing on appear within a minute.</td></tr>`
          : rows.map(r => `<tr>
              <td>${esc(r.doc_date)}</td><td>${esc(r.doc_type)}</td>
-             <td class="s-72126d">${esc(r.doc_number)}</td><td class="s-72126d">${esc(r.gstin)}</td>
+             <td class="s-72126d">${copyableCell(r.doc_number, r.doc_number)}</td><td class="s-72126d">${esc(r.gstin)}</td>
              <td>${einvoiceStateBadge(r.state)}</td>
-             <td class="s-72126d" title="${esc(r.irn)}">${esc(r.irn ? r.irn.slice(0, 12) + '…' : '')}</td>
+             <td class="s-72126d" title="${esc(r.irn)}">${copyableCell(r.irn ? r.irn.slice(0, 12) + '…' : '', r.irn)}</td>
              <td class="num">${r.attempts || 0}</td>
              <td class="s-3521b3">${esc(nextStep(r))}</td>
              <td><button class="action-btn" data-einv-open="${r.id}">Open</button></td></tr>`).join('')}
@@ -298,6 +298,7 @@ async function renderProfileForm(container, gstin) {
        <div class="form-group"><label class="form-label" for="einv-csec">Client secret</label><input class="form-input" type="password" id="einv-csec" autocomplete="new-password"></div>
      </div>`);
   el.querySelector('[data-einv-back]').addEventListener('click', () => renderView('einvoice:settings'));
+  attachLinkTypeahead(el.querySelector('#einv-le'), 'LegalEntity', { noSetupHint: true }); // 350.3
   el.querySelector('#einv-save').addEventListener('click', async () => {
     const v = id => el.querySelector(id).value.trim();
     const checked = name => [...el.querySelectorAll(`input[name="${name}"]:checked`)].map(i => i.value);

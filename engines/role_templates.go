@@ -224,6 +224,7 @@ var roleTemplates = []RoleTemplate{
 		},
 		Doctypes: map[string]AccessLevel{
 			"VendorInvoice": AccessOperate, "PaymentProposal": AccessOperate,
+			"TDSDeposit": AccessOperate, "TDSCertificate": AccessOperate, // 340.8
 			"DebitNote": AccessOperate, "VendorCreditNote": AccessOperate, "ExpenseClaim": AccessOperate,
 			"LandedCostVoucher": AccessOperate,
 			// A payables clerk must not also create the vendor being paid -
@@ -367,7 +368,7 @@ var roleTemplates = []RoleTemplate{
 			"PostingProfile": AccessOperate, "TDSSection": AccessOperate, "Asset": AccessOperate,
 			// Paying is not setting up: Vendor is operate, so the bill and the
 			// payment run stay read (the vendor-create-and-payment conflict).
-			"VendorInvoice": AccessRead, "PaymentProposal": AccessRead,
+			"VendorInvoice": AccessRead, "PaymentProposal": AccessRead, "TDSDeposit": AccessRead,
 			// What people earn and owe, and their password resets, are not
 			// set-up records at all.
 			"Payslip": AccessNone, "EmployeeLoan": AccessNone, "Grievance": AccessNone,

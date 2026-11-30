@@ -1599,6 +1599,10 @@ func ProcessRefundRequest(tenantID, refundRequestID, processedBy, refundMethod s
 		}
 	}
 
+	// 297.4.1: the refund comes off the customer's tier spend with it. Last
+	// before the commit, so the tier lock is the last lock this takes.
+	moveTierSpendForRefundTx(tx, schema, refundRequestID)
+
 	if err := tx.Commit(); err != nil {
 		return err
 	}

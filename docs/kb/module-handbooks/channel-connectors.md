@@ -248,6 +248,29 @@ public, self-hosted API — REST v3 at `/wp-json/wc/v3`, Basic-auth credential
 fields `consumer_key`/`consumer_secret` — registered as `kind: webstore`
 rather than `marketplace`. `RateLimit()` is 100/minute.
 
+## Discounts on pulled orders (346.7)
+
+Each order line keeps what the channel took off it and which kind of discount
+it was, so the OMS bill and the reports split it like a till bill. In the
+normalised JSON a private-contract channel sends:
+
+- a line's `unit_price` is what the buyer pays for one unit, after the line's
+  discount;
+- `discount` is what came off the whole line, `discount_type` names it
+  (`offer_item`, `offer_bill`, `coupon`, `voucher`, `manual_item`,
+  `manual_bill`; empty means the channel's offer) and `offer_name` is its label;
+- on the order, `coupon_code` is the code the buyer typed and `order_discount`
+  is a discount on the whole order that the line prices do not carry yet. The
+  import spreads it over the lines by value and lowers their unit prices.
+
+An untyped discount is a coupon when a code was typed, else an offer. Loyalty
+and return redemption are payments, so a channel cannot send them as a
+discount. Shopify reads each line's discount allocations, so a code on the
+whole order is taken off the line prices too. A code that is one of the ERP's
+vouchers counts as a voucher. WooCommerce takes a line's subtotal less its
+total as the coupon's. BigCommerce reads `applied_discounts`, and Magento reads
+`discount_amount` with `coupon_code`.
+
 ## Operating channels day to day: the OMS Workbench
 
 > [!WHAT]

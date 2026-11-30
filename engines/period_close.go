@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/lib/pq"
 )
 
 // Stage 73.1.10: period close with owned tasks and a controlled reopen.
@@ -83,6 +85,7 @@ type PeriodReopenSummary struct {
 	RequestedBy string `json:"requested_by"`
 	Applied     bool   `json:"applied"`
 	CreatedAt   string `json:"created_at"`
+	Area        string `json:"area"`
 }
 
 type PeriodCloseBoard struct {
@@ -104,6 +107,14 @@ type PeriodCloseBoard struct {
 	Log          []PeriodCloseLogEntry `json:"log"`
 	CanManage    bool                  `json:"can_manage"`
 	ReopenOpenID string                `json:"reopen_pending_id"`
+	// 340.4: the latest close request of this round, and whether the month
+	// closes itself (finance.month_close_auto).
+	CloseRequest *PeriodCloseRequestSummary `json:"close_request,omitempty"`
+	AutoClose    bool                       `json:"auto_close"`
+	// 340.18: the area the month is open for after a scoped reopen ("" when
+	// closed or open for all), and the trial balance kept at its last close.
+	ReopenArea string               `json:"reopen_area,omitempty"`
+	Snapshot   *PeriodCloseSnapshot `json:"snapshot,omitempty"`
 }
 
 // ensurePeriodCloseTasks inserts any missing task rows for the period's
@@ -119,13 +130,20 @@ func ensurePeriodCloseTasks(q interface {
 			return err
 		}
 	}
-	return nil
+	return ensureCustomCloseTasks(q, schema, periodID, round)
 }
 
-func periodCloseTaskDefByKey(key string) (periodCloseTaskDef, bool) {
+// periodCloseTaskDefByKey finds a fixed task, or a rule task (340.18) of the
+// tenant's Close Tasks in any status.
+func periodCloseTaskDefByKey(tenantID, key string) (periodCloseTaskDef, bool) {
 	for _, d := range periodCloseTaskDefs {
 		if d.Key == key {
 			return d, true
+		}
+	}
+	if schema, err := db.GetTenantSchema(tenantID); err == nil {
+		if r, ok := customCloseTaskRule(schema, key); ok {
+			return periodCloseTaskDef{Key: key, Title: r.title, Hint: r.hint}, true
 		}
 	}
 	return periodCloseTaskDef{}, false
@@ -184,7 +202,12 @@ func periodCloseTaskCheck(tenantID, schema, key, startDate, endDate string) (boo
 		var grnSuspensePaise int64
 		_ = db.DB.QueryRow(fmt.Sprintf(`SELECT COALESCE(SUM(credit), 0) - COALESCE(SUM(debit), 0) FROM %s.gl_postings
 			WHERE account_code IN %s AND created_at < public.erp_day_start($1::date + 1)`, schema, controlAccountsIn(schema, "2100")), endDate).Scan(&grnSuspensePaise)
-		return holds == 0, fmt.Sprintf("%d supplier bill(s) in mismatch hold; GRN Suspense 2100 at period end: %.2f", holds, PaiseToRupees(grnSuspensePaise))
+		// 340.20: what GRNs hold in 2120, and whether any GRN cleared more than it received.
+		var grniPaise int64
+		_ = db.DB.QueryRow(fmt.Sprintf(`SELECT COALESCE(SUM(credit), 0) - COALESCE(SUM(debit), 0) FROM %s.gl_postings
+			WHERE account_code = '2120' AND created_at < public.erp_day_start($1::date + 1)`, schema), endDate).Scan(&grniPaise)
+		over, _ := grniOverClearedQ(db.DB, schema)
+		return holds == 0 && over == 0, fmt.Sprintf("%d supplier bill(s) in mismatch hold; %d GRN(s) cleared past receipt; Payables 2100 at period end: %.2f; GRNI 2120: %.2f", holds, over, PaiseToRupees(grnSuspensePaise), PaiseToRupees(grniPaise))
 	case "ar_tieout":
 		buckets, err := GetReceivablesAgeingReport(tenantID)
 		if err != nil {
@@ -202,6 +225,9 @@ func periodCloseTaskCheck(tenantID, schema, key, startDate, endDate string) (boo
 	case "settlement":
 		open, detail := unmatchedSettlementPayouts(schema, startDate, endDate)
 		return open == 0, detail
+	}
+	if strings.HasPrefix(key, "custom_") {
+		return customCloseTaskCheck(schema, key, endDate)
 	}
 	return false, "unknown task"
 }
@@ -228,9 +254,10 @@ func GetPeriodCloseBoard(tenantID, periodID, role string) (*PeriodCloseBoard, er
 	b := &PeriodCloseBoard{PeriodID: periodID, CanManage: CanManagePeriodClose(role)}
 	var closedBy, closedAt, reopenedBy, reopenedAt sql.NullString
 	if err := db.DB.QueryRow(fmt.Sprintf(`
-		SELECT period_name, start_date::text, end_date::text, status, close_round, closed_by, to_char(closed_at, 'YYYY-MM-DD HH24:MI'), reopened_by, to_char(reopened_at, 'YYYY-MM-DD HH24:MI')
+		SELECT period_name, start_date::text, end_date::text, status, close_round, closed_by, to_char(closed_at, 'YYYY-MM-DD HH24:MI'), reopened_by, to_char(reopened_at, 'YYYY-MM-DD HH24:MI'),
+		       COALESCE(reopen_area, '')
 		FROM %s.accounting_periods WHERE id = $1`, schema), periodID).Scan(
-		&b.PeriodName, &b.StartDate, &b.EndDate, &b.Status, &b.CloseRound, &closedBy, &closedAt, &reopenedBy, &reopenedAt); err != nil {
+		&b.PeriodName, &b.StartDate, &b.EndDate, &b.Status, &b.CloseRound, &closedBy, &closedAt, &reopenedBy, &reopenedAt, &b.ReopenArea); err != nil {
 		return nil, &ValidationError{Code: "FIN-0502", Message: "accounting period not found"}
 	}
 	if closedBy.Valid {
@@ -259,7 +286,7 @@ func GetPeriodCloseBoard(tenantID, periodID, role string) (*PeriodCloseBoard, er
 	}
 	rows.Close()
 	b.AllSigned = true
-	for _, d := range periodCloseTaskDefs {
+	for _, d := range periodCloseTaskList(schema, byKey) {
 		t := byKey[d.Key]
 		t.Key, t.Title, t.Hint, t.Link = d.Key, d.Title, d.Hint, d.Link
 		t.CheckPassed, t.CheckDetail = periodCloseTaskCheck(tenantID, schema, d.Key, b.StartDate, b.EndDate)
@@ -273,10 +300,13 @@ func GetPeriodCloseBoard(tenantID, periodID, role string) (*PeriodCloseBoard, er
 	if checklist, err := GetPeriodCloseChecklist(tenantID, periodID); err == nil {
 		b.Checks = checklist.Checks
 	}
+	b.CloseRequest = latestPeriodCloseRequest(schema, periodID, b.CloseRound)
+	b.AutoClose = GetSettingBool(tenantID, MonthCloseAutoSetting)
+	b.Snapshot = latestPeriodCloseSnapshot(schema, periodID)
 
 	reopenRows, err := db.DB.Query(fmt.Sprintf(`
 		SELECT id, status, COALESCE(data->>'reason', ''), COALESCE(data->>'requested_by', created_by),
-		       COALESCE((data->>'applied')::boolean, false), to_char(created_at, 'YYYY-MM-DD HH24:MI')
+		       COALESCE((data->>'applied')::boolean, false), to_char(created_at, 'YYYY-MM-DD HH24:MI'), COALESCE(NULLIF(data->>'area', ''), 'all')
 		FROM %s.documents WHERE doctype = 'PeriodReopenRequest' AND data->>'period_id' = $1
 		ORDER BY created_at DESC`, schema), periodID)
 	if err != nil {
@@ -284,7 +314,7 @@ func GetPeriodCloseBoard(tenantID, periodID, role string) (*PeriodCloseBoard, er
 	}
 	for reopenRows.Next() {
 		var s PeriodReopenSummary
-		if err := reopenRows.Scan(&s.ID, &s.Status, &s.Reason, &s.RequestedBy, &s.Applied, &s.CreatedAt); err != nil {
+		if err := reopenRows.Scan(&s.ID, &s.Status, &s.Reason, &s.RequestedBy, &s.Applied, &s.CreatedAt, &s.Area); err != nil {
 			reopenRows.Close()
 			return nil, err
 		}
@@ -336,7 +366,7 @@ func AssignPeriodCloseTask(tenantID, periodID, taskKey, owner, actor, actorRole 
 	if !CanManagePeriodClose(actorRole) {
 		return &ValidationError{Code: "FIN-0504", Message: "only an Accountant or an Admin can assign close tasks"}
 	}
-	def, ok := periodCloseTaskDefByKey(taskKey)
+	def, ok := periodCloseTaskDefByKey(tenantID, taskKey)
 	if !ok {
 		return &ValidationError{Code: "FIN-0502", Message: fmt.Sprintf("unknown close task %q", taskKey)}
 	}
@@ -392,7 +422,7 @@ func AssignPeriodCloseTask(tenantID, periodID, taskKey, owner, actor, actorRole 
 // SignOffPeriodCloseTask records the owner's sign-off with evidence.
 // status is "Done" or "Not applicable".
 func SignOffPeriodCloseTask(tenantID, periodID, taskKey, status, evidence, evidenceRef, actor string) error {
-	def, ok := periodCloseTaskDefByKey(taskKey)
+	def, ok := periodCloseTaskDefByKey(tenantID, taskKey)
 	if !ok {
 		return &ValidationError{Code: "FIN-0502", Message: fmt.Sprintf("unknown close task %q", taskKey)}
 	}
@@ -463,7 +493,7 @@ func SignOffPeriodCloseTask(tenantID, periodID, taskKey, status, evidence, evide
 // UndoPeriodCloseTaskSignOff returns a signed task to Open while the period
 // is still Open (the owner, or Finance Head / Admin), with a reason.
 func UndoPeriodCloseTaskSignOff(tenantID, periodID, taskKey, reason, actor, actorRole string) error {
-	def, ok := periodCloseTaskDefByKey(taskKey)
+	def, ok := periodCloseTaskDefByKey(tenantID, taskKey)
 	if !ok {
 		return &ValidationError{Code: "FIN-0502", Message: fmt.Sprintf("unknown close task %q", taskKey)}
 	}
@@ -538,6 +568,19 @@ func requireSignedCloseTasks(tx *sql.Tx, schema, periodID string, round int) err
 // RequestPeriodReopen raises a PeriodReopenRequest for a Closed period and
 // routes it to approval. The requester can never approve it.
 func RequestPeriodReopen(tenantID, periodID, reason, actorUserID, actorUsername, actorRole string) (string, error) {
+	return RequestPeriodReopenArea(tenantID, periodID, reason, "all", actorUserID, actorUsername, actorRole)
+}
+
+// RequestPeriodReopenArea is RequestPeriodReopen for one area (340.18): all,
+// sales, purchase, stock or bank.
+func RequestPeriodReopenArea(tenantID, periodID, reason, area, actorUserID, actorUsername, actorRole string) (string, error) {
+	area = strings.ToLower(strings.TrimSpace(area))
+	if area == "" {
+		area = "all"
+	}
+	if !validCloseArea(area) {
+		return "", &ValidationError{Code: "FIN-0507", Message: "reopen for all, sales, purchase, stock or bank"}
+	}
 	if !CanManagePeriodClose(actorRole) {
 		return "", &ValidationError{Code: "FIN-0504", Message: "only an Accountant or an Admin can request a period reopen"}
 	}
@@ -568,7 +611,7 @@ func RequestPeriodReopen(tenantID, periodID, reason, actorUserID, actorUsername,
 	}
 	docID := NewDocID("PRR")
 	payload, err := json.Marshal(map[string]interface{}{
-		"period_id": periodID, "period_name": name, "reason": reason, "requested_by": actorUsername, "status": "Draft",
+		"period_id": periodID, "period_name": name, "reason": reason, "requested_by": actorUsername, "status": "Draft", "area": area,
 	})
 	if err != nil {
 		return "", err
@@ -582,8 +625,8 @@ func RequestPeriodReopen(tenantID, periodID, reason, actorUserID, actorUsername,
 		_, _ = db.DB.Exec(fmt.Sprintf(`UPDATE %s.documents SET status = 'Failed' WHERE doctype = 'PeriodReopenRequest' AND id = $1`, schema), docID)
 		return "", err
 	}
-	_ = writePeriodCloseLog(db.DB, schema, periodID, round, "REOPEN_REQUESTED", "", actorUsername, fmt.Sprintf("%s: %s", docID, reason))
-	LogAuditEvent(tenantID, actorUserID, "PERIOD_REOPEN_REQUESTED", "SUCCESS", fmt.Sprintf("Reopen of period '%s' requested (%s): %s", name, docID, reason))
+	_ = writePeriodCloseLog(db.DB, schema, periodID, round, "REOPEN_REQUESTED", "", actorUsername, fmt.Sprintf("%s for %s: %s", docID, closeAreaLabel(area), reason))
+	LogAuditEvent(tenantID, actorUserID, "PERIOD_REOPEN_REQUESTED", "SUCCESS", fmt.Sprintf("Reopen of period '%s' for %s requested (%s): %s", name, closeAreaLabel(area), docID, reason))
 	return docID, nil
 }
 
@@ -619,6 +662,10 @@ func ApplyApprovedPeriodReopen(tenantID, requestID, approverUserID string) error
 	periodID, _ := data["period_id"].(string)
 	reason, _ := data["reason"].(string)
 	requestedBy, _ := data["requested_by"].(string)
+	area, _ := data["area"].(string)
+	if !validCloseArea(area) || area == "all" {
+		area = ""
+	}
 	var name, periodStatus string
 	var round int
 	if err := tx.QueryRow(fmt.Sprintf(`SELECT period_name, status, close_round FROM %s.accounting_periods WHERE id = $1 FOR UPDATE`, schema),
@@ -637,11 +684,12 @@ func ApplyApprovedPeriodReopen(tenantID, requestID, approverUserID string) error
 		newRound = round + 1
 		if _, err := tx.Exec(fmt.Sprintf(`
 			UPDATE %s.accounting_periods SET status = 'Open', close_round = $1, closed_by = NULL, closed_at = NULL,
-			       reopened_by = $2, reopened_at = CURRENT_TIMESTAMP WHERE id = $3`, schema), newRound, approverName, periodID); err != nil {
+			       reopened_by = $2, reopened_at = CURRENT_TIMESTAMP, reopen_area = NULLIF($4, '') WHERE id = $3`, schema), newRound, approverName, periodID, area); err != nil {
 			return err
 		}
-		// Every task returns to Open for the next round; what each one said
-		// at the previous close stays in the log.
+		// Every task (340.18: of the reopened area) returns to Open for the
+		// next round; what each one said at the previous close stays in the
+		// log. A task outside the area keeps its sign-off.
 		taskRows, err := tx.Query(fmt.Sprintf(`SELECT task_key, status, COALESCE(signed_by, ''), COALESCE(evidence, '') FROM %s.period_close_tasks WHERE period_id = $1`, schema), periodID)
 		if err != nil {
 			return err
@@ -654,10 +702,14 @@ func ApplyApprovedPeriodReopen(tenantID, requestID, approverUserID string) error
 				taskRows.Close()
 				return err
 			}
-			priors = append(priors, p)
+			if closeTaskInArea(schema, p.key, area) {
+				priors = append(priors, p)
+			}
 		}
 		taskRows.Close()
+		resetKeys := []string{}
 		for _, p := range priors {
+			resetKeys = append(resetKeys, p.key)
 			if err := writePeriodCloseLog(tx, schema, periodID, round, "TASK_RESET", p.key, approverName,
 				fmt.Sprintf("round %d closed with %s by %s: %s", round, p.status, p.by, p.evidence)); err != nil {
 				return err
@@ -665,11 +717,11 @@ func ApplyApprovedPeriodReopen(tenantID, requestID, approverUserID string) error
 		}
 		if _, err := tx.Exec(fmt.Sprintf(`
 			UPDATE %s.period_close_tasks SET status = 'Open', evidence = NULL, evidence_ref = NULL, check_snapshot = NULL,
-			       signed_by = NULL, signed_at = NULL, close_round = $1 WHERE period_id = $2`, schema), newRound, periodID); err != nil {
+			       signed_by = NULL, signed_at = NULL, close_round = $1 WHERE period_id = $2 AND task_key = ANY($3)`, schema), newRound, periodID, pq.Array(resetKeys)); err != nil {
 			return err
 		}
 		if err := writePeriodCloseLog(tx, schema, periodID, newRound, "REOPENED", "", approverName,
-			fmt.Sprintf("%s requested by %s, approved by %s: %s", requestID, requestedBy, approverName, reason)); err != nil {
+			fmt.Sprintf("%s for %s requested by %s, approved by %s: %s", requestID, closeAreaLabel(area), requestedBy, approverName, reason)); err != nil {
 			return err
 		}
 	}
@@ -686,7 +738,7 @@ func ApplyApprovedPeriodReopen(tenantID, requestID, approverUserID string) error
 	}
 	if periodStatus == "Closed" {
 		LogAuditEvent(tenantID, approver, "PERIOD_REOPENED", "SUCCESS",
-			fmt.Sprintf("Period '%s' reopened by approved request %s (requested by %s): %s - round %d begins", name, requestID, requestedBy, reason, newRound))
+			fmt.Sprintf("Period '%s' reopened for %s by approved request %s (requested by %s): %s - round %d begins", name, closeAreaLabel(area), requestID, requestedBy, reason, newRound))
 	}
 	return nil
 }

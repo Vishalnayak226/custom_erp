@@ -52,10 +52,13 @@
 /* Docs viewer */
 .apidoc { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; }
 .apidoc-nav { position: sticky; top: 8px; align-self: start; display: flex; flex-direction: column; gap: 2px; max-height: 80vh; overflow: auto; }
-.apidoc-nav button { text-align: left; background: none; border: 0; padding: 6px 10px; border-radius: 6px; font: inherit; font-size: 13.5px; cursor: pointer; color: var(--text-main); }
-.apidoc-nav button.active, .apidoc-nav button:hover { background: var(--primary-light); }
+.apidoc-nav button[data-doc-nav] { text-align: left; background: none; border: 0; padding: 6px 10px; border-radius: 6px; font: inherit; font-size: 13.5px; cursor: pointer; color: var(--text-main); }
+.apidoc-nav button[data-doc-nav].active, .apidoc-nav button[data-doc-nav]:hover { background: var(--primary-light); }
+.apidoc-nav [data-doc-pdf] { align-self: flex-start; margin: 0 0 6px; }
 .apidoc-main { min-width: 0; }
 .apidoc h2 { font-size: 18px; margin: 0 0 12px; }
+.apidoc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; }
+.apidoc-head h2 { margin: 0; }
 .apidoc h3 { font-size: 14px; margin: 14px 0 6px; }
 .apidoc p, .apidoc li { font-size: 13.5px; line-height: 1.5; }
 .apidoc-ep { border: 1px solid var(--border-color); border-radius: 6px; margin: 0 0 8px; background: var(--panel-bg); }

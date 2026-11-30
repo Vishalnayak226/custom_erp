@@ -20,6 +20,9 @@ superseded_by: none
 The [live checklist](../micro_checklist.md) owns implementation tasks. This roadmap owns
 outcomes and order; the [capability register](capability-register.json) owns scoped maturity.
 
+The [Wholeops improvement roadmap](wholeops-improvement-roadmap.md) proposes the next work
+on transaction recovery, operator and admin workflows, performance and partner add-ons.
+
 The [ERP maturity build checklist](erp-build-checklist.md) supplies Stage 50's detailed
 execution and acceptance queue: demonstrated defects first, then reliable verification,
 sellable modules, usable UI, measured operating budgets and approved customer journeys.

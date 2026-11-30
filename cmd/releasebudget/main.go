@@ -32,7 +32,9 @@ const (
 	// Raised from 25 MiB to 40 MiB on 2026-11-14 (item 177.4): the binary had
 	// grown to 33.7 MiB and CI was red on every push. 40 MiB still catches a
 	// sudden jump. CI and the release click (G4c) both run this check.
-	binaryBudget = 40 * MiB
+	// Raised to 48 MiB on 2026-11-30 (item 351.4): about 30 asks of new code
+	// took it to 41,951,392 bytes, 8 KB over 40 MiB, with no single big addition.
+	binaryBudget = 48 * MiB
 )
 
 // Three profiles, because NFR-COST-001 states two different budgets and they

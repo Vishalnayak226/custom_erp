@@ -156,8 +156,8 @@ async function renderInspections(container) {
       if (q.status === 'Draft' && type === 'Production') acts.push(`<button class="action-btn" data-qi-act="submit" data-id="${esc(q.id)}">Submit for approval</button>`);
       if (q.status === 'Draft' && type !== 'Production') acts.push(`<button class="action-btn" data-qi-act="decide" data-id="${esc(q.id)}">Decide</button>`);
       if (q.ncr_id) acts.push(`<button class="action-btn" data-qi-act="ncr" data-id="${esc(q.ncr_id)}">${esc(q.ncr_id)}</button>`);
-      return `<tr><td class="s-355794">${esc(q.code || q.id)}${q.inspected_by ? muted('by ' + esc(q.inspected_by)) : ''}</td>
-        <td>${esc(type)}${muted(`${esc(sourceLabel[type] || '')} ${esc(src)}`)}</td>
+      return `<tr><td class="s-355794">${copyableCell(q.code || q.id, q.code || q.id)}${q.inspected_by ? muted('by ' + esc(q.inspected_by)) : ''}</td>
+        <td>${esc(type)}${muted(`${esc(sourceLabel[type] || '')} ${copyableCell(src, src)}`)}</td>
         <td>${esc(q.item || '')}${q.batch_no ? muted('lot ' + esc(q.batch_no)) : ''}${q.location ? muted(esc(q.location)) : ''}</td>
         <td class="num">${q.qty_inspected ? num(q.qty_inspected) : ''}</td><td>${resultBadge(q.result)}</td>
         <td class="s-11fcdc">${decision(q)}</td><td>${acts.join(' ')}</td></tr>
@@ -289,7 +289,7 @@ async function renderCertificates(container) {
   list.className = 'table-panel';
   list.innerHTML = coas.length === 0 ? '<p class="s-a63e81">No certificates yet.</p>' : `<div class="s-987eb2"><table>
     <thead><tr><th>Certificate</th><th>Item</th><th>Lot</th><th>Plan</th><th>Result</th><th>Status</th><th></th></tr></thead>
-    <tbody>${coas.map(c => `<tr><td class="s-355794">${esc(c.code || c.id)}</td><td>${esc(c.item)}</td><td>${esc(c.batch_no)}</td><td>${esc(c.inspection_plan || '')}</td>
+    <tbody>${coas.map(c => `<tr><td class="s-355794">${copyableCell(c.code || c.id, c.code || c.id)}</td><td>${esc(c.item)}</td><td>${esc(c.batch_no)}</td><td>${esc(c.inspection_plan || '')}</td>
       <td>${resultBadge(c.overall_result)}</td><td><span class="badge ${c.status === 'Released' ? 'badge-success' : c.status === 'Rejected' ? 'badge-danger' : 'badge-secondary'}">${esc(c.status)}</span></td>
       <td><button class="action-btn" data-coa-act="results" data-id="${esc(c.id)}">Results</button>
         ${c.status === 'Draft' && c.overall_result === 'Pass' ? `<button class="action-btn" data-coa-act="release" data-id="${esc(c.id)}">Release</button>` : ''}
@@ -353,8 +353,8 @@ async function renderNonConformance(container) {
       const overdue = n.due_date && n.due_date < t && n.status !== 'Closed';
       const act = n.status === 'Draft' ? 'investigate' : n.status === 'Investigating' ? 'plan' : n.status === 'CorrectiveActionPlanned' ? 'close' : '';
       const label = { investigate: 'Investigate', plan: 'Plan action', close: 'Close' }[act];
-      return `<tr><td class="s-355794">${esc(n.code || n.id)}</td><td>${esc(n.description)}</td>
-        <td>${n.source_id ? `${esc(n.source_doctype === 'QualityInspection' ? 'Inspection' : n.source_doctype || '')} ${esc(n.source_id)}` : ''}</td>
+      return `<tr><td class="s-355794">${copyableCell(n.code || n.id, n.code || n.id)}</td><td>${esc(n.description)}</td>
+        <td>${n.source_id ? `${esc(n.source_doctype === 'QualityInspection' ? 'Inspection' : n.source_doctype || '')} ${copyableCell(n.source_id, n.source_id)}` : ''}</td>
         <td>${esc(n.item || '')}${n.batch_no ? muted('lot ' + esc(n.batch_no)) : ''}</td><td>${esc(n.root_cause_reason_code || '')}</td>
         <td>${esc(n.corrective_action || '')}${n.owner ? muted('owner ' + esc(n.owner) + (n.due_date ? ' · due ' + esc(n.due_date) : '')) : ''}${overdue ? '<span class="badge badge-danger">overdue</span>' : ''}
           ${n.closure_evidence ? muted('evidence: ' + esc(n.closure_evidence) + (n.closed_by ? ' · closed by ' + esc(n.closed_by) : '')) : ''}</td>
@@ -409,6 +409,7 @@ async function ncrStep(n, act) {
         <div class="form-group s-2a0ca8"><label class="form-label" for="ncr-due">Due</label><input type="date" id="ncr-due" class="form-input"></div></div>`,
       'Plan action', async d => (await post(`${path}/plan-corrective-action`, { corrective_action: d.querySelector('#ncr-action').value, owner: d.querySelector('#ncr-owner').value, due_date: d.querySelector('#ncr-due').value },
         'Could not record the corrective action.', 'Non-conformance')) && done('Corrective action planned.'));
+    loadPickers().then(() => window.attachFieldSuggestList?.(document.querySelector('#quality-dialog #ncr-owner'), 'user')); // 350.3
   } else if (act === 'close') {
     openQualityDialog(`Close ${n.code || n.id}`, `<p class="s-2a0ca8">Action: ${esc(n.corrective_action)}${n.owner ? ` (owner ${esc(n.owner)})` : ''}</p>
       <div class="form-group s-2a0ca8"><label class="form-label" for="ncr-evidence">Evidence the action was done</label><textarea id="ncr-evidence" class="form-input" rows="2" placeholder="e.g. vendor letter received, next three lots passed inspection"></textarea></div>`,
@@ -434,7 +435,7 @@ async function renderMaintenance(container) {
       if (o.status === 'Scheduled') acts.push(['start', 'Start']);
       if (o.status === 'InProgress') acts.push(['complete', 'Complete']);
       if (open(o.status)) acts.push(['cancel', 'Cancel']);
-      return `<tr><td class="s-355794">${esc(o.code || o.id)}${o.maintenance_schedule_id ? muted('from ' + esc(o.maintenance_schedule_id)) : ''}</td>
+      return `<tr><td class="s-355794">${copyableCell(o.code || o.id, o.code || o.id)}${o.maintenance_schedule_id ? muted('from ' + esc(o.maintenance_schedule_id)) : ''}</td>
         <td>${esc(o.asset)}</td><td>${esc(o.description)}</td>
         <td>${esc(o.scheduled_date || '')}${overdue ? ' <span class="badge badge-danger">overdue</span>' : ''}</td>
         <td><span class="badge ${o.status === 'Completed' ? 'badge-success' : o.status === 'Cancelled' ? 'badge-secondary' : 'badge-warning'}">${esc(o.status === 'InProgress' ? 'In progress' : o.status)}</span>${o.started_by ? muted('started by ' + esc(o.started_by)) : ''}</td>
@@ -444,7 +445,7 @@ async function renderMaintenance(container) {
     }).join('')}</tbody></table></div>
     ${schedules.length ? `<h3 class="s-c7c90a">Recurring schedules</h3><div class="s-987eb2"><table>
       <thead><tr><th>Schedule</th><th>Asset</th><th>Work</th><th class="num">Every (days)</th><th>Next due</th><th class="num">Tasks</th><th>Status</th></tr></thead>
-      <tbody>${schedules.map(s => `<tr><td class="s-355794">${esc(s.code || s.id)}</td><td>${esc(s.asset)}</td><td>${esc(s.description)}</td><td class="num">${num(s.interval_days)}</td>
+      <tbody>${schedules.map(s => `<tr><td class="s-355794">${copyableCell(s.code || s.id, s.code || s.id)}</td><td>${esc(s.asset)}</td><td>${esc(s.description)}</td><td class="num">${num(s.interval_days)}</td>
         <td>${esc(s.next_due_date || '')}</td><td class="num">${String(s.checklist || '').split('\n').filter(x => x.trim()).length || ''}</td><td>${esc(s.status)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 
   const orderForm = document.createElement('div');

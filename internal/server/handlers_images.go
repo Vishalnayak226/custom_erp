@@ -202,7 +202,14 @@ func handleListOwnerImages(w http.ResponseWriter, r *http.Request) {
 	if !ownerDoctypeAllowed(w, r, doctype, "read") {
 		return
 	}
-	list, err := engines.ListOwnerImages(r.Header.Get("Resolved-Tenant-ID"), strings.TrimSpace(r.URL.Query().Get("code")))
+	tenantID, code := r.Header.Get("Resolved-Tenant-ID"), strings.TrimSpace(r.URL.Query().Get("code"))
+	var list []engines.ProductMediaAsset
+	if doctype == "Item" && r.URL.Query().Get("fallback") == "design" {
+		// 338.1: the till's line picture - the design's when the item has none.
+		list, err = engines.ItemImagesOrDesign(tenantID, code)
+	} else {
+		list, err = engines.ListOwnerImages(tenantID, code)
+	}
 	if err != nil {
 		writeImageError(w, r, err)
 		return

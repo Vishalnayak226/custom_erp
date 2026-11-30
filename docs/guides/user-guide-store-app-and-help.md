@@ -380,7 +380,7 @@ Another system (an online store, an accounting tool, a warehouse device) can rea
 4. Pick when it **Expires**. You can also limit it to some **Stores**, and to fixed **IPs**.
 5. Press **Create**. The key is shown **once**. Copy it, or press **Test connection**, then tick **I've saved the key** and press **Done**.
    - If a developer will set the system up, tick **Send to developer instead** before **Create**. You get a one-use link valid for 48 hours; send it to them, and they see the key when they open it.
-6. To give the developer the docs, open the key, go to **Share**, and make a docs link. It holds no secret. **Withdraw** ends it.
+6. To give the developer the docs, open the key and go to **Share**. Make a docs link, or press **Download PDF** and send the file. Neither holds the key. **Withdraw** ends the link. For one module only, open **Docs** on the list and press **PDF** beside that module.
 
 Later, open the key from the list:
 

@@ -392,6 +392,49 @@ func (d *PrintDocument) orderAttributeColumns(tenantID string) {
 	}
 }
 
+// setDiscountTypeFields puts a POS bill's discounts by type on the print
+// (346.4): fields.discount_<type> for each offer type, when they add up to
+// what its lines' discounts do (else fields.discount_offers, the one total),
+// fields.discount_manual_item for prices the cashier lowered, which are
+// already in the rates, and fields.discounts, every type as one line of text.
+func (d *PrintDocument) setDiscountTypeFields(data map[string]interface{}, lines []map[string]interface{}) {
+	types := BillDiscountTypes(data)
+	var shares, typed int64
+	for _, l := range lines {
+		shares += RupeesToPaise(round2(numFromInterface(l["offer_share"])))
+	}
+	for _, k := range offerDiscountTypes {
+		typed += RupeesToPaise(types[k])
+	}
+	if typed == shares {
+		for _, k := range offerDiscountTypes {
+			if v := types[k]; v > 0 {
+				d.Fields["discount_"+k] = v
+			}
+		}
+	} else if shares > 0 {
+		d.Fields["discount_offers"] = PaiseToRupees(shares)
+	}
+	if v := types[DiscountManualItem]; v > 0 {
+		d.Fields["discount_"+DiscountManualItem] = v
+	}
+	d.Fields["discounts"] = discountTypesText(types)
+}
+
+// setChannelDiscountFields puts an OMS bill's (or its ERP bill's) channel
+// discounts on the print (346.5): fields.discount_<type> for each, all already
+// in the rates, and fields.discounts as one line of text.
+func (d *PrintDocument) setChannelDiscountFields(data map[string]interface{}) {
+	if _, ok := data["discount_types"].(map[string]interface{}); !ok {
+		return
+	}
+	types := BillDiscountTypes(data)
+	for k, v := range types {
+		d.Fields["discount_"+k] = v
+	}
+	d.Fields["discounts"] = discountTypesText(types)
+}
+
 // finish computes the tax summary, totals and amount in words from the lines.
 func (d *PrintDocument) finish() {
 	// A tax invoice sums by HSN code and rate (Rule 46(g)); every other
@@ -801,8 +844,24 @@ func BuildPrintDocumentAs(tenantID, user, txn, id, store string, withImages bool
 		tenders, points := receiptTenders(data)
 		d.Fields["tender_list"] = tenders
 		var tenderText []string
+		// 346.4: the tenders that are discount types print under their names -
+		// loyalty, and a return's credit (an exchange, or store credit among
+		// the gift cards) as return redemption.
+		storeCredit := storeCreditTenderPaise(billGiftCardTenders(data))
 		for _, t := range tenders {
-			tenderText = append(tenderText, fmt.Sprintf("%s %.2f", t["mode"], t["amount"]))
+			mode, paise := fmt.Sprint(t["mode"]), RupeesToPaise(numFromInterface(t["amount"]))
+			switch {
+			case mode == TenderLoyaltyPoints:
+				mode = DiscountTypeLabel(DiscountLoyalty)
+			case mode == TenderExchangeCredit:
+				mode = DiscountTypeLabel(DiscountReturnRedemption)
+			case mode == TenderGiftCard && storeCredit > 0 && paise >= storeCredit:
+				tenderText = append(tenderText, fmt.Sprintf("%s %.2f", DiscountTypeLabel(DiscountReturnRedemption), PaiseToRupees(storeCredit)))
+				if paise -= storeCredit; paise == 0 {
+					continue
+				}
+			}
+			tenderText = append(tenderText, fmt.Sprintf("%s %.2f", mode, PaiseToRupees(paise)))
 		}
 		if points > 0 {
 			tenderText = append(tenderText, fmt.Sprintf("Points %d", points))
@@ -836,6 +895,7 @@ func BuildPrintDocumentAs(tenantID, user, txn, id, store string, withImages bool
 			d.addLine(tenantID, printLineIn{SKU: sku, Qty: qty, Rate: unit, Taxable: taxable, GST: round2(value - taxable), GSTRate: gstRate,
 				Extra: map[string]interface{}{"discount": round2(numFromInterface(l["offer_share"]))}}, cache, withImages)
 		}
+		d.setDiscountTypeFields(data, lines)
 	case PrintTxnPickList:
 		d.Title, d.Number = "Pick List", firstNonEmpty(strField(data, "code"), id)
 		defaultStore = strField(data, "location_code")
@@ -931,6 +991,7 @@ func BuildPrintDocumentAs(tenantID, user, txn, id, store string, withImages bool
 			d.addLine(tenantID, printLineIn{Qty: 1, Rate: taxable, Taxable: taxable, GST: tax, GSTRate: gstRate,
 				Extra: map[string]interface{}{"item_name": "Invoice amount", "description": "Invoice amount"}}, cache, false)
 		}
+		d.setChannelDiscountFields(data) // 346.5
 	case PrintTxnSalesReturn:
 		d.Title = "Sales Return"
 		d.Number = firstNonEmpty(strField(data, "code"), id)

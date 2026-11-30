@@ -212,6 +212,7 @@
       "role": "The metadata-driven Record Type engine — one generic documents table per tenant plus a doctype_meta/doctype_fields registry. ValidateDocument is the shared validation choke point; document numbering, edit windows and status transitions hang off the same spine.",
       "match": [
         "engines/doctype.go",
+        "engines/doctype_field_suggest*",
         "engines/locale_dates.go",
         "engines/search_identity.go",
         "engines/list_search_scale.go",
@@ -384,6 +385,10 @@
         "engines/approval_threshold_split.go",
         "engines/approval_reminders.go",
         "engines/approval_own_decisions.go",
+        "engines/approval_batch.go",
+        "internal/server/handlers_approval_batch.go",
+        "engines/approval_send_back.go",
+        "public/approval-drawer.js",
         "engines/task_inbox.go",
         "engines/task_inbox_batch.go",
         "internal/server/handlers_task_inbox.go"
@@ -450,6 +455,12 @@
         "engines/gl_attribution_reports.go",
         "internal/server/handlers_finance_close.go",
         "engines/payment_proposal.go",
+        "engines/payment_run_approval.go",
+        "engines/finance_year_end_close.go",
+        "engines/finance_*.go",
+        "internal/server/finance_*.go",
+        "internal/server/handlers_finance_opening.go",
+        "internal/server/handlers_finance_write_off.go",
         "engines/payment_file.go",
         "engines/sales_invoice.go",
         "engines/vendor_advance.go",
@@ -508,6 +519,8 @@
         "internal/server/handlers_gstr1_setoff.go",
         "engines/gst.go",
         "engines/tds.go",
+        "engines/tds_*.go",
+        "internal/server/handlers_finance_tds.go",
         "engines/gst_place_of_supply.go",
         "engines/supply_state.go",
         "engines/regions.go",
@@ -537,6 +550,7 @@
         "engines/rfq.go",
         "engines/sourcing.go",
         "engines/ship_limits.go",
+        "engines/oms_best_score.go",
         "engines/purchase_requisition_catalog.go",
         "engines/purchase_order.go",
         "engines/procurement_last_rate.go",
@@ -594,7 +608,7 @@
       "id": "inventory",
       "lobe": "business",
       "name": "Inventory & Planning",
-      "role": "Stock ledger and Available-to-Sell read model (Available − Reserved − Safety Stock − Channel Holds), item lookup by SKU/barcode, location masters, transfer orders, the replenishment/velocity/demand-forecast engines, and planning depth (trend-weighted forecasting, per-item reorder-point config, demand/supply pegging, and a report wired onto the existing production capacity scheduler). The item master asked once (Stage 89): org item defaults, kinds of item, where each field is asked (Item / PO / GRN), attributes mapped to the type, and the admin's treatment correction after stock moves. Stage 88.5: the Inventory module's dashboard, its ledger page, the stock adjustment (InventoryAdjustment, stock + GL) and the MRP Change. Stage 145: Stock on Hand by design (Design No, the short Item Name, attribute columns) at the top-bar store. Ask 324: stock requests between locations (ask, accept, pack, dispatch, receive; daily auto requests) and the engine that ranks which locations should send. Asks 323/331: the network planning run (forecast, safety stock, allocation across locations, proposals reviewed and approved into POs and stock requests, readiness checks, daily stock history, transfer lanes and vendor lead times).",
+      "role": "Stock ledger and Available-to-Sell read model (Available − Reserved − Safety Stock − Channel Holds), item lookup by SKU/barcode, location masters, transfer orders, the replenishment/velocity/demand-forecast engines, and planning depth (trend-weighted forecasting, per-item reorder-point config, demand/supply pegging, and a report wired onto the existing production capacity scheduler). The item master asked once (Stage 89): org item defaults, kinds of item, where each field is asked (Item / PO / GRN), attributes mapped to the type, and the admin's treatment correction after stock moves. Stage 88.5: the Inventory module's dashboard, its ledger page, the stock adjustment (InventoryAdjustment, stock + GL) and the MRP Change. Stage 145: Stock on Hand by design (Design No, the short Item Name, attribute columns) at the top-bar store. Ask 324: stock requests between locations (ask, accept, pack, dispatch, receive; daily auto requests) and the engine that ranks which locations should send. Asks 323/331: the network planning run (forecast, safety stock, allocation across locations, proposals reviewed and approved into POs and stock requests, readiness checks, daily stock history, transfer lanes and vendor lead times). Ask 363: the item search by every word or by one field or attribute (q_by), and an item's Design No · Combination ID for any screen (items/describe).",
       "match": [
         "engines/memo_stock.go",
         "engines/piece_hold_stage148_41.go",
@@ -620,6 +634,7 @@
         "engines/grn_item_values.go",
         "engines/item_treatment_correction.go",
         "internal/server/handlers_item_setup.go",
+        "internal/server/handlers_item_search.go",
         "engines/transfer_orders.go",
         "engines/location_masters.go",
         "engines/location_identity.go",
@@ -650,6 +665,7 @@
         "engines/inventory_daily_position.go",
         "engines/inventory_stock_health*.go",
         "engines/inventory_entity_guard.go",
+        "engines/inventory_intercompany_stock.go",
         "engines/inventory_transfer_lanes.go",
         "engines/procurement_vendor_lead_time.go",
         "engines/procurement_open_to_buy.go",
@@ -730,6 +746,8 @@
         "engines/pack_invoice.go",
         "engines/oms_pending_gate.go",
         "engines/oms_bill.go",
+        "engines/oms_discount_types.go",
+        "engines/oms_convert_to_bill.go",
         "engines/oms_bill_shipping_stage148_46.go",
         "engines/gate_pass.go",
         "engines/cancellation_credit_note.go",
@@ -744,6 +762,10 @@
         "internal/server/handlers_settlement_reconciliation.go",
         "engines/oms_backorder.go",
         "engines/oms_hop.go",
+        "engines/oms_hop_report.go",
+        "engines/oms_store_scorecard.go",
+        "engines/oms_store_hours.go",
+        "engines/oms_store_pickup.go",
         "engines/oms_freight.go",
         "engines/oms_payment_events.go",
         "engines/oms_risk_hold.go",
@@ -765,6 +787,7 @@
         "engines/pos_offline_sales.go",
         "engines/pos_session.go",
         "engines/pos_offers.go",
+        "engines/pos_discount_*.go",
         "engines/pos_quote.go",
         "engines/pos_below_cost.go",
         "engines/pos_batch_mrp.go",
@@ -804,6 +827,7 @@
         "internal/server/handlers_pos_held.go",
         "engines/store_credit.go",
         "engines/pos_bill_cancel.go",
+        "engines/pos_suggestions.go",
         "engines/pos_upi_qr.go",
         "engines/pos_lost_sales.go",
         "internal/server/pos_lost_sales.go"
@@ -974,7 +998,7 @@
       "id": "reports",
       "lobe": "business",
       "name": "Reporting Engine",
-      "role": "The ReportDefinition/RegisterReport framework, the report registry and column profiles, background exports, and scheduled report delivery. Any new report plugs in here rather than getting its own endpoint. Also holds market intelligence (Stage 34): competitor price observations, the price-gap report and the undercut alert worker, which live here because the report is the whole point of the data. Stage 37.11 adds role dashboards on top: DashboardLayout (savable/role-shared tile sets over the same report catalog) and DashboardDigest (the ScheduledReport pattern applied to a whole layout).",
+      "role": "The ReportDefinition/RegisterReport framework, the report registry and column profiles, background exports, and scheduled report delivery. Any new report plugs in here rather than getting its own endpoint. Also holds market intelligence (Stage 34): competitor price observations, the price-gap report and the undercut alert worker, which live here because the report is the whole point of the data. Stage 37.11 adds role dashboards on top: DashboardLayout (savable/role-shared tile sets over the same report catalog) and DashboardDigest (the ScheduledReport pattern applied to a whole layout). Ask (348.1/348.2, Reports › Ask) reads a typed question by rules, runs the closest catalog report as the asking user and adds the shipped industry notes - no AI model.",
       "match": [
         "engines/reports*.go",
         "engines/report_*.go",
@@ -991,7 +1015,10 @@
         "public/charts.js",
         "public/dashboards.css",
         "cmd/gencatalog/*",
-        "engines/transaction_controls.go"
+        "engines/transaction_controls.go",
+        "engines/report_ask_industry.json",
+        "internal/server/handlers_report_ask.go",
+        "public/view-ask.*"
       ]
     },
     {
@@ -1103,7 +1130,7 @@
       "id": "extensions",
       "lobe": "peripheral",
       "name": "Extension Platform",
-      "role": "Scoped external identities: read-only extension tokens plus durable digest-only public API credentials; module keys that act as their owner across records, actions, reports, per-key webhooks and a per-key OpenAPI 3.1 spec (ask 224, 205.x), with their screen, docs and developer-link pages; the patch/bug intake worker (which never mutates tenant state by construction), and the standalone third-party SDK contract.",
+      "role": "Scoped external identities: read-only extension tokens plus durable digest-only public API credentials; module keys that act as their owner across records, actions, reports, per-key webhooks and a per-key OpenAPI 3.1 spec (ask 224, 205.x), with their screen, docs and developer-link pages, and the docs as a PDF (internal/pdftext, ask 341); the patch/bug intake worker (which never mutates tenant state by construction), and the standalone third-party SDK contract.",
       "match": [
         "engines/api_credential_policy.go",
         "engines/extensions.go",
@@ -1130,7 +1157,8 @@
         "internal/server/openapi_public_v31.go",
         "public/api-*.js",
         "public/api-*.html",
-        "public/api-access.css"
+        "public/api-access.css",
+        "internal/pdftext/*"
       ]
     },
     {

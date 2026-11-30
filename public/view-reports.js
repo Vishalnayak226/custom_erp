@@ -5,6 +5,7 @@ let currentReportTab = 'exec-dashboard';
 
 const REPORT_TABS = [
   { id: 'exec-dashboard', label: 'Home' },
+  { id: 'ask', label: 'Ask' }, // 348.1 (view-ask.js)
   { id: 'dashboards', label: 'Custom dashboards' }, // Stage 100 (view-dashboards.js)
   { id: 'payables-ageing', label: 'Payables Ageing' },
   { id: 'receivables-ageing', label: 'Receivables Ageing' },
@@ -42,8 +43,9 @@ async function fillReportsMenu(flyout) {
     `<li class="has-subflyout"><a class="menu-item submenu-parent">${escapeHTMLText(area)}</a><ul class="menu-subflyout">${areas[area].map(r =>
       `<li><a class="menu-item" id="menu-report-${escapeHTMLText(r.id)}" data-go="reports:${escapeHTMLText(r.id)}" data-like="menu-reports"><span>${escapeHTMLText(r.label)}</span>${r.number ? `<span class="menu-code">${escapeHTMLText(r.number)}</span>` : ''}</a></li>`).join('')}</ul></li>`).join('');
   flyout.lastElementChild.insertAdjacentHTML('beforebegin', rows);
-  // Stage 100: custom dashboards sit under the Dashboard.
-  flyout.firstElementChild.insertAdjacentHTML('afterend', '<li><a class="menu-item" id="menu-report-dashboards" data-go="reports:dashboards" data-like="menu-reports"><span>Custom dashboards</span></a></li>');
+  // Stage 100: custom dashboards sit under the Dashboard; 348.1: Ask sits first.
+  flyout.firstElementChild.insertAdjacentHTML('afterend', '<li><a class="menu-item" id="menu-report-ask" data-go="reports:ask" data-like="menu-reports"><span>Ask</span></a></li>'
+    + '<li><a class="menu-item" id="menu-report-dashboards" data-go="reports:dashboards" data-like="menu-reports"><span>Custom dashboards</span></a></li>');
 }
 
 async function renderReportsView(container) {
@@ -53,7 +55,7 @@ async function renderReportsView(container) {
   header.className = 'page-header';
   header.innerHTML = `
     <div class="page-title-section">
-      <h1 class="page-title">${currentReportTab === 'exec-dashboard' ? 'Reports home' : 'Reports'}</h1>
+      <h1 class="page-title">${currentReportTab === 'exec-dashboard' ? 'Reports home' : currentReportTab === 'ask' ? 'Ask' : 'Reports'}</h1>
     </div>
   `;
   container.appendChild(header);
@@ -76,6 +78,8 @@ async function renderReportsView(container) {
     const open = sessionStorage.getItem('erp_open_dashboard') || '';
     sessionStorage.removeItem('erp_open_dashboard');
     await (await import('./view-dashboards.js' + new URL(import.meta.url).search)).renderDashboardsTab(panel, open);
+  } else if (currentReportTab === 'ask') {
+    await (await import('./view-ask.js' + new URL(import.meta.url).search)).renderAskTab(panel, execDashboardOpenReport);
   } else if (currentReportTab === 'payables-ageing') {
     await renderPayablesAgeingReport(panel);
   } else if (currentReportTab === 'receivables-ageing') {
@@ -105,7 +109,12 @@ async function fetchReportRows(reportId, params) {
   return { rows: body.rows || [], masked: body.code === 'REPORT-0287', contract: body.contract || null };
 }
 
-function execDashboardOpenReport(reportId) {
+// 348.1: Ask passes the filters it used, so the report opens filled in and run.
+function execDashboardOpenReport(reportId, params) {
+  if (params && Object.keys(params).length) {
+    reportParamMemory[reportId] = { ...params };
+    reportAutoRunId = reportId;
+  }
   renderView(`reports:${reportId}`);
 }
 

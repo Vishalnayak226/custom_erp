@@ -68,11 +68,11 @@ export async function renderReceiptEntry(container, onDone) {
       return;
     }
     host.innerHTML = `${S.invoices.length ? `<div class="table-wrapper"><table><thead><tr><th>Invoice</th><th>Date</th><th>Due</th><th class="num">Outstanding</th><th class="num">Pay</th></tr></thead><tbody>
-      ${S.invoices.map((i, n) => `<tr><td>${esc(i.number)}</td><td>${esc(i.date)}</td><td>${esc(i.due_date || '')}</td><td class="num">${formatMoney(i.outstanding)}</td>
+      ${S.invoices.map((i, n) => `<tr><td>${copyableCell(i.number, i.number)}</td><td>${esc(i.date)}</td><td>${esc(i.due_date || '')}</td><td class="num">${formatMoney(i.outstanding)}</td>
         <td class="num"><input class="form-input s-b54ee3" data-rc-pay="${n}" type="number" inputmode="decimal" min="0" step="0.01" value="${i.pay || ''}"></td></tr>`).join('')}
       </tbody></table></div>` : ''}
       ${S.advances.length ? `<div class="table-wrapper s-56f435"><table><thead><tr><th>Advance</th><th>Taken</th><th class="num">Left</th><th class="num">Use</th></tr></thead><tbody>
-      ${S.advances.map((a, n) => `<tr><td>${esc(a.number)}</td><td>${esc(String(a.taken_at || '').slice(0, 10))}</td><td class="num">${formatMoney(a.balance)}</td>
+      ${S.advances.map((a, n) => `<tr><td>${copyableCell(a.number, a.number)}</td><td>${esc(String(a.taken_at || '').slice(0, 10))}</td><td class="num">${formatMoney(a.balance)}</td>
         <td class="num"><input class="form-input s-b54ee3" data-rc-adv="${n}" type="number" inputmode="decimal" min="0" step="0.01" value="${a.use || ''}"></td></tr>`).join('')}
       </tbody></table></div>` : ''}`;
     host.querySelectorAll('[data-rc-pay]').forEach(el => el.addEventListener('input', () => { S.invoices[+el.dataset.rcPay].pay = num(el.value); draw(); }));
@@ -95,6 +95,7 @@ export async function renderReceiptEntry(container, onDone) {
   };
   attachLinkTypeahead(panel.querySelector('#rc-customer'), 'Customer', { noSetupHint: true, onPick: () => loadCustomer() });
   panel.querySelector('#rc-customer').addEventListener('change', loadCustomer);
+  attachLinkTypeahead(panel.querySelector('#rc-store'), 'Location', { keepCode: true, noSetupHint: true }); // 350.3
   ['#rc-amount', '#rc-tds'].forEach(sel => panel.querySelector(sel).addEventListener('input', () => { autoAllocate(); drawItems(); }));
   q('save').addEventListener('click', async e => {
     const btn = e.currentTarget;

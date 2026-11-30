@@ -406,7 +406,7 @@ const loadedViewModules = new Map();
 const viewModuleLoadAttempts = new Map();
 // 53.17: VIEW_MODULE_VERSION busts lazy view modules' cache after a deploy (the release bumps it
 // with index.html's app.js?v=); viewModuleCacheBust is set by Reset so it re-fetches them too.
-const VIEW_MODULE_VERSION = '105';
+const VIEW_MODULE_VERSION = '106';
 let viewModuleCacheBust = '';
 function loadViewModule(src) {
   if (loadedViewModules.has(src)) return loadedViewModules.get(src);
@@ -441,6 +441,9 @@ const LAZY_VIEW_MODULES = {
   'payment-proposals': ['view-finance.js', 'renderPaymentProposalsView', 'Payment Proposals'],
   'bank-reconciliation': ['view-finance.js', 'renderBankReconciliationView', 'Bank Reconciliation'],
   'bank-files': ['view-bank-files.js', 'renderBankFilesView', 'Bank Files'],
+  tds: ['view-tds-returns.js', 'renderTDSView', 'TDS'], // 340.8
+  'tds-certificates': ['view-tds-returns.js', 'renderTDSCertificatesView', 'TDS Certificates'],
+  'tally-opening': ['view-tally-opening.js', 'renderTallyOpeningView', 'Tally Opening'], // 340.10
   'finance-notes': ['view-finance.js', 'renderFinanceNotesView', 'Finance Notes', 'txn-screen.css'],
   'sales-invoices': ['view-finance.js', 'renderSalesInvoicesView', 'Sales Invoices', 'txn-screen.css'],
   einvoice: ['view-einvoice.js', 'renderEInvoiceView', 'E-Invoice (IRN)', 'txn-screen.css'],
@@ -2190,18 +2193,26 @@ async function sweepLinkNames(root, now) {
     targets.push({ el: host, doctype: el.dataset.linkDoctype, ref: el.dataset.linkRef });
   });
   const columnTypes = columnLinkCells(root);
+  const codeLines = [];
   root.querySelectorAll('td:not([data-link-swept])').forEach(td => {
     const host = td.children.length === 0 ? td : td.querySelector(':scope > .copyable-cell > span:first-child');
     const text = host && !host.children.length && host.textContent.trim();
     const doctype = text && (seriesDoctypeOf(text) || columnTypes.get(td));
     if (later(doctype) || now && !text) return; // a cell still being filled waits for the full pass
     td.dataset.linkSwept = '1';
-    if (!text) return;
+    if (!text) {
+      // 363.5: an entry line shows "name" with the code in a grey line under
+      // it; that line becomes "Design No · Combination ID".
+      const muted = columnTypes.get(td) === 'Item' && [...td.children].find(c => /^(DIV|SMALL)$/.test(c.tagName) && !c.children.length);
+      const ref = muted && muted.textContent.trim();
+      if (ref && /^\S+$/.test(ref)) codeLines.push({ el: muted, ref });
+      return;
+    }
     // A master's own list keeps its Code column: there the code is the
     // record's identity, shown beside its name, not a reference to decode.
     if (doctype && !(currentView === 'doctype-table' && currentDoctype === doctype)) targets.push({ el: host, doctype, ref: text });
   });
-  if (!targets.length) return;
+  if (!targets.length && !codeLines.length) return;
   const byDoctype = {};
   // 245.6: a type the role may not read keeps its codes - asking for its
   // records only drew a 403 per cell (a Cashier's rule list naming a Vendor).
@@ -2225,6 +2236,48 @@ async function sweepLinkNames(root, now) {
       while (next < misses.length) { const t = misses[next++]; show(t, linkDisplayName(await lookupLinkDoc(doctype, t.ref))); }
     }));
   }
+  // 363.1: an item in a table shows its Design No and Combination ID under its
+  // name, unless the table has columns of its own for them.
+  const own = t => !tableShowsItemIdentity(t.el.closest('table'));
+  const items = (byDoctype.Item || []).filter(t => t.el.closest('td') && own(t));
+  const lines = canReadDoctype('Item') ? codeLines.filter(own) : [];
+  if (!items.length && !lines.length) return;
+  const ids = await itemIdentities([...items, ...lines].map(t => t.ref));
+  const identity = t => { const it = ids.get(t.ref); return it && [it.design_no, it.code].filter(Boolean).join(' · '); };
+  items.forEach(t => {
+    const text = identity(t);
+    if (!text || !t.el.isConnected || t.el.querySelector('.item-identity')) return;
+    const line = document.createElement('small');
+    line.className = 'item-identity';
+    line.textContent = text;
+    t.el.appendChild(line);
+  });
+  // The grey line already names the code; it changes only when there is a
+  // Design No to add.
+  lines.forEach(t => {
+    const it = ids.get(t.ref);
+    if (it && it.design_no && t.el.isConnected) t.el.textContent = identity(t);
+  });
+}
+
+function tableShowsItemIdentity(table) {
+  const head = table && table.tHead && table.tHead.rows[table.tHead.rows.length - 1];
+  return !!head && [...head.cells].some(th => /\b(design|combination)\b/i.test(th.textContent));
+}
+
+// 363.1: one call per screen for its items (/api/v1/items/describe), each
+// kept a minute like the names.
+const itemIdentityCache = new Map();
+async function itemIdentities(refs) {
+  const want = [...new Set(refs)].filter(r => !itemIdentityCache.has(r));
+  for (let i = 0; i < want.length; i += 200) {
+    const chunk = want.slice(i, i + 200);
+    const reply = apiFetch(`/api/v1/items/describe?skus=${encodeURIComponent(chunk.join(','))}`)
+      .then(res => (res && res.ok ? res.json() : {})).catch(() => ({}));
+    chunk.forEach(r => itemIdentityCache.set(r, reply.then(m => (m && m[r]) || null)));
+    setTimeout(() => chunk.forEach(r => itemIdentityCache.delete(r)), 60000);
+  }
+  return new Map(await Promise.all([...new Set(refs)].map(async r => [r, await itemIdentityCache.get(r)])));
 }
 
 // Installed once; debounced so a table rendering row by row is swept once.
@@ -4181,6 +4234,8 @@ const MENU_PERMISSION_MAP = {
   'menu-finance-cn': { doctypes: ['CreditNote'] },
   'menu-sales-invoices': { doctypes: ['SalesInvoice'] },
   'menu-journal-vouchers': { doctypes: ['JournalVoucher'] },
+  'menu-finance-close-tasks': { doctypes: ['PeriodCloseTaskRule'] }, // 340.18
+  'menu-finance-exceptions': { doctypes: ['AccountingException'] }, // 340.14
 
 	'menu-oms': { modules: ['OMS'] },
   'menu-customers': { doctypes: ['Customer'] },
@@ -4552,7 +4607,10 @@ const MENU_MODULE_MAP = {
     "module": "finance",
     "views": [
       "finance",
-      "einvoice"
+      "einvoice",
+      "tds",
+      "tds-certificates",
+      "tally-opening"
     ]
   },
   "menu-appointments": {
@@ -6712,7 +6770,7 @@ function navigateHomeAction(action) {
   renderView(action.view);
 }
 
-// 244.1: Home's last approvals count, valid only for the same token and write sequence.
+// 244.1 / 340.2: Home's last waiting approvals, valid only for the same token and write sequence.
 let homePendingLast = null;
 
 async function renderHomeView(container) {
@@ -6753,42 +6811,31 @@ async function renderHomeView(container) {
   statsRow.className = 'dashboard-stats-row home-stats-row';
   container.appendChild(statsRow);
   if (isHomeActionVisible({ menuId: 'menu-approvals' })) {
-    let card = null;
-    const drawCount = n => {
-      if (!card) {
-        card = document.createElement('div');
-        card.className = 'stat-card';
-        card.style.cursor = 'pointer';
-        makeClickable(card, () => navigateHomeAction({ view: 'approvals', menuId: 'menu-approvals' }));
-        statsRow.prepend(card);
-      }
-      card.innerHTML = `
-        <div class="stat-info">
-          <span class="stat-val">${n}</span>
-          <span class="stat-label">Approval${n === 1 ? '' : 's'} waiting on you</span>
-        </div>
-      `;
-    };
-    const fetchCount = async () => {
+    // 340.2: the card (Waiting · Due soon · Overdue) and the waiting rows with
+    // Approve / Reject / Approve all are drawn by view-home-approvals.js,
+    // loaded alongside the list.
+    const homeApprovals = loadViewModule('/view-home-approvals.js');
+    const draw = items => homeApprovals.then(m => m.mountHomeApprovals(statsRow, items));
+    const fetchItems = async () => {
       const seq = apiWriteSeq;
       const tok = localStorage.getItem('erp_token');
       const res = await apiFetch('/api/v1/approval/pending');
       if (!res || !res.ok) return null;
-      const n = (await res.json()).length;
-      if (seq === apiWriteSeq) homePendingLast = { n, seq, tok };
-      return n;
+      const items = (await res.json()) || [];
+      if (seq === apiWriteSeq) homePendingLast = { items, seq, tok };
+      return items;
     };
-    // 244.1: a revisit draws the last count at once and refreshes it behind,
+    // 244.1: a revisit draws the last rows at once and refreshes them behind,
     // so the phone switch to Home no longer waits on a round trip (234.1's pattern).
     const last = homePendingLast && homePendingLast.seq === apiWriteSeq
       && homePendingLast.tok === localStorage.getItem('erp_token') ? homePendingLast : null;
     if (last) {
-      drawCount(last.n);
-      fetchCount().then(n => { if (n != null && n !== last.n && statsRow.isConnected) drawCount(n); }).catch(() => {});
+      draw(last.items).catch(() => {});
+      fetchItems().then(items => { if (items && statsRow.isConnected) return draw(items); }).catch(() => {});
     } else {
       try {
-        const n = await fetchCount();
-        if (n != null) drawCount(n);
+        const items = await fetchItems();
+        if (items) await draw(items);
       } catch (e) {
         // Best-effort, same as every other dashboard tile - a failed count
         // must never block the rest of Home from rendering.

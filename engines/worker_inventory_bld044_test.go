@@ -81,6 +81,9 @@ var workerOwner = map[string]string{
 	"StartAPIKeyWatchWorker":              "",          // 205.20, reminders and failure alerts for every client with keys
 	"StartStockRequestAutoWorker":         "inventory", // 324, daily auto stock requests; off until a store turns it on
 	"StartPlanningWorker":                 "inventory", // 331, nightly planning run; off until planning.run_enabled
+	"StartMonthCloseWorker":               "finance",   // 340.4, hourly; off until finance.month_close_auto
+	"StartBankAutoPostWorker":             "finance",   // 340.13, hourly; off until finance.bank_autopost
+	"StartAccountingExceptionWorker":      "finance",   // 340.14, hourly; off until finance.exceptions_auto
 }
 
 // claimSafeWorkers may run on every server: they claim each unit of work

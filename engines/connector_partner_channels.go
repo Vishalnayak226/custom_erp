@@ -137,11 +137,18 @@ func (wooCommerceConnector) PullOrders(ctx context.Context, cred map[string]stri
 			Postcode  string `json:"postcode"`
 			Country   string `json:"country"`
 		} `json:"shipping"`
+		// price is after the line's discounts; subtotal and total are the
+		// line before and after them, as decimal strings (346.7).
 		LineItems []struct {
-			SKU      string  `json:"sku"`
-			Quantity int     `json:"quantity"`
-			Price    float64 `json:"price"`
+			SKU      string      `json:"sku"`
+			Quantity int         `json:"quantity"`
+			Price    float64     `json:"price"`
+			Subtotal interface{} `json:"subtotal"`
+			Total    interface{} `json:"total"`
 		} `json:"line_items"`
+		CouponLines []struct {
+			Code string `json:"code"`
+		} `json:"coupon_lines"`
 	}
 	if err := connectorJSONRequest(ctx, "WooCommerce", http.MethodGet, endpoint.String(), wooHeaders(cred), nil, &rows); err != nil {
 		return ConnectorOrderPage{}, err
@@ -149,8 +156,20 @@ func (wooCommerceConnector) PullOrders(ctx context.Context, cred map[string]stri
 	page := ConnectorOrderPage{Orders: make([]ConnectorOrder, 0, len(rows))}
 	for _, row := range rows {
 		o := ConnectorOrder{ChannelOrderID: strconv.FormatInt(row.ID, 10), CustomerName: strings.TrimSpace(row.Shipping.FirstName + " " + row.Shipping.LastName), CustomerPhone: row.Billing.Phone, ShippingState: row.Shipping.State, ShippingAddress: strings.TrimSpace(strings.Join([]string{row.Shipping.Address1, row.Shipping.Address2, row.Shipping.City, row.Shipping.State, row.Shipping.Postcode, row.Shipping.Country}, " ")), PaymentStatus: "Confirmed"}
+		codes := make([]string, 0, len(row.CouponLines))
+		for _, c := range row.CouponLines {
+			if c.Code = strings.TrimSpace(c.Code); c.Code != "" {
+				codes = append(codes, c.Code)
+			}
+		}
+		o.CouponCode = strings.Join(codes, ", ")
 		for _, line := range row.LineItems {
-			o.Lines = append(o.Lines, ConnectorOrderLine{ChannelSKU: line.SKU, Quantity: line.Quantity, UnitPrice: line.Price})
+			cl := ConnectorOrderLine{ChannelSKU: line.SKU, Quantity: line.Quantity, UnitPrice: line.Price}
+			// In WooCommerce only a coupon takes money off a line.
+			if off := round2(numericFromAny(line.Subtotal) - numericFromAny(line.Total)); off > 0 {
+				cl.Discount = off
+			}
+			o.Lines = append(o.Lines, cl)
 		}
 		page.Orders = append(page.Orders, o)
 	}

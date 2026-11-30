@@ -385,7 +385,7 @@ func madeApprovalRound(q interface {
 			SELECT 1 FROM %[1]s.approval_log l
 			WHERE l.doctype = $1 AND l.document_id = $2 AND l.actor_user_id = $3 AND l.action IN ('Submitted', 'Modified')
 			  AND l.id > COALESCE((SELECT MAX(x.id) FROM %[1]s.approval_log x
-				WHERE x.doctype = $1 AND x.document_id = $2 AND x.action IN ('Approved', 'Rejected')), 0))
+				WHERE x.doctype = $1 AND x.document_id = $2 AND x.action IN ('Approved', 'Rejected', 'Sent back')), 0))
 		FROM %[1]s.documents d WHERE d.doctype = $1 AND d.id = $2`, schema), doctype, docID, userID).Scan(&made)
 	if err == sql.ErrNoRows {
 		return false, nil
@@ -433,15 +433,21 @@ func decidedStatusWriteError(gated bool, priorStatus, newStatus string) error {
 // producing duplicate approval_log rows for what's meant to be a single
 // irreversible gate, with the final status determined by write-order rather
 // than being deterministically the first decision received.
-func DecideApproval(tenantID, doctype, docID, actorUserID, actorRole, actorLocation, decision, comment string) error {
-	if decision != "Approved" && decision != "Rejected" {
-		return fmt.Errorf("decision must be 'Approved' or 'Rejected'")
+// Item 340.1: a batch passes opts (approval_batch.go) - the version the
+// approver saw, the batch id for the log, and back the amount decided.
+func DecideApproval(tenantID, doctype, docID, actorUserID, actorRole, actorLocation, decision, comment string, opts ...*approvalDecideOpts) error {
+	if decision != "Approved" && decision != "Rejected" && decision != ApprovalSentBack { // 340.15
+		return fmt.Errorf("decision must be 'Approved', 'Rejected' or 'Sent back'")
 	}
 	// APPROV-0159 (Stage 25.5): "Reject reason missing" - a brand new
 	// check, decision=Rejected previously accepted an empty comment with no
 	// enforcement at all.
 	if decision == "Rejected" && strings.TrimSpace(comment) == "" {
 		return &ValidationError{Code: "APPROV-0159", Message: "a comment is required to reject a document"}
+	}
+	// 340.15: the maker is told what to correct.
+	if decision == ApprovalSentBack && strings.TrimSpace(comment) == "" {
+		return &ValidationError{Code: "APPROV-0844", Message: "a note is required to send a document back"}
 	}
 
 	schema, err := db.GetTenantSchema(tenantID)
@@ -455,10 +461,10 @@ func DecideApproval(tenantID, doctype, docID, actorUserID, actorRole, actorLocat
 	}
 	defer tx.Rollback()
 
-	var dataStr, status, createdBy string
+	var dataStr, status, createdBy, updatedAt string
 	err = tx.QueryRow(fmt.Sprintf(`
-		SELECT data, status, created_by FROM %s.documents
-		WHERE doctype = $1 AND id = $2 FOR UPDATE`, schema), doctype, docID).Scan(&dataStr, &status, &createdBy)
+		SELECT data, status, created_by, updated_at::text FROM %s.documents
+		WHERE doctype = $1 AND id = $2 FOR UPDATE`, schema), doctype, docID).Scan(&dataStr, &status, &createdBy, &updatedAt)
 	if err != nil {
 		return fmt.Errorf("document not found: %v", err)
 	}
@@ -467,7 +473,14 @@ func DecideApproval(tenantID, doctype, docID, actorUserID, actorRole, actorLocat
 		return err
 	}
 	if status != "Pending Approval" {
-		return fmt.Errorf("document is not awaiting approval (current status: %s)", status)
+		return &approvalNotWaitingError{status: status}
+	}
+	var batchOpts *approvalDecideOpts
+	if len(opts) > 0 {
+		batchOpts = opts[0]
+	}
+	if batchOpts != nil && batchOpts.version != "" && batchOpts.version != updatedAt {
+		return errApprovalChanged
 	}
 	// 170.26: with the team scope on, a manager decides their team's leave only.
 	if err := ApprovalTeamRefusal(tenantID, doctype, data, actorUserID, actorRole); err != nil {
@@ -500,6 +513,23 @@ func DecideApproval(tenantID, doctype, docID, actorUserID, actorRole, actorLocat
 		}
 		return &ValidationError{Code: "APPROV-0840", Message: msg}
 	}
+	// 340.1: a batch never decides a document the approver raised, changed
+	// or sent for approval, even where a setting lets them decide it alone.
+	if batchOpts != nil {
+		if !maker {
+			if maker, err = madeApprovalRound(tx, schema, doctype, docID, actorUserID); err != nil {
+				return err
+			}
+		}
+		if maker {
+			return errApprovalOwnInBatch
+		}
+	}
+	if decision == ApprovalSentBack { // 340.15
+		if err := sendBackRefusal(tx, schema, doctype, docID, batchOpts != nil); err != nil {
+			return err
+		}
+	}
 	ownReason := strings.TrimSpace(comment)
 	if selfDecision {
 		// Stage 92: kept visible as an exception, never a silent pass.
@@ -530,14 +560,26 @@ func DecideApproval(tenantID, doctype, docID, actorUserID, actorRole, actorLocat
 		}
 	}
 
-	data["status"] = decision
+	if batchOpts != nil {
+		batchOpts.amount = amount
+		if batchOpts.batchID != "" {
+			comment = strings.TrimSpace(comment + " [batch " + batchOpts.batchID + "]")
+		}
+	}
+
+	// 340.15: a document sent back returns to Draft; its history says "Sent back".
+	newStatus := decision
+	if decision == ApprovalSentBack {
+		newStatus = "Draft"
+	}
+	data["status"] = newStatus
 	marshaled, err := json.Marshal(data)
 	if err != nil {
 		return err
 	}
 	if _, err := tx.Exec(fmt.Sprintf(`
 		UPDATE %s.documents SET data = $1, status = $2, updated_at = CURRENT_TIMESTAMP
-		WHERE doctype = $3 AND id = $4`, schema), marshaled, decision, doctype, docID); err != nil {
+		WHERE doctype = $3 AND id = $4`, schema), marshaled, newStatus, doctype, docID); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(fmt.Sprintf(`
@@ -552,6 +594,11 @@ func DecideApproval(tenantID, doctype, docID, actorUserID, actorRole, actorLocat
 	if selfDecision {
 		LogAuditEvent(tenantID, actorUserID, "APPROVAL_SELF_DECISION", decision,
 			fmt.Sprintf("%s %s %s by its own submitter (%s)", doctype, docID, strings.ToLower(decision), actorRole))
+	}
+	// 340.15: a send back decides nothing, so no decision hook runs.
+	if decision == ApprovalSentBack {
+		afterSendBack(tenantID, doctype, docID)
+		return nil
 	}
 
 	// Stage 26.4.6: snapshot the just-approved ProductContent so a later bad
@@ -726,6 +773,9 @@ func ListApprovalLog(tenantID, doctype, docID string) ([]ApprovalLogEntry, error
 // partial-failure reporting shape (PIM-0235) rather than introducing a
 // second one.
 func BulkDecideApproval(tenantID, doctype string, docIDs []string, actorUserID, actorRole, actorLocation, decision, comment string) (succeeded []string, failed map[string]string, err error) {
+	if decision == ApprovalSentBack { // 340.15: each one needs its own note
+		return nil, nil, &ValidationError{Code: "APPROV-0843", Message: "send back is one document at a time - open it and send it back"}
+	}
 	if len(docIDs) == 0 {
 		return nil, nil, fmt.Errorf("select at least one document")
 	}
@@ -774,9 +824,10 @@ func ListPendingApprovals(tenantID, role, location string) ([]map[string]interfa
 		return nil, err
 	}
 
+	// 340.1/340.2: each row's version (for the batch's recheck) and its wait.
 	query := fmt.Sprintf(`
-		SELECT id, doctype, data FROM %s.documents
-		WHERE status = 'Pending Approval'`, schema)
+		SELECT id, doctype, data, updated_at::text, EXTRACT(EPOCH FROM (NOW() - updated_at))::bigint / 3600, %[2]s FROM %[1]s.documents d
+		WHERE status = 'Pending Approval'`, schema, approvalSentByPersonExpr(schema)) // 340.15: send_back_ok
 	var args []interface{}
 	if !HasFullAccess(role) {
 		query += " AND (COALESCE(data->>'location', data->>'location_code') = $1 OR COALESCE(data->>'location', data->>'location_code') IS NULL)"
@@ -792,10 +843,13 @@ func ListPendingApprovals(tenantID, role, location string) ([]map[string]interfa
 	}
 	defer rows.Close()
 
+	soonHours, overdueHours := approvalDueHours(tenantID)
 	var results []map[string]interface{}
 	for rows.Next() {
-		var id, doctype, dataStr string
-		if err := rows.Scan(&id, &doctype, &dataStr); err != nil {
+		var id, doctype, dataStr, version string
+		var waited int64
+		var sendBackOK bool
+		if err := rows.Scan(&id, &doctype, &dataStr, &version, &waited, &sendBackOK); err != nil {
 			return nil, err
 		}
 		var data map[string]interface{}
@@ -809,9 +863,12 @@ func ListPendingApprovals(tenantID, role, location string) ([]map[string]interfa
 		}
 		data["id"] = id
 		data["doctype"] = doctype
+		meta := approvalRowMeta(doctype, version, waited, soonHours, overdueHours)
+		meta["send_back_ok"] = sendBackOK
+		data["_approval"] = meta
 		results = append(results, data)
 	}
-	return results, nil
+	return results, rows.Err()
 }
 
 // extractAmount pulls a routing amount out of a document's data, checking

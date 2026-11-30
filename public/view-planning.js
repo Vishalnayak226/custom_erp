@@ -97,7 +97,7 @@ async function loadProposals() {
           <td class="num">${p.status === 'Proposed' ? `<input type="number" class="form-input sp-qty s-34deaa" min="0" value="${num(p.suggested_qty)}" aria-label="Quantity for ${esc(p.sku)}">` : num(p.approved_qty)}</td>
           <td>${esc(p.action || '')}</td>
           <td><span class="badge ${p.status === 'Converted' ? 'badge-success' : p.status === 'Rejected' ? 'badge-danger' : 'badge-warning'}">${esc(p.status)}</span></td>
-          <td>${p.target_id ? `${esc(p.target_doctype)} <b>${esc(p.target_id)}</b>` : ''}${p.reason ? `<div class="s-957b2a">${esc(p.reason)}</div>` : ''}${p.decided_by ? `<div class="s-428d6b">${esc(p.decided_by)} · ${esc((p.decided_at || '').slice(0, 10))}</div>` : ''}</td>
+          <td>${p.target_id ? `${esc(p.target_doctype)} <b>${copyableCell(p.target_id, p.target_id)}</b>` : ''}${p.reason ? `<div class="s-957b2a">${esc(p.reason)}</div>` : ''}${p.decided_by ? `<div class="s-428d6b">${esc(p.decided_by)} · ${esc((p.decided_at || '').slice(0, 10))}</div>` : ''}</td>
         </tr>`).join('')}</tbody></table></div>
     ${open.length ? `<div class="table-panel s-6ef54a">
       <div class="form-group s-50435f"><label class="form-label" for="sp-action">Supply the selected by</label>

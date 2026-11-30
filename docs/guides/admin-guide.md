@@ -76,6 +76,7 @@ This guide is split into 6 parts so each one opens quickly. The sections of each
          - [B.3.23 Credit control on the order (Stage 148.3)](admin-guide-finance-integrations-and-go-live.md#b323-credit-control-on-the-order-stage-1483)
          - [B.3.24 Journal dimension rules and templates (Stage 148.20 and 148.21)](admin-guide-finance-integrations-and-go-live.md#b324-journal-dimension-rules-and-templates-stage-14820-and-14821)
          - [B.3.23a Brand-restricted dealers (Stage 148.43)](admin-guide-finance-integrations-and-go-live.md#b323a-brand-restricted-dealers-stage-14843)
+          - [Finance automation and close (ask 340)](admin-guide-finance-automation-and-close.md)
       - [B.4 Where to Look When Something Seems Wrong](admin-guide-finance-integrations-and-go-live.md#b4-where-to-look-when-something-seems-wrong)
 5. **[Security events and operations](admin-guide-security-and-operations.md)**
       - [B.4a Settings → Monitoring → Security Events (Stage 49.11-49.13)](admin-guide-security-and-operations.md#b4a-settings--monitoring--security-events-stage-4911-4913)

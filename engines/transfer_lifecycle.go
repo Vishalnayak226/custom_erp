@@ -190,6 +190,8 @@ type transferEvent struct {
 	At    string              `json:"at"`
 	By    string              `json:"by"`
 	Lines []transferEventLine `json:"lines"`
+	// Item 323.8: the IntercompanyTransaction a receipt across legal entities booked.
+	Intercompany string `json:"intercompany,omitempty"`
 }
 
 func loadTransferEvents(data map[string]interface{}) []transferEvent {
@@ -669,10 +671,23 @@ func ReceiveTransferOrderLines(tenantID, transferOrderID, userID string, req Tra
 		value := costPaise * int64(p.lost)
 		acc := ResolvePostingAccounts(tenantID, PostingEventAdjustmentLoss,
 			PostingContext{LegalEntity: locationLegalEntity(tenantID, fromWarehouse), ReasonCode: reasonForSku[sku][0]}, accountStockAdjustment, accountInventory)
-		if err := PostDoubleEntryTx(tx, tenantID, schema, "TransferOrder", transferOrderID, map[string]int64{acc.Debit: value}, map[string]int64{acc.Credit: value},
+		if err := PostDoubleEntryTx(tx, tenantID, schema, "TransferOrder", transferOrderID, acc.Dr(value), acc.Cr(value),
 			"", fmt.Sprintf("TransferOrder:%s:LOST:%d:%s", transferOrderID, len(events)+1, sku)); err != nil {
 			return nil, err
 		}
+	}
+
+	// Item 323.8: what crossed legal entities (received and damaged units; the
+	// lost stay the sender's, extra units never left its books) is booked as an
+	// intercompany sale and purchase at cost, in this transaction.
+	crossed := map[string]int{}
+	for sku, p := range postings {
+		crossed[sku] = p.accounted - p.lost
+	}
+	intercompanyID, err := bookIntercompanyStockTx(tx, tenantID, schema, transferOrderID, strField(data, "code"), len(events)+1,
+		fromWarehouse, toWarehouse, crossed, userID)
+	if err != nil {
+		return nil, err
 	}
 
 	// Stage 148.8: inter-store freight goes on the units this receipt brought in.
@@ -685,7 +700,7 @@ func ReceiveTransferOrderLines(tenantID, transferOrderID, userID string, req Tra
 	}
 
 	ev := transferEvent{No: len(events) + 1, Kind: "Receipt", Key: strings.TrimSpace(req.ReceiptKey),
-		At: time.Now().UTC().Format(time.RFC3339), By: userID, Lines: eventLines}
+		At: time.Now().UTC().Format(time.RFC3339), By: userID, Lines: eventLines, Intercompany: intercompanyID}
 	newStatus := transferStatusAfter(balances)
 	if err := saveTransferMovementTx(tx, schema, transferOrderID, data, balances, append(events, ev), newStatus); err != nil {
 		return nil, err

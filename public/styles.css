@@ -149,12 +149,17 @@
   padding: 0;
 }
 
+/* 353.3: iPhone Safari enlarges text on its own in landscape */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
 body {
   font-family: var(--font-family);
   background-color: var(--bg-color);
   color: var(--text-main);
   overflow: hidden;
   height: 100vh;
+  /* 353.2: a phone's 100vh reaches under the browser's bars; dvh is what shows */
+  height: 100dvh;
   display: flex;
 }
 
@@ -1220,6 +1225,14 @@ tr:hover td {
   color: var(--danger-color);
 }
 
+/* 363.1: an item's Design No and Combination ID under its name in a table. */
+.item-identity {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: normal;
+}
+
 /* Copy-to-clipboard affordance on values users commonly re-search elsewhere
    (SKU, PO number, etc.) - stays invisible until the cell is hovered/focused
    so it doesn't visually clutter a table at rest. */
@@ -1711,6 +1724,7 @@ pre {
   left: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh; /* 353.2 */
   background-color: rgba(15, 23, 42, 0.6);
   backdrop-filter: blur(4px);
   display: flex;
@@ -1849,6 +1863,7 @@ pre {
   left: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh; /* 353.2 */
   background-color: var(--bg-color);
   display: flex;
   overflow-y: auto; /* the card's auto margin centres it, so a short screen scrolls */
@@ -2380,6 +2395,37 @@ pre {
   cursor: default;
   border-top: 1px solid var(--border-color);
   margin-top: 4px;
+}
+
+/* 349.1: the Query plan box's SQL suggestions - the picker menu at the caret,
+   a name and what it is (column type, table, keyword). */
+.sql-assist-menu {
+  min-width: 240px;
+  max-width: min(480px, calc(100vw - 8px));
+}
+.sql-assist-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 10px;
+  font-family: monospace;
+  font-size: 12px;
+}
+.sql-assist-item > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sql-assist-hint {
+  flex-shrink: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+.sql-assist-item.active .sql-assist-hint,
+.sql-assist-item:hover .sql-assist-hint {
+  color: inherit;
+  opacity: 0.85;
 }
 
 /* No number spinners anywhere (user rule 2026-10-17) */
@@ -3333,6 +3379,13 @@ html[data-boot~="app"] #login-screen.hidden ~ #app-root.hidden :is(.sidebar > :n
   .app-container.nav-open .sidebar { transform: translateX(0); }
   .app-container.nav-open .nav-scrim { display: block; }
 
+  /* 353.2: a swipe that reaches the end of the page or the menu stops there,
+     instead of dragging the whole frame (iPhone) or reloading it (Android). */
+  html, body { overscroll-behavior-y: none; }
+  .page-container, .sidebar-menu { overscroll-behavior-y: contain; }
+  /* 353.3: no grey box flashing on every tap */
+  html { -webkit-tap-highlight-color: transparent; }
+
   /* prefers-reduced-motion is honoured by the existing blocks above; the
      drawer simply appears rather than sliding for those users. */
 
@@ -3600,6 +3653,7 @@ body:has(#read-only-banner) #net-retry-strip { bottom: 46px; }
   width: 340px;
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - 80px);
+  max-height: calc(100dvh - 80px); /* 353.2 */
   overflow-y: auto;
   background-color: var(--panel-bg);
   border: 1px solid var(--border-color);

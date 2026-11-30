@@ -382,14 +382,19 @@ func TestPlanningHistoryFromTheDatabase(t *testing.T) {
 		}
 	})
 
-	t.Run("a transfer across entities: listed by default, refused when the client says so (323.7)", func(t *testing.T) {
+	t.Run("a transfer across entities: allowed by default once both are set up, refused when the client says so (323.7, 323.8)", func(t *testing.T) {
+		var ve *ValidationError
+		if err := validateCrossEntityTransfer(tenantID, "W1", "S2"); !errors.As(err, &ve) || ve.Code != "STOCKT-0111" {
+			t.Fatalf("E1 and E2 not set up as legal entities: %v, want STOCKT-0111 (the intercompany entry could not be booked)", err)
+		}
+		doc("LE-E1", "LegalEntity", "Active", `{"code":"E1","name":"Entity one"}`, now) // named by code
+		doc("E2", "LegalEntity", "Active", `{"code":"E2X","name":"Entity two"}`, now)   // named by id
 		if err := validateCrossEntityTransfer(tenantID, "W1", "S2"); err != nil {
 			t.Fatalf("by default the transfer is allowed: %v", err)
 		}
 		if err := SetSetting(tenantID, CrossEntityTransferSetting, crossEntityTransferRefuse, "test"); err != nil {
 			t.Fatal(err)
 		}
-		var ve *ValidationError
 		if err := validateCrossEntityTransfer(tenantID, "W1", "S2"); !errors.As(err, &ve) || ve.Code != "STOCKT-0111" {
 			t.Fatalf("W1 (E1) -> S2 (E2): %v, want STOCKT-0111", err)
 		}

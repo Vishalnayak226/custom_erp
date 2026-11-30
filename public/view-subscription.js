@@ -70,7 +70,7 @@ async function renderSubscriptionView(container) {
     inv.innerHTML = `<table>
       <thead><tr><th>Invoice</th><th>Date</th><th>Description</th><th>Taxable</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Total</th></tr></thead>
       <tbody>${invoices.map(v => `<tr>
-        <td>${v.status === 'pending' ? 'Pending' : escapeHTMLText(v.invoice_no)}</td>
+        <td>${v.status === 'pending' ? 'Pending' : copyableCell(v.invoice_no, v.invoice_no)}</td>
         <td>${escapeHTMLText(subDay(v.date))}</td>
         <td>${escapeHTMLText(v.description || '')}</td>
         <td>${escapeHTMLText(subRupees(v.taxable_paise))}</td>

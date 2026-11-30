@@ -447,6 +447,7 @@ var personalDataRegister = map[string]map[string]PersonalDataField{
 		"contact_phone":       pdField("contact", "Reach the supplier about orders", BasisVoluntary, retainVendor, readersFinance),
 		"contact_email":       pdField("contact", "Send purchase orders", BasisVoluntary, retainVendor, readersFinance),
 		"gstin":               pdField("identity", "Supplier GSTIN for input-tax credit", BasisStatutory, retainVendor, readersFinance),
+		"pan":                 pdField("identity", "Supplier PAN for the TDS return (Form 140) and certificates (Form 131)", BasisStatutory, retainVendor, readersFinance),
 		"bank_account_number": pdField("financial", "Pay the supplier", BasisVoluntary, retainVendor, readersAdmin),
 		"bank_ifsc":           pdField("financial", "Pay the supplier", BasisVoluntary, retainVendor, readersAdmin),
 		// 168.3: onboarding flags that a document was seen; the documents are not kept here.
@@ -465,6 +466,8 @@ var personalDataRegister = map[string]map[string]PersonalDataField{
 	},
 	"AcquirerSettlement": {"bank_line": businessField("The company's bank statement line a card / UPI settlement matched")},
 	"BankStatementLine":  {"bank_account": businessField("Which company account a statement line belongs to")},
+	"BankPostingRule":    {"bank_account": businessField("Company account a bank-line posting rule applies to")},
+	"TDSDeposit":         {"bank_account": businessField("Company account the TDS was paid from")},
 	"CourierServiceArea": {"pincode_prefix": businessField("Areas a courier serves")},
 	// 146.4.4: the centre of a pin-code area, for how far a store ships - not a person's location.
 	"PinCode": {

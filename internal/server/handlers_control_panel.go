@@ -242,3 +242,22 @@ func handleControlPanelQueryPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = json.NewEncoder(w).Encode(plan)
 }
+
+// GET /api/v1/platform/tenants/{tenant}/query-schema (349.1): the tables and
+// columns the Query plan box suggests while the operator types - names and
+// types only.
+func handleControlPanelQuerySchema(w http.ResponseWriter, r *http.Request) {
+	if !requirePlatformOperator(w, r) {
+		return
+	}
+	target, ok := platformTargetTenant(w, r)
+	if !ok {
+		return
+	}
+	tables, err := engines.QuerySchema(r.Context(), target)
+	if err != nil {
+		writeAPIErrorGeneric(w, r, http.StatusInternalServerError, "Failed to list the tables")
+		return
+	}
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"tenant": target, "tables": tables})
+}

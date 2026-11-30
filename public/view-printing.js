@@ -387,7 +387,7 @@ async function renderStickerPrintTab(container) {
           <td>${escapeHTMLText(h.printer_code)}</td>
           <td>${escapeHTMLText(h.printed_by)}</td>
           <td>${escapeHTMLText(h.copies)}</td>
-          <td>${escapeHTMLText(h.source_doc_id ? `${h.source_doctype} ${h.source_doc_id}` : '')}</td>
+          <td>${copyableCell(h.source_doc_id ? `${h.source_doctype} ${h.source_doc_id}` : '', h.source_doc_id)}</td>
           <td class="s-355794">${escapeHTMLText(h.batch_no || '')}</td>
           <td>${escapeHTMLText(h.reprint_reason || '')}</td>
           <td>${escapeHTMLText(formatDateTime(h.printed_at))}</td>
@@ -958,12 +958,13 @@ function renderStickerSourceLines() {
       ${keepable(runValue) && allTypes.length ? `<button type="button" class="action-btn" id="sticker-source-keep-all" title="${escapeHTMLText(keepTitle(allTypes.join(', ')))}">Keep for ${escapeHTMLText(allTypes.join(', '))}</button>` : ''}
     </label>
     <table class="s-6b1f0d">
-      <thead><tr><th><input type="checkbox" id="sticker-source-select-all" aria-label="Select all lines"></th><th>SKU</th><th>Name</th>${anyBatch ? '<th>Batch/Lot</th>' : ''}<th>Category</th><th>Template</th><th>Copies</th><th></th></tr></thead>
+      <thead><tr><th><input type="checkbox" id="sticker-source-select-all" aria-label="Select all lines"></th><th>Design No</th><th>Combination ID</th><th>Name</th>${anyBatch ? '<th>Batch/Lot</th>' : ''}<th>Category</th><th>Template</th><th>Copies</th><th></th></tr></thead>
       <tbody>
         ${stickerSourceLines.map((l, i) => `
           <tr>
             <td><input type="checkbox" data-source-select="${i}" ${stickerSourceSelected[i] ? 'checked' : ''} aria-label="Print ${escapeHTMLText(l.sku)}"></td>
-            <td class="s-355794">${escapeHTMLText(l.sku)}</td>
+            <td class="s-355794">${escapeHTMLText(l.design_no || '')}</td>
+            <td class="s-355794">${escapeHTMLText(l.code || l.sku)}</td>
             <td>${escapeHTMLText(l.name || '')}</td>
             ${anyBatch ? `<td class="s-355794">${escapeHTMLText(l.batch_no || '')}</td>` : ''}
             <td>${escapeHTMLText(l.category || '')}</td>

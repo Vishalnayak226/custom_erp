@@ -1883,11 +1883,13 @@ window.openDynamicModal = async function(existingRecord, createDefaults = {}) {
       } else {
         input.required = f.mandatory;
         if (existingVal !== undefined && existingVal !== null) input.value = existingVal;
-        // A Data field the server resolves against a master (meta's
-        // pick_from - a PO's warehouse and location) is picked, not typed.
+        // A Data field that names a master (meta's pick_from - a PO's
+        // location, 350.1: any item, vendor, bin... box) is picked, not typed.
         if (f.pick_from) {
           input.autocomplete = 'off';
           attachLinkTypeahead(input, f.pick_from);
+        } else if (f.suggest_from) {
+          attachFieldSuggestList(input, f.suggest_from); // 350.2: a report, user or account (view-pickers.js)
         }
       }
       // Stage 36.7.4: a "Generate" button beside Item.barcode - the one
@@ -1948,7 +1950,7 @@ window.openDynamicModal = async function(existingRecord, createDefaults = {}) {
         noSetupHint: true
       });
     }
-    if (departmentInput) attachLinkTypeahead(departmentInput, 'Department');
+    if (departmentInput && !departmentInput.dataset.linkDoctype) attachLinkTypeahead(departmentInput, 'Department'); // 350.1 may have picked it
   }
 
   // Stage 57.3: "HSN Code* - ask to create the master in New Item". The HSN

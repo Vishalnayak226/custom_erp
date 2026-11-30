@@ -1,6 +1,7 @@
 package engines
 
 import (
+	"database/sql"
 	"reflect"
 	"sort"
 	"testing"
@@ -56,6 +57,69 @@ func TestWorkerSweepDueSchemasVisitsOnlyDueClients(t *testing.T) {
 	}
 }
 
+// 329.6: a check is prepared once and kept while its client list is the same,
+// prepared again when the list changes and dropped when it fails. A kept
+// statement still sees rows added since.
+func TestWorkerSweepDueCheckIsPreparedOnce(t *testing.T) {
+	db.InitDB(testConnStr())
+	a, b := "sweep329_prep_a", "sweep329_prep_b"
+	drop := func() {
+		_, _ = db.DB.Exec(`DROP SCHEMA IF EXISTS sweep329_prep_a CASCADE`)
+		_, _ = db.DB.Exec(`DROP SCHEMA IF EXISTS sweep329_prep_b CASCADE`)
+	}
+	drop()
+	t.Cleanup(drop)
+	exec := func(q string) {
+		t.Helper()
+		if _, err := db.DB.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	for _, s := range []string{a, b} {
+		exec(`CREATE SCHEMA ` + s)
+		exec(`CREATE TABLE ` + s + `.q329 (status text)`)
+	}
+	const due = `status = 'Due'`
+	key := "q329\x00" + due + "\x000" // the first chunk's key
+	stmtOf := func() *sql.Stmt {
+		dueStmts.Lock()
+		defer dueStmts.Unlock()
+		if s, ok := dueStmts.byKey[key]; ok {
+			return s.stmt
+		}
+		return nil
+	}
+
+	if got := dueSchemas([]string{a, b}, "q329", due); len(got) != 0 {
+		t.Fatalf("nothing is due yet, got %v", got)
+	}
+	first := stmtOf()
+	if first == nil {
+		t.Fatal("the check was not kept as a prepared statement")
+	}
+	exec(`INSERT INTO ` + a + `.q329 VALUES ('Due')`)
+	if got := dueSchemas([]string{a, b}, "q329", due); !reflect.DeepEqual(got, []string{a}) {
+		t.Fatalf("the kept statement missed a new due row: %v", got)
+	}
+	if stmtOf() != first {
+		t.Fatal("the same client list was prepared again")
+	}
+	if got := dueSchemas([]string{b}, "q329", due); len(got) != 0 {
+		t.Fatalf("a client with nothing due was visited: %v", got)
+	}
+	second := stmtOf()
+	if second == nil || second == first {
+		t.Fatal("a changed client list kept the old statement")
+	}
+	exec(`DROP TABLE ` + b + `.q329`)
+	if got := dueSchemas([]string{b}, "q329", due); !reflect.DeepEqual(got, []string{b}) {
+		t.Fatalf("a failed check must fall back to every client, got %v", got)
+	}
+	if stmtOf() != nil {
+		t.Fatal("a failed statement was kept")
+	}
+}
+
 // Each worker's due condition is valid SQL on a real client, and the outbox
 // one finds a pending event and stops finding it once sent.
 func TestWorkerSweepDueConditionsMatchTheQueues(t *testing.T) {
@@ -76,7 +140,7 @@ func TestWorkerSweepDueConditionsMatchTheQueues(t *testing.T) {
 		}
 	}
 	var id string
-	if err := db.DB.QueryRow(`INSERT INTO `+schema+`.integration_event_outbox (event_name, payload, status) VALUES ('sweep.test', '{}', 'Pending') RETURNING id`).Scan(&id); err != nil {
+	if err := db.DB.QueryRow(`INSERT INTO ` + schema + `.integration_event_outbox (event_name, payload, status) VALUES ('sweep.test', '{}', 'Pending') RETURNING id`).Scan(&id); err != nil {
 		t.Fatalf("insert outbox row: %v", err)
 	}
 	if got, err := findDueSchemas([]string{schema}, "integration_event_outbox", outboxDueWhere); err != nil || !reflect.DeepEqual(got, []string{schema}) {

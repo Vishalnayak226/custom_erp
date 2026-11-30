@@ -217,6 +217,13 @@ func publicAPIBaseDoc(v31 bool) map[string]interface{} {
 			parameters = append(parameters, entry)
 		}
 		parameters = append(parameters, map[string]interface{}{"$ref": "#/components/parameters/TenantHeader"})
+		mutating := publicAPIMutating(route.Method)
+		if mutating {
+			// 341.3: every write needs one; the docs say so on each call.
+			parameters = append(parameters, map[string]interface{}{"name": "Idempotency-Key", "in": "header", "required": true,
+				"description": "A unique id per write. A retry with the same id is not done twice.",
+				"schema":      map[string]interface{}{"type": "string"}})
+		}
 
 		operation := map[string]interface{}{
 			"summary":     route.Summary,
@@ -239,6 +246,9 @@ func publicAPIBaseDoc(v31 bool) map[string]interface{} {
 				"422": errorResponse("A parameter was present but not valid."),
 				"429": errorResponse("Per-minute rate limit or daily quota exhausted. Retry-After says how long to wait."),
 			},
+		}
+		if mutating {
+			operation["responses"].(map[string]interface{})["400"] = errorResponse("The Idempotency-Key header is missing.")
 		}
 		if _, exists := paths[route.Path]; !exists {
 			paths[route.Path] = map[string]interface{}{}

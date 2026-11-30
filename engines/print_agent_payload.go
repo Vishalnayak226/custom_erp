@@ -470,6 +470,20 @@ func escposColumns(widthMM string) int {
 	return 42
 }
 
+// receiptDiscountLabel is a discount type's line on the till receipt (346.4).
+// Each fits 22 characters, so it is not clipped beside an amount on a 58 mm
+// roll. A lowered line price is already in the prices, hence "(in price)".
+func receiptDiscountLabel(key string) string {
+	switch key {
+	case DiscountManualItem:
+		return "Manual item (in price)"
+	case DiscountReturnRedemption:
+		return "Return redemption"
+	default:
+		return DiscountTypeLabel(key) + " discount"
+	}
+}
+
 // escposRow lays out a label on the left and an amount flush right, which is
 // the only layout primitive a receipt needs. The amount always survives
 // intact - the description is what gets clipped - because a customer
@@ -666,6 +680,9 @@ func BuildReceiptPayload(tenantID, cartNumber string, printer AgentPrinter) (*Ag
 		for _, mode := range sortedPaiseKeys(moneyPaid) {
 			splitLines = append(splitLines, receiptLine{sku: mode, amount: PaiseToRupees(moneyPaid[mode])})
 		}
+	} else if p := moneyPaid[TenderExchangeCredit]; p > 0 {
+		// 346.4: a return's credit is named even when it paid the whole bill.
+		splitLines = append(splitLines, receiptLine{sku: TenderExchangeCredit, amount: PaiseToRupees(p)})
 	}
 	// Stage 72.8: gift cards that paid part of the bill print as tenders (masked).
 	var giftTenders []receiptLine
@@ -677,6 +694,40 @@ func BuildReceiptPayload(tenantID, cartNumber string, printer AgentPrinter) (*Ag
 				totals.amountDue -= amt
 			}
 		}
+	}
+
+	// 346.4: the offer discount printed by type, each named. A bill whose
+	// offers do not add up to its offer discount (saved before the offers
+	// were kept) prints the one line it always did.
+	types := BillDiscountTypes(data)
+	var offerLines []receiptLine
+	var offerSum int64
+	for _, k := range offerDiscountTypes {
+		if v := types[k]; v > 0 {
+			offerLines = append(offerLines, receiptLine{sku: receiptDiscountLabel(k), amount: v})
+			offerSum += RupeesToPaise(v)
+		}
+	}
+	if offerSum != RupeesToPaise(totals.offerDiscount) {
+		offerLines = nil
+		if totals.offerDiscount > 0 {
+			offerLines = []receiptLine{{sku: "Offer discount", amount: totals.offerDiscount}}
+		}
+	}
+	// A line price the cashier lowered is already in the prices above, so it
+	// is named but not taken off again.
+	manualItem := types[DiscountManualItem]
+	giftLabel := func(card string) string {
+		if card == "Store credit" {
+			return receiptDiscountLabel(DiscountReturnRedemption)
+		}
+		return "Gift card " + card
+	}
+	splitLabel := func(mode string) string {
+		if mode == TenderExchangeCredit {
+			return receiptDiscountLabel(DiscountReturnRedemption)
+		}
+		return "Paid by " + mode
 	}
 
 	appliedOffers := []string{}
@@ -739,29 +790,32 @@ func BuildReceiptPayload(tenantID, cartNumber string, printer AgentPrinter) (*Ag
 		}
 		b.WriteString(strings.Repeat("-", cols) + "\n")
 
+		if manualItem > 0 {
+			b.WriteString(escposRow(receiptDiscountLabel(DiscountManualItem), money(manualItem), cols))
+		}
 		if totals.loyaltyDiscount > 0 || totals.offerDiscount > 0 {
 			b.WriteString(escposRow("Subtotal", money(totals.saleTotal), cols))
 		}
 		for _, name := range appliedOffers {
 			b.WriteString(escposRow("Offer: "+name, "", cols))
 		}
-		if totals.offerDiscount > 0 {
-			b.WriteString(escposRow("Offer discount", "-"+money(totals.offerDiscount), cols))
+		for _, o := range offerLines {
+			b.WriteString(escposRow(o.sku, "-"+money(o.amount), cols))
 		}
 		if totals.loyaltyDiscount > 0 {
-			b.WriteString(escposRow("Loyalty points applied", "-"+money(totals.loyaltyDiscount), cols))
+			b.WriteString(escposRow(receiptDiscountLabel(DiscountLoyalty), "-"+money(totals.loyaltyDiscount), cols))
 		}
 		if totals.roundOff != 0 {
 			b.WriteString(escposRow("Round off", fmt.Sprintf("%+.2f", totals.roundOff), cols))
 		}
 		for _, g := range giftTenders {
-			b.WriteString(escposRow("Gift card "+g.sku, "-"+money(g.amount), cols))
+			b.WriteString(escposRow(giftLabel(g.sku), "-"+money(g.amount), cols))
 		}
 		b.WriteString(escBoldOn)
 		b.WriteString(escposRow("TOTAL ("+paymentMode+")", money(totals.amountDue), cols))
 		b.WriteString(escBoldOff)
 		for _, s := range splitLines {
-			b.WriteString(escposRow("  Paid by "+s.sku, money(s.amount), cols))
+			b.WriteString(escposRow("  "+splitLabel(s.sku), money(s.amount), cols))
 		}
 		if remarks != "" {
 			b.WriteString(escposWrap("Remarks: "+remarks, cols))
@@ -790,20 +844,27 @@ func BuildReceiptPayload(tenantID, cartNumber string, printer AgentPrinter) (*Ag
 		rows.WriteString("<tr><td>" + html.EscapeString(fmt.Sprintf("%s x%d", line.sku, line.qty)) +
 			"</td><td class=\"r\">" + money(line.amount) + "</td></tr>")
 	}
+	if manualItem > 0 {
+		rows.WriteString("<tr><td>" + receiptDiscountLabel(DiscountManualItem) + "</td><td class=\"r\">" + money(manualItem) + "</td></tr>")
+	}
 	if totals.loyaltyDiscount > 0 || totals.offerDiscount > 0 {
 		rows.WriteString("<tr><td>Subtotal</td><td class=\"r\">" + money(totals.saleTotal) + "</td></tr>")
 	}
 	for _, name := range appliedOffers {
 		rows.WriteString("<tr><td colspan=\"2\">Offer: " + html.EscapeString(name) + "</td></tr>")
 	}
-	if totals.offerDiscount > 0 {
-		rows.WriteString("<tr><td>Offer discount</td><td class=\"r\">-" + money(totals.offerDiscount) + "</td></tr>")
+	for _, o := range offerLines {
+		rows.WriteString("<tr><td>" + html.EscapeString(o.sku) + "</td><td class=\"r\">-" + money(o.amount) + "</td></tr>")
 	}
 	if totals.loyaltyDiscount > 0 {
-		rows.WriteString("<tr><td>Loyalty points applied</td><td class=\"r\">-" + money(totals.loyaltyDiscount) + "</td></tr>")
+		rows.WriteString("<tr><td>" + receiptDiscountLabel(DiscountLoyalty) + "</td><td class=\"r\">-" + money(totals.loyaltyDiscount) + "</td></tr>")
 	}
 	if totals.roundOff != 0 {
 		rows.WriteString("<tr><td>Round off</td><td class=\"r\">" + fmt.Sprintf("%+.2f", totals.roundOff) + "</td></tr>")
+	}
+	// 346.4: the gift cards and store credit the ESC-POS branch prints too.
+	for _, g := range giftTenders {
+		rows.WriteString("<tr><td>" + html.EscapeString(giftLabel(g.sku)) + "</td><td class=\"r\">-" + money(g.amount) + "</td></tr>")
 	}
 
 	customerLine := ""
@@ -853,7 +914,7 @@ table{width:100%;border-collapse:collapse;} td{padding:1px 0;} td.r{text-align:r
 <td class="r">` + money(totals.amountDue) + `</td></tr>` + func() string {
 				out := ""
 				for _, s := range splitLines {
-					out += `<tr><td>&nbsp; Paid by ` + html.EscapeString(s.sku) + `</td><td class="r">` + money(s.amount) + `</td></tr>`
+					out += `<tr><td>&nbsp; ` + html.EscapeString(splitLabel(s.sku)) + `</td><td class="r">` + money(s.amount) + `</td></tr>`
 				}
 				return out
 			}() + `</table>` + func() string {

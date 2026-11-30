@@ -159,7 +159,7 @@ async function renderLedger(container) {
       // 276.8: the short values stay on one line.
       return `<tr><td class="nowrap">${when(r.created_at)}</td><td class="nowrap">${esc(r.item_id)}</td><td class="nowrap">${esc(r.warehouse_id)}</td>
         <td class="num">${q > 0 ? fmtQty(q) : ''}</td><td class="num">${q < 0 ? fmtQty(-q) : ''}</td><td class="num">${fmtQty(r.running_balance)}</td>
-        <td>${esc(r.voucher_type)} <span class="text-muted">${esc(r.voucher_id || '')}</span></td><td class="nowrap">${esc(moved)}</td><td class="nowrap">${esc(r.user_id || '')}</td></tr>`;
+        <td>${esc(r.voucher_type)} <span class="text-muted">${copyableCell(r.voucher_id, r.voucher_id)}</span></td><td class="nowrap">${esc(moved)}</td><td class="nowrap">${esc(r.user_id || '')}</td></tr>`;
     }).join('') : '<tr><td colspan="9" class="s-b4fdf8">No movement matches. Widen the dates or clear the filters.</td></tr>'}</tbody></table></div>
     ${total > rows.length ? `<div class="text-muted s-c7bd98"><button type="button" class="btn btn-outline" data-inv-l-newer ${ledgerOffset > 0 ? '' : 'disabled'}>Newer</button><span>${ledgerOffset + 1}-${ledgerOffset + rows.length} of ${total}</span><button type="button" class="btn btn-outline" data-inv-l-older ${ledgerOffset + rows.length < total ? '' : 'disabled'}>Older</button></div>` : ''}`;
   host.querySelector('[data-inv-l-newer]')?.addEventListener('click', () => { ledgerOffset = Math.max(0, ledgerOffset - LEDGER_LIMIT); renderView('inventory:ledger'); });
@@ -190,7 +190,7 @@ async function renderMRPChanges(container) {
     <div class="table-wrapper"><table><thead><tr><th>Change</th><th>Effective from</th><th>Items (old → new MRP)</th><th>Reason</th><th>Status</th><th></th></tr></thead>
     <tbody>${docs.length ? docs.map(d => {
       const ls = lines(d);
-      return `<tr><td class="s-72126d">${esc(d.code || d.id)}</td><td>${esc(d.effective_date)}</td>
+      return `<tr><td class="s-72126d">${copyableCell(d.code || d.id, d.code || d.id)}</td><td>${esc(d.effective_date)}</td>
         <td>${ls.slice(0, 3).map(l => `${esc(l.item_name || l.sku)} <span class="text-muted">${formatMoney(l.old_mrp)} → </span><b>${formatMoney(l.new_mrp)}</b>`).join('<br>')}${ls.length > 3 ? `<div class="text-muted">+${ls.length - 3} more</div>` : ''}</td>
         <td>${esc(d.reason || '')}</td><td><span class="badge ${badge[d.status] || 'badge-secondary'}">${esc(d.status)}</span></td>
         <td>${d.status === 'Scheduled' ? `<button type="button" class="action-btn action-btn-danger" data-mrp-cancel="${esc(d.id)}">Cancel</button>` : ''}
@@ -325,7 +325,7 @@ async function renderAdjustments(container) {
     <tbody>${docs.length ? docs.map(d => {
       const ls = lines(d);
       const problem = d.post_error || d.gl_error;
-      return `<tr><td class="s-72126d">${esc(d.code || d.id)}</td><td>${esc(d.location)}</td>
+      return `<tr><td class="s-72126d">${copyableCell(d.code || d.id, d.code || d.id)}</td><td>${esc(d.location)}</td>
         <td>${ls.slice(0, 3).map(l => `${num(l.qty) > 0 ? '+' : ''}${fmtQty(l.qty)} ${esc(l.item_name || l.sku)} <span class="text-muted">(${esc(l.reason || l.reason_code)})</span>`).join('<br>')}${ls.length > 3 ? `<div class="text-muted">+${ls.length - 3} more</div>` : ''}</td>
         <td class="num">${formatMoney(d.increase_value)}</td><td class="num">${formatMoney(d.decrease_value)}</td>
         <td><span class="badge ${badge[d.status] || 'badge-secondary'}">${esc(d.status)}</span>${problem ? `<div class="s-262624">${esc(problem)}</div>` : ''}
@@ -399,7 +399,8 @@ async function renderAdjustments(container) {
     form.querySelectorAll('[data-adj-qty]').forEach(el => el.addEventListener('input', () => { adjLines[Number(el.dataset.adjQty)].qty = el.value; }));
     form.querySelectorAll('[data-adj-reason]').forEach(el => el.addEventListener('change', () => { adjLines[Number(el.dataset.adjReason)].reason_code = el.value; }));
     form.querySelectorAll('[data-adj-note]').forEach(el => el.addEventListener('input', () => { adjLines[Number(el.dataset.adjNote)].note = el.value; }));
-    form.querySelectorAll('[data-adj-bin]').forEach(el => el.addEventListener('input', () => { adjLines[Number(el.dataset.adjBin)].bin = el.value.trim(); }));
+    // 350.3: the bin box suggests bins; a pick fires change, typing fires input.
+    form.querySelectorAll('[data-adj-bin]').forEach(el => { el.autocomplete = 'off'; attachLinkTypeahead(el, 'Bin', { noSetupHint: true }); ['input', 'change'].forEach(ev => el.addEventListener(ev, () => { adjLines[Number(el.dataset.adjBin)].bin = el.value.trim(); })); });
     form.querySelectorAll('[data-adj-lot]').forEach(el => el.addEventListener('input', () => { adjLines[Number(el.dataset.adjLot)].batch_no = el.value.trim(); }));
     form.querySelectorAll('[data-adj-damaged]').forEach(el => el.addEventListener('change', () => { adjLines[Number(el.dataset.adjDamaged)].damaged = el.checked; }));
     form.querySelectorAll('[data-adj-remove]').forEach(el => el.addEventListener('click', () => { adjLines.splice(Number(el.dataset.adjRemove), 1); draw(); }));
@@ -511,7 +512,7 @@ async function renderMaterials(container) {
     <div class="table-wrapper"><table><thead><tr><th>Request</th><th>Store</th><th>Department</th><th>Items</th><th class="num">Value</th><th>Status</th><th></th></tr></thead>
     <tbody>${docs.length ? docs.map(d => {
       const ls = lines(d);
-      return `<tr><td class="s-72126d">${esc(d.code || d.id)}</td><td>${esc(d.location)}</td>
+      return `<tr><td class="s-72126d">${copyableCell(d.code || d.id, d.code || d.id)}</td><td>${esc(d.location)}</td>
         <td>${esc(d.department)}${d.cost_center ? `<div class="text-muted s-6cb285">${esc(d.cost_center)}</div>` : ''}<div class="text-muted s-6cb285">${esc(d.purpose)}</div></td>
         <td>${ls.slice(0, 3).map(l => `${fmtQty(l.qty)} ${esc(l.item_name || l.sku)}${num(l.returned_qty) ? ` <span class="text-muted">(${fmtQty(l.returned_qty)} back)</span>` : ''}`).join('<br>')}${ls.length > 3 ? `<div class="text-muted">+${ls.length - 3} more</div>` : ''}</td>
         <td class="num">${formatMoney(d.amount)}</td><td><span class="badge ${badge[d.status] || 'badge-secondary'}">${esc(d.status)}</span></td>
@@ -542,6 +543,8 @@ async function renderMaterials(container) {
   attachLinkTypeahead(form.querySelector('#mi-store'), 'Location', { keepCode: true });
   attachLinkTypeahead(form.querySelector('#mi-dept'), 'Department', { keepCode: true });
   attachLinkTypeahead(form.querySelector('#mi-cc'), 'CostCenter', { keepCode: true });
+  attachLinkTypeahead(form.querySelector('#mi-emp'), 'Employee', { keepCode: true, noSetupHint: true }); // 350.3
+  attachLinkTypeahead(form.querySelector('#mi-project'), 'Project', { keepCode: true, noSetupHint: true });
 
   txn.txnWireListBar(list, miList, () => renderView('inventory:materials'));
   list.querySelectorAll('[data-mi-issue]').forEach(b => b.addEventListener('click', async () => {
@@ -680,7 +683,7 @@ async function renderChallans(container) {
       const ls = parse(d.items);
       const o = open(d);
       const late = out(d) && o > 0 && due(d) && due(d) < today;
-      return `<tr><td class="s-72126d">${esc(d.code || d.id)}</td>
+      return `<tr><td class="s-72126d">${copyableCell(d.code || d.id, d.code || d.id)}</td>
         <td>${esc(d.purpose)}${d.returnable === false ? ' <span class="text-muted">(non-returnable)</span>' : ''}<div class="text-muted s-6cb285">${esc(d.party_name)}${d.party_gstin ? ' · ' + esc(d.party_gstin) : ''}</div></td>
         <td>${esc(d.location)}</td>
         <td>${ls.slice(0, 3).map(l => `${fmtQty(l.qty)} ${esc(l.item_name || l.sku)}`).join('<br>')}${ls.length > 3 ? `<div class="text-muted">+${ls.length - 3} more</div>` : ''}${out(d) && d.returnable !== false ? `<div class="text-muted s-6cb285">${fmtQty(o)} still out</div>` : ''}</td>

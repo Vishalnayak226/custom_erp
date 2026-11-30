@@ -31,12 +31,31 @@ func GeneratePaymentFile(tenantID, proposalID string) (string, error) {
 		Scan(&dataStr, &status); err != nil {
 		return "", fmt.Errorf("payment proposal not found: %v", err)
 	}
-	if status != "Executed" {
-		return "", fmt.Errorf("a payment file can only be generated for an Executed proposal (current status: %s)", status)
-	}
 	var data map[string]interface{}
 	if err := json.Unmarshal([]byte(dataStr), &data); err != nil {
 		return "", fmt.Errorf("proposal %s has corrupt stored data: %v", proposalID, err)
+	}
+	// 340.12: a run sent for approval gives the file once approved - the
+	// bills the bank has not confirmed yet, at their frozen amounts.
+	if lines, has := paymentRunLinesOf(data); has {
+		if status != "Approved" && status != "Executed" {
+			return "", paymentRunErr("FIN-1732", "payment run %s is %s - the bank file is made once the run is approved", proposalID, status)
+		}
+		rows, err := paymentRunFile(tenantID, schema, proposalID, lines)
+		if err != nil {
+			return "", err
+		}
+		var buf bytes.Buffer
+		w := csv.NewWriter(&buf)
+		_ = w.Write([]string{"invoice_id", "beneficiary_name", "account_number", "ifsc", "amount"})
+		_ = w.WriteAll(rows)
+		if err := w.Error(); err != nil {
+			return "", err
+		}
+		return buf.String(), nil
+	}
+	if status != "Executed" {
+		return "", paymentRunErr("FIN-1732", "a payment file can only be generated for an approved run (current status: %s)", status)
 	}
 	resultsRaw, err := json.Marshal(data["execution_results"])
 	if err != nil {

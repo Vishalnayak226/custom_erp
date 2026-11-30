@@ -65,8 +65,24 @@ async function renderFinanceView(container) {
     <span class="s-c45720">
       Includes every GL posting up to and including this date.
     </span>
+    <button type="button" class="btn btn-outline" id="tb-auditor-pack">Auditor pack</button>
   `;
   container.appendChild(controls);
+  // 340.7: the CA's zip for the financial year (1 Apr - 31 Mar) that holds the As Of date.
+  document.getElementById('tb-auditor-pack').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const d = financeTrialBalanceAsOf || todayISO();
+      const fy = Number(d.slice(0, 4)) - (Number(d.slice(5, 7)) < 4 ? 1 : 0);
+      const r = await apiFetch(`/api/v1/finance/auditor-pack?year=${fy}`);
+      if (!r) return;
+      if (!r.ok) { await showApiError(r, 'The auditor pack could not be made.'); return; }
+      const { downloadBlob } = await import('./print-pdf.js' + new URL(import.meta.url).search);
+      downloadBlob(await r.blob(), `auditor-pack-FY${fy}-${String((fy + 1) % 100).padStart(2, '0')}.zip`);
+    } finally { btn.disabled = false; }
+  });
   document.getElementById('tb-as-of').addEventListener('change', (e) => {
     if (!e.target.value) return; // an emptied picker would 400; keep the last good date
     financeTrialBalanceAsOf = e.target.value;
@@ -423,7 +439,7 @@ async function renderPeriodCloseBoard(container, periodId) {
   const signedCount = b.tasks.filter(t => t.status !== 'Open' && t.status !== '').length;
   panel.innerHTML = `
     <p><a href="#/view/finance" id="close-board-back">&larr; All accounting periods</a></p>
-    <h2 class="s-d92a09">${escapeHTMLText(b.period_name)} <span class="badge ${isOpen ? 'badge-success' : 'badge-secondary'}">${escapeHTMLText(b.status)}</span> ${b.close_round > 1 ? `<span class="badge badge-warning">close round ${b.close_round}</span>` : ''}</h2>
+    <h2 class="s-d92a09">${escapeHTMLText(b.period_name)} <span class="badge ${isOpen ? 'badge-success' : 'badge-secondary'}">${escapeHTMLText(b.status)}</span> ${b.close_round > 1 ? `<span class="badge badge-warning">close round ${b.close_round}</span>` : ''} ${b.reopen_area ? `<span class="badge badge-warning">Open for ${escapeHTMLText(b.reopen_area)} only</span>` : ''}</h2>
     <p class="s-fcf62d">${escapeHTMLText(b.start_date)} to ${escapeHTMLText(b.end_date)}.
       ${b.closed_by ? `Closed by ${escapeHTMLText(b.closed_by)} at ${escapeHTMLText(b.closed_at)}.` : ''}
       ${b.reopened_by ? `Last reopened by ${escapeHTMLText(b.reopened_by)} at ${escapeHTMLText(b.reopened_at)}.` : ''}
@@ -462,6 +478,7 @@ async function renderPeriodCloseBoard(container, periodId) {
     <div id="close-board-actions" class="s-f63b87"></div>
     <h3 class="s-700061">Advisory checks</h3>
     <ul class="s-2c0577">${(b.checks || []).map(c => `<li>${c.passed ? '&#10003;' : '&#10007;'} ${escapeHTMLText(c.name)} - ${escapeHTMLText(c.detail)}</li>`).join('')}</ul>
+    ${closeSnapshotHTML(b.snapshot)}
     <h3 class="s-700061">History</h3>
     ${b.log.length === 0 ? '<p class="s-5872de">Nothing recorded yet.</p>' : `<table><thead><tr><th>When</th><th>Round</th><th>Event</th><th>Task</th><th>By</th><th>Detail</th></tr></thead><tbody>
       ${b.log.map(e => `<tr><td>${escapeHTMLText(e.created_at)}</td><td>${e.close_round}</td><td>${escapeHTMLText(e.event)}</td><td>${escapeHTMLText(e.task_key)}</td><td>${escapeHTMLText(e.actor)}</td><td>${escapeHTMLText(e.detail)}</td></tr>`).join('')}
@@ -483,6 +500,8 @@ async function renderPeriodCloseBoard(container, periodId) {
   };
   panel.querySelectorAll('tr[data-task]').forEach(row => {
     const key = row.getAttribute('data-task');
+    const ownerBox = row.querySelector('[data-owner-input]'); // 350.3
+    if (ownerBox) { ownerBox.autocomplete = 'off'; loadPickers().then(() => window.attachFieldSuggestList?.(ownerBox, 'user')); }
     row.querySelector('[data-assign]')?.addEventListener('click', () => taskAction(key, 'assign', { owner: row.querySelector('[data-owner-input]').value.trim() }));
     row.querySelector('[data-sign]')?.addEventListener('click', () => {
       const form = panel.querySelector(`tr[data-sign-form="${CSS.escape(key)}"]`);
@@ -504,6 +523,44 @@ async function renderPeriodCloseBoard(container, periodId) {
   });
 
   const actions = panel.querySelector('#close-board-actions');
+  // 340.4: the system's close request - waiting, or approved but not closed.
+  const cr = b.close_request;
+  if (isOpen && cr && cr.status === 'Pending Approval') {
+    const missing = (cr.not_passed || []).map(x => `<li>${escapeHTMLText(x)}</li>`).join('');
+    actions.innerHTML = `<p>Close request <b>${escapeHTMLText(cr.id)}</b> waits in <a href="#/view/approvals">Approvals</a>.</p>${missing ? `<ul class="s-5872de">${missing}</ul>` : ''}`;
+    return;
+  }
+  if (isOpen && cr && cr.status === 'Approved' && !cr.applied) {
+    actions.innerHTML = `<p>Close request <b>${escapeHTMLText(cr.id)}</b> is approved but the period did not close: ${escapeHTMLText(cr.error || '')} <button class="btn btn-primary btn-sm" id="close-apply">Close now</button></p>`;
+    actions.querySelector('#close-apply').addEventListener('click', async () => {
+      const r = await apiFetch(`/api/v1/finance/period-close/${encodeURIComponent(cr.id)}/apply`, { method: 'POST', body: '{}' });
+      if (!r) return;
+      if (!r.ok) { await showApiError(r, 'The period did not close.'); return; }
+      showToast('Period closed.', { variant: 'success' });
+      financeReload();
+    });
+    return;
+  }
+  if (isOpen && b.can_manage && b.end_date < todayISO()) {
+    const send = document.createElement('button');
+    send.className = 'btn btn-outline';
+    send.style.marginRight = '8px';
+    send.textContent = 'Send for approval';
+    actions.appendChild(send);
+    if (cr && cr.status === 'Rejected') {
+      const note = document.createElement('span');
+      note.style.cssText = 'margin-right:12px;color:var(--text-muted)';
+      note.textContent = `${cr.id} rejected.`;
+      actions.appendChild(note);
+    }
+    send.addEventListener('click', async () => {
+      const r = await apiFetch(`/api/v1/finance/periods/${encodeURIComponent(periodId)}/close-request`, { method: 'POST', body: '{}' });
+      if (!r) return;
+      if (!r.ok) { await showApiError(r, 'The close request was not sent.'); return; }
+      showToast('Sent to Approvals.', { variant: 'success' });
+      financeReload();
+    });
+  }
   if (isOpen) {
     const close = document.createElement('button');
     close.className = 'btn btn-primary';
@@ -524,7 +581,7 @@ async function renderPeriodCloseBoard(container, periodId) {
   } else {
     const pending = b.reopen_requests.find(q => q.id === b.reopen_pending_id);
     if (pending && pending.status === 'Pending Approval') {
-      actions.innerHTML = `<p>Reopen request <b>${escapeHTMLText(pending.id)}</b> by ${escapeHTMLText(pending.requested_by)} is waiting for a second person's decision in <a href="#/view/approvals">Approvals</a>. Reason: ${escapeHTMLText(pending.reason)}</p>`;
+      actions.innerHTML = `<p>Reopen request <b>${escapeHTMLText(pending.id)}</b> (${escapeHTMLText(closeAreaName(pending.area))}) by ${escapeHTMLText(pending.requested_by)} is waiting for a second person's decision in <a href="#/view/approvals">Approvals</a>. Reason: ${escapeHTMLText(pending.reason)}</p>`;
     } else if (pending && pending.status === 'Approved') {
       actions.innerHTML = `<p>Reopen request <b>${escapeHTMLText(pending.id)}</b> is approved but the period did not reopen. <button class="btn btn-primary btn-sm" id="reopen-apply">Reopen now</button></p>`;
       actions.querySelector('#reopen-apply').addEventListener('click', async () => {
@@ -537,9 +594,11 @@ async function renderPeriodCloseBoard(container, periodId) {
       actions.innerHTML = `
         <div class="form-group s-e2b01b"><label class="form-label" for="reopen-reason">Request a reopen - why, and what will be corrected</label>
           <textarea class="form-input" id="reopen-reason" rows="2"></textarea></div>
+        <div class="form-group s-116966"><label class="form-label" for="reopen-area">Area</label>
+          <select class="form-select" id="reopen-area">${['all', 'sales', 'purchase', 'stock', 'bank'].map(a => `<option value="${a}">${closeAreaName(a)}</option>`).join('')}</select></div>
         <button class="btn btn-outline" id="reopen-request">Request reopen</button>`;
       actions.querySelector('#reopen-request').addEventListener('click', async () => {
-        const r = await apiFetch(`/api/v1/finance/periods/${encodeURIComponent(periodId)}/reopen-request`, { method: 'POST', body: JSON.stringify({ reason: document.getElementById('reopen-reason').value }) });
+        const r = await apiFetch(`/api/v1/finance/periods/${encodeURIComponent(periodId)}/reopen-request`, { method: 'POST', body: JSON.stringify({ reason: document.getElementById('reopen-reason').value, area: document.getElementById('reopen-area').value }) });
         if (!r) return;
         if (!r.ok) { await showApiError(r, 'The reopen could not be requested.'); return; }
         showToast('Reopen requested - it now waits in Approvals.', { variant: 'success' });
@@ -549,6 +608,24 @@ async function renderPeriodCloseBoard(container, periodId) {
       actions.innerHTML = '<p class="s-5872de">This period is closed. An Accountant or a Super Admin can request a reopen.</p>';
     }
   }
+}
+
+// 340.18: a reopen names an area; "all" is the whole month.
+function closeAreaName(a) {
+  return { all: 'All areas', sales: 'Sales', purchase: 'Purchase', stock: 'Stock', bank: 'Bank' }[a || 'all'] || a;
+}
+
+// 340.18: the trial balance kept at the month's last close, and the accounts
+// that moved since the close before it.
+function closeSnapshotHTML(s) {
+  if (!s) return '';
+  const net = r => (Number(r.debit) || 0) - (Number(r.credit) || 0);
+  const moved = s.prev_round ? (s.changed.length ? `<table><thead><tr><th>Account</th><th class="num">Round ${s.prev_round}</th><th class="num">Round ${s.round}</th></tr></thead><tbody>
+      ${s.changed.map(r => `<tr><td>${escapeHTMLText(r.account)} ${escapeHTMLText(r.name)}</td><td class="num">${formatMoney(r.before || 0)}</td><td class="num">${formatMoney(net(r))}</td></tr>`).join('')}
+    </tbody></table>` : `<p class="s-5872de">No change since round ${s.prev_round}.</p>`) : '';
+  return `<h3 class="s-700061">Trial balance at close</h3>
+    <p class="s-fcf62d">Round ${s.round} · ${escapeHTMLText(s.taken_at)} · ${s.rows.length} accounts · Dr ${formatMoney(s.debit)} · Cr ${formatMoney(s.credit)}</p>
+    ${moved}`;
 }
 
 // Vendor Invoices (Stage 20.27/20.28 prerequisite): VendorInvoice has
@@ -597,7 +674,7 @@ async function renderVendorInvoicesView(container) {
             const partPaid = v.status === 'Matched' && history.length > 0;
             return `
             <tr>
-              <td class="s-355794">${escapeHTMLText(v.invoice_number || v.id)}</td>
+              <td class="s-355794">${copyableCell(v.invoice_number || v.id, v.invoice_number || v.id)}</td>
               <td class="nowrap">${escapeHTMLText(v.vendor_id || '')}</td>
               <td class="nowrap">${documentSearchLink('PurchaseOrder', v.po_id)}</td>
               <td class="nowrap">${documentSearchLink('GRN', v.grn_id)}</td>
@@ -765,7 +842,23 @@ async function payVendorInvoiceTDS(invoiceId) {
 }
 
 // Payment Proposals (Stage 20.27): batches multiple Matched VendorInvoices
-// into one payment run via engines.CreatePaymentProposal/ExecutePaymentProposal.
+// into one payment run. 340.12: a run is sent for approval (Home), the
+// approved run gives the bank file, and each bill is paid when the bank
+// confirms it (Bank Files, or the statement) - engines/payment_run_approval.go.
+const PP_BADGE = { Executed: 'badge-success', Approved: 'badge-success', 'Pending Approval': 'badge-warning', Rejected: 'badge-danger' };
+const ppLineText = { Paid: 'Paid', Returned: 'Returned' };
+const ppMask = acct => { const a = String(acct || ''); return a.length > 4 ? '••' + a.slice(-4) : a; };
+
+// A line the bank has not answered is "With bank" only once the run is
+// approved; before that it waits for approval, and a rejected run released it.
+const ppOpenLineText = { 'Pending Approval': 'Waiting approval', Rejected: 'Released' };
+function ppLinesTable(lines, runStatus) {
+  const open = ppOpenLineText[runStatus] || 'With bank';
+  return `<table class="s-29b798"><thead><tr><th>Invoice #</th><th>Payee</th><th>Account</th><th>Amount</th><th>Status</th><th>UTR</th></tr></thead><tbody>${
+    lines.map(l => `<tr><td>${escapeHTMLText(l.invoice_id)}</td><td>${escapeHTMLText(l.beneficiary_name || l.vendor_id || '')}</td><td>${escapeHTMLText(ppMask(l.account_number))} ${escapeHTMLText(l.ifsc || '')}</td>
+      <td>${formatMoney((l.pay_paise || 0) / 100)}</td><td>${escapeHTMLText(ppLineText[l.status] || open)}${l.reason ? `<br><small>${escapeHTMLText(l.reason)}</small>` : ''}</td><td>${escapeHTMLText(l.utr || '')}</td></tr>`).join('')}</tbody></table>`;
+}
+
 async function renderPaymentProposalsView(container) {
   const [invRes, propRes] = await Promise.all([
     apiFetch('/api/v1/doc/VendorInvoice'),
@@ -788,7 +881,7 @@ async function renderPaymentProposalsView(container) {
           ${invoices.map(v => `
             <tr>
               <td><input type="checkbox" class="pp-invoice-check" value="${v.id}"></td>
-              <td class="s-355794">${v.invoice_number || v.id}</td>
+              <td class="s-355794">${copyableCell(v.invoice_number || v.id, v.invoice_number || v.id)}</td>
               <td>${v.vendor_id || ''}</td>
               <td>${formatMoney(openBalance(v, 'invoice_amount', ['Matched']))}</td>
             </tr>
@@ -813,12 +906,15 @@ async function renderPaymentProposalsView(container) {
             try { ids = JSON.parse(p.invoice_ids || '[]'); } catch (e) { /* leave empty */ }
             return `
               <tr>
-                <td class="s-355794">${p.proposal_number || p.id}</td>
+                <td class="s-355794">${copyableCell(p.proposal_number || p.id, p.proposal_number || p.id)}</td>
                 <td>${ids.length} invoice(s)</td>
                 <td>${formatNumber(p.total_amount)}</td>
-                <td><span class="badge ${p.status === 'Executed' ? 'badge-success' : 'badge-secondary'}">${p.status}</span></td>
-                <td>${p.status === 'Draft' ? `<button class="action-btn" ${actionAttrs('executePaymentProposal', [p.id])}>Execute</button>` : ''}</td>
+                <td><span class="badge ${PP_BADGE[p.status] || 'badge-secondary'}">${escapeHTMLText(p.status)}</span></td>
+                <td>${p.status === 'Draft' && financeCanPost() ? `<button class="action-btn" ${actionAttrs('submitPaymentRun', [p.id])}>Send for approval</button>` : ''}
+                  ${p.status === 'Approved' && financeCanPost() ? `<button class="action-btn" ${actionAttrs('downloadPaymentRunFile', [p.id])}>Bank file</button>` : ''}
+                  ${Array.isArray(p.payees) && p.payees.length ? `<button class="action-btn" data-pp-lines="${escapeHTMLText(p.id)}">Lines</button>` : ''}</td>
               </tr>
+              ${Array.isArray(p.payees) && p.payees.length ? `<tr class="hidden" data-pp-lines-of="${escapeHTMLText(p.id)}"><td colspan="5">${ppLinesTable(p.payees, p.status)}</td></tr>` : ''}
             `;
           }).join('')}
       </tbody>
@@ -829,6 +925,9 @@ async function renderPaymentProposalsView(container) {
   container.appendChild(txnPagedSection({ id: 'pp-screen', title: 'Payment Proposals', page: 'New proposal from matched invoices',
     count: proposals.length, newLabel: 'New Proposal', form: builderPanel, list: listPanel }));
   txnRestorePane('pp-screen');
+  listPanel.querySelectorAll('[data-pp-lines]').forEach(b => b.addEventListener('click', () => {
+    listPanel.querySelector(`[data-pp-lines-of="${CSS.escape(b.dataset.ppLines)}"]`)?.classList.toggle('hidden');
+  }));
 
   const createBtn = document.getElementById('pp-create-btn');
   if (createBtn) createBtn.addEventListener('click', async () => {
@@ -855,21 +954,29 @@ async function renderPaymentProposalsView(container) {
   });
 }
 
-async function executePaymentProposal(proposalId) {
-  const confirmed = await showCustomConfirm('Execute this payment run? Every invoice in it will be paid via the standard vendor-invoice payment path.', 'Execute Payment Proposal');
-  if (!confirmed) return;
-  const res = await apiFetch(`/api/v1/finance/payment-proposal/${proposalId}/execute`, { method: 'POST', commandKey: 'payment-proposal.execute' });
+// 340.12: a run is money leaving the bank, so it goes to Home for approval.
+async function submitPaymentRun(proposalId) {
+  const res = await apiFetch('/api/v1/approval/submit', { method: 'POST', body: JSON.stringify({ doctype: 'PaymentProposal', document_id: proposalId }) });
   if (!res) return;
   if (!res.ok) {
-    await showApiError(res, 'Execution failed.');
+    await showApiError(res, 'The run was not sent for approval.');
     return;
   }
-  const results = await res.json();
-  const failed = (results.results || []).filter(r => !r.paid);
-  if (failed.length > 0) {
-    await showCustomAlert(`Proposal executed with ${failed.length} failure(s):\n${failed.map(f => `${f.invoice_id}: ${f.error}`).join('\n')}`, 'Partial Failure');
-  }
+  showToast('Sent for approval.', { variant: 'success' });
   renderView('payment-proposals');
+}
+
+// The approved run's bank file: the bills the bank has not confirmed yet.
+async function downloadPaymentRunFile(proposalId) {
+  const res = await apiFetch(`/api/v1/finance/payment-proposal/${encodeURIComponent(proposalId)}/payment-file`);
+  if (!res) return;
+  if (!res.ok) {
+    await showApiError(res, 'No bank file.');
+    return;
+  }
+  const out = await res.json();
+  const { downloadBlob } = await import('./print-pdf.js' + new URL(import.meta.url).search);
+  downloadBlob(new Blob([out.csv || ''], { type: 'text/csv' }), `${proposalId}-bank-file.csv`);
 }
 
 // Stage 73.2.16: the reconciliation workbench. Exact match (the original
@@ -1030,7 +1137,7 @@ async function renderBankWorkbench(host) {
       <tbody>${lines.length === 0 ? `<tr><td colspan="5" class="s-306094">No statement lines in this view.</td></tr>` : lines.map(l => `
         <tr data-line="${escapeHTMLText(l.id)}" data-drcr="${escapeHTMLText(l.dr_cr)}" data-amount="${l.amount}">
           <td>${escapeHTMLText(l.txn_date)}</td>
-          <td>${escapeHTMLText(l.description || '')}${l.reference_number ? `<br><small>Ref ${escapeHTMLText(l.reference_number)}</small>` : ''}</td>
+          <td>${escapeHTMLText(l.description || '')}${l.reference_number ? `<br><small>Ref ${copyableCell(l.reference_number, l.reference_number)}</small>` : ''}</td>
           <td class="s-86abda">${l.dr_cr === 'Credit' ? 'In' : 'Out'} ${money(l.amount)}</td>
           <td><span class="badge ${l.match_status === 'Matched' ? 'badge-success' : l.match_status === 'Exception' ? 'badge-danger' : l.match_status === 'Explained' ? 'badge-secondary' : 'badge-warning'}">${escapeHTMLText(l.match_status)}</span>
             ${l.match_method ? `<br><small>${escapeHTMLText(l.match_method)} by ${escapeHTMLText(l.matched_by)}${l.match_difference ? `, difference ${money(l.match_difference)}` : ''}</small>` : ''}
@@ -1039,9 +1146,10 @@ async function renderBankWorkbench(host) {
             ${(l.matched_postings || []).map(p => `<br><small>${documentSearchLink(p.document_type, p.document_id, `${getDoctypeLabel(p.document_type)} ${p.document_id}`)}</small>`).join('')}</td>
           <td>${l.match_status === 'Unmatched' || l.match_status === 'Exception' ? `
               <button class="action-btn" data-bank-find>Find match</button>
+              <button class="action-btn" data-bank-book>Book</button>
               ${l.dr_cr === 'Credit' ? '<button class="action-btn" data-bank-payout>Payout</button>' : ''}
               ${l.match_status === 'Unmatched' ? '<button class="action-btn" data-bank-exception>Raise exception</button>' : '<button class="action-btn" data-bank-explain>Explain</button>'}`
-            : '<button class="action-btn" data-bank-unmatch>Unmatch</button>'}</td>
+            : `<button class="action-btn" data-bank-unmatch>Unmatch</button>${l.match_method === 'posting-rule' ? ' <button class="action-btn" data-bank-rule-off>Rule off</button>' : ''}`}</td>
         </tr>
         <tr class="hidden" data-line-detail="${escapeHTMLText(l.id)}"><td colspan="5"></td></tr>`).join('')}
       </tbody>
@@ -1053,7 +1161,7 @@ async function renderBankWorkbench(host) {
     <h3 class="s-9e9099">Payouts waiting for a bank line</h3>
     <p>Card clearing (1101): <b>${money(wb.card_clearing_balance)}</b> &middot; UPI clearing (1102): <b>${money(wb.upi_clearing_balance)}</b> &middot; Marketplace batches: <b>${wb.marketplace_payouts.length}</b></p>
     ${wb.marketplace_payouts.length === 0 ? '' : `<table><thead><tr><th>Settlement batch</th><th>Channel</th><th>Lines</th><th>Net payout</th><th>Settled</th></tr></thead><tbody>
-      ${wb.marketplace_payouts.map(s => `<tr><td>${escapeHTMLText(s.settlement_batch_id)}</td><td>${escapeHTMLText(s.channel)}</td><td>${s.lines}</td><td>${money(s.net_payout)}</td><td>${escapeHTMLText(s.settlement_date)}</td></tr>`).join('')}
+      ${wb.marketplace_payouts.map(s => `<tr><td>${copyableCell(s.settlement_batch_id, s.settlement_batch_id)}</td><td>${escapeHTMLText(s.channel)}</td><td>${s.lines}</td><td>${money(s.net_payout)}</td><td>${escapeHTMLText(s.settlement_date)}</td></tr>`).join('')}
     </tbody></table>`}
   `;
 
@@ -1109,6 +1217,7 @@ async function renderBankWorkbench(host) {
         <div class="form-group s-116966"><label class="form-label" for="exc-owner-${escapeHTMLText(lineId)}">Owner (username)</label><input class="form-input" id="exc-owner-${escapeHTMLText(lineId)}" data-exc-owner value="${escapeHTMLText(localStorage.getItem('erp_username') || '')}"></div>
         <div class="form-group s-817b9b"><label class="form-label" for="exc-reason-${escapeHTMLText(lineId)}">Reason</label><input class="form-input" id="exc-reason-${escapeHTMLText(lineId)}" data-exc-reason></div>
         <button class="btn btn-primary btn-sm" data-exc-save>Raise exception</button></div>`);
+      loadPickers().then(() => window.attachFieldSuggestList?.(cell.querySelector('[data-exc-owner]'), 'user')); // 350.3
       cell.querySelector('[data-exc-save]').addEventListener('click', () => lineAction(lineId, 'exception', {
         owner: cell.querySelector('[data-exc-owner]').value, reason: cell.querySelector('[data-exc-reason]').value }, 'Exception raised.'));
     });
@@ -1121,6 +1230,11 @@ async function renderBankWorkbench(host) {
     row.querySelector('[data-bank-unmatch]')?.addEventListener('click', async () => {
       const reason = await showCustomPrompt('Why is this match being undone?', '', 'Unmatch');
       if (reason) lineAction(lineId, 'unmatch', { reason }, 'Match undone.');
+    });
+
+    // 340.13: lines with this narration go to Approvals again.
+    row.querySelector('[data-bank-rule-off]')?.addEventListener('click', async () => {
+      if (await showCustomConfirm('Switch off the rule that posted this line?', 'Rule off')) lineAction(lineId, 'rule-off', {}, 'Rule switched off.');
     });
 
     row.querySelector('[data-bank-payout]')?.addEventListener('click', () => {
@@ -1145,6 +1259,24 @@ async function renderBankWorkbench(host) {
           lineAction(lineId, 'match-pos-payout', { clearing_account: kind.value, fee: Number(cell.querySelector('[data-payout-fee]').value || 0) }, 'Payout booked and matched.');
         }
       });
+    });
+
+    // 340.5: book a line nothing matches to an account; it goes to Approvals.
+    row.querySelector('[data-bank-book]')?.addEventListener('click', async () => {
+      const url = `/api/v1/finance/bank-reconciliation/lines/${encodeURIComponent(lineId)}`;
+      const s = await apiFetch(`${url}/suggest`, { method: 'POST', body: '{}' });
+      if (!s) return;
+      if (!s.ok) { await showApiError(s, 'Could not propose an account.'); return; }
+      const sug = await s.json();
+      const label = sug.account_code ? `Account · ${sug.account_name} (${sug.from === 'rule' ? 'rule' : 'past lines'})` : 'Account';
+      const account = await showCustomPrompt(label, sug.account_code || '', 'Book');
+      if (account === null || account === undefined || !String(account).trim()) return;
+      const r = await apiFetch(`${url}/book`, { method: 'POST', body: JSON.stringify({ account_code: String(account).trim() }) });
+      if (!r) return;
+      if (!r.ok) { await showApiError(r, 'The line could not be booked.'); return; }
+      const out = await r.json();
+      showToast(out.status === 'Posted' ? 'Posted.' : 'Sent to Approvals.', { variant: 'success' });
+      renderView('bank-reconciliation');
     });
   });
 }
@@ -1199,7 +1331,7 @@ async function renderFinanceNotesView(container) {
           ? `<tr><td colspan="7" class="s-306094">No credit notes yet.</td></tr>`
           : creditNotes.map(n => `
             <tr>
-              <td class="s-355794">${n.note_number || n.id}</td>
+              <td class="s-355794">${copyableCell(n.note_number || n.id, n.note_number || n.id)}</td>
               <td>${n.customer_id || ''}</td>
               <td>${documentSearchLink('SalesInvoice', n.sales_invoice_id)}${n.status === 'Posted' && n.applied_to_invoice != null ? `<div class="s-8cadba">Applied ${formatMoney(n.applied_to_invoice)}${Number(n.refunded_amount) > 0 ? `, refunded ${formatMoney(n.refunded_amount)}` : ''}</div>` : ''}</td>
               <td>${formatNumber(n.amount)}</td>
@@ -1241,7 +1373,7 @@ function vendorNotesTable(notes, doctype, emptyText) {
           ? `<tr><td colspan="9" class="s-306094">${emptyText}</td></tr>`
           : notes.map(n => `
             <tr>
-              <td class="s-355794">${escapeHTMLText(n.note_number || n.id)}</td>
+              <td class="s-355794">${copyableCell(n.note_number || n.id, n.note_number || n.id)}</td>
               <td>${escapeHTMLText(n.vendor_id || '')}</td>
               <td>${n.grn_id ? documentSearchLink('GRN', n.grn_id) : '<span class="text-muted">&mdash;</span>'}</td>
               <td class="num">${formatMoney(n.amount ?? 0)}</td>
@@ -1315,17 +1447,19 @@ async function renderSalesInvoicesView(container) {
             // Stage 73 / 55.10: what is still owed, and the receipts behind it.
             const history = settlementHistory(v, 'settlements');
             const partPaid = v.status === 'Approved' && history.length > 0;
+            const writtenOff = v.status === 'Paid' && Number(v.written_off_amount) > 0; // 340.19
             return `
             <tr>
-              <td class="s-355794">${escapeHTMLText(v.invoice_number || v.id)}</td>
+              <td class="s-355794">${copyableCell(v.invoice_number || v.id, v.invoice_number || v.id)}</td>
               <td>${escapeHTMLText(v.customer || '')}</td>
               <td>${formatNumber(v.total_amount)}</td>
               <td class="num">${v.status === 'Draft' || v.status === 'Cancelled' ? '&mdash;' : formatMoney(openBalance(v, 'total_amount', ['Approved']))}</td>
-              <td data-einv-id="${escapeHTMLText(v.id)}"><span class="badge ${partPaid ? 'badge-warning' : (STATUS_BADGE[v.status] || 'badge-secondary')}">${partPaid ? 'Part paid' : escapeHTMLText(v.status)}</span></td>
+              <td data-einv-id="${escapeHTMLText(v.id)}"><span class="badge ${partPaid ? 'badge-warning' : writtenOff ? 'badge-secondary' : (STATUS_BADGE[v.status] || 'badge-secondary')}">${partPaid ? 'Part paid' : writtenOff ? 'Written off' : escapeHTMLText(v.status)}</span></td>
               <td>
                 ${v.status === 'Draft' && financeCanPost() ? `<button class="action-btn" ${actionAttrs('postSalesInvoiceAction', [v.id])}>Post</button>` : ''}
                 ${v.status === 'Approved' && financeCanPost() ? `<button class="action-btn" data-si-settle="${escapeHTMLText(v.id)}">Settle</button>` : ''}
                 ${v.status === 'Approved' && financeCanPost() ? `<button class="action-btn" data-si-paylink="${escapeHTMLText(v.id)}">Pay link</button>` : ''}
+                ${v.status === 'Approved' && financeCanPost() ? `<button class="action-btn" data-si-writeoff="${escapeHTMLText(v.id)}">Write off</button>` : ''}
                 ${(v.status === 'Draft' || (v.status === 'Approved' && history.length === 0)) && financeCanPost() ? `<button class="action-btn" data-si-cancel="${escapeHTMLText(v.id)}">Cancel</button>` : ''}
                 ${history.length > 0 ? `<button class="action-btn" data-pay-hist-toggle="${escapeHTMLText(v.id)}">Payments (${history.length})</button>` : ''}
                 <button class="action-btn" ${actionAttrs('printSalesInvoice', [v.id])}>Print</button>
@@ -1346,6 +1480,17 @@ async function renderSalesInvoicesView(container) {
     const link = await res.json();
     try { await navigator.clipboard.writeText(link.url); showToast('Payment link copied.', { variant: 'success' }); } catch { /* copied by hand from the box */ }
     showCustomPrompt(formatMoney(link.amount), link.url, 'Payment link');
+  }));
+  // 340.19: what the customer will never pay goes to Approvals as a write-off.
+  container.querySelectorAll('[data-si-writeoff]').forEach(btn => btn.addEventListener('click', async () => {
+    const reason = String((await showCustomPrompt('Why will this not be paid?', '', 'Write off')) || '').trim();
+    if (!reason) return;
+    const res = await apiFetch(`/api/v1/finance/sales-invoice/${encodeURIComponent(btn.getAttribute('data-si-writeoff'))}/write-off`, { method: 'POST', body: JSON.stringify({ reason }) });
+    if (!res) return;
+    if (!res.ok) { showApiError(res, 'Nothing was written off.'); return; }
+    const out = await res.json();
+    showToast(out.status === 'Written off' ? 'Written off.' : 'Sent to Approvals.', { variant: 'success' });
+    renderView('sales-invoices');
   }));
   // 140.12.8: cancel an invoice that took no money - what it posted is reversed.
   container.querySelectorAll('[data-si-cancel]').forEach(btn => btn.addEventListener('click', async () => {
@@ -1606,10 +1751,10 @@ function paymentHistoryRow(id, entries, colspan, voucher = '') {
     <tr>
       <td>${escapeHTMLText(e.date || '')}</td>
       <td>${escapeHTMLText(e.kind || '')}</td>
-      <td class="s-355794">${escapeHTMLText(e.reference || '-')}</td>
+      <td class="s-355794">${copyableCell(e.reference || '-', e.reference)}</td>
       <td class="num">${formatMoney(e.amount ?? 0)}</td>
       <td>${escapeHTMLText(e.by || '')}</td>
-      <td>${voucher && e.reference ? `<button type="button" class="action-btn" data-pay-print="${escapeHTMLText(voucher)}" data-pay-id="${escapeHTMLText(`${id}~${e.reference}`)}">Voucher</button>` : ''}</td>
+      <td>${voucher && e.reference && e.kind !== 'Write-off' ? `<button type="button" class="action-btn" data-pay-print="${escapeHTMLText(voucher)}" data-pay-id="${escapeHTMLText(`${id}~${e.reference}`)}">Voucher</button>` : ''}</td>
     </tr>`).join('');
   return `<tr class="hidden" data-pay-hist-row="${escapeHTMLText(id)}"><td colspan="${colspan}">
     <table><thead><tr><th>Date</th><th>Type</th><th>Reference</th><th class="num">Amount</th><th>By</th><th></th></tr></thead><tbody>${lines}</tbody></table>
@@ -1678,4 +1823,4 @@ function wirePaymentHistory(root) {
 // POST /api/v1/fulfillment/task/transition. The backend doesn't enforce a
 // specific transition order (see engines.TransitionTaskStatus), so the
 // "next status" buttons below are a UX guardrail, not a hard constraint.
-export { renderFinanceView, renderChartOfAccountsPanel, renderAccountingPeriodsPanel, showPeriodCloseChecklist, renderVendorInvoicesView, renderVendorInvoiceActions, matchVendorInvoice, payVendorInvoicePlain, overrideAndPayVendorInvoice, payVendorInvoiceTDS, renderPaymentProposalsView, executePaymentProposal, renderBankReconciliationView, renderFinanceNotesView, postFinanceNote, renderSalesInvoicesView, postSalesInvoiceAction, renderInvoicePrintSheet, settleSalesInvoiceAction };
+export { renderFinanceView, renderChartOfAccountsPanel, renderAccountingPeriodsPanel, showPeriodCloseChecklist, renderVendorInvoicesView, renderVendorInvoiceActions, matchVendorInvoice, payVendorInvoicePlain, overrideAndPayVendorInvoice, payVendorInvoiceTDS, renderPaymentProposalsView, submitPaymentRun, downloadPaymentRunFile, renderBankReconciliationView, renderFinanceNotesView, postFinanceNote, renderSalesInvoicesView, postSalesInvoiceAction, renderInvoicePrintSheet, settleSalesInvoiceAction };

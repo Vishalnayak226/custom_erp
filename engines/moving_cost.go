@@ -780,7 +780,7 @@ func billCostTargets(tx *sql.Tx, tenantID, schema, invoiceID string, invData map
 		return target, round, units, received, "Foreign currency bill", nil
 	}
 	noteBill, noteRatio := "", 1.0
-	roundOff := int64(100) // paise under which a difference is left as round-off
+	roundOff := int64(100)    // paise under which a difference is left as round-off
 	gap := map[string]int64{} // 173.1: per SKU, how far stock went in over the lines' value
 	if IsGRNStepFlow(grnData) {
 		if strField(grnData, "grn_step") != GRNStepPosted {
@@ -968,6 +968,11 @@ func settleBillCostDifferenceTx(tx *sql.Tx, tenantID, schema, invoiceID string, 
 		fmt.Sprintf("VendorInvoice:%s:BILL_DIFF:%d", invoiceID, posts)); err != nil {
 		return fmt.Errorf("bill difference posting: %w", err)
 	}
+	// 340.20: the goods this bill covers clear from GRNI into 2100.
+	goods := RupeesToPaise(numFromInterface(invData["taxable_amount"])) - totalTarget - totalRound
+	if err := settleBillGRNITx(tx, tenantID, schema, invoiceID, grnID, invData, goods, matched, matched && skipped != ""); err != nil {
+		return err
+	}
 	// The units a bill by lines settled are its own, so a re-match reads the same.
 	if !matched || (skipped == "" && len(units) == 0) {
 		delete(invData, "bill_cost_units")
@@ -1011,7 +1016,9 @@ func settleOverriddenBillTx(tx *sql.Tx, tenantID, schema, invoiceID string, data
 	data["match_details"] = details
 	if data["taxable_amount"] == nil {
 		details["cost_difference_skipped"] = "Never matched"
-		return nil
+		// 340.20: the payment debits 2100 at the billed value, so the goods clear now.
+		goods := RupeesToPaise(round2(numFromInterface(data["invoice_amount"]) - numFromInterface(data["gst_amount"])))
+		return settleBillGRNITx(tx, tenantID, schema, invoiceID, strField(data, "grn_id"), data, goods, true, false)
 	}
 	// An amount corrected after the last match: what this payment clears is what settles.
 	amount, gst := numFromInterface(data["invoice_amount"]), numFromInterface(data["gst_amount"])
@@ -1058,7 +1065,7 @@ func ReverseVendorBillDifference(tenantID, invoiceID, userID string) error {
 	if vendorInvoiceHasPayments(data) || status == "Paid" || status == "Approved" || status == "Pending Approval" {
 		return &ValidationError{Code: "FIN-0910", Message: "This bill has a payment or an approval on it."}
 	}
-	if len(storedBillCost(data)) == 0 && len(storedBillRound(data)) == 0 && data["bill_cost_units"] == nil {
+	if len(storedBillCost(data)) == 0 && len(storedBillRound(data)) == 0 && data["bill_cost_units"] == nil && numFromInterface(data["grni_cleared_paise"]) == 0 {
 		return nil
 	}
 	details, _ := data["match_details"].(map[string]interface{})

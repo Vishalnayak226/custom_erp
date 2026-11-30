@@ -205,11 +205,11 @@ func PreviewInventoryAdjustment(tenantID string, in InventoryAdjustmentInput) (m
 	var gl []map[string]interface{}
 	if b.Increase > 0 {
 		acc := ResolvePostingAccounts(tenantID, PostingEventAdjustmentGain, pctx, accountInventory, accountStockAdjustment)
-		gl = append(gl, map[string]interface{}{"account": acc.Debit, "debit": b.Increase}, map[string]interface{}{"account": acc.Credit, "credit": b.Increase})
+		gl = append(gl, acc.previewGL(b.Increase)...)
 	}
 	if b.Decrease > 0 {
 		acc := ResolvePostingAccounts(tenantID, adjustmentLossEvent(b.LossClass), pctx, accountStockAdjustment, accountInventory)
-		gl = append(gl, map[string]interface{}{"account": acc.Debit, "debit": b.Decrease}, map[string]interface{}{"account": acc.Credit, "credit": b.Decrease})
+		gl = append(gl, acc.previewGL(b.Decrease)...)
 	}
 	return map[string]interface{}{"location": b.Location, "lines": b.Lines, "increase_value": b.Increase, "decrease_value": b.Decrease,
 		"net_value": round2(b.Increase - b.Decrease), "gl": gl}, nil
@@ -358,13 +358,13 @@ func PostInventoryAdjustment(tenantID, id, userID string) error {
 			pctx := PostingContext{LegalEntity: locationLegalEntity(tenantID, location), ReasonCode: commonLineReason(lines), LossClass: lossClass}
 			if gain := RupeesToPaise(numFromInterface(data["increase_value"])); gain > 0 {
 				acc := ResolvePostingAccounts(tenantID, PostingEventAdjustmentGain, pctx, accountInventory, accountStockAdjustment)
-				if err := PostDoubleEntryTx(tx, tenantID, schema, InventoryAdjustmentDoctype, id, map[string]int64{acc.Debit: gain}, map[string]int64{acc.Credit: gain}, "", "InventoryAdjustment:"+id+":IN"); err != nil {
+				if err := PostDoubleEntryTx(tx, tenantID, schema, InventoryAdjustmentDoctype, id, acc.Dr(gain), acc.Cr(gain), "", "InventoryAdjustment:"+id+":IN"); err != nil {
 					return nil, err
 				}
 			}
 			if loss := RupeesToPaise(numFromInterface(data["decrease_value"])); loss > 0 {
 				acc := ResolvePostingAccounts(tenantID, adjustmentLossEvent(lossClass), pctx, accountStockAdjustment, accountInventory)
-				if err := PostDoubleEntryTx(tx, tenantID, schema, InventoryAdjustmentDoctype, id, map[string]int64{acc.Debit: loss}, map[string]int64{acc.Credit: loss}, "", "InventoryAdjustment:"+id+":OUT"); err != nil {
+				if err := PostDoubleEntryTx(tx, tenantID, schema, InventoryAdjustmentDoctype, id, acc.Dr(loss), acc.Cr(loss), "", "InventoryAdjustment:"+id+":OUT"); err != nil {
 					return nil, err
 				}
 			}

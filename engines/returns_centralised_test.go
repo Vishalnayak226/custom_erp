@@ -137,3 +137,37 @@ func TestStage778CentralisedReturn(t *testing.T) {
 		t.Fatalf("rerun made %d transfers, inward %d", n, inward)
 	}
 }
+
+// 346.13: with returns.centralised on, an exchange taken at another store is
+// booked at the selling store, but its credit belongs to the till that took
+// the items back - that till's next sale spends it.
+func TestCentralisedExchangeCreditAtTakingStore(t *testing.T) {
+	f := stage1484Setup(t)
+	const soldAt, taken = "S1484", "S34613"
+	f.insert(taken, "Location", "Active", "system", map[string]interface{}{"code": taken, "name": "Store 34613", "type": "Store", "sellable": "Yes"})
+	if err := SetSetting(f.tenantID, SettingCentralisedReturn, "true", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := json.Marshal(map[string]interface{}{"location": soldAt, "payment_mode": "Cash",
+		"items": []map[string]interface{}{{"sku": "TEE1484", "qty": 1, "sale_price": 100.0}}})
+	if _, err := db.DB.Exec("INSERT INTO "+f.schema+".documents (id, doctype, data, status, created_by) VALUES ($1, 'POSCart', $2, 'Processing', 'cashier34613')", "CART-34613", data); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := FinalizePOSCheckout(f.tenantID, "CART-34613", ""); err != nil {
+		t.Fatalf("checkout: %v", err)
+	}
+	credit, err := StartTillExchange(f.tenantID, "cashier34613", ExchangeReturnRequest{OriginalOrderID: "CART-34613", Location: taken,
+		Lines: []ReturnItemInput{{SKU: "TEE1484", Qty: 1}}})
+	if err != nil {
+		t.Fatalf("exchange at the other store: %v", err)
+	}
+	if credit.Location != taken {
+		t.Fatalf("credit belongs to %q, want the taking store %q", credit.Location, taken)
+	}
+	if _, err := LoadOpenExchangeCredit(f.tenantID, credit.ID, taken); err != nil {
+		t.Fatalf("the taking store's till cannot spend its credit: %v", err)
+	}
+	if _, err := LoadOpenExchangeCredit(f.tenantID, credit.ID, soldAt); err == nil {
+		t.Fatal("the selling store's till spent a credit it did not issue")
+	}
+}

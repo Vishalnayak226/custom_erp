@@ -109,7 +109,8 @@ one produces a usable plan — the first rule to succeed wins:
 | **Nearest Pincode** | The single location closest to the shipping address. |
 | **Lowest Workload** | The single location with the least open work right now. |
 | **Oldest Stock** | The single location holding the oldest stock for these SKUs. |
-| **Split Shipment** | Different lines fulfilled from different locations, if no one location can cover the whole order. |
+| **Split Shipment** | Different lines fulfilled from different locations, if no one location can cover the whole order. Skipped for an order that must ship in one parcel. |
+| **Best Score** | The plan with the best score from distance, stock depth, workload and number of parcels: a single store, or a split when that scores better. The four weights are in **Settings → OMS** (*Best Score: distance weight*, *stock depth weight*, *workload weight*, *cost per extra parcel*). A store with no PIN counts as farthest. |
 | **Manual** | Always fails to produce a plan and stops the search immediately — this means "route to a human," not "skip me if I don't fit." Configure it as the lowest-priority catch-all so richer rules get a real chance first. |
 
 **With no Allocation Rule configured at all**, the system falls back to the
@@ -120,6 +121,16 @@ configured**, exhausting every rule with no usable plan holds the order with
 reason `ALLOCATION_FAILED` rather than ever falling back silently — the
 resulting On Hold queue, filtered to that reason, **is** the allocation
 exception queue; there's no separate table for it.
+
+**Store pickup and ship-to-store.** An order with **Pickup at store** uses
+that store's address as its ship-to and goes to that store first when it has
+the stock; otherwise the rules above pick a store that ships it to the pickup
+store. It never hops by itself. **OMS → Store pickup** receives the parcels
+(*Coming to the store*) and hands the order over (*Ready for pickup*,
+**Collected** with the customer's 6-digit code or **Checked ID**). The code
+reaches the customer only through a Notification Template for event
+`Ready for Pickup` with `{{pickup_code}}` in its body. **Store hours**
+(`HO=10-21`) make the pick-task timer count open minutes only.
 
 ## Holds: three different things share the word "hold"
 

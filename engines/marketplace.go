@@ -548,14 +548,19 @@ func EvaluateTaskOrderShipment(tenantID, taskID, userID string) error {
 // exists (a manual/legacy booking's order_id isn't necessarily a
 // SalesOrder) or if the order is already in a terminal-ish status.
 func evaluateOrderShipmentClosure(tenantID, schema, orderID, userID string) error {
-	var orderStatus string
+	var orderStatus, pickupStore string
 	err := db.DB.QueryRow(fmt.Sprintf(
-		`SELECT status FROM %s.documents WHERE doctype = 'SalesOrder' AND id = $1 AND deleted_at IS NULL`, schema), orderID).
-		Scan(&orderStatus)
+		`SELECT status, COALESCE(data->>'pickup_store', '') FROM %s.documents WHERE doctype = 'SalesOrder' AND id = $1 AND deleted_at IS NULL`, schema), orderID).
+		Scan(&orderStatus, &pickupStore)
 	if err == sql.ErrNoRows {
 		return nil
 	} else if err != nil {
 		return err
+	}
+	if pickupStore != "" {
+		if err := markPickupOnTheWay(schema, orderID); err != nil { // 332.16: a parcel left for the pickup store
+			return err
+		}
 	}
 	if orderStatus == "Shipped" || orderStatus == "Delivered" || orderStatus == "Cancelled" || orderStatus == "Closed" {
 		return nil
@@ -608,7 +613,9 @@ func evaluateOrderShipmentClosure(tenantID, schema, orderID, userID string) erro
 		if _, err := CreateSalesInvoiceFromOrder(tenantID, orderID, userID); err != nil {
 			return fmt.Errorf("create draft invoice: %v", err)
 		}
-		DispatchNotification(tenantID, "Order Shipped", orderID, map[string]string{"order_status": newStatus})
+		if pickupStore == "" { // 332.16: a pickup customer hears "Ready for Pickup" instead
+			DispatchNotification(tenantID, "Order Shipped", orderID, map[string]string{"order_status": newStatus})
+		}
 	}
 	return nil
 }
@@ -667,7 +674,8 @@ func RecordDeliveryEvent(tenantID, bookingID, newStatus, userID string) error {
 				}
 				DispatchNotification(tenantID, "Return Received", orderID, map[string]string{"return_request_id": returnRequestID, "booking_id": bookingID})
 			}
-		} else if orderID != "" {
+		} else if orderID != "" && !pickupParcelDelivered(tenantID, orderID, strField(bookingData, "fulfillment_task_id"), userID) {
+			// 332.16: a pickup order's parcel reaching the pickup store is not delivery to the customer.
 			DispatchNotification(tenantID, "Order Delivered", orderID, map[string]string{"booking_id": bookingID, "tracking_number": fmt.Sprint(bookingData["tracking_number"])})
 			// Stage 146.2.10: the order earns its points once the last parcel is in.
 			if err := loyaltyOnlineOrderDelivered(tenantID, orderID); err != nil {
@@ -754,6 +762,7 @@ func ProcessMarketplaceSettlement(tenantID string, channel string, settlementID 
 	locking := append([]string(nil), orderIDs...)
 	sort.Strings(locking)
 	orders := map[string]map[string]interface{}{}
+	var leavingPaid [][2]string // 297.4.1: {customer, order} of each Paid order settled here
 	for _, orderID := range locking {
 		var docBytes []byte
 		var status string
@@ -775,6 +784,9 @@ func ProcessMarketplaceSettlement(tenantID string, channel string, settlementID 
 		var orderDoc map[string]interface{}
 		if errJson := json.Unmarshal(docBytes, &orderDoc); errJson == nil {
 			orders[orderID] = orderDoc
+			if c := strField(orderDoc, "customer_id"); status == "Paid" && c != "" {
+				leavingPaid = append(leavingPaid, [2]string{c, orderID})
+			}
 		}
 	}
 	for _, orderID := range locking {
@@ -835,6 +847,18 @@ func ProcessMarketplaceSettlement(tenantID string, channel string, settlementID 
 			updated_at = CURRENT_TIMESTAMP`, schema)
 	if _, err := tx.Exec(query, settlementID, settlementBytes); err != nil {
 		return err
+	}
+	// 297.4.1: a settled order leaves Paid, so it leaves its customer's tier
+	// spend too. Last before the commit, in customer order, so two
+	// settlements' tier locks cannot deadlock.
+	sort.Slice(leavingPaid, func(i, j int) bool {
+		if leavingPaid[i][0] != leavingPaid[j][0] {
+			return leavingPaid[i][0] < leavingPaid[j][0]
+		}
+		return leavingPaid[i][1] < leavingPaid[j][1]
+	})
+	for _, p := range leavingPaid {
+		moveTierSpendForCartTx(tx, schema, p[0], p[1], -1)
 	}
 	return tx.Commit()
 }

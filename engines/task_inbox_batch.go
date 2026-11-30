@@ -66,7 +66,7 @@ func loadInboxApprovalFacts(schema, userID string, pending []map[string]interfac
 			SELECT 1 FROM %[1]s.approval_log l
 			WHERE l.doctype = d.doctype AND l.document_id = d.id AND l.actor_user_id = $3 AND l.action IN ('Submitted', 'Modified')
 			  AND l.id > COALESCE((SELECT MAX(x.id) FROM %[1]s.approval_log x
-				WHERE x.doctype = d.doctype AND x.document_id = d.id AND x.action IN ('Approved', 'Rejected')), 0))
+				WHERE x.doctype = d.doctype AND x.document_id = d.id AND x.action IN ('Approved', 'Rejected', 'Sent back')), 0))
 		FROM %[1]s.documents d
 		JOIN unnest($1::text[], $2::text[]) AS p(id, doctype) ON p.id = d.id AND p.doctype = d.doctype`, schema),
 		pq.Array(ids), pq.Array(types), userID)

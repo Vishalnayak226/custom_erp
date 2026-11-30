@@ -69,11 +69,12 @@ func handlePeriodReopenRequest(w http.ResponseWriter, r *http.Request) {
 	tenantID, userID, username, role := financeActor(r)
 	var req struct {
 		Reason string `json:"reason"`
+		Area   string `json:"area"` // 340.18: all (default), sales, purchase, stock or bank
 	}
 	if !decodeFinanceBody(w, r, &req) {
 		return
 	}
-	id, err := engines.RequestPeriodReopen(tenantID, r.PathValue("id"), req.Reason, userID, username, role)
+	id, err := engines.RequestPeriodReopenArea(tenantID, r.PathValue("id"), req.Reason, req.Area, userID, username, role)
 	if err != nil {
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return
@@ -94,6 +95,37 @@ func handlePeriodReopenApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = json.NewEncoder(w).Encode(map[string]string{"status": "reopened"})
+}
+
+// handlePeriodCloseRequest asks the system to check the period's close tasks
+// again and send one close request to Approvals (340.4). It decides nothing.
+func handlePeriodCloseRequest(w http.ResponseWriter, r *http.Request) {
+	tenantID, userID, username, role := financeActor(r)
+	if !engines.CanManagePeriodClose(role) {
+		writeAPIError(w, r, "FIN-0504", "")
+		return
+	}
+	id, err := engines.RaisePeriodCloseRequest(tenantID, r.PathValue("id"), userID, username)
+	if err != nil {
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(map[string]string{"id": id, "status": "Pending Approval"})
+}
+
+// handlePeriodCloseApply retries closing the period of an already Approved
+// close request (the approval hook's own attempt failed). It cannot approve.
+func handlePeriodCloseApply(w http.ResponseWriter, r *http.Request) {
+	tenantID, _, _, role := financeActor(r)
+	if !engines.CanManagePeriodClose(role) {
+		writeAPIError(w, r, "FIN-0504", "")
+		return
+	}
+	if err := engines.ApplyApprovedPeriodClose(tenantID, r.PathValue("request"), ""); err != nil {
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(map[string]string{"status": "closed"})
 }
 
 func handleBankReconWorkbench(w http.ResponseWriter, r *http.Request) {
@@ -118,7 +150,7 @@ func handleBankLineCandidates(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleBankLineAction(w http.ResponseWriter, r *http.Request) {
-	tenantID, _, username, role := financeActor(r)
+	tenantID, userID, username, role := financeActor(r)
 	lineID, action := r.PathValue("id"), r.PathValue("action")
 	var req struct {
 		PostingIDs      []string           `json:"posting_ids"`
@@ -129,8 +161,27 @@ func handleBankLineAction(w http.ResponseWriter, r *http.Request) {
 		ClearingAccount string             `json:"clearing_account"`
 		Fee             float64            `json:"fee"`
 		Parts           []engines.BankPart `json:"parts"`
+		Account         string             `json:"account_code"` // 340.5 book
 	}
 	if !decodeFinanceBody(w, r, &req) {
+		return
+	}
+	// 340.5: propose the account for a line nothing matches (writes nothing),
+	// and send the line to Approvals as an entry to that account.
+	switch action {
+	case "suggest", "book":
+		var out interface{}
+		var err error
+		if action == "suggest" {
+			out, err = engines.SuggestBankLineEntry(tenantID, lineID)
+		} else {
+			out, err = engines.RaiseBankLineEntry(tenantID, lineID, req.Account, userID, role)
+		}
+		if err != nil {
+			writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(out)
 		return
 	}
 	var err error
@@ -149,6 +200,8 @@ func handleBankLineAction(w http.ResponseWriter, r *http.Request) {
 		err = engines.MatchMarketplacePayout(tenantID, lineID, req.BatchID, username)
 	case "match-pos-payout":
 		err = engines.MatchPOSPayout(tenantID, lineID, req.ClearingAccount, req.Fee, username)
+	case "rule-off": // 340.13: the rule that posted this line stops posting
+		err = engines.SwitchOffBankPostingRule(tenantID, lineID, username)
 	default:
 		writeAPIErrorGeneric(w, r, http.StatusNotFound, "Unknown statement line action.")
 		return

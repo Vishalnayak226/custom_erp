@@ -42,6 +42,42 @@ func apiSpecXErrors(codes ...string) []interface{} {
 	return out
 }
 
+// apiSpecOpCodes lists the errors one call can answer, so the generic and the
+// per-document-type calls say the same (341.3: every answer is documented).
+func apiSpecOpCodes(path, method string) []string {
+	codes := append([]string{}, apiSpecCommonErrors...)
+	write := publicAPIMutating(method)
+	switch {
+	case strings.Contains(path, "/records/"):
+		codes = append(codes, "APIKEY-0505", "APIKEY-0506", "APIKEY-0507", "APIKEY-0508")
+		if strings.Contains(path, "{id}") {
+			codes = append(codes, "GLOBAL-0004")
+		}
+		if write {
+			codes = append(codes, "GLOBAL-0001", "META-0198", "META-0199")
+		}
+	case strings.Contains(path, "/actions/"):
+		codes = append(codes, "APIKEY-0516", "APIKEY-0514")
+	case strings.Contains(path, "/reports/"):
+		// 341.3: a report over a wide range on a busy server can pass the
+		// 55 s request limit (504, GLOBAL-0308: narrow the filters).
+		codes = append(codes, "APIKEY-0517", "GLOBAL-0002", "GLOBAL-0308")
+	}
+	if write {
+		codes = append(codes, "GLOBAL-0002")
+	}
+	return codes
+}
+
+// apiSpecRefusedRecord is the 422 a record write answers when a field breaks a rule.
+const apiSpecRefusedRecord = "The record breaks a rule of this document type. code and detail say which field."
+
+// apiSpecErrorResponse is one documented failure in the shared error envelope.
+func apiSpecErrorResponse(description string) map[string]interface{} {
+	return map[string]interface{}{"description": description, "content": map[string]interface{}{"application/json": map[string]interface{}{
+		"schema": map[string]interface{}{"$ref": "#/components/schemas/Error"}}}}
+}
+
 func apiSpecFieldSchema(f engines.FieldMeta) map[string]interface{} {
 	s := map[string]interface{}{"description": f.Label}
 	switch strings.ToLower(f.Fieldtype) {
@@ -81,8 +117,8 @@ func apiSpecFieldSchema(f engines.FieldMeta) map[string]interface{} {
 // custom fields included, leaving out what the role may not see.
 func apiSpecDoctypeSchema(tenantID, role, doctype string) map[string]interface{} {
 	props := map[string]interface{}{
-		"id":     map[string]interface{}{"type": "string", "description": "The record id."},
-		"status": map[string]interface{}{"type": "string", "description": "The workflow status."},
+		"id":     map[string]interface{}{"type": "string", "readOnly": true, "description": "The record id."},
+		"status": map[string]interface{}{"type": "string", "readOnly": true, "description": "The workflow status."},
 	}
 	required := []string{}
 	fields, err := engines.GetDocTypeMeta(tenantID, doctype)
@@ -149,6 +185,352 @@ func apiSpecModuleName(opt apiSpecOptions, key string) string {
 	return key
 }
 
+// 341.2: one module, one section. Every operation is filed under exactly one
+// group: the calls that work for any record first, then one group per module
+// with its own fixed routes, records, actions and reports. Tags stay as they
+// were (client generators name things after them); the docs page, the PDF and
+// the Postman folders read x-groups.
+type apiSpecOpRef struct {
+	Method string `json:"method"` // lower case, as the spec's path item keys
+	Path   string `json:"path"`
+}
+
+type apiSpecGroup struct {
+	Name        string         `json:"name"`
+	Module      string         `json:"module,omitempty"` // the module key; empty for the basics
+	Description string         `json:"description"`
+	Operations  []apiSpecOpRef `json:"operations"`
+}
+
+// apiSpecPlace is where BuildAPISpec31 filed an operation: its module ("" for
+// the generic calls) and the order it was added in.
+type apiSpecPlace struct {
+	module string
+	seq    int
+}
+
+var apiSpecMethods = []string{"get", "post", "put", "patch", "delete"}
+
+var apiSpecBasics = []struct{ Tag, Name, Desc string }{
+	{"Me", "This key", "Who the key is, its modules and limits."},
+	{"Records", "Records", "The same calls for every record type. Each module lists its own."},
+	{"Actions", "Actions", "List and run actions. Each module lists its own."},
+	{"Reports", "Reports", "List and run reports. Each module lists its own."},
+}
+
+func apiSpecFirstTag(op map[string]interface{}) string {
+	if t, ok := op["tags"].([]string); ok && len(t) > 0 {
+		return t[0]
+	}
+	if t, ok := op["tags"].([]interface{}); ok && len(t) > 0 {
+		if s, ok := t[0].(string); ok && s != "" {
+			return s
+		}
+	}
+	return "General"
+}
+
+// apiSpecBuildGroups files every operation in paths once. An operation with no
+// place (or a module the asker no longer sees) goes to a group named after its
+// module or tag, after the modules, so nothing is ever left out.
+func apiSpecBuildGroups(paths map[string]interface{}, place map[string]apiSpecPlace, opt apiSpecOptions) []apiSpecGroup {
+	type entry struct {
+		ref apiSpecOpRef
+		seq int
+	}
+	order := []string{}
+	heads := map[string][2]string{}
+	for _, b := range apiSpecBasics {
+		key := "basic:" + b.Tag
+		order = append(order, key)
+		heads[key] = [2]string{b.Name, b.Desc}
+	}
+	for _, m := range opt.Modules {
+		if view, _ := apiSpecHasModule(opt, m.Key); m.InPlan && view {
+			key := "module:" + m.Key
+			if _, dup := heads[key]; !dup {
+				order = append(order, key)
+				heads[key] = [2]string{m.Name, m.Summary}
+			}
+		}
+	}
+	keys := make([]string, 0, len(paths))
+	for p := range paths {
+		keys = append(keys, p)
+	}
+	sort.Strings(keys)
+	byGroup := map[string][]entry{}
+	extra := []string{}
+	unfiled := 1 << 30
+	for _, p := range keys {
+		item, _ := paths[p].(map[string]interface{})
+		for _, method := range apiSpecMethods {
+			op, ok := item[method].(map[string]interface{})
+			if !ok {
+				continue
+			}
+			pl, filed := place[method+" "+p]
+			key, name := "basic:"+apiSpecFirstTag(op), apiSpecFirstTag(op)
+			if filed && pl.module != "" {
+				key, name = "module:"+pl.module, apiSpecModuleName(opt, pl.module)
+			}
+			if !filed {
+				pl.seq = unfiled
+				unfiled++
+			}
+			if _, known := heads[key]; !known {
+				heads[key] = [2]string{name, ""}
+				extra = append(extra, key)
+			}
+			byGroup[key] = append(byGroup[key], entry{apiSpecOpRef{method, p}, pl.seq})
+		}
+	}
+	sort.SliceStable(extra, func(i, j int) bool { return heads[extra[i]][0] < heads[extra[j]][0] })
+	out := []apiSpecGroup{}
+	for _, key := range append(order, extra...) {
+		list := byGroup[key]
+		if len(list) == 0 {
+			continue
+		}
+		sort.SliceStable(list, func(i, j int) bool { return list[i].seq < list[j].seq })
+		g := apiSpecGroup{Name: heads[key][0], Module: strings.TrimPrefix(key, "module:"), Description: heads[key][1]}
+		if !strings.HasPrefix(key, "module:") {
+			g.Module = ""
+		}
+		for _, e := range list {
+			g.Operations = append(g.Operations, e.ref)
+		}
+		out = append(out, g)
+	}
+	return out
+}
+
+// apiSpecDocGroups is the spec's x-groups, or groups by tag for a spec without.
+func apiSpecDocGroups(doc map[string]interface{}) []apiSpecGroup {
+	if g, ok := doc["x-groups"].([]apiSpecGroup); ok {
+		return g
+	}
+	paths, _ := doc["paths"].(map[string]interface{})
+	return apiSpecBuildGroups(paths, nil, apiSpecOptions{})
+}
+
+type apiSpecTerm struct {
+	Term string `json:"term"`
+	Text string `json:"text"`
+}
+
+// apiSpecGuide is the Getting started page, one source for the docs page and
+// the PDF. Code is written between backticks.
+type apiSpecGuide struct {
+	Steps     []string      `json:"steps"`
+	FirstCall apiSpecOpRef  `json:"first_call"`
+	Glossary  []apiSpecTerm `json:"glossary"`
+}
+
+func apiSpecGuideFor(tenantCode string) apiSpecGuide {
+	me := publicAPIPathPrefix + "me"
+	steps := []string{
+		"Get an API key from the person who runs your ERP.",
+		"Send it as `Authorization: Bearer <key>`.",
+	}
+	if tenantCode != "" {
+		steps = append(steps, "Send `X-Tenant-ID: "+tenantCode+"` on every call.")
+	}
+	steps = append(steps,
+		"Call `GET "+me+"` to check it works.",
+		"Find your module and copy a call.",
+		"Add an `Idempotency-Key` header to every write.",
+	)
+	return apiSpecGuide{
+		Steps:     steps,
+		FirstCall: apiSpecOpRef{Method: "get", Path: me},
+		Glossary: []apiSpecTerm{
+			{"API key", "A secret that lets another system call this one. Keep it private."},
+			{"Module", "A part of the ERP, such as Inventory or Orders. A key opens only the modules ticked for it."},
+			{"View", "The key can read records but not change them."},
+			{"View & change", "The key can also create and update records."},
+			{"Record", "One saved item, such as an order or a product."},
+			{"Draft", "A record that is saved but not final. Keys can make drafts; people approve them."},
+			{"Idempotency-Key", "A unique id you send with every write. A retry with the same id makes one record, not two."},
+			{"Webhook", "A message we send to your system when a record changes."},
+			{"Rate limit", "How many calls a key may make in a minute and a day."},
+		},
+	}
+}
+
+// apiSpecGeneric is doc as a browser sees it: plain maps, slices and numbers.
+func apiSpecGeneric(doc map[string]interface{}) map[string]interface{} {
+	raw, err := json.Marshal(doc)
+	out := map[string]interface{}{}
+	if err == nil {
+		_ = json.Unmarshal(raw, &out)
+	}
+	return out
+}
+
+// apiSpecResolve follows $ref inside a generic doc, as the docs page does.
+func apiSpecResolve(doc map[string]interface{}, node interface{}) map[string]interface{} {
+	n, _ := node.(map[string]interface{})
+	for i := 0; n != nil && i < 6; i++ {
+		ref, ok := n["$ref"].(string)
+		if !ok {
+			break
+		}
+		var cur interface{} = doc
+		for _, k := range strings.Split(strings.TrimPrefix(ref, "#/"), "/") {
+			m, _ := cur.(map[string]interface{})
+			cur = m[k]
+		}
+		n, _ = cur.(map[string]interface{})
+	}
+	if n == nil {
+		return map[string]interface{}{}
+	}
+	return n
+}
+
+// apiSpecObject keeps its keys in order when written, as JSON.stringify does.
+type apiSpecObject struct {
+	keys []string
+	vals map[string]interface{}
+}
+
+func (o apiSpecObject) MarshalJSON() ([]byte, error) {
+	var b strings.Builder
+	b.WriteByte('{')
+	for i, k := range o.keys {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		kb, _ := json.Marshal(k)
+		vb, err := json.Marshal(o.vals[k])
+		if err != nil {
+			return nil, err
+		}
+		b.Write(kb)
+		b.WriteByte(':')
+		b.Write(vb)
+	}
+	b.WriteByte('}')
+	return []byte(b.String()), nil
+}
+
+// apiSpecExample is exampleOf in api-docs-viewer.js: a sample value for a
+// schema. Required properties come first, at most 12; write leaves out
+// readOnly ones (id, status) so a copied body can be sent as it is.
+func apiSpecExample(doc map[string]interface{}, schema interface{}, depth int, write bool) interface{} {
+	s := apiSpecResolve(doc, schema)
+	if v, ok := s["example"]; ok {
+		return v
+	}
+	if v, ok := s["default"]; ok {
+		return v
+	}
+	if e, ok := s["enum"].([]interface{}); ok && len(e) > 0 {
+		return e[0]
+	}
+	if depth > 4 {
+		return nil
+	}
+	t, _ := s["type"].(string)
+	if t == "array" {
+		return []interface{}{apiSpecExample(doc, s["items"], depth+1, write)}
+	}
+	if props, ok := s["properties"].(map[string]interface{}); t == "object" || ok {
+		names := make([]string, 0, len(props))
+		for k := range props {
+			names = append(names, k)
+		}
+		sort.Strings(names)
+		required := map[string]bool{}
+		if list, ok := s["required"].([]interface{}); ok {
+			for _, r := range list {
+				if name, ok := r.(string); ok {
+					required[name] = true
+				}
+			}
+		}
+		sort.SliceStable(names, func(i, j int) bool { return required[names[i]] && !required[names[j]] })
+		obj := apiSpecObject{vals: map[string]interface{}{}}
+		for _, k := range names {
+			if len(obj.keys) == 12 {
+				break
+			}
+			if ro, _ := apiSpecResolve(doc, props[k])["readOnly"].(bool); write && ro {
+				continue
+			}
+			obj.keys = append(obj.keys, k)
+			obj.vals[k] = apiSpecExample(doc, props[k], depth+1, write)
+		}
+		return obj
+	}
+	switch t {
+	case "integer", "number":
+		return 0
+	case "boolean":
+		return false
+	}
+	switch s["format"] {
+	case "date-time":
+		return "2026-01-01T00:00:00Z"
+	case "date":
+		return "2026-01-01"
+	}
+	return "string"
+}
+
+// apiSpecBodyExample is bodyExample in api-docs-viewer.js; nil = none.
+func apiSpecBodyExample(doc map[string]interface{}, content interface{}, write bool) interface{} {
+	c, _ := content.(map[string]interface{})
+	media, _ := c["application/json"].(map[string]interface{})
+	if media == nil {
+		keys := make([]string, 0, len(c))
+		for k := range c {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		if len(keys) > 0 {
+			media, _ = c[keys[0]].(map[string]interface{})
+		}
+	}
+	if media == nil {
+		return nil
+	}
+	if v, ok := media["example"]; ok {
+		return v
+	}
+	if ex, ok := media["examples"].(map[string]interface{}); ok {
+		keys := make([]string, 0, len(ex))
+		for k := range ex {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		if len(keys) > 0 {
+			if one, ok := ex[keys[0]].(map[string]interface{}); ok {
+				if v, ok := one["value"]; ok {
+					return v
+				}
+			}
+		}
+	}
+	if sch, ok := media["schema"]; ok {
+		return apiSpecExample(doc, sch, 0, write)
+	}
+	return nil
+}
+
+// apiSpecPretty writes v as JSON.stringify(v, null, 2) does.
+func apiSpecPretty(v interface{}) string {
+	var b strings.Builder
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(v); err != nil {
+		return ""
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
 func apiSpecJSONBody(schemaRef string) map[string]interface{} {
 	return map[string]interface{}{"content": map[string]interface{}{"application/json": map[string]interface{}{
 		"schema": map[string]interface{}{"$ref": "#/components/schemas/" + schemaRef}}}}
@@ -163,14 +545,21 @@ func BuildAPISpec31(opt apiSpecOptions) map[string]interface{} {
 	schemas := comps["schemas"].(map[string]interface{})
 	tenantParam := map[string]interface{}{"$ref": "#/components/parameters/TenantHeader"}
 
+	place := map[string]apiSpecPlace{}
+	file := func(method, path, module string) {
+		place[method+" "+path] = apiSpecPlace{module: module, seq: len(place)}
+	}
+
 	// Routes the key cannot reach come out of the generated paths.
 	for _, route := range publicAPIV1Routes() {
-		if route.ModuleKey == "core" || route.ModuleKey == "reports" {
+		module := route.ModuleKey
+		if module == "core" || module == "reports" {
+			module = ""
+		} else if view, _ := apiSpecHasModule(opt, module); !view {
+			delete(paths, route.Path)
 			continue
 		}
-		if view, _ := apiSpecHasModule(opt, route.ModuleKey); !view {
-			delete(paths, route.Path)
-		}
+		file(strings.ToLower(route.Method), route.Path, module)
 	}
 	tags := []interface{}{}
 	seenTag := map[string]bool{}
@@ -182,21 +571,12 @@ func BuildAPISpec31(opt apiSpecOptions) map[string]interface{} {
 	}
 	// x-errors on every generated operation.
 	for p, item := range paths {
-		for _, op := range item.(map[string]interface{}) {
+		for method, op := range item.(map[string]interface{}) {
 			opMap, ok := op.(map[string]interface{})
 			if !ok {
 				continue
 			}
-			codes := append([]string{}, apiSpecCommonErrors...)
-			switch {
-			case strings.Contains(p, "/records/"):
-				codes = append(codes, "APIKEY-0505", "APIKEY-0506", "APIKEY-0507", "APIKEY-0508")
-			case strings.Contains(p, "/actions/"):
-				codes = append(codes, "APIKEY-0516")
-			case strings.Contains(p, "/reports/"):
-				codes = append(codes, "APIKEY-0517")
-			}
-			opMap["x-errors"] = apiSpecXErrors(codes...)
+			opMap["x-errors"] = apiSpecXErrors(apiSpecOpCodes(p, method)...)
 		}
 	}
 
@@ -233,16 +613,25 @@ func BuildAPISpec31(opt apiSpecOptions) map[string]interface{} {
 			schemas[ref] = apiSpecDoctypeSchema(tenantID, opt.Role, d.Doctype)
 			base := publicAPIPathPrefix + "records/" + d.Doctype
 			base = strings.TrimSuffix(base, "/")
+			// 341.3: the list answers a bare array; headers page it.
 			list := map[string]interface{}{
 				"summary":     "List " + d.Label,
 				"operationId": "list" + d.Doctype,
 				"tags":        []string{m.Name},
-				"parameters":  []interface{}{tenantParam},
+				"parameters": []interface{}{tenantParam,
+					map[string]interface{}{"name": "changed_since", "in": "query", "description": "RFC3339 time; records changed at or after it, oldest change first.",
+						"schema": map[string]interface{}{"type": "string", "format": "date-time"}},
+					map[string]interface{}{"name": "cursor", "in": "query", "description": "The X-Next-Cursor of the previous page.",
+						"schema": map[string]interface{}{"type": "string"}},
+					map[string]interface{}{"name": "limit", "in": "query", "description": "Page size.",
+						"schema": map[string]interface{}{"type": "integer"}}},
 				"responses": map[string]interface{}{"200": map[string]interface{}{"description": "Success.",
+					"headers": map[string]interface{}{
+						"X-Total-Count": map[string]interface{}{"description": "How many records match.", "schema": map[string]interface{}{"type": "integer"}},
+						"X-Next-Cursor": map[string]interface{}{"description": "Send as cursor for the next page; absent on the last page.", "schema": map[string]interface{}{"type": "string"}}},
 					"content": map[string]interface{}{"application/json": map[string]interface{}{"schema": map[string]interface{}{
-						"type": "object", "properties": map[string]interface{}{"data": map[string]interface{}{
-							"type": "array", "items": map[string]interface{}{"$ref": "#/components/schemas/" + ref}}}}}}}},
-				"x-errors": apiSpecXErrors(append(append([]string{}, apiSpecCommonErrors...), "APIKEY-0505", "APIKEY-0506", "APIKEY-0508")...),
+						"type": "array", "items": map[string]interface{}{"$ref": "#/components/schemas/" + ref}}}}}},
+				"x-errors": apiSpecXErrors(apiSpecOpCodes(base, "get")...),
 			}
 			one := map[string]interface{}{
 				"summary":     "Get one " + d.Label,
@@ -251,8 +640,9 @@ func BuildAPISpec31(opt apiSpecOptions) map[string]interface{} {
 				"parameters": []interface{}{tenantParam, map[string]interface{}{
 					"name": "id", "in": "path", "required": true, "schema": map[string]interface{}{"type": "string"}}},
 				"responses": map[string]interface{}{"200": map[string]interface{}{"description": "Success.",
-					"content": map[string]interface{}{"application/json": map[string]interface{}{"schema": map[string]interface{}{"$ref": "#/components/schemas/" + ref}}}}},
-				"x-errors": apiSpecXErrors(append(append([]string{}, apiSpecCommonErrors...), "APIKEY-0505", "APIKEY-0506", "APIKEY-0508")...),
+					"content": map[string]interface{}{"application/json": map[string]interface{}{"schema": map[string]interface{}{"$ref": "#/components/schemas/" + ref}}}},
+					"404": apiSpecErrorResponse("No record with this id.")},
+				"x-errors": apiSpecXErrors(apiSpecOpCodes(base+"/{id}", "get")...),
 			}
 			listItem := map[string]interface{}{"get": list}
 			oneItem := map[string]interface{}{"get": one}
@@ -265,8 +655,10 @@ func BuildAPISpec31(opt apiSpecOptions) map[string]interface{} {
 						"name": "Idempotency-Key", "in": "header", "required": true, "schema": map[string]interface{}{"type": "string"}}},
 					"requestBody": write,
 					"responses": map[string]interface{}{"201": map[string]interface{}{"description": "Created.",
-						"content": map[string]interface{}{"application/json": map[string]interface{}{"schema": map[string]interface{}{"$ref": "#/components/schemas/" + ref}}}}},
-					"x-errors": apiSpecXErrors(append(append([]string{}, apiSpecCommonErrors...), "APIKEY-0505", "APIKEY-0506", "APIKEY-0507", "APIKEY-0508")...),
+						"content": map[string]interface{}{"application/json": map[string]interface{}{"schema": map[string]interface{}{"$ref": "#/components/schemas/" + ref}}}},
+						"400": apiSpecErrorResponse("The Idempotency-Key header is missing."),
+						"422": apiSpecErrorResponse(apiSpecRefusedRecord)},
+					"x-errors": apiSpecXErrors(apiSpecOpCodes(base, "post")...),
 				}
 				oneItem["put"] = map[string]interface{}{
 					"summary": "Change " + d.Label, "operationId": "update" + d.Doctype, "tags": []string{m.Name},
@@ -275,12 +667,18 @@ func BuildAPISpec31(opt apiSpecOptions) map[string]interface{} {
 						map[string]interface{}{"name": "Idempotency-Key", "in": "header", "required": true, "schema": map[string]interface{}{"type": "string"}}},
 					"requestBody": write,
 					"responses": map[string]interface{}{"200": map[string]interface{}{"description": "Saved.",
-						"content": map[string]interface{}{"application/json": map[string]interface{}{"schema": map[string]interface{}{"$ref": "#/components/schemas/" + ref}}}}},
-					"x-errors": apiSpecXErrors(append(append([]string{}, apiSpecCommonErrors...), "APIKEY-0505", "APIKEY-0506", "APIKEY-0507", "APIKEY-0508")...),
+						"content": map[string]interface{}{"application/json": map[string]interface{}{"schema": map[string]interface{}{"$ref": "#/components/schemas/" + ref}}}},
+						"400": apiSpecErrorResponse("The Idempotency-Key header is missing."),
+						"404": apiSpecErrorResponse("No record with this id."),
+						"422": apiSpecErrorResponse(apiSpecRefusedRecord)},
+					"x-errors": apiSpecXErrors(apiSpecOpCodes(base+"/{id}", "put")...),
 				}
 			}
 			paths[base] = listItem
 			paths[base+"/{id}"] = oneItem
+			for _, ref := range []apiSpecOpRef{{"get", base}, {"post", base}, {"get", base + "/{id}"}, {"put", base + "/{id}"}} {
+				file(ref.Method, ref.Path, m.Key)
+			}
 
 			for _, ev := range engines.APIDocumentEvents {
 				name := m.Key + "." + d.Doctype + "." + ev
@@ -303,6 +701,7 @@ func BuildAPISpec31(opt apiSpecOptions) map[string]interface{} {
 		}
 		addTag("Actions", "Reviewed screen actions run as the key owner.")
 		path := publicAPIPathPrefix + "actions/" + a.Module + "/" + a.Action
+		file("post", path, a.Module)
 		paths[path] = map[string]interface{}{"post": map[string]interface{}{
 			"summary":     a.Summary,
 			"description": "Body: " + a.Body,
@@ -312,8 +711,10 @@ func BuildAPISpec31(opt apiSpecOptions) map[string]interface{} {
 				"name": "Idempotency-Key", "in": "header", "required": true, "schema": map[string]interface{}{"type": "string"}}},
 			"requestBody": map[string]interface{}{"content": map[string]interface{}{"application/json": map[string]interface{}{
 				"schema": map[string]interface{}{"type": "object"}}}},
-			"responses": map[string]interface{}{"200": map[string]interface{}{"description": "Done."}},
-			"x-errors":  apiSpecXErrors(append(append([]string{}, apiSpecCommonErrors...), "APIKEY-0516")...),
+			"responses": map[string]interface{}{"200": map[string]interface{}{"description": "Done."},
+				"400": apiSpecErrorResponse("The Idempotency-Key header is missing."),
+				"422": apiSpecErrorResponse("The action was refused. code and detail say why.")},
+			"x-errors": apiSpecXErrors(apiSpecOpCodes(path, "post")...),
 		}}
 	}
 
@@ -328,13 +729,24 @@ func BuildAPISpec31(opt apiSpecOptions) map[string]interface{} {
 			map[string]interface{}{"name": "page", "in": "query", "schema": map[string]interface{}{"type": "integer"}},
 			map[string]interface{}{"name": "page_size", "in": "query", "schema": map[string]interface{}{"type": "integer"}}}
 		for _, p := range def.Params {
-			params = append(params, map[string]interface{}{"name": p.Key, "in": "query", "required": p.Required, "description": p.Label, "schema": map[string]interface{}{"type": "string"}})
+			schema := map[string]interface{}{"type": "string"}
+			switch p.Type {
+			case "date": // 341.3: the run refuses a date not written YYYY-MM-DD
+				schema["format"] = "date"
+			case "number":
+				schema["type"] = "number"
+			}
+			params = append(params, map[string]interface{}{"name": p.Key, "in": "query", "required": p.Required, "description": p.Label, "schema": schema})
 		}
-		paths[publicAPIPathPrefix+"reports/"+def.ID] = map[string]interface{}{"get": map[string]interface{}{
+		path := publicAPIPathPrefix + "reports/" + def.ID
+		file("get", path, def.ModuleKey)
+		paths[path] = map[string]interface{}{"get": map[string]interface{}{
 			"summary": def.Label, "description": def.Question, "operationId": "report_" + strings.ReplaceAll(def.ID, "-", "_"),
 			"tags": []string{"Reports"}, "parameters": params,
-			"responses": map[string]interface{}{"200": map[string]interface{}{"description": "Rows."}},
-			"x-errors":  apiSpecXErrors(append(append([]string{}, apiSpecCommonErrors...), "APIKEY-0517")...),
+			"responses": map[string]interface{}{"200": map[string]interface{}{"description": "Rows."},
+				"404": apiSpecErrorResponse("The report, or a record a filter names, is not there. code says which."),
+				"422": apiSpecErrorResponse("A filter value is not valid. code and detail say which.")},
+			"x-errors": apiSpecXErrors(apiSpecOpCodes(path, "get")...),
 		}}
 	}
 
@@ -358,38 +770,28 @@ func BuildAPISpec31(opt apiSpecOptions) map[string]interface{} {
 	if opt.Share {
 		doc["x-tenant-code"] = opt.TenantCode
 	}
+	doc["x-groups"] = apiSpecBuildGroups(paths, place, opt)
+	doc["x-docs-guide"] = apiSpecGuideFor(opt.TenantCode)
 	return doc
 }
 
 // apiSpecPostman turns the spec into a Postman v2.1 collection: one folder per
-// tag, the key and company code as variables so nothing secret is written in.
+// docs group (341.2), the key and company code as variables so nothing secret
+// is written in, and each write's body the docs' own example.
 func apiSpecPostman(doc map[string]interface{}, name, tenantCode, baseURL string) map[string]interface{} {
-	folders := map[string][]interface{}{}
-	paths, _ := doc["paths"].(map[string]interface{})
-	keys := make([]string, 0, len(paths))
-	for p := range paths {
-		keys = append(keys, p)
-	}
-	sort.Strings(keys)
-	for _, p := range keys {
-		item, _ := paths[p].(map[string]interface{})
-		methods := make([]string, 0, len(item))
-		for m := range item {
-			methods = append(methods, m)
-		}
-		sort.Strings(methods)
-		for _, m := range methods {
-			op, ok := item[m].(map[string]interface{})
+	generic := apiSpecGeneric(doc)
+	paths, _ := generic["paths"].(map[string]interface{})
+	items := []interface{}{}
+	for _, g := range apiSpecDocGroups(doc) {
+		folder := []interface{}{}
+		for _, ref := range g.Operations {
+			item, _ := paths[ref.Path].(map[string]interface{})
+			op, ok := item[ref.Method].(map[string]interface{})
 			if !ok {
 				continue
 			}
-			tag := "General"
-			if t, ok := op["tags"].([]string); ok && len(t) > 0 {
-				tag = t[0]
-			} else if t, ok := op["tags"].([]interface{}); ok && len(t) > 0 {
-				tag, _ = t[0].(string)
-			}
-			upper := strings.ToUpper(m)
+			p := ref.Path
+			upper := strings.ToUpper(ref.Method)
 			headers := []interface{}{
 				map[string]interface{}{"key": "Authorization", "value": "Bearer {{api_key}}"},
 				map[string]interface{}{"key": "X-Tenant-ID", "value": "{{tenant_code}}"},
@@ -397,8 +799,12 @@ func apiSpecPostman(doc map[string]interface{}, name, tenantCode, baseURL string
 			req := map[string]interface{}{"method": upper, "header": headers}
 			if upper != http.MethodGet {
 				req["header"] = append(headers, map[string]interface{}{"key": "Idempotency-Key", "value": "{{$guid}}"})
-				if _, has := op["requestBody"]; has {
-					req["body"] = map[string]interface{}{"mode": "raw", "raw": "{}",
+				if rb, has := op["requestBody"]; has {
+					raw := "{}"
+					if ex := apiSpecBodyExample(generic, apiSpecResolve(generic, rb)["content"], true); ex != nil {
+						raw = apiSpecPretty(ex)
+					}
+					req["body"] = map[string]interface{}{"mode": "raw", "raw": raw,
 						"options": map[string]interface{}{"raw": map[string]interface{}{"language": "json"}}}
 				}
 			}
@@ -413,17 +819,11 @@ func apiSpecPostman(doc map[string]interface{}, name, tenantCode, baseURL string
 			if title == "" {
 				title = upper + " " + p
 			}
-			folders[tag] = append(folders[tag], map[string]interface{}{"name": title, "request": req})
+			folder = append(folder, map[string]interface{}{"name": title, "request": req})
 		}
-	}
-	names := make([]string, 0, len(folders))
-	for n := range folders {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	items := []interface{}{}
-	for _, n := range names {
-		items = append(items, map[string]interface{}{"name": n, "item": folders[n]})
+		if len(folder) > 0 {
+			items = append(items, map[string]interface{}{"name": g.Name, "item": folder})
+		}
 	}
 	return map[string]interface{}{
 		"info": map[string]interface{}{

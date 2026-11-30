@@ -20,10 +20,10 @@ export async function renderEWBView(container) {
   el.innerHTML = `<div class="txn-bar"><h1 class="page-title txn-title">E-Way Bills</h1><div class="txn-actions"><button type="button" class="btn btn-outline" data-ewb-irn>E-Invoice (IRN)</button></div></div>
     <div class="s-f7b7fd">${TABS.map(([k, l]) => `<button type="button" class="btn btn-sm ${ewbTab === k ? 'btn-primary' : 'btn-outline'}" data-ewb-tab="${k}">${l} <b>${counts[k] || 0}</b></button>`).join('')}</div>
     <div class="txn-grid"><table><thead><tr><th>Document</th><th>From → to</th><th class="num">Value</th><th>Decision</th><th>E-way bill</th><th>Valid until</th><th>Vehicle</th><th></th></tr></thead><tbody>
-    ${rows.length ? rows.map((r, i) => `<tr><td>${esc(LABEL[r.doctype] || r.doctype)}<div class="s-b403b9">${esc(r.doc_number || r.doc_id)}</div></td>
+    ${rows.length ? rows.map((r, i) => `<tr><td>${esc(LABEL[r.doctype] || r.doctype)}<div class="s-b403b9">${copyableCell(r.doc_number || r.doc_id, r.doc_number || r.doc_id)}</div></td>
       <td>${esc(r.from_state || '?')} → ${esc(r.to_state || '?')}</td><td class="num">${formatMoney(r.value)}</td>
       <td class="s-a5d7a0"><span class="text-muted s-6cb285">${esc((r.decision || {}).reason || '')}</span></td>
-      <td><span class="badge ${badge[r.status] || 'badge-secondary'}">${esc(r.status)}</span>${r.ewb_no ? `<div class="s-72126d">${esc(r.ewb_no)}</div>` : ''}${r.source === 'portal' ? '<div class="text-muted s-6cb285">from the portal</div>' : ''}${r.last_error ? `<div class="s-2ba334">${esc(r.last_error)}</div>` : ''}</td>
+      <td><span class="badge ${badge[r.status] || 'badge-secondary'}">${esc(r.status)}</span>${r.ewb_no ? `<div class="s-72126d">${copyableCell(r.ewb_no, r.ewb_no)}</div>` : ''}${r.source === 'portal' ? '<div class="text-muted s-6cb285">from the portal</div>' : ''}${r.last_error ? `<div class="s-2ba334">${esc(r.last_error)}</div>` : ''}</td>
       <td>${esc(when(r.valid_upto))}${r.expiring ? ' <span class="badge badge-warning">expiring</span>' : ''}${r.extensions ? `<div class="text-muted s-6cb285">extended ${r.extensions}×</div>` : ''}</td>
       <td>${esc(r.vehicle_no || r.transporter_id || '')}</td>
       <td class="s-86abda">${['Ready', 'Submitted', 'Failed'].includes(r.status) ? `<button type="button" class="action-btn" data-ewb="generate" data-i="${i}">Generate</button> <button type="button" class="action-btn" data-ewb="record" data-i="${i}">Record from portal</button>` : ''}

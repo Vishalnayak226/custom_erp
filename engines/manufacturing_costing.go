@@ -249,7 +249,7 @@ func postCostedScrap(tenantID, orderID, sku string, qty float64, reason, actorUs
 		acc := ResolvePostingAccounts(tenantID, PostingEventProductionScrap,
 			PostingContext{LegalEntity: locationLegalEntity(tenantID, location)}, accountProductionScrapLoss, accountInventory)
 		if err := PostDoubleEntryTx(tx, tenantID, schema, "ProductionOrder", orderID,
-			map[string]int64{acc.Debit: value}, map[string]int64{acc.Credit: value}, "",
+			acc.Dr(value), acc.Cr(value), "",
 			fmt.Sprintf("ProductionScrap:%s:%d", orderID, n)); err != nil {
 			return err
 		}
@@ -379,12 +379,12 @@ func wipPostTx(tx *sql.Tx, tenantID, schema, orderID string, data map[string]int
 	}
 	location, _ := data["location"].(string)
 	acc := ResolvePostingAccounts(tenantID, event, PostingContext{LegalEntity: locationLegalEntity(tenantID, location)}, debit, credit)
-	dr, cr := acc.Debit, acc.Credit
+	dr, cr := acc.Dr(amount), acc.Cr(amount)
 	if reverse {
 		dr, cr = cr, dr
 	}
 	return PostDoubleEntryTx(tx, tenantID, schema, "ProductionOrder", orderID,
-		map[string]int64{dr: amount}, map[string]int64{cr: amount}, "", "ProductionWIP:"+orderID+":"+key)
+		dr, cr, "", "ProductionWIP:"+orderID+":"+key)
 }
 
 // wipIssueTx: material issued to the order moves from Inventory into WIP.

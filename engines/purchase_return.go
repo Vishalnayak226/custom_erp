@@ -615,6 +615,11 @@ func PostPurchaseReturn(tenantID, returnID, userID, storeCode string) (*Purchase
 			"", fmt.Sprintf("PurchaseReturn:%s:STOCK_OUT", returnID)); err != nil {
 			return nil, fmt.Errorf("GL posting failed, return not posted: %v", err)
 		}
+		// 340.20: goods returned before the bill leave GRNI (Dr 2120 / Cr 2100),
+		// so the debit note that follows leaves 2100 square.
+		if _, err := grniReclassTx(tx, tenantID, schema, ctx.GRNID, valuePaise, fmt.Sprintf("PurchaseReturn:%s:GRNI", returnID)); err != nil {
+			return nil, fmt.Errorf("GL posting failed, return not posted: %v", err)
+		}
 		// Input GST already claimed on these goods is reversed in the same
 		// transaction (follow-up to 57.15; model approved 2026-10-10).
 		itcPaise, err := purchaseReturnITCReversal(tx, tenantID, schema, ctx.POID, ctx.GRNID, valued)

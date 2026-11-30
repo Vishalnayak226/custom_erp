@@ -421,7 +421,7 @@ func DispatchDeliveryChallan(tenantID, id, userID string, in ChallanDispatch) er
 		}
 		if costPaise > 0 {
 			acc := ResolvePostingAccounts(tenantID, PostingEventChallanNonReturnable, PostingContext{LegalEntity: locationLegalEntity(tenantID, location)}, accountChallanExpense, accountInventory)
-			if err := PostDoubleEntryTx(tx, tenantID, schema, DeliveryChallanDoctype, id, map[string]int64{acc.Debit: costPaise}, map[string]int64{acc.Credit: costPaise}, "",
+			if err := PostDoubleEntryTx(tx, tenantID, schema, DeliveryChallanDoctype, id, acc.Dr(costPaise), acc.Cr(costPaise), "",
 				"DeliveryChallan:"+id+":DISPATCH"); err != nil {
 				return err
 			}
@@ -772,7 +772,7 @@ func postChallanWriteOff(tenantID, writeOffID, approver string) error {
 			}
 		}
 		acc := ResolvePostingAccounts(tenantID, event, pctx, debit, accountInventory)
-		if err := PostDoubleEntryTx(tx, tenantID, schema, ChallanWriteOffDoctype, writeOffID, map[string]int64{acc.Debit: costPaise}, map[string]int64{acc.Credit: costPaise}, "",
+		if err := PostDoubleEntryTx(tx, tenantID, schema, ChallanWriteOffDoctype, writeOffID, acc.Dr(costPaise), acc.Cr(costPaise), "",
 			"ChallanWriteOff:"+writeOffID); err != nil {
 			return err
 		}

@@ -556,7 +556,9 @@ func editedDocStore(r *catRow) string {
 }
 
 var catVoidBills = &catSource{
-	Label: "POS Bill", Doctype: "POSCart", Where: "status IN ('Cancelled', 'Void', 'Voided')",
+	// 346.1: a bill cancelled after payment keeps status Paid and is marked
+	// bill_cancelled (CancelPOSBill), so it is listed by that mark too.
+	Label: "POS Bill", Doctype: "POSCart", Where: "status IN ('Cancelled', 'Void', 'Voided') OR data->>'bill_cancelled' = 'true'",
 	Number: "bill_number", Customer: "customer_id", CustomerName: "customer_name",
 	Cols: mergeCols(posSaleCols, map[string]catFn{
 		"Bill Net Amount": func(r *catRow) interface{} {
@@ -565,8 +567,20 @@ var catVoidBills = &catSource{
 		"Reason": func(r *catRow) interface{} {
 			return firstNonEmpty(r.hs("cancel_reason"), r.hs("void_reason"), r.hs("reason"))
 		},
-		"Approved By": func(r *catRow) interface{} { return firstNonEmpty(r.hs("cancel_approved_by"), r.hs("approved_by")) },
-		"Approved At": func(r *catRow) interface{} { return firstNonEmpty(r.hs("cancel_approved_at"), r.hs("approved_at")) },
+		"Status": func(r *catRow) interface{} {
+			if cancelled, _ := r.hv("bill_cancelled").(bool); cancelled {
+				return "Cancelled"
+			}
+			return r.Status
+		},
+		// 346.1: a cancel made before approval was required (346.9) was
+		// approved by the manager who made it.
+		"Approved By": func(r *catRow) interface{} {
+			return firstNonEmpty(r.hs("cancel_approved_by"), r.hs("approved_by"), r.hs("cancelled_by"))
+		},
+		"Approved At": func(r *catRow) interface{} {
+			return firstNonEmpty(r.hs("cancel_approved_at"), r.hs("approved_at"), r.hs("cancelled_at"))
+		},
 	}),
 }
 

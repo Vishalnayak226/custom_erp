@@ -416,7 +416,9 @@ jobs:
           mkdir -p /tmp/evidence-src
           parts=$(find /tmp/parts -name 'perf-*.json' 2>/dev/null | sort | paste -sd, -)
           if [ -z "$parts" ]; then echo "::error::no budget part came back"; exit 1; fi
-          for i in $(seq 1 6); do /tmp/minttoken manager1 "Store Manager"; echo; done > /tmp/tokens.txt
+          # 30 tokens (365.4): the probe is sequential and paced at 50 calls a minute per
+          # token (the limiter keys on the session), so more tokens only cut the waiting.
+          for i in $(seq 1 30); do /tmp/minttoken manager1 "Store Manager"; echo; done > /tmp/tokens.txt
           node docs/qa/perf-budget.cjs --merge "$parts" --base "http://127.0.0.1:$PORT" --tokens /tmp/tokens.txt --ratchet --out /tmp/evidence-src/perf.json --record-gate .
       - name: Judge the evidence (release/gate-policy.json)
         if: always()

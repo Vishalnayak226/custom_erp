@@ -248,6 +248,7 @@ func PostDoubleEntryTx(tx *sql.Tx, tenantID, schema string, docType string, docI
 	}
 	// Stage 148.5: every account must be in the chart and not blocked.
 	if err := checkPostingAccountsTx(tx, schema, postingKey, debits, credits); err != nil {
+		noteMissingPostingAccount(tx, tenantID, schema, docType, docID, debits, credits, err) // 340.16
 		return err
 	}
 	// Stage 148.9 / 148.10: no payment to a vendor on hold, or with a change waiting.
@@ -274,9 +275,11 @@ func PostDoubleEntryTx(tx *sql.Tx, tenantID, schema string, docType string, docI
 			// error. The caller's transaction continues; before the 47.3.2
 			// split this returned tx.Commit() on its own private transaction,
 			// which is the same "stop here, successfully" outcome.
-			return nil
+			// 340.16: but only for the same amount.
+			return checkPostingReplayTx(tx, tenantID, schema, docType, docID, postingKey, debits)
 		}
 	}
+	captureDryRunPosting(tx, debits, credits) // 340.16
 
 	var keyArg interface{}
 	if postingKey != "" {

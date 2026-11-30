@@ -24,7 +24,8 @@ func handleReportCatalog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	catalog := []engines.ReportDefinition{}
-	entitlements, err := engines.ListModuleEntitlements(r.Header.Get("Resolved-Tenant-ID"))
+	tenantID := r.Header.Get("Resolved-Tenant-ID")
+	entitlements, err := engines.ListModuleEntitlements(tenantID)
 	if err != nil {
 		writeEngineError(w, r, err, http.StatusServiceUnavailable)
 		return
@@ -36,6 +37,8 @@ func handleReportCatalog(w http.ResponseWriter, r *http.Request) {
 	role := r.Header.Get("Resolved-Role")
 	for _, def := range engines.ListReportDefinitions() {
 		if enabled["reports"] && enabled[def.ModuleKey] && engines.ReportAllowedForRole(def, role) {
+			// 350.3: a filter box that names a store, item or vendor suggests the list.
+			def.Params = engines.SuggestReportParams(tenantID, def.Params, func(m string) bool { return enabled[m] })
 			catalog = append(catalog, def)
 		}
 	}

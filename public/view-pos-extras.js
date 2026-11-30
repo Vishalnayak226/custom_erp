@@ -62,6 +62,7 @@ export function renderPOSReturnPanel(panel) {
       </div>
       <div class="pos-return-total">
         <span>Refund if all accepted <b id="pos-return-total">0.00</b></span>
+        <button class="btn btn-outline" id="pos-return-all-btn" type="button" disabled>Return all</button>
         <button class="btn btn-outline" id="pos-return-upload-btn" type="button" title="Return quantities from a CSV (Barcode, Qty) for this bill's items">Upload</button>
         <button class="btn btn-primary" id="pos-return-submit-btn" type="button" disabled>Raise Return</button>
       </div>
@@ -86,6 +87,10 @@ export function renderPOSReturnPanel(panel) {
     document.getElementById('pos-return-location'),
     'Location');
   document.getElementById('pos-return-lookup-btn').addEventListener('click', findPOSReturnBill);
+  // 346.14: before the Enter search below, so Enter on a highlighted bill picks it.
+  posAttachBillSuggest(document.getElementById('pos-return-order-id'), () =>
+    `&date=${encodeURIComponent(document.getElementById('pos-return-date').value)}&scope=${document.getElementById('pos-return-all-stores').checked ? 'mine' : ''}`,
+  b => { document.getElementById('pos-return-results').classList.add('hidden'); pickPOSReturnBill(b); });
   document.getElementById('pos-return-order-id').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -93,6 +98,11 @@ export function renderPOSReturnPanel(panel) {
     }
   });
   document.getElementById('pos-return-submit-btn').addEventListener('click', submitPOSReturn);
+  // 346.11: every line at its full returnable quantity; a line can still be lowered.
+  document.getElementById('pos-return-all-btn').addEventListener('click', () => {
+    posReturnCart.forEach(l => { l.qty = l.remaining; });
+    renderPOSReturnTable();
+  });
   // Stage 85.E8: return quantities from a CSV, for the bill looked up.
   document.getElementById('pos-return-upload-btn').addEventListener('click', async () => {
     if (!posReturnCart.length) { await showCustomAlert('Find the bill first - the upload sets how many of its items come back.', 'Upload'); return; }
@@ -179,6 +189,22 @@ async function findPOSReturnBill() {
   list.querySelectorAll('[data-bill]').forEach(btn => btn.addEventListener('click', () => { list.classList.add('hidden'); pickPOSReturnBill(bills[Number(btn.dataset.bill)]); }));
 }
 
+// 346.14: paid bills matching what is typed (three characters or more), at
+// most 10, as the cashier types - the search Find Bill runs. Off with the
+// Point of Sale setting; Enter still searches.
+function posAttachBillSuggest(box, extraQS, onPick) {
+  if (!box) return;
+  attachTypeahead(box, 'POSCart', { limit: 10, onPick,
+    labelFn: b => `${b.bill_number || b.cart_number} · ${b.date} · ${b.customer || 'Walk-in'}${b.phone ? ' · ' + b.phone : ''} · ${Number(b.total).toFixed(2)}${b.store !== posLocation ? ' · ' + b.store : ''}`,
+    source: async q => {
+      if (q.length < 3 || (typeof posSuggestOn === 'function' && !posSuggestOn())) return null;
+      const res = await apiFetch(`/api/v1/pos/bills?q=${encodeURIComponent(q)}${extraQS()}`);
+      if (!res || !res.ok) return null;
+      const bills = await res.json();
+      return Array.isArray(bills) && bills.length ? bills.slice(0, 10) : null;
+    } });
+}
+
 function pickPOSReturnBill(b) {
   document.getElementById('pos-return-order-id').value = b.cart_number;
   posReturnBillStore = b.store || '';
@@ -245,7 +271,7 @@ function renderPOSReturnTable() {
           ${cfgEsc(posReturnEligibility.explanation || '')}
           ${posReturnBillStore && posReturnBillStore !== posLocation ? `<div class="s-96ad60"><b>Sold at ${cfgEsc(posReturnBillStore)}.</b> ${posReturnEligibility.centralised ? `Booked there; goods come here by transfer.` : `Goods come back into this store.`}</div>` : ''}
           ${posReturnEligibility.sale_date ? `<span class="s-5872de"> Sold ${cfgEsc(posReturnEligibility.sale_date)}; return window ${posReturnEligibility.window_days} days.</span>` : ''}
-          ${posBillCancellable() ? `<div class="s-8a77e5"><button type="button" class="btn btn-outline btn-sm" ${actionAttrs('cancelWholePOSBill', [])}>Cancel the whole bill</button> <span class="s-5872de">Refunds everything.</span></div>` : ''}
+          ${posBillCancelArea()}
         </div>`;
     }
   }
@@ -271,6 +297,8 @@ function renderPOSReturnTable() {
   if (totalEl) totalEl.textContent = refund.toFixed(2);
   const submitBtn = document.getElementById('pos-return-submit-btn');
   if (submitBtn) submitBtn.disabled = !posReturnCart.some(l => l.qty > 0);
+  const allBtn = document.getElementById('pos-return-all-btn');
+  if (allBtn) allBtn.disabled = !posReturnCart.some(l => l.qty < l.remaining);
 }
 
 async function submitPOSReturn() {
@@ -387,20 +415,45 @@ function posBillCancellable() {
   return e.sale_date === today && lines.some(l => l.remaining_qty > 0) && lines.every(l => !l.already_returned);
 }
 
+// 346.9: a Store Manager's cancel may wait for approval; one approved but not
+// done (Error says why) is finished by the same button.
+function posBillCancelArea() {
+  const e = posReturnEligibility;
+  const bc = (e && e.bill_cancel) || {};
+  if (bc.pending) return `<div class="s-8a77e5"><span class="s-5872de">Cancel waiting for approval (${cfgEsc(bc.request_id)}).</span></div>`;
+  if (bc.approved && posIsManager()) {
+    return `<div class="s-8a77e5"><button type="button" class="btn btn-outline btn-sm" ${actionAttrs('cancelWholePOSBill', [])}>Finish the cancel</button> <span class="s-5872de">Approved, not done${bc.error ? `: ${cfgEsc(bc.error)}` : ''}.</span></div>`;
+  }
+  if (!posBillCancellable()) return '';
+  return `<div class="s-8a77e5"><button type="button" class="btn btn-outline btn-sm" ${actionAttrs('cancelWholePOSBill', [])}>Cancel the whole bill</button> <span class="s-5872de">${bc.needs_approval ? 'Needs approval.' : 'Refunds everything.'}</span></div>`;
+}
+
 async function cancelWholePOSBill() {
   const billNo = (posReturnEligibility || {}).original_order_id;
   if (!billNo) return;
-  const picked = await posFormDialog('Cancel Bill', `Cancel bill ${billNo}? Every item comes back into stock and the money is paid back the way it was paid. This cannot be undone.`,
-    '<input class="form-input s-d2c171" data-cancel="reason" placeholder="Why is the bill being cancelled?" autocomplete="off">',
-    extra => ({ reason: (extra.querySelector('[data-cancel="reason"]') || {}).value || '' }),
-    extra => extra.querySelector('[data-cancel="reason"]')?.focus());
-  if (!picked) return;
-  if (!picked.reason.trim()) { await showCustomAlert('Give the reason the bill is being cancelled.', 'Cancel Bill'); return; }
-  const res = await apiFetch(`/api/v1/pos/bills/${encodeURIComponent(billNo)}/cancel`, { method: 'POST', body: JSON.stringify({ location: posLocation, reason: picked.reason.trim() }) });
+  const bc = (posReturnEligibility || {}).bill_cancel || {};
+  let reason = '';
+  if (!bc.approved) {
+    const ask = bc.needs_approval
+      ? `Ask to cancel bill ${billNo}? An approver agrees first. Then every item comes back into stock and the money is paid back the way it was paid.`
+      : `Cancel bill ${billNo}? Every item comes back into stock and the money is paid back the way it was paid. This cannot be undone.`;
+    const picked = await posFormDialog('Cancel Bill', ask,
+      '<input class="form-input s-d2c171" data-cancel="reason" placeholder="Why is the bill being cancelled?" autocomplete="off">',
+      extra => ({ reason: (extra.querySelector('[data-cancel="reason"]') || {}).value || '' }),
+      extra => extra.querySelector('[data-cancel="reason"]')?.focus());
+    if (!picked) return;
+    reason = picked.reason.trim();
+    if (!reason) { await showCustomAlert('Give the reason the bill is being cancelled.', 'Cancel Bill'); return; }
+  }
+  const res = await apiFetch(`/api/v1/pos/bills/${encodeURIComponent(billNo)}/cancel`, { method: 'POST', body: JSON.stringify({ location: posLocation, reason }) });
   if (!res) return;
   if (!res.ok) { await showApiError(res, 'The bill was not cancelled - nothing changed.', 'Cancel Bill'); return; }
   const r = await res.json();
-  await showCustomAlert(`Bill ${r.bill_no} ${r.replayed ? 'was already' : 'is'} cancelled. Pay back ${Number(r.refund).toFixed(2)} the way it was paid. Return ${r.return_request_id}.`, 'Bill Cancelled');
+  if (r.status === 'Pending Approval') {
+    await showCustomAlert(`Cancel of bill ${r.bill_no} ${r.replayed ? 'is already' : 'is'} waiting for approval (${r.request_id}). Nothing changes until it is approved.`, 'Sent for Approval');
+  } else {
+    await showCustomAlert(`Bill ${r.bill_no} ${r.replayed ? 'was already' : 'is'} cancelled. Pay back ${Number(r.refund).toFixed(2)} the way it was paid. Return ${r.return_request_id}.`, 'Bill Cancelled');
+  }
   posReturnCart = [];
   posReturnEligibility = null;
   renderPOSReturnTable();
@@ -443,8 +496,8 @@ export async function checkPOSLoyaltyBalance() {
       <div>${c.next_tier ? `${money(c.to_next_tier)} more to ${cfgEsc(c.next_tier)}` : 'At the top tier'} (spend counted: ${money(c.spend)})${c.below_tier_since ? ` &middot; below this tier since ${cfgEsc(c.below_tier_since)}` : ''}</div>
     </div>`
     + section('Vouchers they can use now', (c.vouchers || []).map(v => `<strong>${cfgEsc(v.code)}</strong> - ${cfgEsc(v.offer)}${v.expires ? `, until ${cfgEsc(v.expires)}` : ''}${v.uses_left ? `, ${v.uses_left} use(s) left` : ''}`), 'None issued to this customer.')
-    + section('Recent bills', (c.recent_bills || []).map(b => `${cfgEsc(b.date)} &middot; ${cfgEsc(b.cart_number)} &middot; ${money(b.amount)} (${b.lines} line${b.lines === 1 ? '' : 's'})`), 'No bills yet.')
-    + section('Recent returns', (c.recent_returns || []).map(r => `${cfgEsc(r.date)} &middot; ${cfgEsc(r.id)} against ${cfgEsc(r.bill)} &middot; ${cfgEsc(r.status)}${r.refund ? ` &middot; ${money(r.refund)}` : ''}`), 'No returns.');
+    + section('Recent bills', (c.recent_bills || []).map(b => `${cfgEsc(b.date)} &middot; ${copyableCell(b.cart_number, b.cart_number)} &middot; ${money(b.amount)} (${b.lines} line${b.lines === 1 ? '' : 's'})`), 'No bills yet.')
+    + section('Recent returns', (c.recent_returns || []).map(r => `${cfgEsc(r.date)} &middot; ${copyableCell(r.id, r.id)} against ${copyableCell(r.bill, r.bill)} &middot; ${cfgEsc(r.status)}${r.refund ? ` &middot; ${money(r.refund)}` : ''}`), 'No returns.');
   await posFormDialog('Customer', '', html, () => true);
 }
 
@@ -934,7 +987,10 @@ async function openPOSExchange() {
   const infoEl = document.getElementById('pos-loyalty-info');
   if (!till.location) { infoEl.textContent = 'Pick the store first.'; return; }
   if (till.exchangeActive) { await showCustomAlert('This bill already has an exchange credit on it.', 'Exchange'); return; }
-  const billNo = await showCustomPrompt('Bill number the items were bought on (from the receipt)?', '', 'Exchange');
+  const asked = showCustomPrompt('Bill number the items were bought on (from the receipt)?', '', 'Exchange');
+  const billBox = document.getElementById('custom-dialog-prompt-input');
+  posAttachBillSuggest(billBox, () => '&scope=mine', b => { billBox.value = b.cart_number; });
+  const billNo = await asked;
   if (!billNo || !billNo.trim()) return;
   const eRes = await apiFetch(`/api/v1/returns/eligibility?original_order_id=${encodeURIComponent(billNo.trim())}`);
   if (!eRes || !eRes.ok) { await showApiError(eRes, 'That bill could not be looked up.'); return; }
@@ -1102,6 +1158,60 @@ async function resumePOSBill() {
   }
   till.renderCart();
   document.getElementById('pos-loyalty-info').textContent = `Bill ${bill.cart_number} resumed - prices are checked again. Add any points, split or gift card again before completing.`;
+}
+
+// 323.17 (ask 331): "Asked, not in stock". At a store that records lost sales
+// (Location: Asked, Not in Stock = Yes), an item the till cannot sell offers a
+// button that records the ask; if the item has a substitute, the same prompt
+// can sell that instead and records the substitution. Whether the store
+// records is asked once every five minutes.
+const posAskedStore = new Map(); // store -> { on, at }
+
+export async function posAskedNotInStock(t, host, items, addToCart, current) {
+  till = t;
+  const store = posLocation;
+  if (!store || !items.length || !host) return;
+  let seen = posAskedStore.get(store);
+  if (!seen || Date.now() - seen.at > 300000) {
+    const res = await apiFetch(`/api/v1/pos/lost-sales/offer?store=${encodeURIComponent(store)}`).catch(() => null);
+    if (!res || !res.ok) return;
+    seen = { on: !!(await res.json()).capture, at: Date.now() };
+    posAskedStore.set(store, seen);
+  }
+  if (!seen.on || store !== posLocation || !host.isConnected || (current && !current())) return;
+  const box = document.createElement('div');
+  box.className = 'pos-asked';
+  box.innerHTML = items.map((r, i) => `<div class="pos-asked-row">${items.length > 1 || host.id === 'pos-search-results'
+    ? `<span>${cfgEsc(r.name || r.code || r.id || '')}</span>` : ''}<button type="button" class="btn btn-secondary btn-sm" data-asked="${i}">Asked, not in stock</button></div>`).join('');
+  box.querySelectorAll('[data-asked]').forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const r = items[Number(b.dataset.asked)];
+    recordPOSAsked(r.code || r.id, r.name || '', addToCart);
+  }));
+  host.appendChild(box);
+}
+
+async function recordPOSAsked(sku, name, addToCart) {
+  const store = posLocation;
+  const res = await apiFetch(`/api/v1/pos/lost-sales/offer?store=${encodeURIComponent(store)}&sku=${encodeURIComponent(sku)}`);
+  const offer = res && res.ok ? await res.json() : {};
+  const html = `<div class="form-group">
+      <label class="form-label" for="pos-asked-qty">Qty</label>
+      <input type="number" min="1" step="1" value="1" id="pos-asked-qty" class="form-input">
+    </div>${offer.substitute ? `<label class="s-0baad5"><input type="checkbox" id="pos-asked-sub"> Sell ${cfgEsc(offer.substitute_name || offer.substitute)} instead</label>` : ''}`;
+  const picked = await posFormDialog('Asked, not in stock', name || sku, html, extra => ({
+    qty: parseFloat(extra.querySelector('#pos-asked-qty').value) || 1,
+    sub: !!(extra.querySelector('#pos-asked-sub') || {}).checked,
+  }));
+  if (!picked) return;
+  const substitute = picked.sub ? offer.substitute : '';
+  const saved = await apiFetch('/api/v1/pos/lost-sales', { method: 'POST',
+    body: JSON.stringify({ sku, location: store, qty: picked.qty, substitute }) });
+  if (!saved || !saved.ok) { await showApiError(saved, 'The ask was not recorded.', 'Asked, not in stock'); return; }
+  const errorEl = document.getElementById('pos-scan-error');
+  if (errorEl) errorEl.classList.add('hidden');
+  showToast(substitute ? `Recorded · ${offer.substitute_name || substitute} offered` : `Recorded · ${name || sku}`, { variant: 'success' });
+  if (substitute && addToCart) await addToCart(substitute, offer.substitute_name || '');
 }
 
 export async function openPOSMore(t) {
@@ -1385,6 +1495,10 @@ async function posRegisterGiftCards(p) {
   await showCustomAlert(`${r.registered} card(s) registered as not yet issued.`, 'Gift Card');
 }
 
+// 346.4: the receipt's offer-type lines, in BuildReceiptPayload's order and words.
+const RECEIPT_DISCOUNTS = [['manual_bill', 'Manual bill discount'], ['offer_bill', 'Offer bill discount'],
+  ['offer_item', 'Offer item discount'], ['coupon', 'Coupon discount'], ['voucher', 'Voucher discount']];
+
 // Stage 20.14: reuses the sticker-print-area's hidden-until-printing @media
 // print pattern (styles.css) rather than a new PDF/print dependency. This is
 // the fallback behind the 31.1.9 PrintBridge path - what prints when PrintBridge is not
@@ -1395,7 +1509,7 @@ async function posRegisterGiftCards(p) {
 // offer applied printed a receipt whose total was higher than the cash
 // actually collected. Kept as a defaulted parameter so the shape of the call
 // is unchanged for anything that does not pass it.
-export function printPOSReceipt(t, cartNumber, location, paymentMode, items, saleTotal, loyaltyDiscount = 0, offerDiscount = 0, remarks = '') {
+export function printPOSReceipt(t, cartNumber, location, paymentMode, items, saleTotal, loyaltyDiscount = 0, offerDiscount = 0, remarks = '', discountTypes = null) {
   till = t;
   const posStoreProfile = till.storeProfile;
   const area = document.getElementById('receipt-print-area');
@@ -1411,12 +1525,19 @@ export function printPOSReceipt(t, cartNumber, location, paymentMode, items, sal
   const subtotalLine = (loyaltyDiscount > 0 || offerDiscount > 0) ? `
       <div class="receipt-line"><span>Subtotal</span><span>${Number(saleTotal).toFixed(2)}</span></div>
   ` : '';
-  const offerLine = offerDiscount > 0 ? `
-      <div class="receipt-line"><span>Offer discount</span><span>-${Number(offerDiscount).toFixed(2)}</span></div>
-  ` : '';
-  const loyaltyLine = loyaltyDiscount > 0 ? `
-      <div class="receipt-line"><span>Loyalty points applied</span><span>-${Number(loyaltyDiscount).toFixed(2)}</span></div>
-  ` : '';
+  // 346.4: the offer discount by type, named as BuildReceiptPayload names
+  // it; one line when the types do not add up to it (an older bill).
+  const dt = discountTypes || {};
+  const typed = RECEIPT_DISCOUNTS.filter(([k]) => Number(dt[k]) > 0).map(([k, label]) => [label, Number(dt[k])]);
+  const typedPaise = typed.reduce((n, [, v]) => n + Math.round(v * 100), 0);
+  const offerRows = typed.length && typedPaise === Math.round(Number(offerDiscount) * 100) ? typed
+    : (offerDiscount > 0 ? [['Offer discount', Number(offerDiscount)]] : []);
+  const receiptRow = (label, value) => `
+      <div class="receipt-line"><span>${cfgEsc(label)}</span><span>${value}</span></div>`;
+  const offerLine = offerRows.map(([label, v]) => receiptRow(label, `-${v.toFixed(2)}`)).join('');
+  const manualItemLine = Number(dt.manual_item) > 0 ? receiptRow('Manual item (in price)', Number(dt.manual_item).toFixed(2)) : '';
+  const loyaltyLine = loyaltyDiscount > 0 ? receiptRow('Loyalty discount', `-${Number(loyaltyDiscount).toFixed(2)}`) : '';
+  const returnLine = Number(dt.return_redemption) > 0 ? receiptRow('Return redemption', Number(dt.return_redemption).toFixed(2)) : '';
   const amountDue = Number(saleTotal) - Number(loyaltyDiscount) - Number(offerDiscount);
   // Stage 53.12: the header says WHICH SHOP and WHICH COMPANY, not just a
   // location code. Kept deliberately in step with BuildReceiptPayload's
@@ -1442,10 +1563,12 @@ export function printPOSReceipt(t, cartNumber, location, paymentMode, items, sal
       <hr>
       ${lines}
       <hr>
+      ${manualItemLine}
       ${subtotalLine}
       ${offerLine}
       ${loyaltyLine}
       <div class="receipt-line receipt-total"><span>Total (${cfgEsc(paymentMode)})</span><span>${amountDue.toFixed(2)}</span></div>
+      ${returnLine}
       ${remarks ? `<div>Remarks: ${cfgEsc(remarks)}</div>` : ''}
     </div>
   `;
@@ -1602,5 +1725,94 @@ export async function printCompletedPOSSale(t) {
   await routing.printNoDialog('Receipt', posLocation,
     (why) => agentTryPrint('Receipt', { documentRef: sale.cartNumber, quiet: true, why }),
     () => printPOSReceipt(t, sale.billNumber || sale.cartNumber, posLocation, sale.paymentMode, sale.items,
-      sale.saleTotal, sale.loyaltyDiscount || 0, sale.offerDiscount || 0, sale.remarks || ''));
+      sale.saleTotal, sale.loyaltyDiscount || 0, sale.offerDiscount || 0, sale.remarks || '', sale.discountTypes || null));
+}
+
+// 338.1/338.2: each cart line's picture - the item's main image, or its
+// design's when it has none - looked up once a session. Images come as blobs:
+// an <img> cannot send the session's token. Hover, focus or a tap shows the
+// picture large, from the full file once it arrives.
+const posThumbLoading = new Set();
+
+async function posFetchLineThumb(sku) {
+  const res = await apiFetch(`/api/v1/images?doctype=Item&fallback=design&code=${encodeURIComponent(sku)}`);
+  if (!res) throw new Error('no answer');
+  if (!res.ok) return null;
+  const list = await res.json().catch(() => []);
+  const id = Array.isArray(list) && list[0] && list[0].id;
+  if (!id) return null;
+  const img = await apiFetch(`/api/v1/images/${encodeURIComponent(id)}/thumbnail`);
+  if (!img) throw new Error('no answer');
+  return img.ok ? { id, thumb: URL.createObjectURL(await img.blob()) } : null;
+}
+
+export function posLoadLineThumbs(body, thumbs) {
+  posWireThumbZoom(body, thumbs);
+  const fill = sku => body.querySelectorAll('.pos-line-thumb').forEach(b => {
+    if (b.dataset.posThumb !== sku) return;
+    const t = thumbs.get(sku);
+    if (!t) { b.remove(); return; }
+    if (!b.firstChild) { const img = document.createElement('img'); img.src = t.thumb; img.alt = ''; b.appendChild(img); }
+    b.hidden = false;
+  });
+  for (const sku of new Set(posCart.map(l => l.sku))) {
+    if (thumbs.has(sku) || posThumbLoading.has(sku)) continue;
+    posThumbLoading.add(sku);
+    posFetchLineThumb(sku)
+      .then(t => { thumbs.set(sku, t); fill(sku); })
+      .catch(() => {}) // offline or no answer: asked again on the next redraw
+      .finally(() => posThumbLoading.delete(sku));
+  }
+}
+
+function posThumbFull(t) {
+  t.fullLoad ||= apiFetch(`/api/v1/images/${encodeURIComponent(t.id)}/file`)
+    .then(async r => (r && r.ok ? URL.createObjectURL(await r.blob()) : ''))
+    .catch(() => '')
+    .then(url => (t.full = url || t.thumb));
+  return t.fullLoad;
+}
+
+function posWireThumbZoom(body, thumbs) {
+  if (body.dataset.thumbZoom) {
+    body._thumbZoomCheck?.();
+    return;
+  }
+  body.dataset.thumbZoom = '1';
+  let box = null, at = null;
+  const hide = () => { box?.remove(); box = null; at = null; };
+  const show = btn => {
+    const t = thumbs.get(btn.dataset.posThumb);
+    if (!t || at === btn) return;
+    hide();
+    at = btn;
+    box = document.createElement('div');
+    box.className = 'pos-thumb-zoom';
+    const img = document.createElement('img');
+    img.alt = btn.getAttribute('aria-label') || '';
+    img.src = t.full || t.thumb;
+    box.appendChild(img);
+    document.body.appendChild(box);
+    const place = () => {
+      if (!box || at !== btn) return;
+      const r = btn.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+      let left = r.right + 8;
+      if (left + w > innerWidth - 8) left = Math.max(8, r.left - w - 8);
+      box.style.left = `${left}px`;
+      box.style.top = `${Math.max(8, Math.min(r.top, innerHeight - h - 8))}px`;
+    };
+    img.addEventListener('load', place);
+    place();
+    if (!t.full) posThumbFull(t).then(url => { if (at === btn && box) img.src = url; });
+  };
+  const thumbOf = e => e.target.closest?.('.pos-line-thumb');
+  // A redraw replaces the rows: a picture left open for a row that went goes too.
+  body._thumbZoomCheck = () => { if (at && !at.isConnected) hide(); };
+  body.addEventListener('mouseover', e => { const b = thumbOf(e); if (b) show(b); });
+  body.addEventListener('mouseout', e => { const b = thumbOf(e); if (b && !b.contains(e.relatedTarget)) hide(); });
+  body.addEventListener('focusin', e => { const b = thumbOf(e); if (b) show(b); });
+  body.addEventListener('focusout', e => { if (thumbOf(e)) hide(); });
+  body.addEventListener('click', e => { const b = thumbOf(e); if (b) show(b); });
+  body.addEventListener('keydown', e => { if (e.key === 'Escape' && at) hide(); });
+  window.addEventListener('scroll', () => { if (at) hide(); }, { capture: true, passive: true });
 }

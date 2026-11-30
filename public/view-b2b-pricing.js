@@ -77,6 +77,6 @@ window.openPriceTools = function openPriceTools() {
     const lines = (await res.json()).lines || [];
     if (!lines.length) return;
     q('#pt-flags').innerHTML = `<div class="form-label">Price changed on open lines</div><div class="table-panel"><table class="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Item</th><th class="num">Rate</th></tr></thead><tbody>${
-      lines.map(l => `<tr><td>${escapeHTMLText(l.order_id)}</td><td>${escapeHTMLText(l.customer || '')}</td><td>${escapeHTMLText(l.sku)}</td><td class="num">${formatMoney(l.rate)}</td></tr>`).join('')}</tbody></table></div>`;
+      lines.map(l => `<tr><td>${copyableCell(l.order_id, l.order_id)}</td><td>${escapeHTMLText(l.customer || '')}</td><td>${escapeHTMLText(l.sku)}</td><td class="num">${formatMoney(l.rate)}</td></tr>`).join('')}</tbody></table></div>`;
   });
 };

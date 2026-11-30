@@ -622,7 +622,7 @@ async function fillYardBoard(body) {
   const delivery = r => {
     const a = apptById[r.appointment_id];
     if (!a) return '-';
-    return `${escapeHTMLText(a.appointment_type || '')}${a.asn_id ? ` · ASN ${escapeHTMLText(a.asn_id)}` : a.po_id ? ` · PO ${escapeHTMLText(a.po_id)}` : ''}<div class="s-428d6b">booked ${escapeHTMLText(a.appointment_date)} ${escapeHTMLText(a.start_time)}, door ${escapeHTMLText(a.dock_door)}</div>`;
+    return `${escapeHTMLText(a.appointment_type || '')}${a.asn_id ? ` · ASN ${copyableCell(a.asn_id, a.asn_id)}` : a.po_id ? ` · PO ${copyableCell(a.po_id, a.po_id)}` : ''}<div class="s-428d6b">booked ${escapeHTMLText(a.appointment_date)} ${escapeHTMLText(a.start_time)}, door ${escapeHTMLText(a.dock_door)}</div>`;
   };
   const receiveBtn = r => {
     const a = apptById[r.appointment_id];
@@ -1361,6 +1361,8 @@ async function renderSortationView(container) {
 
   document.getElementById('sort-load-btn').addEventListener('click', loadSortationSlots);
   document.getElementById('sort-assign-btn').addEventListener('click', sortationAssignSlot);
+  attachLinkTypeahead(document.getElementById('sort-wave-id'), 'Wave', { noSetupHint: true }); // 350.3
+  attachLinkTypeahead(document.getElementById('sort-sku'), 'Item', { noSetupHint: true });
   // Stage 130.13 (80.7 d): slots set up here, and a whole wave sorted at once.
   document.getElementById('sort-provision-btn').addEventListener('click', async () => {
     const station = document.getElementById('sort-station').value.trim();
@@ -1529,7 +1531,7 @@ async function loadOpenLoads() {
   el.innerHTML = `<div class="s-13dc58">Open loads (${loads.length}) · ${outboundReady.length} package(s) ready to load</div>` + (loads.length === 0
     ? '<p class="s-aeec17">No load is open at a door.</p>'
     : `<div class="s-987eb2"><table><thead><tr><th>Load</th><th>Door</th><th>Trailer</th><th>Manifest</th><th class="num">Scanned</th><th>Status</th><th></th></tr></thead><tbody>
-      ${loads.map(l => `<tr><td class="s-fc459a">${escapeHTMLText(l.doc_id)}</td><td>${escapeHTMLText(l.dock_door)}</td><td>${escapeHTMLText(l.trailer_no)}</td><td>${escapeHTMLText(l.manifest_id || '-')}</td>
+      ${loads.map(l => `<tr><td class="s-fc459a">${copyableCell(l.doc_id, l.doc_id)}</td><td>${escapeHTMLText(l.dock_door)}</td><td>${escapeHTMLText(l.trailer_no)}</td><td>${copyableCell(l.manifest_id || '-', l.manifest_id)}</td>
         <td class="num">${l.scanned_carton_count}${l.expected_carton_count ? ' / ' + l.expected_carton_count : ''}</td><td><span class="badge">${escapeHTMLText(l.status)}</span></td>
         <td><button type="button" class="btn btn-outline btn-sm" data-open-load="${escapeHTMLText(l.doc_id)}">Open</button></td></tr>`).join('')}</tbody></table></div>`);
   el.querySelectorAll('[data-open-load]').forEach(b => b.addEventListener('click', () => { loadingCurrentTaskId = b.dataset.openLoad; loadLoadingDock(); }));
@@ -1608,7 +1610,7 @@ async function loadLoadingDock() {
     <div class="table-panel s-41d7d7">
       <div class="table-wrapper"><table>
         <thead><tr><th>Package</th><th>Order</th><th>Weight (kg)</th></tr></thead>
-        <tbody>${packages.length === 0 ? '<tr><td colspan="3">No cartons scanned yet.</td></tr>' : packages.map(p => `<tr><td>${p.package_code}</td><td>${p.order_id || '&mdash;'}</td><td>${p.weight_kg || '&mdash;'}</td></tr>`).join('')}</tbody>
+        <tbody>${packages.length === 0 ? '<tr><td colspan="3">No cartons scanned yet.</td></tr>' : packages.map(p => `<tr><td>${copyableCell(p.package_code, p.package_code)}</td><td>${p.order_id ? copyableCell(p.order_id, p.order_id) : '&mdash;'}</td><td>${p.weight_kg || '&mdash;'}</td></tr>`).join('')}</tbody>
       </table></div>
     </div>
     ${(task.status === 'Planned' || task.status === 'Loading') ? (() => {
@@ -1808,7 +1810,7 @@ async function fillWarehouseCockpit(body, location) {
   const inboundHtml = (c.inbound_due_today || []).length === 0 ? empty : `
     <table>
       <thead><tr><th>ASN</th><th>Vendor</th><th>Expected Date</th><th>Status</th></tr></thead>
-      <tbody>${c.inbound_due_today.map(a => `<tr><td>${escapeHTMLText(a.asn_number)}</td><td>${a.vendor ? escapeHTMLText(a.vendor) : '&mdash;'}</td><td>${escapeHTMLText(a.expected_date)}</td><td>${escapeHTMLText(a.status)}</td></tr>`).join('')}</tbody>
+      <tbody>${c.inbound_due_today.map(a => `<tr><td>${copyableCell(a.asn_number, a.asn_number)}</td><td>${a.vendor ? escapeHTMLText(a.vendor) : '&mdash;'}</td><td>${escapeHTMLText(a.expected_date)}</td><td>${escapeHTMLText(a.status)}</td></tr>`).join('')}</tbody>
     </table>`;
 
   const throughputHtml = (c.throughput_today || []).length === 0 ? empty : `
@@ -1835,7 +1837,7 @@ async function fillWarehouseCockpit(body, location) {
     ((c.stale_transfer_holds || []).length === 0 ? '' : section('Stale Transfer Holds', `
     <table>
       <thead><tr><th>Transfer</th><th>Location</th><th>Qty</th><th>Days</th></tr></thead>
-      <tbody>${c.stale_transfer_holds.map(h => `<tr><td>${escapeHTMLText(h.transfer_id)}</td><td>${escapeHTMLText(h.location_code)}</td><td>${h.qty}</td><td>${h.days}</td></tr>`).join('')}</tbody>
+      <tbody>${c.stale_transfer_holds.map(h => `<tr><td>${copyableCell(h.transfer_id, h.transfer_id)}</td><td>${escapeHTMLText(h.location_code)}</td><td>${h.qty}</td><td>${h.days}</td></tr>`).join('')}</tbody>
     </table>`));
 
   document.querySelectorAll('.wave-advance-btn').forEach(btn => {
@@ -2399,7 +2401,7 @@ async function loadWaveWork() {
       <div class="s-987eb2"><table>
         <thead><tr><th><input type="checkbox" id="wave-all" aria-label="Select all"></th><th>Task</th><th>Order</th><th>Status</th><th class="num">Lines</th><th class="num">Units</th><th>Owner</th></tr></thead>
         <tbody>${eligible.map(t => `<tr><td><input type="checkbox" class="wave-pick" value="${escapeHTMLText(t.id)}" aria-label="Select ${escapeHTMLText(t.id)}"></td>
-          <td class="s-fc459a">${escapeHTMLText(t.id)}</td><td>${escapeHTMLText(t.customer || t.order_id)}<div class="s-428d6b">${escapeHTMLText(t.order_id)}</div></td>
+          <td class="s-fc459a">${escapeHTMLText(t.id)}</td><td>${escapeHTMLText(t.customer || t.order_id)}<div class="s-428d6b">${copyableCell(t.order_id, t.order_id)}</div></td>
           <td>${escapeHTMLText(t.status)}</td><td class="num">${t.lines}</td><td class="num">${t.units}</td><td>${escapeHTMLText(t.owner_id || '')}</td></tr>`).join('')}</tbody></table></div>
       <div class="s-cdbe80">
         <div class="form-group s-50435f"><label class="form-label" for="wave-target">Into</label>

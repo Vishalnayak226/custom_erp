@@ -90,7 +90,10 @@ func ValidateTransactionalRules(tenantID, doctype, docID, priorStatus string, pr
 	case "PurchaseOrder":
 		return validatePurchaseOrderEditRules(tenantID, docID, priorStatus, priorData, payload)
 	case "PostingProfile": // Stage 74.1.3
-		return validatePostingProfileRules(tenantID, payload)
+		if err := validatePostingProfileRules(tenantID, payload); err != nil {
+			return err
+		}
+		return validatePostingProfileTie(tenantID, docID, payload) // 340.16
 	case GLAccountChangeDoctype: // Stage 148.5
 		return validateGLAccountChange(tenantID, payload)
 	case StewardshipChangeDoctype: // Stage 47.13.4
@@ -932,7 +935,8 @@ func validateTransferOrderCreateRules(tenantID string, payload map[string]interf
 	if from != "" && to != "" && from == to {
 		return &ValidationError{Code: "STOCKT-0111", Message: "source and destination location cannot be the same"}
 	}
-	// Item 323.7 (D4): between two legal entities only when the client allows it.
+	// Items 323.7 (D4) and 323.8: between two legal entities only when the
+	// client allows it and both entities can take the intercompany entry.
 	if err := validateCrossEntityTransfer(tenantID, from, to); err != nil {
 		return err
 	}

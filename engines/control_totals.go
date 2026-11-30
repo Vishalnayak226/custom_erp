@@ -240,7 +240,12 @@ func cutOffLabel(cut time.Time) string {
 
 // --- Inventory Valuation: detail = summary = GL 1200 Inventory Control. ---
 
-func inventoryValuationControlTotals(tenantID string, _ map[string]string, rows []map[string]interface{}) (*ReportControlTotals, error) {
+func inventoryValuationControlTotals(tenantID string, params map[string]string, rows []map[string]interface{}) (*ReportControlTotals, error) {
+	// 348.4: some stores' stock does not tie to the company's 1200 balance,
+	// so a Store-filtered run has no control totals (and logs no gap).
+	if stores, cut := reportSummedStores(params, ReportPage{}); cut && len(stores) > 0 {
+		return nil, nil
+	}
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return nil, err

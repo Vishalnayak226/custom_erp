@@ -19,7 +19,7 @@ export async function renderAssistantDrafts(host) {
     <div class="table-wrapper"><table>
       <thead><tr><th>Draft</th><th>Customer</th><th>Store</th><th>Lines</th><th>Total</th><th>Made</th><th>Actions</th></tr></thead>
       <tbody>${drafts.map(d => `<tr>
-        <td>${escapeHTMLText(d.id)}</td><td>${escapeHTMLText(d.customer_name || '')}</td><td>${escapeHTMLText(d.location_code || '')}</td>
+        <td>${copyableCell(d.id, d.id)}</td><td>${escapeHTMLText(d.customer_name || '')}</td><td>${escapeHTMLText(d.location_code || '')}</td>
         <td class="num">${escapeHTMLText(d.line_count)}</td><td class="num">${escapeHTMLText(money(d.total_amount))}</td>
         <td>${escapeHTMLText(aiWhen(d.created_at))}</td>
         <td><button class="action-btn" data-ai-submit="${escapeHTMLText(d.id)}">Submit</button></td>

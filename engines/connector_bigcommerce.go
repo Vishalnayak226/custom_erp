@@ -275,6 +275,14 @@ func ImportBigCommerceOrder(tenantID, channelCode string, bcOrderID int64) (stri
 		Quantity int    `json:"quantity"`
 		// BigCommerce serialises money as a decimal string ("12.3400").
 		BasePrice string `json:"base_price"`
+		// AppliedDiscounts are what came off the whole line, before
+		// base_price (346.7): a coupon has a code, target says order or product.
+		AppliedDiscounts []struct {
+			Amount interface{} `json:"amount"`
+			Name   string      `json:"name"`
+			Code   string      `json:"code"`
+			Target string      `json:"target"`
+		} `json:"applied_discounts"`
 	}
 	if err := get(fmt.Sprintf("/orders/%d/products", bcOrderID), &products); err != nil {
 		return "", err
@@ -305,11 +313,34 @@ func ImportBigCommerceOrder(tenantID, channelCode string, bcOrderID int64) (stri
 			// with something a human can identify, instead of vanishing.
 			sku = strings.TrimSpace(p.Name)
 		}
-		lines = append(lines, SalesOrderLineInput{
+		line := SalesOrderLineInput{
 			SKU:       sku,
 			Qty:       p.Quantity,
 			UnitPrice: numericFromAny(p.BasePrice),
-		})
+		}
+		var off, top float64
+		for _, d := range p.AppliedDiscounts {
+			amount := round2(numericFromAny(d.Amount))
+			if amount <= 0 {
+				continue
+			}
+			kind := DiscountOfferItem
+			switch {
+			case strings.TrimSpace(d.Code) != "":
+				kind, line.CouponCode = DiscountCoupon, strings.TrimSpace(d.Code)
+			case strings.EqualFold(d.Target, "order"):
+				kind = DiscountOfferBill
+			}
+			addLineDiscount(&line, kind, amount)
+			off += amount
+			if amount > top {
+				top, line.OfferName = amount, strings.TrimSpace(firstNonEmpty(d.Name, d.Code))
+			}
+		}
+		if off > 0 && line.Qty > 0 {
+			line.UnitPrice = round2((line.UnitPrice*float64(line.Qty) - off) / float64(line.Qty))
+		}
+		lines = append(lines, line)
 	}
 
 	var addressParts []string

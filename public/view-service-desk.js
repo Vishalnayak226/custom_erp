@@ -49,13 +49,13 @@ async function renderTicketDesk(panel) {
     <div class="table-wrapper"><table>
       <thead><tr><th>Ticket</th><th>Customer</th><th>Priority</th><th>Status</th><th>Assigned</th><th>Due</th><th>Contract</th><th>Next step</th></tr></thead>
       <tbody>${tickets.map(t => `<tr>
-        <td><button class="action-btn" data-desk-history="${escapeHTMLText(t.id)}" title="Show status history">${escapeHTMLText(t.id)}</button><div class="text-muted s-6cb285">${escapeHTMLText(t.description || '')}</div></td>
+        <td><span class="copyable-cell"><button class="action-btn" data-desk-history="${escapeHTMLText(t.id)}" title="Show status history">${escapeHTMLText(t.id)}</button>${copyableCell('', t.id)}</span><div class="text-muted s-6cb285">${escapeHTMLText(t.description || '')}</div></td>
         <td>${escapeHTMLText(t.customer || '')}</td>
         <td>${escapeHTMLText(t.priority || '')}</td>
         <td>${escapeHTMLText(t.status)}</td>
         <td>${escapeHTMLText(t.assigned_to || 'Unassigned')}</td>
         <td>${t.due ? `<span class="badge ${t.overdue ? 'badge-danger' : 'badge-warning'}">${escapeHTMLText(t.due)}</span>` : escapeHTMLText(t.resolve_by_date || '—')}</td>
-        <td>${t.contract ? `${escapeHTMLText(t.contract.id)}<div class="text-muted s-6cb285">${escapeHTMLText(t.contract.coverage)}${t.contract.covered ? ` - ${escapeHTMLText(String(t.contract.visits_remaining))} visit(s) left` : ''}</div>` : '<span class="text-muted">No contract</span>'}</td>
+        <td>${t.contract ? `${copyableCell(t.contract.id, t.contract.id)}<div class="text-muted s-6cb285">${escapeHTMLText(t.contract.coverage)}${t.contract.covered ? ` - ${escapeHTMLText(String(t.contract.visits_remaining))} visit(s) left` : ''}</div>` : '<span class="text-muted">No contract</span>'}</td>
         <td>${DESK_STEP[t.status] ? `<button class="btn btn-outline btn-sm" data-desk-step="${DESK_STEP[t.status]}" data-desk-ticket="${escapeHTMLText(t.id)}">${escapeHTMLText(t.next_step)}</button>` : ''}</td>
       </tr>
       <tr class="hidden" data-desk-history-row="${escapeHTMLText(t.id)}"><td colspan="8">${(t.history || []).length === 0
@@ -101,7 +101,7 @@ function renderContract(c) {
     ${escapeHTMLText(String(c.visits_used))} of ${escapeHTMLText(String(c.visits_included))} visits used, ${escapeHTMLText(c.start_date || '?')} to ${escapeHTMLText(c.end_date || '?')}.</p>
     ${(c.tickets || []).length === 0 ? '<p class="text-muted">No tickets under this contract yet.</p>' : `<div class="table-wrapper"><table>
       <thead><tr><th>Ticket</th><th>Status</th><th>Assigned</th><th>Logged</th><th>Description</th></tr></thead>
-      <tbody>${c.tickets.map(t => `<tr><td>${escapeHTMLText(t.id)}</td><td>${escapeHTMLText(t.status)}</td><td>${escapeHTMLText(t.assigned_to || 'Unassigned')}</td><td>${escapeHTMLText(deskWhen(t.created_at))}</td><td>${escapeHTMLText(t.description)}</td></tr>`).join('')}</tbody></table></div>`}`;
+      <tbody>${c.tickets.map(t => `<tr><td>${copyableCell(t.id, t.id)}</td><td>${escapeHTMLText(t.status)}</td><td>${escapeHTMLText(t.assigned_to || 'Unassigned')}</td><td>${escapeHTMLText(deskWhen(t.created_at))}</td><td>${escapeHTMLText(t.description)}</td></tr>`).join('')}</tbody></table></div>`}`;
 }
 
 function renderProjectLedger(p) {
@@ -109,7 +109,7 @@ function renderProjectLedger(p) {
     <p>Revenue ${formatMoney(p.revenue)} - expense ${formatMoney(p.expense)} = <strong>net ${formatMoney(p.net)}</strong></p>
     ${(p.documents || []).length === 0 ? '<p class="text-muted">Nothing has posted to this project yet.</p>' : `<div class="table-wrapper"><table>
       <thead><tr><th>Posted</th><th>Document</th><th class="num">Revenue</th><th class="num">Expense</th></tr></thead>
-      <tbody>${p.documents.map(d => `<tr><td>${escapeHTMLText(deskWhen(d.posted_at))}</td><td>${escapeHTMLText(d.document_type)} ${escapeHTMLText(d.document_id)}</td><td class="num">${formatMoney(d.revenue)}</td><td class="num">${formatMoney(d.expense)}</td></tr>`).join('')}</tbody></table></div>`}`;
+      <tbody>${p.documents.map(d => `<tr><td>${escapeHTMLText(deskWhen(d.posted_at))}</td><td>${escapeHTMLText(d.document_type)} ${copyableCell(d.document_id, d.document_id)}</td><td class="num">${formatMoney(d.revenue)}</td><td class="num">${formatMoney(d.expense)}</td></tr>`).join('')}</tbody></table></div>`}`;
 }
 
 export { renderServiceDeskPanel, renderServiceDeskView };

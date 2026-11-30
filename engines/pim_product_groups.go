@@ -159,11 +159,13 @@ func fetchPIMProductGroup(tenantID, groupID string) (string, map[string]interfac
 	err = db.DB.QueryRow(fmt.Sprintf(`SELECT id, data, status FROM %s.documents
 		WHERE doctype = 'PIMProductGroup' AND (id = $1 OR UPPER(data->>'code') = UPPER($1)) AND deleted_at IS NULL
 		ORDER BY CASE WHEN id = $1 THEN 0 ELSE 1 END, id LIMIT 1`, schema), groupID).Scan(&canonicalID, &raw, &status)
+	// 341.3: a group that is missing or off is the caller's input (META-0198,
+	// 422), so a report run on it is refused, not "could not be generated".
 	if err != nil {
-		return "", nil, fmt.Errorf("product group %q not found", groupID)
+		return "", nil, &ValidationError{Code: "META-0198", SubFor: "Product group", Message: fmt.Sprintf("product group %q not found", groupID)}
 	}
 	if status != "Active" {
-		return "", nil, fmt.Errorf("product group %q is not active", groupID)
+		return "", nil, &ValidationError{Code: "META-0198", SubFor: "Product group", Message: fmt.Sprintf("product group %q is not active", groupID)}
 	}
 	var data map[string]interface{}
 	if err := json.Unmarshal([]byte(raw), &data); err != nil {

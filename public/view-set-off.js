@@ -63,7 +63,7 @@ async function openSetOffBalances(pairId) {
 async function openSetOffStatement(voucherId) {
   const s = await soGet(`/api/v1/finance/set-off/${encodeURIComponent(voucherId)}/statement`, 'The statement could not be loaded.');
   if (!s) return;
-  const lines = (ls) => ls.length ? ls.map(l => `<tr><td>${escapeHTMLText(l.id)}</td><td class="num">${formatMoney(l.amount)}</td></tr>`).join('') : '<tr><td colspan="2">None</td></tr>';
+  const lines = (ls) => ls.length ? ls.map(l => `<tr><td>${copyableCell(l.id, l.id)}</td><td class="num">${formatMoney(l.amount)}</td></tr>`).join('') : '<tr><td colspan="2">None</td></tr>';
   const html = `<div class="so-statement"><h3>Set-off ${escapeHTMLText(s.id)}</h3>
     <p>${escapeHTMLText(s.status)} · ${escapeHTMLText(s.date)}${s.reversed_on ? ` · reversed ${escapeHTMLText(s.reversed_on)}` : ''} · ${escapeHTMLText(s.posted_by || '')}</p>
     <table><tbody><tr><td>Customer</td><td>${escapeHTMLText(s.customer_name)}</td><td class="num">${formatMoney(s.customer_before)} → ${formatMoney(s.customer_after)}</td></tr>

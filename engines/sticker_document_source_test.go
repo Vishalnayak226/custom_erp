@@ -504,3 +504,59 @@ func TestStickerTemplateRulesAndChosenTemplate(t *testing.T) {
 		t.Error("expected an Inactive chosen template to be refused")
 	}
 }
+
+// Ask 363.2: the print screen's lines show each item's Combination ID and
+// Design No, and a sticker can print the Design No. A design is found by its
+// id or its code; an item with no design has none.
+func TestStickerLinesCarryDesignNoAndCombinationID(t *testing.T) {
+	db.InitDB(testConnStr())
+	tenantID := "default"
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		t.Fatalf("schema: %v", err)
+	}
+	const (
+		famID  = "TEST363-FAM-ID"
+		itemID = "TEST363-ITEM-ID"
+		bare   = "TEST363-BARE"
+		grnID  = "TEST363-GRN"
+	)
+	ids := []string{famID, itemID, bare, grnID}
+	stickerTestCleanup(schema, ids)
+	defer stickerTestCleanup(schema, ids)
+	stickerTestInsert(t, schema, famID, "ProductFamily", map[string]interface{}{"code": "TEST363-FAM", "name": "Ring", "design_number": "TEST363-D86"})
+	stickerTestInsert(t, schema, itemID, "Item", map[string]interface{}{"code": "TEST363-C1", "name": "Ring Red", "family": "TEST363-FAM", "category": "Rings"})
+	stickerTestInsert(t, schema, bare, "Item", map[string]interface{}{"code": bare, "name": "Loose Bead", "category": "Rings"})
+	received, _ := json.Marshal([]map[string]interface{}{
+		{"sku": "TEST363-C1", "qty": 1, "accepted_qty": 1},
+		{"sku": bare, "qty": 2, "accepted_qty": 2},
+	})
+	stickerTestInsert(t, schema, grnID, "GRN", map[string]interface{}{"code": grnID, "location": "TEST363-LOC", "received_items": string(received)})
+
+	preview, err := PreviewDocumentStickerLines(tenantID, "GRN", grnID)
+	if err != nil {
+		t.Fatalf("PreviewDocumentStickerLines: %v", err)
+	}
+	want := map[string][2]string{"TEST363-C1": {"TEST363-C1", "TEST363-D86"}, bare: {bare, ""}}
+	if len(preview) != len(want) {
+		t.Fatalf("got %d lines, want %d: %+v", len(preview), len(want), preview)
+	}
+	for _, p := range preview {
+		if w := want[p.SKU]; p.Code != w[0] || p.DesignNo != w[1] {
+			t.Errorf("%s: code %q design no %q, want %q and %q", p.SKU, p.Code, p.DesignNo, w[0], w[1])
+		}
+	}
+
+	for sku, wantNo := range map[string]string{"TEST363-C1": "TEST363-D86", itemID: "TEST363-D86", bare: ""} {
+		label, err := resolveStickerLabel(tenantID, schema, sku, "", "", "", "", "", "")
+		if err != nil {
+			t.Fatalf("resolveStickerLabel %s: %v", sku, err)
+		}
+		if got := label.Fields["design_no"]; got != wantNo {
+			t.Errorf("%s: design_no %q, want %q", sku, got, wantNo)
+		}
+		if got := StickerFieldText(StickerElement{Field: "design_no"}, label); got != wantNo {
+			t.Errorf("%s: printed design_no %q, want %q", sku, got, wantNo)
+		}
+	}
+}

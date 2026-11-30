@@ -69,7 +69,7 @@ func handleGeneratePaymentFile(w http.ResponseWriter, r *http.Request) {
 	proposalID := r.PathValue("id")
 	csvText, err := engines.GeneratePaymentFile(tenantID, proposalID)
 	if err != nil {
-		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return
 	}
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{"id": proposalID, "csv": csvText})
@@ -90,8 +90,8 @@ func handleRecordPaymentUTR(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'invoice_id' and 'utr' are required")
 		return
 	}
-	if err := engines.RecordPaymentUTR(tenantID, proposalID, req.InvoiceID, req.UTR); err != nil {
-		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
+	if err := engines.RecordPaymentUTRBy(tenantID, proposalID, req.InvoiceID, req.UTR, r.Header.Get("Resolved-User-ID")); err != nil {
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return
 	}
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{"id": proposalID, "status": "recorded"})

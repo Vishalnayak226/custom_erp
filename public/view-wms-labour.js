@@ -223,7 +223,7 @@ async function loadBillingReview(panel) {
     ${b.charges.length === 0 ? '<p class="s-d59bb5">No charges captured for this owner in the period.</p>' : `<div class="s-987eb2"><table>
       <thead><tr><th>Charge</th><th>From</th><th>Date</th><th>How it is worked out</th><th class="num">Total</th><th>Invoice</th></tr></thead>
       <tbody>${b.charges.map(c => `<tr><td>${esc(c.charge_code)}${muted(esc(c.id))}</td><td>${esc(c.trigger_event)}${muted(esc(c.event_key))}</td><td>${esc(c.occurred_on)}</td>
-        <td class="s-11fcdc">${esc(c.explanation)}</td><td class="num">${esc(num(c.total_amount))}</td><td>${c.invoice_id ? esc(c.invoice_id) : '<span class="badge badge-warning">not invoiced</span>'}</td></tr>`).join('')}</tbody></table></div>`}
+        <td class="s-11fcdc">${esc(c.explanation)}</td><td class="num">${esc(num(c.total_amount))}</td><td>${c.invoice_id ? copyableCell(c.invoice_id, c.invoice_id) : '<span class="badge badge-warning">not invoiced</span>'}</td></tr>`).join('')}</tbody></table></div>`}
     <h3 class="s-d8437d">Storage for the period</h3>
     ${b.storage.length === 0 ? '<p class="s-d59bb5">No storage rates for this owner.</p>' : `<div class="s-987eb2"><table>
       <thead><tr><th>Rate</th><th>Location</th><th class="num">Days with a snapshot</th><th>How it is worked out</th><th class="num">Total</th></tr></thead>

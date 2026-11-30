@@ -18,6 +18,7 @@ import (
 type StockItem struct {
 	Design   string // the design's id, or the SKU for an item with none - what "Designs" counts
 	DesignNo string // the design's number or code
+	Code     string // the Combination ID: the item's code, else its id; empty when no Item record matched (ask 363.1)
 	Name     string // short: the Item Name master (Category + Product Type), else the design's name, else the item's own
 	FullName string
 	Barcode  string
@@ -140,6 +141,7 @@ func loadStockItems(tenantID, schema string, skus []string) (map[string]*StockIt
 		}
 		st.FullName = firstNonEmpty(strField(d, "name"), s)
 		st.Name = firstNonEmpty(short, strField(fam, "name"), st.FullName)
+		st.Code = firstNonEmpty(strField(d, "code"), s)
 		st.Barcode = strField(d, "barcode")
 		if c := strField(d, "category"); c != "" {
 			st.Category = firstNonEmpty(names["Category|"+c], c)
@@ -169,6 +171,41 @@ func DesignNumbersOf(tenantID string, skus []string) (map[string]string, error) 
 	for sku, it := range info {
 		if it.DesignNo != "" {
 			out[sku] = it.DesignNo
+		}
+	}
+	return out, nil
+}
+
+// MaxDescribeItems caps one DescribeItems call: a screen's worth of rows.
+const MaxDescribeItems = 200
+
+// ItemIdentity is how every screen names a combination (ask 363.1): its
+// Design No, its Combination ID and its barcode, beside its name.
+type ItemIdentity struct {
+	Code     string `json:"code"`
+	DesignNo string `json:"design_no,omitempty"`
+	Barcode  string `json:"barcode,omitempty"`
+	Name     string `json:"name"`
+}
+
+// DescribeItems is each SKU's identity, keyed by the id or code it was asked
+// by. A SKU with no Item record is left out.
+func DescribeItems(tenantID string, skus []string) (map[string]ItemIdentity, error) {
+	if len(skus) > MaxDescribeItems {
+		return nil, fmt.Errorf("at most %d items at a time", MaxDescribeItems)
+	}
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return nil, err
+	}
+	info, err := loadStockItems(tenantID, schema, skus)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]ItemIdentity, len(info))
+	for sku, it := range info {
+		if it.Code != "" {
+			out[sku] = ItemIdentity{Code: it.Code, DesignNo: it.DesignNo, Barcode: it.Barcode, Name: it.FullName}
 		}
 	}
 	return out, nil

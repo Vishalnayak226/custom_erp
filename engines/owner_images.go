@@ -52,6 +52,30 @@ func ListOwnerImages(tenantID, code string) ([]ProductMediaAsset, error) {
 	return out, nil
 }
 
+// ItemImagesOrDesign (338.1) is an item's images or, when it has none, its
+// design's: the picture the till shows for a combination photographed only
+// as a design. An item that is not found has no images.
+func ItemImagesOrDesign(tenantID, code string) ([]ProductMediaAsset, error) {
+	list, err := ListOwnerImages(tenantID, code)
+	if err != nil || len(list) > 0 {
+		return list, err
+	}
+	item, _, err := fetchDocData(tenantID, "Item", code)
+	if errors.Is(err, sql.ErrNoRows) {
+		return list, nil
+	} else if err != nil {
+		return nil, err
+	}
+	design := firstNonEmpty(strField(item, "family"), strField(item, "parent_product_code"))
+	if design == "" {
+		return list, nil
+	}
+	if design, err = ownerRecordCode(tenantID, "ProductFamily", design); err != nil || design == code {
+		return list, nil
+	}
+	return ListOwnerImages(tenantID, design)
+}
+
 func ownerRecordCode(tenantID, doctype, code string) (string, error) {
 	data, _, err := fetchDocData(tenantID, doctype, code)
 	if err != nil {

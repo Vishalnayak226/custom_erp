@@ -359,6 +359,15 @@
           },
           {
             "$ref": "#/components/parameters/TenantHeader"
+          },
+          {
+            "description": "A unique id per write. A retry with the same id is not done twice.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -374,6 +383,16 @@
               }
             },
             "description": "Success."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The Idempotency-Key header is missing."
           },
           "401": {
             "content": {
@@ -840,6 +859,15 @@
           },
           {
             "$ref": "#/components/parameters/TenantHeader"
+          },
+          {
+            "description": "A unique id per write. A retry with the same id is not done twice.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -852,6 +880,16 @@
               }
             },
             "description": "Success."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The Idempotency-Key header is missing."
           },
           "401": {
             "content": {
@@ -1046,10 +1084,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "description": "Endpoint-specific payload."
+                  "items": {
+                    "additionalProperties": {
+                      "description": "Endpoint-specific payload."
+                    },
+                    "type": "object"
                   },
-                  "type": "object"
+                  "type": "array"
                 }
               }
             },
@@ -1126,6 +1167,15 @@
           },
           {
             "$ref": "#/components/parameters/TenantHeader"
+          },
+          {
+            "description": "A unique id per write. A retry with the same id is not done twice.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1141,6 +1191,16 @@
               }
             },
             "description": "Success."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The Idempotency-Key header is missing."
           },
           "401": {
             "content": {
@@ -1313,6 +1373,15 @@
           },
           {
             "$ref": "#/components/parameters/TenantHeader"
+          },
+          {
+            "description": "A unique id per write. A retry with the same id is not done twice.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1328,6 +1397,16 @@
               }
             },
             "description": "Success."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The Idempotency-Key header is missing."
           },
           "401": {
             "content": {
@@ -1505,6 +1584,15 @@
           },
           {
             "$ref": "#/components/parameters/TenantHeader"
+          },
+          {
+            "description": "A unique id per write. A retry with the same id is not done twice.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1520,6 +1608,16 @@
               }
             },
             "description": "Success."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The Idempotency-Key header is missing."
           },
           "401": {
             "content": {
@@ -1603,6 +1701,15 @@
           },
           {
             "$ref": "#/components/parameters/TenantHeader"
+          },
+          {
+            "description": "A unique id per write. A retry with the same id is not done twice.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1618,6 +1725,16 @@
               }
             },
             "description": "Success."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The Idempotency-Key header is missing."
           },
           "401": {
             "content": {
@@ -1701,6 +1818,15 @@
           },
           {
             "$ref": "#/components/parameters/TenantHeader"
+          },
+          {
+            "description": "A unique id per write. A retry with the same id is not done twice.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1716,6 +1842,16 @@
               }
             },
             "description": "Success."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The Idempotency-Key header is missing."
           },
           "401": {
             "content": {
@@ -1799,6 +1935,15 @@
           },
           {
             "$ref": "#/components/parameters/TenantHeader"
+          },
+          {
+            "description": "A unique id per write. A retry with the same id is not done twice.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1814,6 +1959,16 @@
               }
             },
             "description": "Success."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The Idempotency-Key header is missing."
           },
           "401": {
             "content": {
@@ -1897,6 +2052,15 @@
           },
           {
             "$ref": "#/components/parameters/TenantHeader"
+          },
+          {
+            "description": "A unique id per write. A retry with the same id is not done twice.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1912,6 +2076,16 @@
               }
             },
             "description": "Success."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The Idempotency-Key header is missing."
           },
           "401": {
             "content": {

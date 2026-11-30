@@ -52,7 +52,7 @@ export function openVendorLink(poId, poNumber) {
           <td>${p.status === 'Pending' ? `<button type="button" class="btn" data-vl-apply="${p.id}">Apply</button> <button type="button" class="btn" data-vl-reject="${p.id}">Reject</button>` : ''}</td></tr>`).join('')
           : '<tr><td colspan="9" class="s-d59bb5">No changes yet</td></tr>'}</tbody></table>
       ${files.length ? `<table class="s-8a77e5"><thead><tr><th>Invoice</th><th>Date</th><th class="num">Amount</th><th>File</th><th>Status</th><th></th></tr></thead><tbody>${files.map(f => `<tr>
-        <td>${e(q(f.invoice_no))}</td><td>${e(q(f.invoice_date))}</td><td class="num">${e(q(f.amount))}</td>
+        <td>${copyableCell(f.invoice_no, f.invoice_no)}</td><td>${e(q(f.invoice_date))}</td><td class="num">${e(q(f.amount))}</td>
         <td><a href="#" data-vl-file="${f.id}" data-name="${e(f.name)}">${e(f.name)}</a></td><td>${e(f.status)}<br><small>${e(f.at)}</small></td>
         <td>${f.status === 'Pending review' ? `<button type="button" class="btn" data-vl-review="Reviewed" data-id="${f.id}">Reviewed</button> <button type="button" class="btn" data-vl-review="Rejected" data-id="${f.id}">Reject</button>` : ''}</td></tr>`).join('')}</tbody></table>` : ''}`;
   }

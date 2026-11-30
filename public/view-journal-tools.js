@@ -178,7 +178,7 @@ function openFxRevaluation() {
     out.innerHTML = lines.length === 0
       ? '<p class="s-d59bb5">Nothing to revalue.</p>'
       : `<div class="table-panel s-2509d2"><table><thead><tr><th>Document</th><th>Currency</th><th class="num">Booked</th><th class="num">Now</th><th class="num">Change</th></tr></thead><tbody>${lines.map(l =>
-        `<tr><td>${escapeHTMLText(l.document_id)}</td><td>${escapeHTMLText(l.currency)}</td><td class="num">${jtMoney(l.carrying_amount)}</td><td class="num">${jtMoney(l.revalued_amount)}</td><td class="num">${jtMoney(l.adjustment)}</td></tr>`).join('')}</tbody></table></div>
+        `<tr><td>${copyableCell(l.document_id, l.document_id)}</td><td>${escapeHTMLText(l.currency)}</td><td class="num">${jtMoney(l.carrying_amount)}</td><td class="num">${jtMoney(l.revalued_amount)}</td><td class="num">${jtMoney(l.adjustment)}</td></tr>`).join('')}</tbody></table></div>
         <div>Gain <b>${jtMoney(run.net_gain)}</b> · Loss <b>${jtMoney(run.net_loss)}</b></div>`;
     if (lines.some(l => l.adjustment)) post.classList.remove('hidden');
   });
@@ -220,6 +220,7 @@ function openIntercompanyEntry(onDone) {
   });
   attachLinkTypeahead(overlay.querySelector('#jt-ic-fromEntity'), 'LegalEntity', { noSetupHint: true });
   attachLinkTypeahead(overlay.querySelector('#jt-ic-toEntity'), 'LegalEntity', { noSetupHint: true });
+  loadPickers().then(() => ['fromAcct', 'toAcct'].forEach(n => window.attachFieldSuggestList?.(overlay.querySelector('#jt-ic-' + n), 'account'))); // 350.3
 }
 
 export { openUseJournalTemplate, openSaveJournalTemplate, openCopyLastMonth, openFxRevaluation, openIntercompanyEntry };

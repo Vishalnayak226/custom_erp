@@ -49,7 +49,7 @@ function openSummaryInvoices() {
     if (!groups.length) { list.innerHTML = '<p class="empty-state-text">Nothing to invoice.</p>'; make.disabled = true; return; }
     list.innerHTML = `<div class="table-panel"><table class="data-table"><thead><tr><th></th><th>Bill-to</th><th>Place of supply</th><th>PO</th><th class="num">Orders</th><th class="num">Total</th><th>Why</th></tr></thead><tbody>` +
       groups.map(g => `<tr><td><input type="checkbox" data-ws-key="${escapeHTMLText(g.key)}" ${g.blocked ? 'disabled' : 'checked'} aria-label="Include"></td>
-        <td>${escapeHTMLText(g.payer_name || g.payer)}</td><td>${escapeHTMLText(g.place_of_supply || '')}</td><td>${escapeHTMLText(g.customer_po || '')}</td>
+        <td>${escapeHTMLText(g.payer_name || g.payer)}</td><td>${escapeHTMLText(g.place_of_supply || '')}</td><td>${copyableCell(g.customer_po, g.customer_po)}</td>
         <td class="num">${(g.orders || []).length}</td><td class="num">${Number(g.total || 0).toFixed(2)}</td>
         <td>${escapeHTMLText(g.blocked ? g.reason : (g.why || []).concat(g.gst_basis || []).join('; '))}</td></tr>`).join('') +
       '</tbody></table></div>';
@@ -78,8 +78,8 @@ function openDropShipConfirm() {
     if (!rows.length) { list.innerHTML = '<p class="empty-state-text">Nothing waiting on a vendor.</p>'; ship.disabled = true; return; }
     list.innerHTML = `<div class="table-panel"><table class="data-table"><thead><tr><th></th><th>Order</th><th>Ship to</th><th>Item</th><th class="num">Qty</th><th>Vendor</th><th>PO</th><th>Status</th></tr></thead><tbody>` +
       rows.map(l => `<tr><td><input type="checkbox" data-ws-line="${escapeHTMLText(l.line_id)}" ${l.ready ? '' : 'disabled'} aria-label="Shipped"></td>
-        <td>${escapeHTMLText(l.order_id)}</td><td>${escapeHTMLText(l.address || l.customer)}</td><td>${escapeHTMLText(l.sku)}</td><td class="num">${l.qty}</td>
-        <td>${escapeHTMLText(l.vendor)}</td><td>${escapeHTMLText(l.po_id || '')}</td><td>${escapeHTMLText(l.po_status || '')}</td></tr>`).join('') + '</tbody></table></div>';
+        <td>${copyableCell(l.order_id, l.order_id)}</td><td>${escapeHTMLText(l.address || l.customer)}</td><td>${escapeHTMLText(l.sku)}</td><td class="num">${l.qty}</td>
+        <td>${escapeHTMLText(l.vendor)}</td><td>${copyableCell(l.po_id, l.po_id)}</td><td>${escapeHTMLText(l.po_status || '')}</td></tr>`).join('') + '</tbody></table></div>';
     ship.disabled = !list.querySelector('[data-ws-line]:not(:disabled)');
   };
   const confirm = (body, button) => guardAgainstDoubleSubmit(button, 'Saving...', async () => {

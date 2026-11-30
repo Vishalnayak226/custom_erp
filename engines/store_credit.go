@@ -41,7 +41,7 @@ func init() {
 		Description: "How many bills one customer's store credit may pay in a day. 0 = no limit."})
 	RegisterReport(ReportDefinition{ID: "store-credit-liability", Label: "Store credit by customer", Category: "Finance",
 		Columns: []ReportColumn{{Key: "customer", Label: "Customer"}, {Key: "issued", Label: "Credited"}, {Key: "used", Label: "Used"}, {Key: "balance", Label: "Balance"}, {Key: "gl_2650", Label: "Store Credit Liability (GL)"}},
-		Run:     storeCreditLiabilityReport})
+		Run:     storeCreditLiabilityReport, EachRow: eachStoreCreditLiabilityRow})
 	RegisterReport(ReportDefinition{ID: "refund-methods", Label: "Refunds by method", Category: "Finance",
 		Params:  []ReportParam{{Key: "from", Label: "From", Type: "date"}, {Key: "to", Label: "To", Type: "date"}},
 		Columns: []ReportColumn{{Key: "method", Label: "Refund method"}, {Key: "refunds", Label: "Refunds"}, {Key: "amount", Label: "Amount"}},
@@ -50,10 +50,23 @@ func init() {
 
 // storeCreditLiabilityReport (R-TX-07) is each customer's store credit, and
 // on every row the 2650 balance it must add up to.
-func storeCreditLiabilityReport(tenantID string, _ map[string]string) ([]map[string]interface{}, error) {
+func storeCreditLiabilityReport(tenantID string, p map[string]string) ([]map[string]interface{}, error) {
+	out := []map[string]interface{}{}
+	if err := eachStoreCreditLiabilityRow(tenantID, p, func(r map[string]interface{}) error {
+		out = append(out, r)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// eachStoreCreditLiabilityRow is the report's EachRow (329.8): one customer at
+// a time, so the nightly check ties every customer's credit, past 20,000.
+func eachStoreCreditLiabilityRow(tenantID string, _ map[string]string, fn func(map[string]interface{}) error) error {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var gl int64
 	_ = db.DB.QueryRow(fmt.Sprintf(`SELECT COALESCE(SUM(credit - debit), 0) FROM %s.gl_postings WHERE account_code = $1`, schema), AccountStoreCreditLia).Scan(&gl)
@@ -61,20 +74,21 @@ func storeCreditLiabilityReport(tenantID string, _ map[string]string) ([]map[str
 		FROM %[1]s.stored_value_instruments i LEFT JOIN %[1]s.documents c ON c.doctype = 'Customer' AND c.id = i.customer_id
 		WHERE i.profile = $1 GROUP BY i.customer_id ORDER BY SUM(i.balance_paise) DESC`, schema), StoreCreditProfileID)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer rows.Close()
-	out := []map[string]interface{}{}
 	for rows.Next() {
 		var id, name string
 		var issued, used, bal int64
 		if err := rows.Scan(&id, &name, &issued, &used, &bal); err != nil {
-			return nil, err
+			return err
 		}
-		out = append(out, map[string]interface{}{"customer": strings.TrimSpace(name + " " + id), "issued": PaiseToRupees(issued), "used": PaiseToRupees(used),
-			"balance": PaiseToRupees(bal), "gl_2650": PaiseToRupees(gl)})
+		if err := fn(map[string]interface{}{"customer": strings.TrimSpace(name + " " + id), "issued": PaiseToRupees(issued), "used": PaiseToRupees(used),
+			"balance": PaiseToRupees(bal), "gl_2650": PaiseToRupees(gl)}); err != nil {
+			return err
+		}
 	}
-	return out, rows.Err()
+	return rows.Err()
 }
 
 // refundMethodsReport (R-TX-08) is the processed refunds of a period by how

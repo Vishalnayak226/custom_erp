@@ -115,6 +115,9 @@ type posCart struct {
 	// AppliedOffers are the quote's; an issued voucher among them (Stage
 	// 73.2.10) is redeemed in this transaction.
 	AppliedOffers []AppliedOffer `json:"applied_offers"`
+	// ItemDiscount is the quote's (215.5), read for the bill's discount
+	// types (346.2).
+	ItemDiscount float64 `json:"item_discount"`
 }
 
 // posCartLine is one stored cart line.
@@ -141,8 +144,10 @@ type FinalizeOutcome struct {
 	SaleTotal       float64
 	CostTotal       float64
 	LoyaltyDiscount float64 // rupees (a point may be worth under Rs 1)
-	NegativeEvents  []NegativeStockEvent
-	CostingGaps     []CostingGapLine
+	// DiscountTypes (346.2) is what each kind of discount took off the bill.
+	DiscountTypes  map[string]float64
+	NegativeEvents []NegativeStockEvent
+	CostingGaps    []CostingGapLine
 }
 
 // CostingGapLine is one sold line the server could not cost (47.2.2).
@@ -470,11 +475,18 @@ func finalizePOSCheckoutTx(tenantID, schema, cartNumber, correlationID string, t
 	if err != nil {
 		return nil, err
 	}
+	// 346.2: what each kind of discount took off, kept with the bill.
+	billTypes := billDiscountTypes(cart.AppliedOffers, cart.ItemDiscount, loyaltyDiscountPaise,
+		storeCreditTenderPaise(cart.GiftCardTenders), exchangeUse)
+	discountTypes, err := json.Marshal(billTypes)
+	if err != nil {
+		return nil, err
+	}
 	if _, err := tx.Exec(fmt.Sprintf(
 		`UPDATE %s.documents SET status = 'Paid',
-		   data = jsonb_set(data, '{payment_state}', to_jsonb('Posted'::text)) || jsonb_build_object('allocation', $2::jsonb, 'amount_paid', $3::numeric, 'bill_number', $4::text, 'round_off', $5::numeric, 'sale_costs', $6::jsonb),
+		   data = jsonb_set(data, '{payment_state}', to_jsonb('Posted'::text)) || jsonb_build_object('allocation', $2::jsonb, 'amount_paid', $3::numeric, 'bill_number', $4::text, 'round_off', $5::numeric, 'sale_costs', $6::jsonb, 'discount_types', $7::jsonb),
 		   updated_at = CURRENT_TIMESTAMP
-		 WHERE doctype = 'POSCart' AND id = $1`, schema), cartNumber, string(allocation), PaiseToRupees(billPaise), billNumber, PaiseToRupees(roundOff), saleCostsJSON(saleCosts)); err != nil {
+		 WHERE doctype = 'POSCart' AND id = $1`, schema), cartNumber, string(allocation), PaiseToRupees(billPaise), billNumber, PaiseToRupees(roundOff), saleCostsJSON(saleCosts), string(discountTypes)); err != nil {
 		return nil, err
 	}
 
@@ -494,6 +506,7 @@ func finalizePOSCheckoutTx(tenantID, schema, cartNumber, correlationID string, t
 		SaleTotal:       PaiseToRupees(totalSalePaise),
 		CostTotal:       PaiseToRupees(totalCostPaise),
 		LoyaltyDiscount: PaiseToRupees(loyaltyDiscountPaise),
+		DiscountTypes:   billTypes,
 		NegativeEvents:  negativeEvents,
 		CostingGaps:     costingGaps,
 	}
@@ -510,6 +523,7 @@ func finalizePOSCheckoutTx(tenantID, schema, cartNumber, correlationID string, t
 		response["sale_total"] = outcome.SaleTotal
 		response["loyalty_discount"] = outcome.LoyaltyDiscount
 		response["bill_number"] = outcome.BillNumber
+		response["discount_types"] = outcome.DiscountTypes
 		if err := CompleteCommandTx(tx, schema, idempotencyKey, cartNumber, response); err != nil {
 			return nil, err
 		}
@@ -534,6 +548,10 @@ func finalizePOSCheckoutTx(tenantID, schema, cartNumber, correlationID string, t
 	if err := writeStockLedgerLinesInTx(tx, schema, cart.Location, "POSConsumption", cartNumber, cashier, consumptionLedger); err != nil {
 		return nil, err
 	}
+
+	// 297.4.1: the customer's tier spend moves with the sale, so the tier
+	// check after the earn reads one row, not every bill they ever paid.
+	moveTierSpendForCartTx(tx, schema, cart.CustomerID, cartNumber, 1)
 
 	if ownTx {
 		if err := tx.Commit(); err != nil {

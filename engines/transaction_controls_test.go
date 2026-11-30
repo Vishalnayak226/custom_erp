@@ -97,3 +97,59 @@ func TestReconciliationReadsPastTheScreenLimit(t *testing.T) {
 		t.Fatal("no sales-register result")
 	}
 }
+
+// 329.8: past maxReportRunRows a report with an EachRow is still totalled for
+// the nightly check, in one pass, and ties its summary; an export of the same
+// report is still refused.
+func TestReconciliationTotalsPastTheRunLimit(t *testing.T) {
+	tenantID, schema := cancellationTestTenant(t)
+	n := maxReportRunRows + 5
+	exec := func(q string) {
+		t.Helper()
+		if _, err := db.DB.Exec(strings.ReplaceAll(q, "{s}", schema)); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	gs := fmt.Sprintf("generate_series(1,%d) g", n)
+	exec(`INSERT INTO {s}.documents (id, doctype, data, status, created_by)
+		SELECT 'CART-3298-'||g, 'POSCart', jsonb_build_object('location','WH3298','payment_mode','Cash',
+			'items', jsonb_build_array(jsonb_build_object('qty',1,'sale_price',(g%7)+1))), 'Paid', 'test' FROM ` + gs)
+	exec(`INSERT INTO {s}.inventory_availability (sku, location_code, on_hand, available) SELECT 'SKU-3298-'||g, 'WH3298', 1, 1 FROM ` + gs)
+	exec(`INSERT INTO {s}.item_cost (item_code, avg_unit_cost_paise) SELECT 'SKU-3298-'||g, 100 FROM ` + gs)
+	wantSales := 0.0
+	for g := 1; g <= n; g++ {
+		wantSales += float64(g%7 + 1)
+	}
+	totals := withReportTotals(withReportExport(context.Background()))
+	for id, want := range map[string]float64{"sales-register": wantSales, "inventory-valuation": float64(n)} {
+		if _, _, _, err := RunReportContext(withReportExport(context.Background()), tenantID, id, RoleSuperAdmin, "u1", nil); err == nil {
+			t.Fatalf("%s: an export past %d rows must still be refused", id, maxReportRunRows)
+		}
+		_, rows, _, c, err := RunReportWithControlTotals(totals, tenantID, id, RoleSuperAdmin, "system", nil)
+		if err != nil {
+			t.Fatalf("%s: the totals run was refused: %v", id, err)
+		}
+		if len(rows) != 1 || c == nil {
+			t.Fatalf("%s: want one summed row and control totals, got %d rows, totals %v", id, len(rows), c)
+		}
+		if c.DetailTotal != want || c.DetailVsSummary != 0 {
+			t.Fatalf("%s: detail %.2f (want %.2f), detail vs summary %.2f", id, c.DetailTotal, want, c.DetailVsSummary)
+		}
+	}
+	results, err := RunReconciliationChecks(tenantID, true)
+	if err != nil {
+		t.Fatalf("RunReconciliationChecks: %v", err)
+	}
+	seen := map[string]bool{}
+	for _, r := range results {
+		seen[r.CheckID] = true
+		if strings.HasPrefix(r.Detail, "could not run") && reportRegistry[r.CheckID].EachRow != nil {
+			t.Errorf("%s past %d rows: %s", r.CheckID, maxReportRunRows, r.Detail)
+		}
+	}
+	for _, id := range []string{"sales-register", "inventory-valuation", "store-credit-liability", "advance-outstanding-ageing"} {
+		if !seen[id] {
+			t.Errorf("no %s result", id)
+		}
+	}
+}

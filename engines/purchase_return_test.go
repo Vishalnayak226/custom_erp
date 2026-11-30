@@ -143,9 +143,10 @@ func TestPurchaseReturn(t *testing.T) {
 		t.Errorf("debit note wrong: status=%s %+v", dnStatus, dn)
 	}
 
-	// The GRN costed its 8 accepted units: Cr 2100 / Dr 1200 800. The return
-	// and its note take 300
-	// back off each (the 2 rejected were never costed), and 5150 nets to zero.
+	// The GRN costed its 8 accepted units: Cr 2120 (GRNI, 340.20) / Dr 1200
+	// 800. The return moves 300 of GRNI to 2100 and its note takes it back, so
+	// 2100 nets to zero and GRNI keeps the unbilled 500 (the 2 rejected were
+	// never costed). 5150 nets to zero.
 	net := func(account string) int64 {
 		var n int64
 		if err := db.DB.QueryRow("SELECT COALESCE(SUM(debit - credit), 0) FROM "+schema+".gl_postings WHERE account_code = $1 AND document_id IN ($2, $3, $4)",
@@ -154,8 +155,11 @@ func TestPurchaseReturn(t *testing.T) {
 		}
 		return n
 	}
-	if got := net("2100"); got != -50000 {
-		t.Errorf("2100 owed to the vendor: want Cr 50000 paise, got %d", got)
+	if got := net("2100"); got != 0 {
+		t.Errorf("2100 owed to the vendor: want 0, got %d", got)
+	}
+	if got := net(AccountGRNI); got != -50000 {
+		t.Errorf("2120 GRNI: want Cr 50000 paise, got %d", got)
 	}
 	if got := net("1200"); got != 50000 {
 		t.Errorf("1200 inventory: want Dr 50000 paise, got %d", got)

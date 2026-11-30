@@ -366,7 +366,7 @@ func grniReport(tenantID string, p map[string]string) ([]map[string]interface{},
 			continue
 		}
 		var accepted, invoiced int64
-		_ = db.DB.QueryRow(fmt.Sprintf(`SELECT COALESCE(SUM(credit - debit), 0) FROM %s.gl_postings WHERE account_code IN %s AND document_type = 'GRN' AND document_id = $1`, schema, controlAccountsIn(schema, AccountAPSuspense)),
+		_ = db.DB.QueryRow(fmt.Sprintf(`SELECT COALESCE(SUM(credit - debit), 0) FROM %s.gl_postings WHERE (account_code IN %s OR account_code = '2120') AND document_type = 'GRN' AND document_id = $1`, schema, controlAccountsIn(schema, AccountAPSuspense)),
 			d.id).Scan(&accepted)
 		if accepted == 0 {
 			continue

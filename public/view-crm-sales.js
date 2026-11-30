@@ -41,6 +41,7 @@ async function crmDealNew(host) {
     <div class="crm-form-row">${crmField('nd-v', 'Value', crmInput('nd-v', '', 'inputmode="decimal"'))}${crmField('nd-d', 'Expected close', crmInput('nd-d', '', 'type="date"'))}${crmField('nd-o', 'Owner', crmInput('nd-o'))}</div>
     <div class="crm-form-actions"><button class="btn btn-primary" type="submit">Add</button></div></form>`;
   const pick = crmCustomerPicker(body.querySelector('#nd-c'));
+  crmUserList(body.querySelector('#nd-o'));
   body.querySelector('#nd-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = Number(crmVal(body, 'nd-v')) || 0, d = crmVal(body, 'nd-d');
@@ -95,6 +96,7 @@ async function crmDeal(host, id) {
       <td class="num">${open ? `<input class="form-input crm-num" data-q="rate" data-i="${i}" value="${crmEsc(l.rate)}" inputmode="decimal">` : crmMoney(l.rate)}</td>
       <td class="num">${crmMoney((Number(l.qty) || 0) * (Number(l.rate) || 0))}</td>${showMargin ? `<td class="num">${lineMargin(l)}</td>` : ''}<td>${open ? `<button class="action-btn" data-qrm="${i}">Remove</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="${showMargin ? 6 : 5}" class="text-muted">No lines yet.</td></tr>`;
     body.querySelector('#ql-total').textContent = crmMoney(rows.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.rate) || 0), 0));
+    tbody.querySelectorAll('[data-q="sku"]').forEach(el => { el.autocomplete = 'off'; crmRecordPicker(el, 'Item'); }); // 350.3
   };
   paintLines();
   tbody.addEventListener('change', (e) => { const el = e.target; if (el.dataset.q) { rows[Number(el.dataset.i)][el.dataset.q] = (el.dataset.q === 'sku' || el.dataset.q === 'floor_reason') ? el.value.trim() : Number(el.value); if (el.dataset.q === 'rate' || el.dataset.q === 'sku') rows[Number(el.dataset.i)].why = ''; paintLines(); } });
@@ -107,6 +109,7 @@ async function crmDeal(host, id) {
   };
   body.querySelector('#ql-save')?.addEventListener('click', () => saveQ(false));
   body.querySelector('#ql-submit')?.addEventListener('click', () => saveQ(true));
+  if (open) crmUserList(body.querySelector('#dl-o'));
   body.querySelector('#dl-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const r = await crmApi('opportunities/' + encodeURIComponent(id), { method: 'PUT', body: { title: crmVal(body, 'dl-t'), owner: crmVal(body, 'dl-o'), value: Number(crmVal(body, 'dl-v')) || 0, probability: Number(crmVal(body, 'dl-p')) || 0, expected_close: crmVal(body, 'dl-d') } });
@@ -142,6 +145,7 @@ async function crmLeadNew(host) {
     <div class="crm-form-row">${crmField('nl-p', 'Phone', crmInput('nl-p'))}${crmField('nl-e', 'Email', crmInput('nl-e'))}${crmField('nl-s', 'Source', crmSelect('nl-s', crmMeta.lead_sources || ['Other']))}
     ${crmField('nl-o', 'Owner (blank = by the assignment rules)', crmInput('nl-o'))}</div>${crmField('nl-x', 'Notes', crmInput('nl-x'))}
     <div class="crm-form-actions"><button class="btn btn-primary" type="submit">Add</button></div></form>`;
+  crmUserList(body.querySelector('#nl-o'));
   body.querySelector('#nl-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const l = await crmApi('leads', { method: 'POST', body: { name: crmVal(body, 'nl-n'), company: crmVal(body, 'nl-c'), phone: crmVal(body, 'nl-p'), email: crmVal(body, 'nl-e'), source: crmVal(body, 'nl-s'), owner: crmVal(body, 'nl-o'), notes: crmVal(body, 'nl-x') } });
@@ -216,6 +220,7 @@ async function crmPipelineSetup(out, pre) {
   });
   out.querySelector('#ps-save').addEventListener('click', async () => { if (await crmApi('pipeline/stages', { method: 'PUT', body: { stages: readStages() } })) { showToast('Stages saved.', { variant: 'success' }); crmPipelineSetup(out); } });
   const readRules = () => rules.rules.map((_, i) => ({ source: crmVal(out, 'lr-s-' + i), owner: crmVal(out, 'lr-o-' + i) }));
+  rules.rules.forEach((_, i) => crmUserList(out.querySelector('#lr-o-' + i)));
   out.querySelector('#lr-add').addEventListener('click', async () => { const list = readRules(); list.push({ source: 'Any', owner: '' }); rules.rules = list; crmPipelineSetup(out, { st: { stages: readStages().map(s => ({ ...s, kind: 'open' })) }, rules }); });
   out.querySelectorAll('[data-lrm]').forEach(b => b.addEventListener('click', () => { const list = readRules(); list.splice(Number(b.dataset.lrm), 1); rules.rules = list; crmPipelineSetup(out, { st: { stages: readStages().map(s => ({ ...s, kind: 'open' })) }, rules }); }));
   out.querySelector('#lr-save').addEventListener('click', async () => { if (await crmApi('pipeline/lead-rules', { method: 'PUT', body: { rules: readRules() } })) { showToast('Rules saved.', { variant: 'success' }); crmPipelineSetup(out); } });

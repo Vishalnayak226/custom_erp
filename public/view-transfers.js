@@ -104,7 +104,7 @@ async function renderTransfersView(container) {
               ? `<tr><td colspan="6" class="s-306094">No transfers yet.</td></tr>`
               : transfers.map(t => `
                 <tr>
-                  <td class="s-355794">${escapeHTMLText(t.transfer_number || t.id)}</td>
+                  <td class="s-355794">${copyableCell(t.transfer_number || t.id, t.transfer_number || t.id)}</td>
                   <td>${escapeHTMLText(t.from_warehouse || '')}</td>
                   <td>${escapeHTMLText(t.to_warehouse || '')}</td>
                   <td>${(() => { try { return JSON.parse(t.items || '[]').length; } catch (e) { return 0; } })()}</td>

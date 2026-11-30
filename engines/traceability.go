@@ -1739,7 +1739,7 @@ type skuLayers struct {
 
 // batchLayers lays each SKU's stock on hand (every location) against its
 // batches, newest receipt first.
-func batchLayers(schema string, skus []string) (map[string]*skuLayers, error) {
+func batchLayers(schema string, skus []string, stores ...string) (map[string]*skuLayers, error) {
 	out := map[string]*skuLayers{}
 	if len(skus) == 0 {
 		return out, nil
@@ -1747,8 +1747,13 @@ func batchLayers(schema string, skus []string) (map[string]*skuLayers, error) {
 	for _, s := range skus {
 		out[s] = &skuLayers{Left: map[string]float64{}}
 	}
+	// 348.4: given stores, their stock is laid against the item's batches.
+	cut, args := "", []interface{}{pq.Array(skus)}
+	if len(stores) > 0 {
+		cut, args = " AND location_code = ANY($2)", append(args, pq.Array(stores))
+	}
 	onHand, err := db.DB.Query(fmt.Sprintf(
-		`SELECT sku, COALESCE(SUM(on_hand), 0) FROM %s.inventory_availability WHERE sku = ANY($1) GROUP BY sku`, schema), pq.Array(skus))
+		`SELECT sku, COALESCE(SUM(on_hand), 0) FROM %s.inventory_availability WHERE sku = ANY($1)%s GROUP BY sku`, schema, cut), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1839,8 +1844,9 @@ type StockAgeingRow struct {
 
 // GetStockAgeing ages every SKU with stock on hand (or the one scanned): its
 // stock is laid against its batches newest first, and each batch's share is
-// counted in the band of that batch's age. Oldest stock first.
-func GetStockAgeing(tenantID, scan string) ([]StockAgeingRow, error) {
+// counted in the band of that batch's age. Oldest stock first. Given stores
+// (348.4), only their stock is aged.
+func GetStockAgeing(tenantID, scan string, stores ...string) ([]StockAgeingRow, error) {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return nil, err
@@ -1856,8 +1862,12 @@ func GetStockAgeing(tenantID, scan string) ([]StockAgeingRow, error) {
 		}
 		skus = []string{code}
 	} else {
+		cut, args := "", []interface{}{maxReportRunRows}
+		if len(stores) > 0 {
+			cut, args = " WHERE location_code = ANY($2)", append(args, pq.Array(stores))
+		}
 		rows, err := db.DB.Query(fmt.Sprintf(
-			`SELECT sku FROM %s.inventory_availability GROUP BY sku HAVING SUM(on_hand) > 0 ORDER BY sku LIMIT $1`, schema), maxReportRunRows)
+			`SELECT sku FROM %s.inventory_availability%s GROUP BY sku HAVING SUM(on_hand) > 0 ORDER BY sku LIMIT $1`, schema, cut), args...)
 		if err != nil {
 			return nil, err
 		}
@@ -1877,7 +1887,7 @@ func GetStockAgeing(tenantID, scan string) ([]StockAgeingRow, error) {
 			return nil, reportReadStopped(maxReportRunRows)
 		}
 	}
-	layers, err := batchLayers(schema, skus)
+	layers, err := batchLayers(schema, skus, stores...)
 	if err != nil {
 		return nil, err
 	}

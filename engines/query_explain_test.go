@@ -71,3 +71,46 @@ func TestStage4793dExplainIsOneReadOnlySelect(t *testing.T) {
 		t.Fatalf("a naming error lost its message: %v", err)
 	}
 }
+
+// 349.1: the Query plan box's suggestions list the client's tables first, then
+// the shared ones, each with its columns in order - names and types only, one
+// entry per name, no partitions.
+func TestQuerySchemaListsClientTablesThenShared(t *testing.T) {
+	db.InitDB(testConnStr())
+	tables, err := QuerySchema(context.Background(), "default")
+	if err != nil {
+		t.Fatalf("query schema: %v", err)
+	}
+	seen := map[string]bool{}
+	shared := false
+	var docs, tenants *QuerySchemaTable
+	for i := range tables {
+		tb := &tables[i]
+		if seen[tb.Name] {
+			t.Fatalf("%s is listed twice", tb.Name)
+		}
+		seen[tb.Name] = true
+		if shared && !tb.Shared {
+			t.Fatalf("%s (the client's) comes after a shared table", tb.Name)
+		}
+		shared = shared || tb.Shared
+		if len(tb.Columns) == 0 {
+			t.Fatalf("%s has no columns", tb.Name)
+		}
+		switch tb.Name {
+		case "documents":
+			docs = tb
+		case "tenants":
+			tenants = tb
+		}
+	}
+	if docs == nil || docs.Shared {
+		t.Fatalf("documents should be one of the client's tables: %+v", docs)
+	}
+	if docs.Columns[0].Name != "id" || docs.Columns[0].Type == "" {
+		t.Fatalf("documents' columns should start with id and carry a type: %+v", docs.Columns[:1])
+	}
+	if tenants == nil || !tenants.Shared {
+		t.Fatalf("public.tenants should be listed as shared: %+v", tenants)
+	}
+}

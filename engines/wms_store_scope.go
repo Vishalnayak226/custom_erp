@@ -28,7 +28,8 @@ type ScopeRecord struct {
 // ScopeRecords returns what a floor action naming doctype/id is held to: the
 // record itself, or, for a record that carries no store, the records that do
 // (a loading task's manifest or dock door, a sort slot's pick task or wave, a
-// count session's lines). A Bin is named by its bin_code, which more than one
+// count session's lines, a courier booking's pick task or manifest, an NDR
+// case's booking). A Bin is named by its bin_code, which more than one
 // store may use, so every Bin with that code comes back. No rows means no such
 // record; the action itself answers that.
 func ScopeRecords(tenantID, doctype, id string) ([]ScopeRecord, error) {
@@ -64,6 +65,17 @@ func ScopeRecords(tenantID, doctype, id string) ([]ScopeRecord, error) {
 			return ScopeRecords(tenantID, "FulfillmentTask", t)
 		}
 		return ScopeRecords(tenantID, "Wave", scopeField(rows[0].Data, "wave_id"))
+	case "LogisticsBooking": // 319.3: the pick task it ships, else its manifest
+		if t := scopeField(rows[0].Data, "fulfillment_task_id"); t != "" {
+			return ScopeRecords(tenantID, "FulfillmentTask", t)
+		}
+		if m := scopeField(rows[0].Data, "manifest_id"); m != "" {
+			return ScopeRecords(tenantID, "Manifest", m)
+		}
+	case "NDRCase": // 319.3: the booking it is about
+		if b := scopeField(rows[0].Data, "booking_id"); b != "" {
+			return ScopeRecords(tenantID, "LogisticsBooking", b)
+		}
 	}
 	return rows, nil
 }

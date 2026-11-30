@@ -33,6 +33,11 @@ func handleWorkQueue(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid request body")
 		return
 	}
+	// 319.3: another store's queue, or another store's task, is held to the
+	// session's stores as the task list is.
+	if !requireStoreInScope(w, r, "WarehouseTask", req.LocationCode) || !requireRecordInScope(w, r, "WarehouseTask", req.TaskID, strings.ToLower(req.Action)) {
+		return
+	}
 	if strings.EqualFold(req.Action, "probe") { // the RF menu asks whether to offer My next task; 200 either way, so a switched-off queue logs no error
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{"on": engines.WorkQueueOn(tenantID)})
 		return

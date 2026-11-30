@@ -107,7 +107,7 @@ export async function renderLeaseSection(container) {
   list.className = 'table-panel';
   list.innerHTML = `<table><thead><tr><th>Lease</th><th>Type</th><th>Start</th><th>Months</th><th>Payment</th><th>Liability</th><th>Posted</th><th>Status</th><th></th></tr></thead><tbody>
     ${leases.length === 0 ? '<tr><td colspan="9" class="s-306094">No leases.</td></tr>' : leases.map(l => `
-      <tr><td>${esc(l.code || l.id)}</td><td>${esc(l.lease_type)}</td><td>${esc(l.start_date)}</td><td>${esc(l.term_months)}</td><td>${money(l.payment_amount)}</td>
+      <tr><td>${copyableCell(l.code || l.id, l.code || l.id)}</td><td>${esc(l.lease_type)}</td><td>${esc(l.start_date)}</td><td>${esc(l.term_months)}</td><td>${money(l.payment_amount)}</td>
         <td>${l.liability_opening ? money(l.liability_opening) : ''}</td><td>${esc(l.periods_posted || 0)}</td>
         <td><span class="badge ${l.status === 'Active' ? 'badge-success' : 'badge-secondary'}">${esc(l.status)}</span></td>
         <td>${(l.status || 'Draft') === 'Draft' ? `<button class="action-btn" data-lease-act="activate" data-id="${esc(l.id)}">Activate</button>` : ''}
@@ -122,6 +122,13 @@ export async function renderLeaseSection(container) {
   const syncType = () => {
     const lessor = form.querySelector('#ls-type').value === 'Lessor';
     form.querySelector('label[for="ls-party"]').textContent = lessor ? 'Customer' : 'Vendor';
+    // 350.3: the party box suggests vendors or customers; a type change gives it a fresh box.
+    const party = form.querySelector('#ls-party'), partyType = lessor ? 'Customer' : 'Vendor';
+    if (party.dataset.linkDoctype !== partyType) {
+      const fresh = party.dataset.linkDoctype ? party.cloneNode(false) : party;
+      if (fresh !== party) { fresh.value = ''; party.replaceWith(fresh); }
+      attachLinkTypeahead(fresh, partyType, { noSetupHint: true });
+    }
     form.querySelector('#ls-asset').closest('.form-group').classList.toggle('hidden', !lessor);
   };
   form.querySelector('#ls-type').addEventListener('change', syncType);

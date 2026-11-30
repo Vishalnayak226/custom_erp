@@ -38,6 +38,8 @@ var reportQuestions = map[string]reportQuestion{
 	"payroll-reconciliation":  {"Does payroll agree from gross pay to the bank and the ledger?", "Payslip gross, deductions and net against the GL, salary paid, and payments confirmed on the bank statement."},
 	// Stage 49.10.6b: the insider check on approval limits.
 	"threshold-splitting": {"Is anyone splitting work to stay under an approval limit?", "Days one user made several records just under an approval limit (Approval Rules) - POs, till discounts, redemptions, refunds."},
+	// 346.3: a bill's discounts by kind; OMS bills too (346.5).
+	"discount-types": {"What did each kind of discount take off our bills?", "Every paid till bill and OMS bill with a discount, split into manual bill, manual item, offer bill, offer item, coupon, loyalty, return redemption and voucher. Loyalty and return redemption stay payments in the accounts and GST."},
 
 	// Selling.
 	"sales-register":            {"What did we sell at the till?", "Paid and settled POS sales with their total; control totals tie them to revenue and output GST."},

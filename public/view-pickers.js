@@ -440,6 +440,8 @@ async function openQuickCreateDialog(doctype, seedText) {
       fg.appendChild(input);
       holder.appendChild(fg);
       if (f.fieldtype === 'Link' && f.options) attachLinkTypeahead(input, f.options);
+      else if (input.type === 'text' && f.pick_from) { input.autocomplete = 'off'; attachLinkTypeahead(input, f.pick_from); } // 350.1
+      else if (input.type === 'text' && f.suggest_from) attachFieldSuggestList(input, f.suggest_from); // 350.2
       // The one field this ERP mints on request (Stage 36.7.4) - offered here
       // too, or a required barcode would make "create Item" a dead end.
       if (doctype === 'Item' && f.fieldname === 'barcode') {
@@ -1489,7 +1491,41 @@ async function changeLocationCodeBeforeSave(form, id) {
   return plan.new;
 }
 
-export { openDatePicker, closeDatePicker, openQuickCreateDialog, openCustomerForm, attachSmartHSNPicker, wireAttributeDefForm,
+// 350.2 (ask 350): a box that names a report, a user or a GL account (meta's
+// suggest_from) suggests that list while typing. Each list loads once per
+// page, when the first such box is drawn. A list the user may not read (the
+// users list is HR/Admin only) stays empty and the box stays free text.
+const fieldSuggestLoads = {};
+const fieldSuggestSources = {
+  report: async () => ((await (await loadViewModule('./shortcuts.js')).loadReportCatalog()) || [])
+    .map(r => ({ value: r.id, label: [r.number, r.label || r.id].filter(Boolean).join(' ') })), // as the reports screen shows it, so "12" finds R12xx
+  user: async () => {
+    const res = await apiFetch('/api/v1/admin/users');
+    const users = res && res.ok ? await res.json() : [];
+    return (Array.isArray(users) ? users : []).map(u => u.username).filter(Boolean);
+  },
+  account: async () => {
+    const res = await apiFetch(`/api/v1/finance/trial-balance?as_of=${encodeURIComponent(localISODate(new Date()))}`);
+    const tb = res && res.ok ? await res.json() : {};
+    return (tb.balances || []).map(b => ({ value: b.account_code, label: `${b.account_code} · ${b.account_name}` }));
+  },
+};
+function attachFieldSuggestList(input, kind) {
+  const load = fieldSuggestSources[kind];
+  if (!input || !load) return;
+  input.autocomplete = 'off';
+  let words = [];
+  attachSuggestList(input, () => words);
+  if (!fieldSuggestLoads[kind]) fieldSuggestLoads[kind] = load().catch(() => []);
+  fieldSuggestLoads[kind].then(list => {
+    words = list;
+    // The box was focused before the list arrived: open it now (a focus
+    // event, not input, so the form is not marked as changed).
+    if (document.activeElement === input) input.dispatchEvent(new Event('focus'));
+  });
+}
+
+export { openDatePicker, closeDatePicker, openQuickCreateDialog, openCustomerForm, attachSmartHSNPicker, wireAttributeDefForm, attachFieldSuggestList,
   isStateFieldName, isStateCodeFieldName, buildStateSelect, fieldChecksumOK, fillStateFromTaxId, taxIdLabel,
   loadMasterCodeSeries, masterCodeSetupRow, readMasterCodeFormat, groupFormSections, attachVariantOptionsEditor, openLineUpload,
   wireLocationCostCenter, wireNewLocationDefaults, wireLocationCodeEdit, changeLocationCodeBeforeSave };

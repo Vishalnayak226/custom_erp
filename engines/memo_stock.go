@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/lib/pq"
 )
 
 // Stage 148.16: memo / consignment stock (module memo_stock, off by default).
@@ -154,16 +156,21 @@ func memoTrimLotsTx(tx *sql.Tx, schema, sku string, stockIn float64) error {
 
 // memoOpenBySKU is the memo units still held, per SKU, never more than the
 // stock on hand (units written off or lost are not memo units any more).
-func memoOpenBySKU(q queryRower, schema string) map[string]float64 {
+// Given stores (348.4), only lots received at them count, against their stock.
+func memoOpenBySKU(q queryRower, schema string, stores ...string) map[string]float64 {
 	out := map[string]float64{}
 	if !memoTable(q, schema) {
 		return out
 	}
+	lotCut, stockCut, args := "", "", []interface{}{}
+	if len(stores) > 0 {
+		lotCut, stockCut, args = " WHERE l.location = ANY($1)", " AND ia.location_code = ANY($1)", []interface{}{pq.Array(stores)}
+	}
 	rows, err := q.Query(fmt.Sprintf(`
 		SELECT l.sku, LEAST(SUM(l.qty_received - l.qty_sold - l.qty_returned - l.qty_lost),
-		       COALESCE((SELECT SUM(ia.on_hand) FROM %[1]s.inventory_availability ia WHERE ia.sku = l.sku), 0))::float8
-		FROM %[1]s.memo_stock_lots l
-		GROUP BY l.sku HAVING SUM(l.qty_received - l.qty_sold - l.qty_returned - l.qty_lost) > 0`, schema))
+		       COALESCE((SELECT SUM(ia.on_hand) FROM %[1]s.inventory_availability ia WHERE ia.sku = l.sku%[3]s), 0))::float8
+		FROM %[1]s.memo_stock_lots l%[2]s
+		GROUP BY l.sku HAVING SUM(l.qty_received - l.qty_sold - l.qty_returned - l.qty_lost) > 0`, schema, lotCut, stockCut), args...)
 	if err != nil {
 		return out
 	}

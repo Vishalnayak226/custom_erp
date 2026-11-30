@@ -1457,6 +1457,8 @@ func handleCheckout(w http.ResponseWriter, r *http.Request) {
 	response["sale_total"] = outcome.SaleTotal
 	response["loyalty_discount"] = outcome.LoyaltyDiscount
 	response["bill_number"] = outcome.BillNumber
+	// 346.4: the receipt names each discount type.
+	response["discount_types"] = outcome.DiscountTypes
 	response["amount_due"] = engines.PaiseToRupees(engines.RupeesToPaise(outcome.SaleTotal - outcome.LoyaltyDiscount - quote.OfferDiscount + quote.RoundOff - giftPaid - exchangeUse)) // 94.15: to the rupee
 	response["round_off"] = quote.RoundOff
 	response["gift_card_paid"] = giftPaid
@@ -2031,32 +2033,13 @@ func handleDecideApproval(w http.ResponseWriter, r *http.Request) {
 	}
 	engines.LogAuditEvent(tenantID, userID, "APPROVAL_DECISION", req.Decision, fmt.Sprintf("%s %s: %s", req.Doctype, req.DocumentID, req.Decision))
 
-	// Stage 20.10: a discount-gated POS sale never ran its inventory/GL side
-	// effects at request time (handleCheckout only submitted it for
-	// approval) - an Approved decision is what actually completes the sale.
-	// A Rejected cart is intentionally left as-is: no side effects ever ran,
-	// so there's nothing to undo.
-	if req.Doctype == "POSCart" && req.Decision == "Approved" {
-		if _, _, finalizeErr := engines.FinalizePOSCheckout(tenantID, req.DocumentID, r.Header.Get("Resolved-Correlation-ID")); finalizeErr != nil {
-			writeAPIErrorGeneric(w, r, http.StatusInternalServerError, fmt.Sprintf("Approved but failed to complete the sale: %v", finalizeErr))
-			return
-		}
-	}
-	// Stage 20.22: a cycle-count variance never adjusted inventory at
-	// reconcile time - only an Approved decision actually posts it, same
-	// finalize-on-approve pattern as POSCart's discount gate just above.
-	if req.Doctype == "CycleCountLine" && req.Decision == "Approved" {
-		if finalizeErr := engines.PostCycleCountAdjustment(tenantID, req.DocumentID, userID); finalizeErr != nil {
-			writeAPIErrorGeneric(w, r, http.StatusInternalServerError, fmt.Sprintf("Approved but failed to post the adjustment: %v", finalizeErr))
-			return
-		}
-	}
-	// 24.11: a VendorInvoice override never paid at submit time - only an
-	// Approved decision actually posts the GL entry and marks it Paid, same
-	// finalize-on-approve pattern as the two cases just above.
-	if req.Doctype == "VendorInvoice" && req.Decision == "Approved" {
-		if _, finalizeErr := engines.FinalizeVendorInvoiceOverridePayment(tenantID, req.DocumentID, userID); finalizeErr != nil {
-			writeAPIErrorGeneric(w, r, http.StatusInternalServerError, fmt.Sprintf("Approved but failed to complete the payment: %v", finalizeErr))
+	// Stage 20.10 / 20.22 / 24.11: a discount-gated POS sale, a cycle-count
+	// variance and a vendor-invoice override complete only when approved.
+	// 340.1: the steps live in engines.FinishApprovedDocument, which the
+	// batch (/approval/decide-batch) runs too. A rejection finishes nothing.
+	if req.Decision == "Approved" {
+		if finishErr := engines.FinishApprovedDocument(tenantID, req.Doctype, req.DocumentID, userID, r.Header.Get("Resolved-Correlation-ID")); finishErr != nil {
+			writeAPIErrorGeneric(w, r, http.StatusInternalServerError, finishErr.Error())
 			return
 		}
 	}
@@ -2072,11 +2055,8 @@ func handleDecideApproval(w http.ResponseWriter, r *http.Request) {
 	// further than the bare decision. Report what's actually in the row
 	// (best-effort - a lookup failure here doesn't undo an already-recorded
 	// decision) so a caller doesn't render "Approved" over what's really Paid.
-	if schema, errSchema := db.GetTenantSchema(tenantID); errSchema == nil {
-		var docStatus string
-		if errStatus := db.DB.QueryRow(fmt.Sprintf(`SELECT status FROM %s.documents WHERE doctype = $1 AND id = $2`, schema), req.Doctype, req.DocumentID).Scan(&docStatus); errStatus == nil {
-			resp["document_status"] = docStatus
-		}
+	if docStatus := engines.DocumentStatusOf(tenantID, req.Doctype, req.DocumentID); docStatus != "" {
+		resp["document_status"] = docStatus
 	}
 	// 49.2.4: a PasswordResetRequest is not actually executed until it is
 	// Approved, and its result (a one-time password) may only ever reach the

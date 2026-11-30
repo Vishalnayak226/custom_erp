@@ -154,6 +154,11 @@ func requiredApproverRoleFor(tenantID, doctype string, data map[string]interface
 			return r, nil
 		}
 	}
+	if doctype == AccountingExceptionDoctype { // 340.14: an exception goes to the role that owns it
+		if r := accountingExceptionApprover(data); r != "" {
+			return r, nil
+		}
+	}
 	role, err := requiredApproverRole(tenantID, doctype, amount)
 	if role == "" && err == nil {
 		role = severityHoldFallbackRole(doctype, data) // 74.1.1: a High-severity reason with no rule goes to Admin

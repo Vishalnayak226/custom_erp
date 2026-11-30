@@ -56,6 +56,7 @@ func init() {
 			rows, err := structsToRows(entries)
 			return rows, total, err
 		},
+		EachRow: eachSalesRegisterRow,
 	})
 
 	RegisterReport(ReportDefinition{
@@ -425,7 +426,8 @@ func bankAccountGLCode(tenantID, bankAccountID string) (string, error) {
 	var dataStr string
 	if err := db.DB.QueryRow(fmt.Sprintf(
 		`SELECT data FROM %s.documents WHERE doctype = 'BankAccount' AND id = $1`, schema), bankAccountID).Scan(&dataStr); err != nil {
-		return "", fmt.Errorf("bank account not found: %v", err)
+		// 341.3: the caller's input (META-0198, 422), not a failed report.
+		return "", &ValidationError{Code: "META-0198", SubFor: "Bank Account", Message: fmt.Sprintf("bank account %q not found", bankAccountID)}
 	}
 	var data map[string]interface{}
 	if err := json.Unmarshal([]byte(dataStr), &data); err != nil {

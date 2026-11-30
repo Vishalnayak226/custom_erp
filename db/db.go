@@ -22,10 +22,13 @@ var DB *sql.DB
 // (ai_handover.md §1), not a distributed deployment - revisit if that changes.
 const (
 	dbMaxOpenConns = 50
-	// 248.4: 25 idle, not 10, so the connections a burst opens (BLD-029
-	// measured all 50 in use) are kept for the next burst instead of closed
-	// and opened again. dbConnMaxIdleTime still closes them after a quiet spell.
-	dbMaxIdleConns    = 25
+	// 248.4: idle connections are kept for the next burst instead of closed
+	// and opened again (BLD-029 measured all 50 in use). 329.6: all of them, not
+	// 25 - a new connection's first plan against the documents table and its
+	// 89 indexes cost about 50 ms on the many-client bench, against 1 ms once
+	// warm, so every connection a burst closed was paid for again by the next
+	// one. dbConnMaxIdleTime still closes them after a quiet spell.
+	dbMaxIdleConns    = dbMaxOpenConns
 	dbConnMaxLifetime = 30 * time.Minute
 	dbConnMaxIdleTime = 5 * time.Minute
 )

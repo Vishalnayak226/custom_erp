@@ -116,7 +116,9 @@ var reviewedOverrides = func() map[string]overrideEntry {
 		"engines/planning_forecast.go|json|override":                 {NotAControl: "output: the Forecast Override code applied to a forecast line (Demand forecast report)"},
 		"engines/planning_run.go|key|override":                       {NotAControl: "output: the Forecast Override applied, shown in a proposal's Why"},
 		"engines/planning_forecast_adjust.go|json|override_forecast": {NotAControl: "output: a typed forecast, scored against the model (Forecast overrides vs the model report)"},
-		"engines/planning_forecast_adjust.go|json|override_error":    {NotAControl: "output: the typed forecast's error, beside the model's (Forecast overrides vs the model report)"},
+		// 340.13: the hourly pass leaves a line a person unmatched; it lifts no check.
+		"engines/bank_reconciliation_workbench.go|bool|skipUnmatched": {NotAControl: "an internal flag set only by the hourly bank pass (340.13) so it does not re-match a line a person unmatched; it narrows matching and lifts no check, and no request can set it"},
+		"engines/planning_forecast_adjust.go|json|override_error":     {NotAControl: "output: the typed forecast's error, beside the model's (Forecast overrides vs the model report)"},
 	}
 }()
 

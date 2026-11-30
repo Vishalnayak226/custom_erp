@@ -33,6 +33,8 @@ func handleCreateSalesOrder(w http.ResponseWriter, r *http.Request) {
 		ShippingPincode string `json:"shipping_pincode"`
 		PaymentStatus   string `json:"payment_status"`
 		OwnerID         string `json:"owner_id"` // Stage 59.2: the 3PL client (optional)
+		// 332.16: the store the customer collects from; its address is the ship-to.
+		PickupStore string `json:"pickup_store"`
 		// Stage 88.3.1 (D12): the OMS manual-order form sets it - an order keyed in
 		// by staff skips Pending. API callers leave it off and wait at Pending.
 		Manual bool `json:"manual"`
@@ -47,8 +49,8 @@ func handleCreateSalesOrder(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid payload")
 		return
 	}
-	if req.ShippingAddress == "" || len(req.Lines) == 0 {
-		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'shipping_address' and at least one 'lines' entry are required")
+	if (req.ShippingAddress == "" && req.PickupStore == "") || len(req.Lines) == 0 {
+		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'shipping_address' (or 'pickup_store') and at least one 'lines' entry are required")
 		return
 	}
 
@@ -81,6 +83,7 @@ func handleCreateSalesOrder(w http.ResponseWriter, r *http.Request) {
 		CustomerPhone:   req.CustomerPhone,
 		CustomerRef:     req.CustomerRef,
 		OwnerID:         req.OwnerID, // Stage 59.2
+		PickupStore:     req.PickupStore,
 		SkipPending:     req.Manual,
 		AcceptedBy:      r.Header.Get("Resolved-User-ID"),
 		SessionStore:    r.Header.Get("Resolved-Location"), // 337.1
@@ -167,6 +170,19 @@ func handleReleaseOrderToFulfillment(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"order_id": orderID, "order_status": engines.OrderStatusReleased, "task_ids": taskIDs, "created": created,
 	})
+}
+
+// handleConvertOrderToBill (346.8) bills what the working store holds of an
+// order in one action: pick, pack and bill on the store's till series.
+func handleConvertOrderToBill(w http.ResponseWriter, r *http.Request) {
+	tenantID := r.Header.Get("Resolved-Tenant-ID")
+	orderID := r.PathValue("id")
+	bills, err := engines.ConvertOrderToBill(tenantID, orderID, r.Header.Get("Resolved-Location"), r.Header.Get("Resolved-User-ID"))
+	if err != nil {
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"order_id": orderID, "bills": bills})
 }
 
 // handleCancelOrder enforces the stage-gated cancellation matrix - see

@@ -56,6 +56,8 @@ Your company's own report catalog — the two report spreadsheets the ERP was se
 
 **The Trial Balance asks for an "As Of Date"** and starts on today. It shows every posting up to and including that date, so setting it to a month-end gives you that month’s closing position. Every account is listed either way; a date before you started trading correctly shows all zeros.
 
+**The Balance Sheet balances without a year-end journal (340.6).** Its equity section has two rows: **Profit & loss, earlier years** (income less expenses from before the financial year the date falls in) and **Profit & loss, this year** (from the year's first day to the date). Assets therefore equal liabilities plus equity on any date. Nobody posts a closing entry to carry profit forward.
+
 
 **Stock Ledger** (Reports → Inventory) lists every stock movement — receipts, transfers, sales, putaways, bin moves, production (material issued, goods made: voucher type *ProductionOrder*, the order's number) — oldest first. **Running Balance** is that item's balance *at that location* after the movement, so it is correct even when you filter by voucher type or date. Report dates show as your local date and time; the CSV export keeps the full timestamp. **UOM**, **Unit Cost**, **Unit Price** and **Tax %** are what the line was posted with, so a later change to the item, its price or its tax does not change them. Every movement posted from 14 Nov 2026 has the UOM and Unit Cost. Unit Cost is the cost the movement was booked at, such as a receipt's purchase rate, a return's original cost, or a finished good's material cost. A movement that books no cost of its own, such as a transfer, a count or a bin move, shows the item's average cost at that moment. **Unit Price** is filled for till sales and sales invoices. **Tax %** is filled for sales invoices, goods receipts, purchase returns and customer returns of an invoiced sale. Lines posted before this change show none of these.
 
@@ -100,6 +102,33 @@ Your company's own report catalog — the two report spreadsheets the ERP was se
 7. **Share and home**: share it with **users** (their sign-in names), **roles** or **stores** (everyone working at them), and make it the **Home screen** for roles — those users then see it on Home under the title. Everyone still sees only their own stores.
 8. **Save.** Only you (or an administrator) can change it later; others use **Copy**. **Delete** removes it for everyone it was shared with.
 
+### 9.3 Ask — a question about your business (348.1, 348.2)
+
+**Reports → Ask** answers a question typed in plain words. It reads your own reports, with your role and your stores, so it never shows you more than those reports would. No AI service runs and nothing leaves the ERP.
+
+1. Type a question and press **Ask**, or click one of the example questions under the box.
+2. The tags above the answer say what it understood: the topic, the dates, the store and the item. If a tag is wrong, reword the question.
+3. The answer is one line, a few key figures, and the top rows behind them (up to 10; *top 20 items* shows 20, at most 25).
+4. **Open …** opens the full report it used; a catalog report opens with the same filters, already run. The buttons beside it open related reports. The chips under them are follow-up questions.
+
+What you can ask:
+
+| Ask about | For example |
+|---|---|
+| Stock on hand, where it is, what it is worth | *How much gold stock?*, *Where is my stock?*, *Stock value at Koramangala* |
+| Slow stock and what to reorder | *What is slow-moving?*, *What should I reorder?* |
+| Sales, top items, top customers, margin, returns | *Sales last month*, *Top 5 items this year*, *Margin this quarter*, *Returns last week* |
+| Money owed, profit, GST | *Who owes us money?*, *What do we owe suppliers?*, *Profit last month*, *GST this month* |
+| Open orders and customers | *Open orders*, *How are our customers doing?* |
+| What to do next | *How should we grow?* (a few points from your sales trend, slow stock, money owed and margins) |
+| Your industry | *What is happening in our industry?*, *gold price trends* |
+
+- **Dates:** today, yesterday, this or last week, month, quarter or year (a year is the financial year, from 1 April), *last 30 days*, *year to date* or a month name (*in October*). With no date it uses this month (the last 30 days for top sellers, last month for GST).
+- **Store:** name a store or its code; stock value and slow stock then count only that store's stock. **Item:** name it (*sales of kurta*); if no item matches, it tries the category, then says no item matched.
+- **Industry answers** are general notes on your industry (the industry profile your administrator set) for India, with the date they were written and what they are based on. Treat them as background and check before a big decision.
+- **Your rights still apply.** Profit and other finance figures need a finance role; amounts your role cannot see show as •••; a store you do not work at is refused.
+- If it cannot tell what you mean, it lists the reports whose names match your words, with example questions.
+
 ## 9A. Orders (OMS) — taking and processing customer orders
 
 **OMS → Home** is where the day starts: the four tiles, the buttons for work that needs attention, and the stuck-work queues (§9A.6). **OMS → Orders** shows only the orders list. It is the one screen that follows a customer order all the way through: order → accepted → picked → packed and billed → shipped → invoiced. Each step has a page of its own in the **OMS** menu — **Pending Orders**, **Pick**, **Pack**, **Ship**, **Returns** and **Settlements** (§9A.8–9A.12) — and the Orders page is where you find and change any one order. Orders arrive here from three places, and they all behave identically once they're in:
@@ -120,6 +149,7 @@ Use this for a phone order, a walk-in wholesale order, a replacement, or anythin
    - **Customer PO / reference** — optional. For a business customer, their own purchase order number (e.g. *PO-4500123*). It is shown on the order, copied onto the invoice raised from it and printed on that invoice, and **Reports → Sales → Sales by Customer Reference** finds every order and invoice for it. Change it later with the order's **Edit**. A sales invoice made directly (Financial Accounting → Sales Invoice → **+ New Sales Invoice**) has the same **Customer PO / Reference** box.
    - **Payment** — Confirmed (paid), Pending, or Cash on delivery. **Confirmed** and **Cash on delivery** go straight through; **Pending** puts the order On Hold (*PAYMENT_PENDING*) until you edit it to Confirmed once the money arrives.
    - **Address line 1** and **PIN code** — **required.** The order engine has to know where it's going, and stock sourcing and couriers go by the 6-digit PIN code. **Address line 2**, **City** and **State** (picked from the list) complete it; the order shows them together as *Ship to*.
+   - **Pickup at store** — optional. For a customer who collects from a store, pick the store instead of typing an address: the address boxes hide and the store's own address is used. The store needs a PIN code under **Locations**. The order goes to that store when it has the stock; otherwise another store packs it and ships it there (§9A.11a).
 3. Add items with **+ Add item**: find the item by its **Design ID**, **Combination ID** or **barcode** (letters are fine, e.g. *D100000* or *100000D*; the item name is not searched here). Picking it fills **Available** and **Unit price**:
    - **Available** is the quantity you can sell across every store and warehouse, because the order is sourced from whichever one can fill it. Hover over the number to see it by store. A red **0** means nothing is sellable anywhere, and the order will be refused for stock.
    - **Unit price** comes from the item's sale price, or its MRP if it has no sale price. Change it if you agreed a different price.
@@ -162,6 +192,7 @@ Across the top of that page is the action bar:
 | Action | What it does |
 | --- | --- |
 | **Accept - send to Pick** | The next step for a **Reserved** order — the same as **Accept** on Pending Orders (§9A.8): one pick task per location holding its stock, the order becomes **Released**, the tasks appear on **Pick**, and a channel order's channel is told. Clicking it twice does not create a second set. Only shown while the order is Reserved. |
+| **Convert to bill** | For goods your store already has in hand (a customer at the counter, a store pickup). On a **Reserved** or **Released** order it accepts the order if needed, picks and packs everything of the order at your working store by SKU, puts it in its package and makes the **OMS bill**, which takes your store's next till bill number, so the till sequence continues (346.8). Lines at other stores stay on **Pick**. Handover is unchanged: a courier order still ships on its manifest, and a pickup is collected with its code. Clicking it again shows the same bill. Only shown while the order is Reserved or Released. |
 | **Book shipment** | After a task is packed with no courier yet, opens **OMS → Ship** at that parcel with its PIN filled and the cursor in its **Courier** box (§9A.11, 57.26(h)). It is hidden when a live booking already exists or the order has shipped. |
 | **Release hold** | Clears a hold and re-allocates. Only shown while the order is On Hold. |
 | **Hold** | Stops the order. Asks for an active Hold reason code, which is recorded. |
@@ -302,7 +333,7 @@ To answer many at once, tick them — the header box ticks the page — and use 
 3. If the rest of a line cannot be found, **Short-pick** it with a reason. Its reserved stock is released. If your business holds short picks (Admin Guide, Settings → Warehouse), the missing pieces also go under a *NOT-FOUND* hold, out of sale, and a **Count** task for that bin appears in the Warehouse Cockpit; the count result (Cycle Count, no difference or the approved difference) releases the hold and closes the task.
 4. When every line is picked or short-picked, **Go to Pack** takes you to the same task on Pack.
 
-**Reject** asks why: **Not on shelf**, **Damaged**, **No staff**, **Store closed** or **Other**, with an optional note. The task moves to the next store the allocation rules choose, never back to a store that rejected the order, and the message says where it went. If no store has the stock, the order waits for stock on **Pending Orders** (**Retry** there, or the automatic retry, sends it back to Pick). After two moves (an administrator can change this) it waits for a person. **Not on shelf** and **Damaged** also hold that quantity at your store, out of sale, and raise a **Count** task; the count releases it. A moved task shows **Hop 1**, **Hop 2** (or **Moved** when a person moved it). A task in a WMS wave shows its wave instead; pick it on **Mobile Picking** (the button at the top, shown where WMS is in use). **Close** shuts the scan panel; it comes back on its own if you refresh while it is open.
+**Reject** asks why: **Not on shelf**, **Damaged**, **No staff**, **Store closed** or **Other**, with an optional note. The task moves to the next store the allocation rules choose, never back to a store that rejected the order, and the message says where it went. If no store has the stock, the order waits for stock on **Pending Orders** (**Retry** there, or the automatic retry, sends it back to Pick). After two moves (an administrator can change this) it waits for a person. **Not on shelf** and **Damaged** also hold that quantity at your store, out of sale, and raise a **Count** task; the count releases it. A moved task shows **Hop 1**, **Hop 2** (or **Moved** when a person moved it). **Reports → OMS → Hop report** shows, per store, its pick tasks, how many came by a hop, how many it started and the average minutes to start, its rejects by reason, its reject % and the orders waiting now after its reject; **View Details** lists that store's rejects. **Store scorecard** (same place) shows each store's reject % over the last 14 days (the administrator can change the period), worst first; **Ranked lower** means new orders and hops go to other stores first while the rate stays high (the administrator sets this; it is off until then). A task in a WMS wave shows its wave instead; pick it on **Mobile Picking** (the button at the top, shown where WMS is in use). **Close** shuts the scan panel; it comes back on its own if you refresh while it is open.
 
 ### 9A.10 Pack — and the two bills
 
@@ -315,7 +346,7 @@ To answer many at once, tick them — the header box ticks the page — and use 
 
 Then **Print bill** prints the OMS bill and **Print label** the courier label; each shows what it will print first, with **Print** and **Close**. If the label printer cannot be reached, the label stays on screen so the AWB can be read off it. If no courier serves the PIN (or the order has none), the parcel is still packed and billed, and waits on **Ship → Book the courier**. A run that stopped part-way shows **Packed - not booked** on Pack; **Finish** runs the rest.
 
-**Two bills, one sale.** The **OMS bill** goes to the customer in the box. It is numbered from its own series, **OB/<store>/2627/00001**, and **its number is the GST invoice number**. When the parcel is handed over (§9A.11), the **ERP bill** — an ordinary Sales Invoice — is made from it with the same lines, the same tax and **the OMS bill's number**, and posted. Only the ERP bill posts to the accounts, so GST counts the sale once, under the OMS number. Find either on the order (**Related documents**) or in their lists (Setup → OMS → OMS settings → OMS Bill; Financial Accounting → Sales Invoice). A package billed before this change keeps the Sales Invoice it was billed with. The shipping charge of the order is on the first OMS bill only, as its own line with its own GST, and the ERP bill and the printed bill carry the same line, so the printed total is what posts (Stage 148.46).
+**Two bills, one sale.** The **OMS bill** goes to the customer in the box. It takes the next number in the shipping store's till bill series, so till and online bills run in one sequence (346.8; a business that turned **OMS bills on the store's till bill series** off keeps its own series, **OB/<store>/2627/00001**), and **its number is the GST invoice number**. When the parcel is handed over (§9A.11), the **ERP bill** — an ordinary Sales Invoice — is made from it with the same lines, the same tax and **the OMS bill's number**, and posted. Only the ERP bill posts to the accounts, so GST counts the sale once, under the OMS number. Find either on the order (**Related documents**) or in their lists (Setup → OMS → OMS settings → OMS Bill; Financial Accounting → Sales Invoice). A package billed before this change keeps the Sales Invoice it was billed with. The shipping charge of the order is on the first OMS bill only, as its own line with its own GST, and the ERP bill and the printed bill carry the same line, so the printed total is what posts (Stage 148.46).
 
 ### 9A.11 Ship
 
@@ -326,6 +357,17 @@ Shipping is four pages under **OMS**, in this order:
 - **Unconfirmed** next to an AWB means the courier did not answer after the booking was sent, so it may have the shipment. Nothing is ever booked twice: trying again first asks the courier by the booking's reference and keeps the AWB it already gave. A courier that cannot be asked refuses the retry until you click **Resolve**: find the reference on the courier's portal, then type the **AWB found** there, or tick **Not booked there** (the next try books it). Resolving needs permission to edit courier bookings and is recorded in the audit log. A pickup request or a cancellation sent to the courier keeps the same guard: one that got no answer is held as unconfirmed (`INTEGR-4720`) until it is resolved as done or not done from the courier's portal, and one already done is never sent twice. On each booked parcel, **Pickup** (a pickup name and the date and time) asks the courier to collect it, and **Cancel** cancels the shipment at the courier after you confirm. A parcel with a pickup shows **Pickup** and its reference; one cancelled at the courier shows **Cancelled at courier**. If the courier did not answer, the row shows **Unconfirmed pickup** or **Unconfirmed cancel** with a **Resolve** button: look the parcel up on the courier's portal, then type the pickup reference (or tick **Not scheduled there** / **Not cancelled there**) and save. Until then the same button is not sent again.
 - **Manifests** — the open manifests. **Gate pass** asks for the collecting vehicle's number and the driver, and issues the pass. **Hand over** dispatches every parcel on the manifest, closes the gate pass, makes each parcel's ERP bill and moves the order to **Shipped** once all its parcels have gone. Handed-over manifests are under **Handed over**.
 - **On the way** — parcels with the courier: **In transit**, **Delivered**, or **RTO** with the courier's reason. Delivered and returned ones are under **Delivered and returned**.
+
+### 9A.11a Store pickup
+
+A pickup order is picked and packed like any other. Packed at the pickup store, it skips the courier: Pack shows **Print bill** and **Go to Store pickup**. Packed at another store, it is booked and handed over to the courier as usual, addressed to the pickup store.
+
+**OMS → Store pickup** (shortcut `PKUP`) has two lists; **Location** narrows both to one store:
+
+- **Coming to the store** — parcels on their way from another store. When one arrives, **Received**. Once every parcel of the order is in, it moves to Ready.
+- **Ready for pickup** — orders waiting for the customer, with how long they have waited. The customer got a 6-digit pickup code when the order became ready. **Collected** asks for that code; a customer without it shows ID: tick **Checked ID** and type who collected. A wrong code is refused.
+
+**Collected** hands the order over: it is dispatched, billed and marked **Delivered**. A pickup order never moves to another store by itself; if the store rejects it on Pick, a person decides.
 
 ### 9A.12 Settlements
 
@@ -365,7 +407,7 @@ Lines that need a look are listed first; the chips above the list count each sta
 
 Once an administrator has connected the shop (Admin Guide B.3.20), web-shop orders arrive by themselves, within moments, and are worked like any channel order — Pending Orders, Pick, Pack, Ship.
 
-- **What you see on the order:** the Shopify order number (#1001), the channel, each line at its price after discount, the shipping charge (billed as a *Shipping charge* line at the order's GST rate, on the first package invoice only), the order discount, CGST / SGST / IGST as Shopify charged them, how it was paid (and whether it is **COD**), the customer — found by mobile number, or added if new — and the shipping state for GST. An order not yet paid (and not COD) waits on its payment.
+- **What you see on the order:** the Shopify order number (#1001), the channel, each line at its price after discount (with the discount kept by kind: coupon, voucher, manual or offer, 346.7), the shipping charge (billed as a *Shipping charge* line at the order's GST rate, on the first package invoice only), the order discount, CGST / SGST / IGST as Shopify charged them, how it was paid (and whether it is **COD**), the customer — found by mobile number, or added if new — and the shipping state for GST. An order not yet paid (and not COD) waits on its payment.
 - **Changed or cancelled in Shopify:** before picking starts the order here changes with it (lines, quantities, a cancellation). After picking starts nothing is changed for you: the order appears in **OMS → Channel changes** with what changed. Do it by hand — edit the lines, cancel, or return it once shipped — then click **Done** on that row.
 - **When you ship:** handing a task to the courier (or dispatching it) sends Shopify the fulfilment with its lines, the carrier and the tracking number, so the customer gets Shopify's shipping email; a part shipment sends only its lines. Cancelling the order here cancels it in Shopify; marking the shipment **RTO** tags the order in Shopify.
 - **Refunded in Shopify:** after the order was invoiced, a **Customer Return** is raised against the invoice for the refunded items — work it in Returns as usual. An order shipped in two parcels has a bill each; the return goes against the bill holding the refunded items, back into that bill's store, and shows in **POS → Sales History** as an online return (215.17). Shopify sending the same refund again changes nothing. Before shipping, the refund waits in **Channel changes**. A marketplace that sends no returns: take the parcel back at the till (§4.13).

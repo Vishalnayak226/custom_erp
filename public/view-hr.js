@@ -194,7 +194,7 @@ ${employeePickerField('att-employee', '200px')}
     ? `<tr><td colspan="5" class="s-306094">No attendance records yet.</td></tr>`
     : records.map(r => `
         <tr>
-          <td class="s-355794">${hrEsc(r.code || r.id)}</td>
+          <td class="s-355794">${copyableCell(r.code || r.id, r.code || r.id)}</td>
           <td>${hrEsc(r.employee_id)}</td>
           <td>${hrEsc(r.date)}</td>
           <td>${hrEsc(r.location)}</td>
@@ -292,7 +292,7 @@ ${employeePickerField('leave-employee', '200px')}
     ? `<tr><td colspan="8" class="s-306094">No leave applications yet.</td></tr>`
     : records.map(r => `
         <tr>
-          <td class="s-355794">${hrEsc(r.code || r.id)}</td>
+          <td class="s-355794">${copyableCell(r.code || r.id, r.code || r.id)}</td>
           <td>${hrEsc(r.employee_id)}</td>
           <td>${hrEsc(r.leave_type)}</td>
           <td>${hrEsc(r.from_date)}</td>
@@ -534,7 +534,7 @@ ${employeePickerField('payroll-run-employee', '200px')}
     ? `<tr><td colspan="8" class="s-306094">No payslips yet.</td></tr>`
     : payslips.map(p => `
         <tr>
-          <td class="s-355794">${hrEsc(p.code || p.id)}</td>
+          <td class="s-355794">${copyableCell(p.code || p.id, p.code || p.id)}</td>
           <td>${hrEsc(p.employee_id)}</td>
           <td>${hrEsc(p.period_from)} to ${hrEsc(p.period_to)}</td>
           <td>${p.gross_pay ?? ''}</td>
@@ -649,7 +649,7 @@ ${employeePickerField('loan-employee', '200px')}
     ? `<tr><td colspan="7" class="s-306094">No loans yet.</td></tr>`
     : loans.map(l => `
         <tr>
-          <td class="s-355794">${hrEsc(l.code || l.id)}</td>
+          <td class="s-355794">${copyableCell(l.code || l.id, l.code || l.id)}</td>
           <td>${hrEsc(l.employee_id)}</td>
           <td>${l.principal_amount ?? ''}</td>
           <td>${l.monthly_deduction ?? ''}</td>
@@ -1179,7 +1179,7 @@ async function renderOnboardingTab(container) {
       <table><thead><tr><th>Checklist</th><th>Employee</th><th>Type</th><th>Progress</th><th>Status</th><th>Updated</th><th></th></tr></thead><tbody>
       ${rows.length === 0 ? `<tr><td colspan="7" class="s-306094">${empty}</td></tr>` : rows.map(r => {
         const p = progressOf(r);
-        return `<tr><td class="s-72126d">${hrEsc(r.code || r.id)}</td><td>${hrEsc(emps.name(r.employee_id))}</td>
+        return `<tr><td class="s-72126d">${copyableCell(r.code || r.id, r.code || r.id)}</td><td>${hrEsc(emps.name(r.employee_id))}</td>
           <td>${hrEsc(r.checklist_type)}</td><td>${p ? hrProgress(p.done, p.total) : `<span class="hr-muted">steps not readable</span>`}</td>
           <td>${hrBadge(r.status, r.status === 'Completed' ? 'success' : 'warning')}</td><td>${hrEsc(String(r.updated_at || '').slice(0, 10))}</td>
           <td><button class="action-btn" data-hr-onb-open="${hrEsc(r.id)}">Open</button></td></tr>`;
@@ -1417,7 +1417,7 @@ async function renderAppraisalsTab(container) {
         const action = r.a ? `<button class="action-btn" data-hr-apr-open="${hrEsc(r.a.id)}">Open</button>`
           : (canCreate ? `<button class="action-btn" data-hr-apr-start="${hrEsc(r.code)}">Start</button>` : '');
         return `<tr><td>${hrEsc(emps.name(r.code))}</td><td>${hrEsc(emps.dept(r.emp))}</td><td>${hrBadge(label, kind)}</td>
-          <td>${hrEsc(r.a ? (r.a.overall_rating ?? '') : '')}</td><td class="s-72126d">${hrEsc(r.a ? (r.a.code || '') : '')}</td><td>${action}</td></tr>`;
+          <td>${hrEsc(r.a ? (r.a.overall_rating ?? '') : '')}</td><td class="s-72126d">${copyableCell(r.a ? (r.a.code || '') : '', r.a ? (r.a.code || '') : '')}</td><td>${action}</td></tr>`;
       }).join('')}</tbody></table>`;
 
   const newPanel = document.createElement('div');
@@ -1767,7 +1767,7 @@ async function renderGrievancesTab(container) {
     ${shown.length === 0 ? `<tr><td colspan="6" class="s-306094">${records.length === 0 ? (you.all_cases ? 'No grievances have been raised.' : 'You have raised no grievance. Raise one from My Requests.') : 'No case matches this status.'}</td></tr>`
       : shown.map(r => {
         const [label, kind] = HR_GRV_STATE[r.status] || [r.status, 'secondary'];
-        return `<tr><td class="s-72126d">${hrEsc(r.code || r.id)}</td><td>${hrEsc(emps.name(r.employee_id))}</td><td>${hrEsc(r.category)}</td>
+        return `<tr><td class="s-72126d">${copyableCell(r.code || r.id, r.code || r.id)}</td><td>${hrEsc(emps.name(r.employee_id))}</td><td>${hrEsc(r.category)}</td>
           <td>${hrBadge(label, kind)}</td><td>${hrEsc(String(r.updated_at || '').slice(0, 10))}</td>
           <td><button class="action-btn" data-hr-grv-open="${hrEsc(r.id)}">Open</button></td></tr>`;
       }).join('')}</tbody></table>`;

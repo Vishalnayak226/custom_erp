@@ -120,6 +120,8 @@ func handleAPIAccessShareDocsWithdraw(w http.ResponseWriter, r *http.Request) {
 
 // handlePublicShareDocs serves GET /api/public/v1/docs/{token}: the key's spec
 // without secrets. Every bad token gets the same 404 and nothing else.
+// ?format=pdf answers the same docs as a PDF, ?module= one module (341.1); an
+// unknown module gets that same 404.
 func handlePublicShareDocs(w http.ResponseWriter, r *http.Request) {
 	notFound := func() {
 		w.Header().Set("Content-Type", "application/json")
@@ -151,6 +153,11 @@ func handlePublicShareDocs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Access-Control-Allow-Origin", "*")
+	if r.URL.Query().Get("format") == "pdf" {
+		w.Header().Set("Access-Control-Expose-Headers", "Content-Disposition")
+		apiDocsPDFWrite(w, r, opt, notFound)
+		return
+	}
 	apiSpecWrite(w, BuildAPISpec31(opt))
 }
 

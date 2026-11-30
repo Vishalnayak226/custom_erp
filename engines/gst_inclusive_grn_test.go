@@ -133,6 +133,10 @@ func TestStage130CancelPOSBill(t *testing.T) {
 			t.Fatalf("insert %s: %v", id, err)
 		}
 	}
+	// 346.9: with no approval rule for it, a Store Manager cancels at once.
+	if _, err := db.DB.Exec("DELETE FROM " + schemaName + ".approval_rules WHERE doctype = 'POSBillCancel'"); err != nil {
+		t.Fatal(err)
+	}
 	const loc, cust = "STORE-CB", "CUST-CB"
 	insert(loc, "Location", "Active", map[string]interface{}{"code": loc, "name": "Store CB", "type": "Store", "sellable": "Yes"})
 	insert("SHIRT", "Item", "Active", map[string]interface{}{"code": "SHIRT", "name": "SHIRT", "sale_price": 1000.0, "hsn_code": "6109", "tax_treatment": "Taxable", "gst_rate": 5.0})

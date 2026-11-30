@@ -76,11 +76,11 @@ var sodConflicts = []SoDConflict{
 			"PurchaseOrder": AccessOperate, "JournalVoucher": AccessOperate,
 			"VendorInvoice": AccessOperate, "PaymentProposal": AccessOperate,
 			"ExpenseClaim": AccessOperate, "SalesReturn": AccessOperate,
-			"PhysicalInventory": AccessOperate,
+			"PhysicalInventory": AccessOperate, "TDSDeposit": AccessOperate,
 		}},
 		B: Duty{Name: "Approves those transactions", ApproverFor: []string{
 			"PurchaseOrder", "JournalVoucher", "VendorInvoice", "PaymentProposal",
-			"ExpenseClaim", "SalesReturn", "PhysicalInventory",
+			"ExpenseClaim", "SalesReturn", "PhysicalInventory", "TDSDeposit",
 		}},
 	},
 	{

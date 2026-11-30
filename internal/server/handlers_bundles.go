@@ -33,6 +33,9 @@ func handleBundleAssembly(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusNotFound, "Unknown bundle operation")
 		return
 	}
+	if !requireStoreInScope(w, r, "BundleAssembly", req.LocationCode) { // 319.3
+		return
+	}
 	id, err := engines.PostBundleAssembly(r.Header.Get("Resolved-Tenant-ID"), req.BundleSKU, req.LocationCode, req.Quantity, operation, r.Header.Get("Resolved-User-ID"), req.RequestKey)
 	if err != nil {
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity) // 73.C.9: a stock shortage is INVENT-0101

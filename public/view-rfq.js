@@ -65,7 +65,7 @@ async function renderRFQView(container) {
       <div class="form-group s-2ded36"><label class="form-label" for="rfq-line-desc">Description</label>
         <input type="text" id="rfq-line-desc" class="form-input" placeholder="Filled from the item, or describe it"></div>
       <div class="form-group s-50435f"><label class="form-label" for="rfq-line-uom">Unit</label>
-        <input type="text" id="rfq-line-uom" class="form-input s-34deaa" value="Nos"></div>
+        <input type="text" id="rfq-line-uom" class="form-input s-34deaa" value="Nos" autocomplete="off"></div>
       <div class="form-group s-50435f"><label class="form-label" for="rfq-line-qty">Qty</label>
         <input type="number" id="rfq-line-qty" class="form-input s-da190a" min="0"></div>
       <button class="btn btn-outline" id="rfq-line-add" type="button">Add line</button>
@@ -89,7 +89,7 @@ async function renderRFQView(container) {
         const inv = parseList(r.vendor_invitations).length ? parseList(r.vendor_invitations) : parseList(r.invited_vendors).map(v => ({ vendor: v, status: 'Invited' }));
         const responded = inv.filter(i => i.status === 'Responded').length;
         return `<tr${r.id === selectedRFQId ? ' class="u-sel"' : ''}>
-          <td class="s-355794">${esc(r.code || r.id)}</td>
+          <td class="s-355794">${copyableCell(r.code || r.id, r.code || r.id)}</td>
           <td>${documentSearchLink('PurchaseRequisition', r.source_requisition_id)}</td>
           <td>${esc(r.description || '')}${lines.length ? `<div class="s-fbbffe">${lines.length} line${lines.length === 1 ? '' : 's'}</div>` : ''}</td>
           <td>${esc(r.location || '')}</td>
@@ -107,6 +107,7 @@ async function renderRFQView(container) {
   attachLinkTypeahead(document.getElementById('rfq-location'), 'Location');
   const itemInput = document.getElementById('rfq-line-item');
   attachLinkTypeahead(itemInput, 'Item', { filters: { q_fields: RFQ_ITEM_FIELDS } });
+  attachLinkTypeahead(document.getElementById('rfq-line-uom'), 'UOM', { keepCode: true, noSetupHint: true }); // 350.3
   document.getElementById('rfq-line-add').addEventListener('click', addRFQLine);
   document.getElementById('rfq-create-btn').addEventListener('click', () =>
     guardAgainstDoubleSubmit(document.getElementById('rfq-create-btn'), 'Saving...', saveRFQForm));
@@ -253,7 +254,7 @@ async function renderRFQDetail(container, rfqId, rfqRow) {
     ${inv.length ? `<table><thead><tr><th>Vendor</th><th>Response</th><th>Due</th><th>Quote</th><th></th></tr></thead><tbody>
       ${inv.map(i => `<tr><td>${esc(i.vendor_name || i.vendor)}${i.vendor_name && i.vendor_name !== i.vendor ? `<div class="s-428d6b">${esc(i.vendor)}</div>` : ''}</td>
         <td><span class="badge ${i.status === 'Responded' ? 'badge-success' : i.status === 'Declined' ? 'badge-danger' : 'badge-warning'}">${esc(i.status)}</span>${i.decline_reason ? `<div class="s-957b2a">${esc(i.decline_reason)}</div>` : ''}</td>
-        <td>${esc(i.due_date || '')}</td><td>${esc(i.quote_id || '')}</td>
+        <td>${esc(i.due_date || '')}</td><td>${copyableCell(i.quote_id, i.quote_id)}</td>
         <td>${open && i.status === 'Invited' ? `<button class="action-btn" ${actionAttrs('keyRFQReply', [i.vendor])}>Key reply</button> <button class="action-btn" ${actionAttrs('declineRFQVendor', [rfqId, i.vendor])}>Declined</button>` : ''}</td></tr>`).join('')}
       </tbody></table>` : '<p class="s-aeec17">No vendors invited yet.</p>'}
     ${open ? `<div class="s-cdbe80">
@@ -338,6 +339,7 @@ async function renderRFQDetail(container, rfqId, rfqRow) {
     newLabel: 'Record Quote', form, list: panel, heading: 'h2' }));
   txnRestorePane('rfq-quotes');
   attachLinkTypeahead(document.getElementById('quote-vendor'), 'Vendor');
+  form.querySelectorAll('.ql-uom').forEach(el => attachLinkTypeahead(el, 'UOM', { keepCode: true, noSetupHint: true })); // 350.3
   document.getElementById('quote-submit-btn').addEventListener('click', () =>
     guardAgainstDoubleSubmit(document.getElementById('quote-submit-btn'), 'Recording...', () => submitVendorQuote(rfqId)));
 }

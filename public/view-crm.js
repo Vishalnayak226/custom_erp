@@ -114,6 +114,11 @@ export function crmSelect(id, options, value = '', attrs = '') {
 }
 export const crmVal = (host, id) => { const el = host.querySelector('#' + id); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : ''; };
 
+// 350.3: a box that takes a user name suggests the users (for those who may
+// open Users); one that takes an item code or a store suggests those.
+export const crmUserList = el => { if (el) loadPickers().then(() => window.attachFieldSuggestList?.(el, 'user')); };
+export const crmRecordPicker = (el, doctype) => { if (el) attachLinkTypeahead(el, doctype, { noSetupHint: true }); };
+
 // crmCustomerPicker turns an input into a customer search; returns a getter
 // for the chosen customer's id.
 export function crmCustomerPicker(input, initial) {
@@ -312,7 +317,7 @@ export async function crmCustomerPage(host, id) {
         <div class="crm-form-row"><textarea class="form-input" id="cp-note" rows="2" maxlength="2000" placeholder="Add a note for the team"></textarea><button class="btn btn-outline" type="button" id="cp-note-add">Add</button></div>
         <ul class="crm-notes">${(c.notes || []).map(n => `<li><span>${crmEsc(n.note)}</span><small>${crmEsc(n.created_by)} · ${crmDate(n.created_at, true)}</small></li>`).join('') || '<li class="text-muted">No notes yet.</li>'}</ul></section>
       <section><h3 class="crm-section">Wish list</h3>
-        <div class="crm-form-row">${crmInput('cp-wish', '', 'placeholder="Item code or barcode"')}<button class="btn btn-outline" type="button" id="cp-wish-add">Add</button></div>
+        <div class="crm-form-row">${crmInput('cp-wish', '', 'placeholder="Item code or barcode" autocomplete="off"')}<button class="btn btn-outline" type="button" id="cp-wish-add">Add</button></div>
         ${crmTable([{ label: 'Item', html: w => crmEsc(w.item_name || w.item_code) }, { label: 'Added', html: w => crmDate(w.created_at) },
           { label: '', html: w => `<button class="action-btn" data-hold="${crmEsc(w.item_code)}">Ask the store to keep it</button> <button class="action-btn" data-unwish="${w.id}">Remove</button>` }], c.wishlist, { empty: 'Nothing on the wish list.' })}</section>
     </div>
@@ -339,6 +344,7 @@ export async function crmCustomerPage(host, id) {
     const note = crmVal(body, 'cp-note');
     if (note && await crmApi(`customers/${encodeURIComponent(id)}/notes`, { method: 'POST', body: { note } })) crmPaint();
   });
+  crmRecordPicker(body.querySelector('#cp-wish'), 'Item');
   body.querySelector('#cp-wish-add').addEventListener('click', async () => {
     const code = crmVal(body, 'cp-wish');
     if (code && await crmApi(`customers/${encodeURIComponent(id)}/wishlist`, { method: 'POST', body: { item_code: code } })) crmPaint();
@@ -376,6 +382,7 @@ async function crmProfileEdit(host, id) {
   body.innerHTML = `<form class="crm-form" id="crm-prof">${fields.map(([k, l, t, opts]) => crmField('pf-' + k, l,
     t === 'select' ? crmSelect('pf-' + k, opts, doc[k] || '') : crmInput('pf-' + k, doc[k] || '', t === 'date' ? 'type="date"' : ''))).join('')}
     <div class="crm-form-actions"><button class="btn btn-primary" type="submit">Save</button></div></form>`;
+  crmRecordPicker(body.querySelector('#pf-preferred_store'), 'Location');
   body.querySelector('#crm-prof').addEventListener('submit', async (e) => {
     e.preventDefault();
     const data = { ...doc };

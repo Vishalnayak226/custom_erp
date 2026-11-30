@@ -56,7 +56,7 @@ func init() {
 		Description: "Channel names, comma separated. A rejected order from one of them waits on hold for a person instead of moving by itself."})
 	RegisterSetting(SettingDefinition{Key: SettingHopAcceptMinutes, Module: "OMS", Label: "Minutes a store has to start a pick task",
 		Type: SettingTypeInt, Default: "0", Unit: "minutes", Min: settingBound(0),
-		Description: "0 means no limit. A task still not started after this long is rejected as Not accepted in time and moves to the next store."})
+		Description: "0 means no limit. A task still not started after this long is rejected as Not accepted in time and moves to the next store. A store with Store hours counts open minutes only."})
 	RegisterSetting(SettingDefinition{Key: SettingHopHoldStock, Module: "OMS", Label: "Hold stock a store says is missing",
 		Type: SettingTypeBool, Default: "true",
 		Description: "On: a reject for Not on shelf or Damaged holds those pieces out of sale and asks the store for a count. The count releases the hold."})
@@ -304,7 +304,8 @@ func hopTask(tenantID, taskID string, req hopRequest) (*HopResult, error) {
 		placed, res.Rule = group, "Moved"
 	case !GetSettingBoolForSchema(schema, SettingHopAuto),
 		channelListed(GetSettingStringForSchema(schema, SettingHopManualChannels), strField(order, "channel")),
-		hopNo >= GetSettingIntForSchema(schema, SettingHopMaxHops):
+		hopNo >= GetSettingIntForSchema(schema, SettingHopMaxHops),
+		strField(order, "pickup_store") != "": // 332.16: the customer chose the store, so a pickup order never hops
 		res.Outcome = HopOutcomePerson
 	default:
 		exclude, err := rejectedStores(tx, schema, orderID)
@@ -375,10 +376,12 @@ func hopTask(tenantID, taskID string, req hopRequest) (*HopResult, error) {
 			if req.to != "" {
 				routedBy, nextHop = "move", hopNo
 			}
-			body, err := json.Marshal(map[string]interface{}{
+			newTask := map[string]interface{}{
 				"code": newID, "order_id": orderID, "location_code": loc, "status": "Pending", "items": taskItems,
 				"owner_id": owners[loc], "hop_no": nextHop, "hop_of": taskID, "routed_by": routedBy, "route_rule": res.Rule,
-			})
+			}
+			stampPickup(newTask, order, loc) // 332.16: a person's move of a pickup order ships to the store
+			body, err := json.Marshal(newTask)
 			if err != nil {
 				return nil, err
 			}
@@ -608,23 +611,44 @@ func StartHopAcceptanceTimer(ctx context.Context, interval time.Duration) {
 }
 
 // expireUnacceptedTasks is one pass of the acceptance timer for one client.
+// 332.15: a store with Store hours is timed in open minutes only; the wall
+// clock still picks the candidates, since open minutes never exceed it.
+// 332.16: a pickup order's task never hops, so the timer leaves it alone.
 func expireUnacceptedTasks(tenantID, schema string, minutes int) (int, error) {
+	hours, _ := parseStoreHours(GetSettingStringForSchema(schema, SettingStoreHours))
+	closed := parseClosedDays(GetSettingStringForSchema(schema, SettingPromiseClosed))
+	limit := 200
+	if len(hours) > 0 {
+		limit = 2000
+	}
 	rows, err := db.DB.Query(fmt.Sprintf(`
-		SELECT id FROM %s.documents
+		SELECT id, COALESCE(data->>'location_code', ''), EXTRACT(EPOCH FROM now() - created_at)::float8 FROM %s.documents
 		WHERE doctype = 'FulfillmentTask' AND deleted_at IS NULL AND status = 'Pending'
-		  AND COALESCE(data->>'order_id', '') <> '' AND created_at < now() - make_interval(mins => $1)
-		ORDER BY created_at, id LIMIT 200`, schema), minutes)
+		  AND COALESCE(data->>'order_id', '') <> '' AND COALESCE(data->>'pickup_store', '') = ''
+		  AND created_at < now() - make_interval(mins => $1)
+		ORDER BY created_at, id LIMIT $2`, schema), minutes, limit)
 	if err != nil {
 		return 0, err
 	}
+	now := time.Now().In(BusinessLocation())
 	var ids []string
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var id, store string
+		var ageSeconds float64
+		if err := rows.Scan(&id, &store, &ageSeconds); err != nil {
 			rows.Close()
 			return 0, err
 		}
+		if h, ok := hoursFor(hours, store); ok {
+			sent := now.Add(-time.Duration(ageSeconds * float64(time.Second)))
+			if !openMinutesReach(sent, now, h, closed, minutes) {
+				continue
+			}
+		}
 		ids = append(ids, id)
+		if len(ids) == 200 {
+			break
+		}
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -708,6 +732,8 @@ func OrderRoute(tenantID, orderID string) (map[string]interface{}, error) {
 		person = "Moving rejected orders is off"
 	case channelListed(GetSettingStringForSchema(schema, SettingHopManualChannels), channel):
 		person = "A person routes " + channel + " orders"
+	case strField(order, "pickup_store") != "":
+		person = "Pickup orders never move by themselves"
 	}
 	maxHops := GetSettingIntForSchema(schema, SettingHopMaxHops)
 	policy := atsPolicyFor(schema)

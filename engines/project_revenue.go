@@ -181,23 +181,11 @@ func runProjectRevenueOne(tenantID, schema, project string, pd map[string]interf
 	on, _ := time.Parse("2006-01-02", lastDay)
 	if dAsset != 0 {
 		a := ResolvePostingAccounts(tenantID, PostingEventProjectRevAsset, PostingContext{On: on}, "1330", "4100")
-		if dAsset > 0 {
-			debits[a.Debit] += dAsset
-			credits[a.Credit] += dAsset
-		} else {
-			credits[a.Debit] += -dAsset
-			debits[a.Credit] += -dAsset
-		}
+		a.addTo(debits, credits, dAsset)
 	}
 	if dLiab != 0 {
 		a := ResolvePostingAccounts(tenantID, PostingEventProjectRevDeferral, PostingContext{On: on}, "4100", "2600")
-		if dLiab > 0 {
-			debits[a.Debit] += dLiab
-			credits[a.Credit] += dLiab
-		} else {
-			credits[a.Debit] += -dLiab
-			debits[a.Credit] += -dLiab
-		}
+		a.addTo(debits, credits, dLiab)
 	}
 	if len(debits) > 0 {
 		if err := PostDoubleEntryTx(tx, tenantID, schema, ProjectRevenueEntryDoctype, project+"-"+period, debits, credits, lastDay,

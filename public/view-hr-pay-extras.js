@@ -131,6 +131,6 @@ export async function renderSalaryArrearsTab(container) {
     if (!res.ok) { await showApiError(res, 'Arrears could not be listed.', 'Not Listed'); return; }
     const d = await res.json();
     panel.querySelector('#tb-out').innerHTML = `<table class="data-table"><thead><tr><th>Payslip</th><th>Period</th><th>Old gross</th><th>New gross</th><th>Arrears</th></tr></thead><tbody>${(d.rows || []).map(r =>
-      `<tr><td>${esc(r.payslip_id)}</td><td>${esc(r.period_from)} to ${esc(r.period_to)}</td><td>${r.old_gross}</td><td>${r.new_gross}</td><td>${r.arrears}</td></tr>`).join('') || '<tr><td colspan="5">None.</td></tr>'}</tbody><tfoot><tr><td colspan="4">Total (listed, not paid)</td><td>${d.total_arrears}</td></tr></tfoot></table>`;
+      `<tr><td>${copyableCell(r.payslip_id, r.payslip_id)}</td><td>${esc(r.period_from)} to ${esc(r.period_to)}</td><td>${r.old_gross}</td><td>${r.new_gross}</td><td>${r.arrears}</td></tr>`).join('') || '<tr><td colspan="5">None.</td></tr>'}</tbody><tfoot><tr><td colspan="4">Total (listed, not paid)</td><td>${d.total_arrears}</td></tr></tfoot></table>`;
   });
 }

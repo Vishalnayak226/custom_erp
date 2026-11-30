@@ -368,6 +368,21 @@ func StickerFieldText(el StickerElement, label StickerLabel) string {
 	}
 }
 
+// stickerDesignNo is an item's Design No as Stock on Hand shows it: its
+// design's number, else the design's code, else the reference the item holds
+// (ask 363.2). An item with no design has none.
+func stickerDesignNo(schema string, item map[string]interface{}) string {
+	ref := firstNonEmpty(strField(item, "family"), strField(item, "parent_product_code"))
+	if ref == "" {
+		return ""
+	}
+	var no, code string
+	_ = db.DB.QueryRow(fmt.Sprintf(`SELECT COALESCE(data->>'design_number', ''), COALESCE(data->>'code', '')
+		FROM %s.documents WHERE doctype = 'ProductFamily' AND deleted_at IS NULL AND (id = $1 OR data->>'code' = $1)
+		ORDER BY (id = $1) DESC LIMIT 1`, schema), ref).Scan(&no, &code)
+	return firstNonEmpty(no, code, ref)
+}
+
 // stickerPlaceholderRe matches a {field} token in a custom-text element.
 var stickerPlaceholderRe = regexp.MustCompile(`\{[a-zA-Z0-9_]+\}`)
 
@@ -559,6 +574,10 @@ func resolveStickerLabel(tenantID, schema, sku, printerCode, sourceDoctype, sour
 		// Item 201.3: the item name on a sticker is the item alias (14
 		// characters at most); the full name stays printable as full_name.
 		label.Fields["full_name"] = label.Name
+		// Ask 363.2: a sticker can print the item's Design No.
+		if no := stickerDesignNo(schema, item); no != "" {
+			label.Fields["design_no"] = no
+		}
 		if alias := ItemAliasForItem(schema, item); alias != "" {
 			label.Name = alias
 			label.Fields["item_alias"] = alias

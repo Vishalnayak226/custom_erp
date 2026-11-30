@@ -103,6 +103,8 @@ The sidebar has **fifteen top-level entries**. Most are module groups: hover one
 - **A table wider than the window** scrolls sideways, usually inside its own panel and otherwise with the whole page. Nothing is cut off.
 - **A transaction screen in a short window** keeps its bar, header and at least a few item rows. The page scrolls to reach the rest, so the items are never squeezed out of sight.
 
+**In a phone's browser** (Safari on an iPhone, Chrome on Android), open the same address and sign in as usual. The menu is the **☰** drawer, and each screen fits between the browser's top and bottom bars, so its last rows and buttons are never hidden under them. Swiping to the end of a list stops there; it does not drag the whole screen or reload the page. On an iPhone, tapping a box no longer zooms the page in. Pinch with two fingers to zoom when you want to. The search box has no keyboard-shortcut hint on a phone (item 353).
+
 **Long tasks run while you work.** A large export, an import or a photo copy runs on the server, not in your browser. When you start one, a **Tasks** button (three lines, with a count) appears in the top bar. Click it to see each task with its bar, how many of how many are done (*1,200 of 5,000*) and the time left. Go to any other screen, or close the tab and sign in again later: the bar is still there. When a task ends, a message pops up (**Done** or **Failed**); click it to open the list. **Cancel** stops a task that is still running, **Download** gets an export's file and **Error file** gets the rows that did not go in. Finished tasks stay in the list for a day. The button shows only while you have a task.
 
 **Creating something and looking at what you've already made are two different pages** — the way Odoo, ERPNext and Zoho work. Every screen where you record something (Purchase Order, Goods Receipt, Purchase Return, Stock Transfer, Location Movement, Journal Vouchers, ASN, RFQ and its quotes, Expenses, Fixed Assets, Payment Proposals, Yard Board, Sticker Printing's Print tab, the manual order in OMS → Orders, Marketplace's settlements / bookings / manifests, Manufacturing's orders, and HR's Attendance, Leave, Payroll, Loans/Advances and My Requests):
@@ -145,6 +147,10 @@ On a phone, a group such as **Inbound** opens under its own row instead of besid
 
 **Names, not codes.** Wherever you pick or see a record — a department, a warehouse, a vendor — the screen shows its **name**. The system's own reference (for example `Department/HQ/2026/000001`) is still what gets stored; hover over the box or cell to see it, and the copy button next to a list value still copies it.
 
+**Items show their Design No and Combination ID (363.1).** Wherever a table has an **Item**, **SKU** or **Product** column — the sticker print history, a transfer's lines, a document's item list — the item's **Design No · Combination ID** shows in small grey text under its name, so you can match it to the tag. Entry lines that list the item's code in grey under its name (stock adjustment, MRP change, material issue and return, delivery challan, job work, sales invoice, a stock request's Send list, late PO lines) show **Design No · Combination ID** there instead (363.5). A table that already has its own Design No or Combination ID columns does not repeat them.
+
+**Copy a document number.** Every document number in a list - a bill, an order, a GRN, a transfer, a return - has a small **Copy** button beside it (ask 339). Click it to copy the number, then paste it into a search box, a message or another screen. Where the number is a link, the link still opens the document.
+
 **Dates.** Click any date box to open a calendar: the arrows change month, clicking the month name lets you jump by month or year, **Today** fills in today and **Clear** empties the box. You can still type a date straight into the box. From the keyboard, **Alt+↓** opens the calendar, the arrow keys move a day or a week, **Page Up/Down** a month, **Enter** picks and **Esc** closes.
 
 ### Home, your landing screen
@@ -153,7 +159,7 @@ Home is where you land right after signing in (and the "Home" link at the top of
 
 - **Finish setting up** (administrators only) — how many setup steps are left and which one is next.
 - **Your role's dashboard** — the custom dashboard set as your role's Home (see **9.2 Custom dashboards** in the [reports and orders guide](user-guide-reports-and-orders.md)), with **Open in Dashboards** to work with it in full. If none is set, this part is simply absent.
-- **What's waiting on you** — a count of approvals needing your sign-off, when Approvals is something you use. Click it to open Approvals.
+- **What's waiting on you** — when Approvals is something you use: a card reading *Waiting · due soon · overdue* (click it to open Approvals) and, under the cards, the documents waiting on you, overdue first. Each row has **Approve** and **Reject** (a reason is required to reject); **Approve all** approves every row that may be decided together, in one go (340.2). A document is *Due soon* and *Overdue* after the hours your administrator set for approval reminders and escalation, or after 24 and 48 hours when those are off.
 - **Today's numbers**, beside it, for the screens your role uses. Click a tile to open its list.
   - **Sales today**, with the number of bills, for all your stores. Administrators and Store Managers only.
   - **POs to receive**: approved and part-received purchase orders.
@@ -398,6 +404,11 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Money | `TB` | Trial Balance |
 | Money | `COA` | Chart of Accounts |
 | Money | `PER` | Accounting Periods |
+| Money | `CTK` | Close Tasks |
+| Money | `EXC` | Exceptions |
+| Money | `TDS` | TDS |
+| Money | `TDSC` | TDS Certificates |
+| Money | `TLY` | Tally Opening |
 | Money | `JV` | Journal Voucher |
 | Money | `VCN` | Vendor Credit Notes |
 | Money | `PAY` | Payment Proposal |
@@ -534,9 +545,11 @@ The bar closes by itself after 15 seconds, or with **×**.
 
 - **Copy a record:** the **Copy** icon on a record-list row, **Copy** on a Purchase Order in the PO list, or **Copy** in the after-save bar. You get a New form with the same details; the number, status and dates are not copied. Check it and save.
 - **Your last choice comes back:** a drop-down for store, location, warehouse, counter, salesman, cost centre or payment mode starts on what you last picked on that screen, in this browser. It is highlighted so you can see it was filled for you; change it if needed.
+- **Boxes suggest the list:** on a record form or a quick-create dialog, a box that names another record (an item or SKU, customer, vendor, store or location, bin, zone, unit, brand, employee, project, reason, cost centre, currency and the like) lists the matches as you type. Pick one with the mouse, or with the arrow keys and **Enter**. The box shows the record's name and saves its code. A **Report** box (Scheduled Report, a report filter preset or column profile) lists the reports by name. An owner, assigned-to or user box lists the users, if you may open **Users**. A GL account box lists the accounts. You can still type something that is not on the list; where the record must exist (a store, a department), saving still checks it.
+- **Report filters and other screens suggest too:** a report or dashboard filter that takes an item, store or vendor lists the matches as you type, and so do the item, store, bin, unit, employee, project and owner boxes on the CRM, OMS, PIM, stock, receipt, warehouse, quality, RFQ and finance screens. Scan boxes and the POS screens work as before.
 - **Unsaved work is kept:** if the tab closes (or the computer restarts) while a New form has details in it, the form offers **Restore** or **Discard** next time. Only the form's own boxes are kept, not the rows of a line table.
 - **The columns of a record list:** a list shows up to eight of the record's main columns - its code, name and status first, then the required fields - so it opens quickly. Line tables and long notes stay off the list. Open the record to see every field; the search box above the table still searches every field you may see (on a very long item, customer or vendor list, the identifying ones - next point).
 - **Very long lists:** a record whose code, ID or barcode is exactly what you typed comes first. Over 10,000 matches the count is an estimate (*1-50 of about 250,000*) and **Next** works until the last page. On an item, customer or vendor list of over 100,000 records the box searches the identifying fields - code, name, barcode, phone, e-mail, GSTIN and the like - so it stays fast. On any other list of over 100,000 records (bills, stock ledger, orders) the box finds a record by its full number, such as *PF-B1234565*; capitals and spaces around it do not matter. Nothing found reads *No bills numbered "…"*. To find a bill by customer, mobile or date, use **Sales History** (POS) or the list's filters.
 - **Saved views:** on a record list, type a search in the box above the table, then pick **Save this search as a view…** in the views drop-down beside it. Pick the view later to run the same search; **Delete this view** removes it. Views are yours and follow you to any computer.
 - **Ticked rows on a record list:** tick rows (or the box in the heading for the whole page; **Space** ticks the row you are on). A bar at the bottom right of the window shows how many are ticked (it floats there, so the list never moves), with **Export** (a CSV of the ticked rows), **Submit for approval** (where the list has that action) and **Delete**. Submit and Delete do up to 40 rows a run; anything that cannot be done is named in the message.
-- **Approvals:** on **My work → Approvals**, tick rows and click **Approve ticked** or **Reject ticked** (one reason for all). Each is decided exactly as if you had clicked its own button. A password reset is always decided on its own.
+- **Approvals:** on **My work → Approvals**, tick rows and click **Approve ticked** or **Reject ticked** (one reason for all, and a reason is required). The ticked rows go as one batch (340.1): each is checked again and decided exactly as if you had clicked its own button, and the message lists any not done - *changed* (edited after you opened the list: open it again), *decide alone*, or *already decided*. A retried click never decides anything twice. Some documents are never decided in a batch and have no tick box: manual journals, period reopens, write-offs, chart-of-accounts changes, credit releases, client removals, password resets and payment runs. Nor is one you raised, changed or sent for approval.

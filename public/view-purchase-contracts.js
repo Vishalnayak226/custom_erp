@@ -30,7 +30,7 @@ async function renderPurchaseContractsView(container) {
   list.className = 'table-panel';
   list.innerHTML = `<table><thead><tr><th>Contract</th><th>Vendor</th><th>Kind</th><th>Valid</th><th class="num">Cap</th><th>Status</th></tr></thead><tbody>${rows.length === 0
     ? '<tr><td colspan="6" class="text-muted">No contracts yet.</td></tr>'
-    : rows.map(r => `<tr class="pc-row" data-pc-open="${escapeHTMLText(r.id)}"><td>${escapeHTMLText(r.code || r.id)}</td><td>${escapeHTMLText(r.vendor || '')}</td>
+    : rows.map(r => `<tr class="pc-row" data-pc-open="${escapeHTMLText(r.id)}"><td>${copyableCell(r.code || r.id, r.code || r.id)}</td><td>${escapeHTMLText(r.vendor || '')}</td>
       <td>${escapeHTMLText(r.contract_kind || '')}</td><td>${escapeHTMLText(r.valid_from || '')} - ${escapeHTMLText(r.valid_to || '')}</td>
       <td class="num">${r.cap_value ? txnMoney(r.cap_value) : ''}</td><td>${badge(r.status || '')}</td></tr>`).join('')}</tbody></table>`;
 
@@ -94,7 +94,7 @@ async function renderPurchaseContractsView(container) {
       <h3 class="pc-sub">Release POs</h3>
       <table><thead><tr><th>PO</th><th>Date</th><th>Status</th><th class="num">Value</th></tr></thead><tbody>${(s.releases || []).length === 0
         ? '<tr><td colspan="4" class="text-muted">No releases yet.</td></tr>'
-        : s.releases.map(p => `<tr><td>${escapeHTMLText(p.id)}</td><td>${escapeHTMLText(p.date || '')}</td><td>${escapeHTMLText(p.status)}</td><td class="num">${txnMoney(p.value)}</td></tr>`).join('')}</tbody></table>`;
+        : s.releases.map(p => `<tr><td>${copyableCell(p.id, p.id)}</td><td>${escapeHTMLText(p.date || '')}</td><td>${escapeHTMLText(p.status)}</td><td class="num">${txnMoney(p.value)}</td></tr>`).join('')}</tbody></table>`;
     pageTitle(s.id);
     window.txnShowPane(`${SCREEN}:open`);
     detail.querySelectorAll('[data-pc-act]').forEach(b => b.addEventListener('click', e => guardAgainstDoubleSubmit(e.currentTarget, 'Working...', async () => {
@@ -106,7 +106,7 @@ async function renderPurchaseContractsView(container) {
       renderView('purchase-contracts');
     })));
   }
-  list.querySelectorAll('[data-pc-open]').forEach(tr => tr.addEventListener('click', () => openContract(tr.dataset.pcOpen)));
+  list.querySelectorAll('[data-pc-open]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('.copy-chip')) openContract(tr.dataset.pcOpen); })); // 339.2: copying does not open it
 }
 
 export { renderPurchaseContractsView };

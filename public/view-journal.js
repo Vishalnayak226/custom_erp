@@ -90,7 +90,7 @@ async function renderJournalVouchersView(container) {
               ? `<tr><td colspan="7" class="s-306094">No journal vouchers yet.</td></tr>`
               : vouchers.map(v => `
                 <tr>
-                  <td class="s-355794">${escapeHTMLText(v.voucher_number || v.id)}</td>
+                  <td class="s-355794">${copyableCell(v.voucher_number || v.id, v.voucher_number || v.id)}</td>
                   <td class="nowrap">${escapeHTMLText(v.voucher_date || '')}</td>
                   <td>${escapeHTMLText(v.narration || '')}</td>
                   <td class="num">${jvLineCount(v)}</td>

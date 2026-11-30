@@ -75,6 +75,9 @@ func handleGetProfile(w http.ResponseWriter, r *http.Request) {
 		"location_code": locationCode,
 		// Stage 130.7: the header and tab title name the company.
 		"company_name": engines.CompanyDisplayName(tenantID),
+		// Ask 346.14: the till suggests as the cashier types unless the client
+		// turned it off. Admin settings are not readable by a cashier.
+		"pos_suggest": engines.GetSettingBool(tenantID, engines.SettingPOSSuggest),
 	})
 }
 

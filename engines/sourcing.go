@@ -135,6 +135,7 @@ type candidateLocation struct {
 	code          string
 	totalATS      int
 	oldestUpdated time.Time
+	lineATS       []int // 332.12: each item's ATS here, in items order
 }
 
 // qualifyingLocations is FindBestFulfillmentNode's own per-location ATS scan
@@ -170,6 +171,7 @@ func qualifyingLocationsFor(schema string, items []map[string]interface{}, sc *s
 	for _, loc := range locs {
 		hasAll := true
 		totalATS := 0
+		var lineATS []int
 		var oldest time.Time
 		for _, item := range items {
 			sku, _ := item["sku"].(string)
@@ -195,12 +197,13 @@ func qualifyingLocationsFor(schema string, items []map[string]interface{}, sc *s
 				break
 			}
 			totalATS += ats
+			lineATS = append(lineATS, ats)
 			if oldest.IsZero() || updatedAt.Before(oldest) {
 				oldest = updatedAt
 			}
 		}
 		if hasAll {
-			candidates = append(candidates, candidateLocation{code: loc, totalATS: totalATS, oldestUpdated: oldest})
+			candidates = append(candidates, candidateLocation{code: loc, totalATS: totalATS, oldestUpdated: oldest, lineATS: lineATS})
 		}
 	}
 	return applyShipLimits(schema, candidates, sc)
@@ -247,25 +250,26 @@ func singleLocationOldestStock(schema string, items []map[string]interface{}, sc
 }
 
 // singleLocationLowestWorkload picks the qualifying location with the fewest
-// open FulfillmentTask rows (status not Dispatched/Rejected - the two
-// terminal states TransitionTaskStatus already uses, engines/fulfillment.go)
-// as a workload proxy.
+// open FulfillmentTask rows (openTaskCounts: not Dispatched, Rejected or
+// Cancelled - 332.12 stopped counting a cancelled order's task as work) as a
+// workload proxy.
 func singleLocationLowestWorkload(schema string, items []map[string]interface{}, sc *sourceScope) (string, bool, error) {
 	cands, err := qualifyingLocationsFor(schema, items, sc)
+	if err != nil {
+		return "", false, err
+	}
+	codes := make([]string, len(cands))
+	for i, c := range cands {
+		codes[i] = c.code
+	}
+	open, err := openTaskCounts(schema, codes)
 	if err != nil {
 		return "", false, err
 	}
 	best := ""
 	bestWorkload := -1
 	for _, c := range cands {
-		var workload int
-		err := db.DB.QueryRow(fmt.Sprintf(`
-			SELECT COUNT(*) FROM %s.documents
-			WHERE doctype = 'FulfillmentTask' AND deleted_at IS NULL
-			  AND data->>'location_code' = $1 AND status NOT IN ('Dispatched', 'Rejected')`, schema), c.code).Scan(&workload)
-		if err != nil {
-			return "", false, err
-		}
+		workload := open[c.code]
 		if best == "" || workload < bestWorkload {
 			best = c.code
 			bestWorkload = workload
@@ -306,16 +310,10 @@ func singleLocationNearestPincode(schema, shippingAddress string, items []map[st
 // returns the nearest one that has a Location.pincode, or "". Shared by order
 // sourcing and return routing (140.14.6) so both rank the same way.
 func nearestLocationByPincode(schema, match string, codes []string) (string, error) {
-	orderPincode, err := strconv.Atoi(match)
-	if err != nil {
+	if _, err := strconv.Atoi(match); err != nil {
 		return "", nil
 	}
-	type pinCand struct {
-		code string
-		pin  string
-		lp   int
-	}
-	var pcs []pinCand
+	pins := map[string]string{}
 	for _, code := range codes {
 		var locPincode sql.NullString
 		err := db.DB.QueryRow(fmt.Sprintf(
@@ -324,43 +322,25 @@ func nearestLocationByPincode(schema, match string, codes []string) (string, err
 		if err != nil && err != sql.ErrNoRows {
 			return "", err
 		}
-		if !locPincode.Valid || locPincode.String == "" {
-			continue
+		if locPincode.Valid && locPincode.String != "" {
+			pins[code] = locPincode.String
 		}
-		lp, err := strconv.Atoi(locPincode.String)
-		if err != nil {
-			continue
-		}
-		pcs = append(pcs, pinCand{code, locPincode.String, lp})
 	}
 	// Stage 146.4.4: real distance when the admin-imported PIN master knows the
 	// order's PIN and every candidate's; otherwise today's PIN difference.
-	pins := []string{match}
-	for _, p := range pcs {
-		pins = append(pins, p.pin)
-	}
-	coords, err := pinCoordinates(schema, pins)
+	dist, err := pinDistances(schema, match, pins)
 	if err != nil {
 		return "", err
 	}
-	useKm := len(pcs) > 0
-	for _, p := range pcs {
-		if _, ok := pinDistanceKm(coords, match, p.pin); !ok {
-			useKm = false
-			break
-		}
-	}
 	best := ""
 	bestDist := math.MaxFloat64
-	for _, p := range pcs {
-		var d float64
-		if useKm {
-			d, _ = pinDistanceKm(coords, match, p.pin)
-		} else {
-			d = math.Abs(float64(orderPincode - p.lp))
+	for _, code := range codes {
+		d, ok := dist[code]
+		if !ok {
+			continue
 		}
 		if best == "" || d < bestDist {
-			best = p.code
+			best = code
 			bestDist = d
 		}
 	}
@@ -439,6 +419,14 @@ func ResolveAllocationPlan(tenantID, channel, shippingAddress string, lines []Sa
 // exclude (332.1). Placement, a hop and the route preview all run it, so one
 // rule chain and one set of ship-from limits decide every store choice.
 func resolveAllocationPlanScoped(tenantID, channel, shippingAddress string, lines []SalesOrderLineInput, exclude map[string]bool) (*AllocationPlan, error) {
+	return resolveAllocationPlanFor(tenantID, channel, shippingAddress, lines, exclude, false)
+}
+
+// resolveAllocationPlanFor is resolveAllocationPlanScoped for an order that
+// must ship in one parcel when noSplit (332.12): Best Score weighs only
+// single-store plans, and a split plan from any rule falls through to the
+// next rule instead of holding the order.
+func resolveAllocationPlanFor(tenantID, channel, shippingAddress string, lines []SalesOrderLineInput, exclude map[string]bool, noSplit bool) (*AllocationPlan, error) {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return nil, err
@@ -474,6 +462,7 @@ func resolveAllocationPlanScoped(tenantID, channel, shippingAddress string, line
 
 	sc := newSourceScope(channel, shippingAddress)
 	sc.exclude = exclude
+	sc.noSplit = noSplit
 	for _, strategy := range strategies {
 		switch strategy {
 		case "Manual":
@@ -504,6 +493,12 @@ func resolveAllocationPlanScoped(tenantID, channel, shippingAddress string, line
 			}
 		case "Split Shipment":
 			if plan, ok, err := splitShipmentPlan(schema, lines, sc); err != nil {
+				return nil, err
+			} else if ok && !(noSplit && plan.Split) {
+				return plan, nil
+			}
+		case StrategyBestScore:
+			if plan, ok, err := bestScorePlan(schema, lines, sc); err != nil {
 				return nil, err
 			} else if ok {
 				return plan, nil

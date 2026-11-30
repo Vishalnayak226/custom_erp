@@ -91,7 +91,15 @@ type ReportDefinition struct {
 	// an on-screen run of a big book is not refused at the export cap. Nil =
 	// the report is sliced after a capped run.
 	RunPage ReportRunPageFunc `json:"-"`
+	// EachRow (329.8) is an optional one-pass form of Run, for a book that can
+	// outgrow maxReportRunRows: it hands each row to fn as it is read and keeps
+	// none. The nightly reconciliation totals a report through it, so the check
+	// ties a book of any size. Nil = the check runs the report as an export does.
+	EachRow ReportEachRowFunc `json:"-"`
 }
+
+// ReportEachRowFunc reads every row of a report once, handing each to fn.
+type ReportEachRowFunc func(tenantID string, params map[string]string, fn func(row map[string]interface{}) error) error
 
 // ReportRunPageFunc runs one page of a report and returns that page's rows
 // with the total number of rows the filters match.
@@ -163,6 +171,41 @@ func WithReportPage(ctx context.Context, p *ReportPage) context.Context {
 // the lower on-screen setting, because its rows go to a file.
 func withReportExport(ctx context.Context) context.Context {
 	return context.WithValue(ctx, reportExportKey{}, true)
+}
+
+type reportTotalsKey struct{}
+
+// withReportTotals marks a run whose rows are only totalled (329.8). A report
+// with an EachRow is read in one pass and returns one row holding each number
+// column's sum over every row. That one row is all a control-totals function
+// reads (sumRowField).
+func withReportTotals(ctx context.Context) context.Context {
+	return context.WithValue(ctx, reportTotalsKey{}, true)
+}
+
+// sumReportRows reads a report through its EachRow and sums every number
+// column into one row; n is how many rows it read.
+func sumReportRows(each ReportEachRowFunc, tenantID string, params map[string]string) (row map[string]interface{}, n int, err error) {
+	sums := map[string]float64{}
+	err = each(tenantID, params, func(r map[string]interface{}) error {
+		n++
+		for k, v := range r {
+			switch x := v.(type) {
+			case float64:
+				sums[k] += x
+			case int64:
+				sums[k] += float64(x)
+			case int:
+				sums[k] += float64(x)
+			}
+		}
+		return nil
+	})
+	row = make(map[string]interface{}, len(sums))
+	for k, v := range sums {
+		row[k] = v
+	}
+	return row, n, err
 }
 
 // slicePage cuts an already-run result to the requested page and records the
@@ -343,6 +386,16 @@ func RunReport(tenantID, reportID, role, userID string, params map[string]string
 	return RunReportContext(context.Background(), tenantID, reportID, role, userID, params)
 }
 
+// reportDateValue says whether v is a date a report can read: 2026-11-29, or
+// that date with a time after it (2026-11-29T10:00:00Z).
+func reportDateValue(v string) bool {
+	if len(v) > 10 && (v[10] == 'T' || v[10] == ' ') {
+		v = v[:10]
+	}
+	_, err := time.Parse("2006-01-02", v)
+	return err == nil
+}
+
 // RunReportContext is the BLD-046 cancellation-aware form. When ctx is
 // cancelled - an abandoned HTTP request, a cancelled async job, a shutting
 // down worker - it returns ctx.Err() promptly instead of finishing the run.
@@ -374,6 +427,11 @@ func RunReportContext(ctx context.Context, tenantID, reportID, role, userID stri
 	for _, p := range d.Params {
 		if p.Required && params[p.Key] == "" {
 			return nil, nil, false, fmt.Errorf("param %q is required", p.Key)
+		}
+		if p.Type == "date" && params[p.Key] != "" && !reportDateValue(params[p.Key]) {
+			// 341.3: a bad date is the caller's input - 422, not REPORT-0162's 503.
+			return nil, nil, false, &ValidationError{Code: "GLOBAL-0002", SubFor: p.Label,
+				Message: p.Label + " must be a date like 2026-11-29."}
 		}
 	}
 	// Stage 75.3.3: a store-limited user sees only their stores.
@@ -416,6 +474,16 @@ func RunReportContext(ctx context.Context, tenantID, reportID, role, userID stri
 			return out, perr
 		}
 	}
+	// 329.8: a run that is only totalled reads the whole book in one pass.
+	totalsOnly, _ := ctx.Value(reportTotalsKey{}).(bool)
+	summed := totalsOnly && d.EachRow != nil && !onePage && storeKey == ""
+	if summed {
+		runDef.Run = func(t string, p map[string]string) ([]map[string]interface{}, error) {
+			row, n, serr := sumReportRows(d.EachRow, t, p)
+			sqlTotal = n
+			return []map[string]interface{}{row}, serr
+		}
+	}
 	rows, err = runReportRaced(ctx, runDef, tenantID, params)
 	if err == errReportRunsBusy {
 		return nil, nil, false, err
@@ -426,17 +494,12 @@ func RunReportContext(ctx context.Context, tenantID, reportID, role, userID stri
 		return nil, nil, false, err
 	}
 	var stopped *ValidationError
-	if errors.As(err, &stopped) && stopped.Code == "REPORT-0161" {
-		return nil, nil, false, stopped // the report's own read stopped short
-	}
-	if errors.As(err, &stopped) && stopped.Code == "GLOBAL-0002" {
-		// 176.1: the report refused a bad filter (a date typed 14-11-2026). That
-		// is the caller's input, not the report failing - 422, not 503.
-		return nil, nil, false, stopped
-	}
-	if errors.As(err, &stopped) && stopped.SubFor != "" {
-		// 245.2: a refusal that names a field (Listing drift's "choose a
-		// channel") is the caller's input too; it keeps its own code.
+	if errors.As(err, &stopped) {
+		// A ValidationError is a refusal, not the report failing, so it keeps
+		// its own code: the report's read stopped short (REPORT-0161), a bad
+		// filter (176.1, GLOBAL-0002), a refusal naming a field (245.2), and
+		// since 341.3 every other one - a segment or product group that does
+		// not exist, a lot size that is not a number. 422, not 503.
 		return nil, nil, false, stopped
 	}
 	if err != nil {
@@ -457,7 +520,7 @@ func RunReportContext(ctx context.Context, tenantID, reportID, role, userID stri
 	}
 	if reportID != "report-performance" {
 		ranRows := len(rows)
-		if sqlPaged {
+		if sqlPaged || summed {
 			ranRows = sqlTotal
 		}
 		writeReportRunLog(tenantID, reportID, userID, time.Since(start).Milliseconds(), ranRows)

@@ -25,10 +25,10 @@ async function renderGateEntryView(container) {
   list.className = 'table-panel';
   list.innerHTML = `<table><thead><tr><th>Entry</th><th>Vendor</th><th>PO</th><th>Location</th><th>Parcels</th><th>Transporter</th><th>LR no</th><th>Vehicle</th><th>Status</th><th>GRN</th><th></th></tr></thead><tbody>${rows.length === 0
     ? '<tr><td colspan="11" class="text-muted s-91a870">No gate entries yet.</td></tr>'
-    : rows.map(r => `<tr><td class="s-72126d">${escapeHTMLText(r.code || r.id)}</td><td>${escapeHTMLText(r.vendor || '')}</td><td>${escapeHTMLText(r.po_id || '')}</td>
+    : rows.map(r => `<tr><td class="s-72126d">${copyableCell(r.code || r.id, r.code || r.id)}</td><td>${escapeHTMLText(r.vendor || '')}</td><td>${copyableCell(r.po_id, r.po_id)}</td>
       <td>${escapeHTMLText(r.location_code || '')}</td><td>${escapeHTMLText(r.parcels || '')}</td><td>${escapeHTMLText(r.transporter || '')}</td>
-      <td>${escapeHTMLText(r.lr_no || '')}</td><td>${escapeHTMLText(r.vehicle_number || '')}</td><td>${escapeHTMLText(r.status || '')}</td>
-      <td>${escapeHTMLText(r.grn_id || '')}</td>
+      <td>${copyableCell(r.lr_no, r.lr_no)}</td><td>${escapeHTMLText(r.vehicle_number || '')}</td><td>${escapeHTMLText(r.status || '')}</td>
+      <td>${copyableCell(r.grn_id, r.grn_id)}</td>
       <td>${r.status === 'Open' ? `<button class="action-btn" data-ge-grn="${escapeHTMLText(r.id)}">Start GRN</button>` : ''}</td></tr>`).join('')}</tbody></table>`;
 
   container.appendChild(txnPagedSection({ id: 'gate-entry-screen', title: 'Gate entries', page: 'New gate entry', count: rows.length,
