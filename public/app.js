@@ -406,7 +406,7 @@ const loadedViewModules = new Map();
 const viewModuleLoadAttempts = new Map();
 // 53.17: VIEW_MODULE_VERSION busts lazy view modules' cache after a deploy (the release bumps it
 // with index.html's app.js?v=); viewModuleCacheBust is set by Reset so it re-fetches them too.
-const VIEW_MODULE_VERSION = '107';
+const VIEW_MODULE_VERSION = '108';
 let viewModuleCacheBust = '';
 function loadViewModule(src) {
   if (loadedViewModules.has(src)) return loadedViewModules.get(src);
@@ -479,6 +479,7 @@ const LAZY_VIEW_MODULES = {
   'gate-entry': ['view-gate-entry.js', 'renderGateEntryView', 'Gate entries', 'txn-screen.css'],
   'purchase-contracts': ['view-purchase-contracts.js', 'renderPurchaseContractsView', 'Contracts', 'txn-screen.css'],
   'service-entry': ['view-service-entry.js', 'renderServiceEntryView', 'Service entries', 'txn-screen.css'],
+  'product-photos': ['view-images.js', 'renderProductPhotosView', 'Product Photos'], // 401.1
   'purchase-returns': ['view-procurement.js', 'renderPurchaseReturnsView', 'Purchase Return', 'txn-screen.css'],
   reports: ['view-reports.js', 'renderReportsView', 'Reports'],
   inventory: ['view-reports.js', 'renderInventoryView', 'Inventory'],
@@ -503,6 +504,7 @@ const LAZY_VIEW_MODULES = {
   'dynamic-labels': ['view-admin.js', 'renderDynamicLabelsView', 'Dynamic Labels'],
   'extension-hooks': ['view-admin.js', 'renderExtensionHooksView', 'Extension Hooks'],
   'api-access': ['view-admin.js', 'renderAPIAccessView', 'API access'], // 55.21 (ask 191)
+  addons: ['view-addons.js', 'renderAddonsView', 'Add-ons', 'txn-screen.css'], // 370.18
   subscription: ['view-subscription.js', 'renderSubscriptionView', 'Subscription'], // 50.12 (ask 193)
   'extension-hook-log': ['view-admin.js', 'renderExtensionHookLogView', 'Extension Hook Log'],
   'audit-logs': ['view-admin.js', 'renderLogHubView', 'Integration Logs'],
@@ -1017,12 +1019,23 @@ function restoreNavScroll(saved) {
 }
 // 152.3: F5 paints back what shell-steady.js saved; the first render keeps it.
 let bootSnap = false;
+// 391.1: the menu's three boot reads (list types, permissions, modules) land
+// one by one, and a pass after each drew a half-known menu: Setup or OMS gone
+// for 50-300 ms, then back - the left menu blinked on every F5. While they
+// load, the menu keeps the shape F5 painted back (or stays hidden in a new
+// tab) and init draws it once, when all three are in.
+let menuBootHold = false;
+let menuShapeKept = false;
+function holdMenuForBoot() {
+  menuBootHold = true;
+  if (!menuShapeKept) document.querySelector('.sidebar-menu').style.visibility = 'hidden';
+}
 function paintLastShell() {
   try {
     const s = JSON.parse(sessionStorage.getItem('erp_shell')), root = document.getElementById('view-root');
     if (s.who !== localStorage.getItem('erp_username')) return;
     const lis = document.querySelectorAll('.sidebar-menu > li');
-    if (lis.length === s.li.length) lis.forEach((li, i) => { li.className = s.li[i]; });
+    if (lis.length === s.li.length) { lis.forEach((li, i) => { li.className = s.li[i]; }); menuShapeKept = true; }
     document.getElementById(s.act)?.classList.add('active');
     if (s.view && s.hash === location.hash) {
       root.classList.add('view-steady'); root.innerHTML = s.view; root.setAttribute('aria-busy', 'true'); bootSnap = true;
@@ -1194,7 +1207,12 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('click', (e) => {
   if (e.target.closest?.('#app-sidebar .menu-item:not(.menu-item-group):not(.submenu-parent)')) navUpdateArmedAt = Date.now();
 }, true);
-window.addEventListener('popstate', () => { navUpdateArmedAt = Date.now(); });
+// 370.6: a Back/Forward render puts the screen back as it was left
+// (shell-steady.js backMemoSave/backMemoApply); shownHash is the address of
+// the screen on view now.
+let backNavAt = 0;
+let shownHash = '';
+window.addEventListener('popstate', () => { navUpdateArmedAt = Date.now(); backNavAt = Date.now(); });
 
 // 290.3: every read of /api/v1/doc gives each record its version. A save of
 // that record whose body still carries it sends it as expected_version, so a
@@ -1641,14 +1659,18 @@ function attachTypeahead(inputEl, doctype, opts = {}) {
     const rect = inputEl.getBoundingClientRect();
     menu.style.left = `${rect.left}px`;
     menu.style.top = `${rect.bottom + 4}px`;
-    menu.style.width = `${Math.max(rect.width, 180)}px`;
+    menu.style.width = `${Math.min(Math.max(rect.width, opts.menuWidth || 180), window.innerWidth - 8)}px`; // 410.4: opts.menuWidth for long rows
     if (isEmpty) {
       const row = document.createElement('div');
       row.className = 'typeahead-item typeahead-item-empty';
       // Stage 57.2: create it here, seeded with the typed text (fallback: full form).
       const typed = typedTextOf(inputEl).trim();
       const label = getDoctypeLabel(doctype), h = escapeHTMLText(label);
-      if (opts.noQuickCreate) {
+      // 410.4: a picker with its own list says why it is empty (opts.emptyText).
+      const emptyText = typeof opts.emptyText === 'function' ? opts.emptyText() : opts.emptyText;
+      if (emptyText) {
+        row.textContent = emptyText;
+      } else if (opts.noQuickCreate) {
         row.innerHTML = `No matching ${h}`;
       } else if (!canCreateDoctype(doctype)) {
         row.innerHTML = `No matching ${h}. ${SETUP_MSG.missingNoAccess(h).replace(/^No [^.]*\. /, '')}`;
@@ -1731,8 +1753,15 @@ function attachTypeahead(inputEl, doctype, opts = {}) {
 
   // Stage 53.3: opts.filters narrows the picker with field=value filters (off by default).
   // Stage 127.7: searches identity fields only (q_fields=@identity); opts.anyField searches every field.
+  // Ask 371.2: an Item box searches like the till (q_by=all, 363.3) - every
+  // word must match across Design No, Design ID, Combination ID, barcode, name
+  // and attribute values, so "D00008 red 7" works in any item box.
   const typeaheadFilters = { ...(opts.filters || {}) };
-  if (!typeaheadFilters.q_fields && !opts.anyField && typeof opts.source !== 'function') typeaheadFilters.q_fields = '@identity';
+  if (doctype === 'Item' && !typeaheadFilters.q_by && !opts.anyField && typeof opts.source !== 'function') {
+    delete typeaheadFilters.q_fields;
+    typeaheadFilters.q_by = 'all';
+  }
+  if (!typeaheadFilters.q_fields && !typeaheadFilters.q_by && !opts.anyField && typeof opts.source !== 'function') typeaheadFilters.q_fields = '@identity';
   const filterParams = Object.entries(typeaheadFilters)
     .map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
     .join('');
@@ -1803,7 +1832,14 @@ function attachTypeahead(inputEl, doctype, opts = {}) {
   inputEl.addEventListener('keydown', (e) => {
     // 267.2: Escape also cancels a list still waiting to open (scanner Enter).
     if (e.key === 'Escape') { clearTimeout(debounceTimer); requestSeq++; }
-    if (!menu || items.length === 0) return;
+    if (!menu) return;
+    // 382.1: the "No matching" row closes on Escape, and on Enter, which goes
+    // on to the screen's own handler (the till's Mobile box looks the number up).
+    if (items.length === 0) {
+      if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); }
+      else if (e.key === 'Enter') closeMenu();
+      return;
+    }
     if (e.key === 'ArrowDown') { e.preventDefault(); highlight(Math.min(activeIndex + 1, items.length - (createFor ? 0 : 1))); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); highlight(Math.max(activeIndex - 1, 0)); }
     else if (e.key === 'Enter') {
@@ -2133,20 +2169,26 @@ const linkNameReady = new Map();
 function linkNameMap(doctype) {
   if (!linkNameMapCache.has(doctype)) {
     linkNameMapCache.set(doctype, (async () => {
-      const res = await apiFetch(`/api/v1/doc/${encodeURIComponent(doctype)}?limit=1000`);
+      // 356.2: the map serves every screen for a minute, so leaving the screen
+      // that asked for it must not cancel the read.
+      const res = await apiFetch(`/api/v1/doc/${encodeURIComponent(doctype)}?limit=1000`, { keepAcrossViews: true });
+      if (!res || !res.ok) throw new Error(`${doctype} names not read`);
       const map = new Map();
-      if (res && res.ok) {
-        const rows = (await res.json()) || [];
-        rows.forEach(d => {
-          const name = d.name || d.label || d.title;
-          if (name) [d.id, d.code].filter(Boolean).forEach(k => map.set(String(k), String(name)));
-        });
-        // All records fitted: a value not in the map is not a code (60.5).
-        map.complete = rows.length < 1000;
-        linkNameReady.set(doctype, map);
-      }
+      const rows = (await res.json()) || [];
+      rows.forEach(d => {
+        const name = d.name || d.label || d.title;
+        if (name) [d.id, d.code].filter(Boolean).forEach(k => map.set(String(k), String(name)));
+      });
+      // All records fitted: a value not in the map is not a code (60.5).
+      map.complete = rows.length < 1000;
+      linkNameReady.set(doctype, map);
       return map;
-    })().catch(() => new Map()));
+    })().catch(() => {
+      // 356.2: a failed read is not a long list. Marked complete, it leaves
+      // codes as they are instead of looking up every cell one by one - a
+      // "Store Name" cell was asked for as a store id.
+      return linkNameReady.get(doctype) || Object.assign(new Map(), { complete: true });
+    }));
     setTimeout(() => linkNameMapCache.delete(doctype), 60000);
   }
   return linkNameMapCache.get(doctype);
@@ -2183,7 +2225,7 @@ function columnLinkCells(root) {
 
 // now: only the types already fetched, run as the table is drawn (200.2).
 async function sweepLinkNames(root, now) {
-  if (!root || now && (!linkNameReady.size || !root.querySelector('td:not([data-link-swept]), [data-link-ref]:not([data-link-swept])'))) return;
+  if (!root || now && (!linkNameReady.size || !root.querySelector('td:not([data-link-swept]), [data-link-ref]:not([data-link-swept]), [data-item-detail]:not([data-link-swept])'))) return;
   const later = d => now && d && !linkNameReady.has(d);
   const targets = [];
   root.querySelectorAll('[data-link-ref]:not([data-link-swept])').forEach(el => {
@@ -2212,6 +2254,13 @@ async function sweepLinkNames(root, now) {
     // record's identity, shown beside its name, not a reference to decode.
     if (doctype && !(currentView === 'doctype-table' && currentDoctype === doctype)) targets.push({ el: host, doctype, ref: text });
   });
+  // 375.4: an item away from a table cell - a card, a cart line, a search
+  // row - marks its place with data-item-detail="<code>" and gets the same
+  // lines; what the place holds stays until they arrive.
+  root.querySelectorAll('[data-item-detail]:not([data-link-swept])').forEach(el => {
+    el.dataset.linkSwept = '1';
+    if (el.dataset.itemDetail) codeLines.push({ el, ref: el.dataset.itemDetail });
+  });
   if (!targets.length && !codeLines.length) return;
   const byDoctype = {};
   // 245.6: a type the role may not read keeps its codes - asking for its
@@ -2236,33 +2285,54 @@ async function sweepLinkNames(root, now) {
       while (next < misses.length) { const t = misses[next++]; show(t, linkDisplayName(await lookupLinkDoc(doctype, t.ref))); }
     }));
   }
-  // 363.1: an item in a table shows its Design No and Combination ID under its
-  // name, unless the table has columns of its own for them.
-  const own = t => !tableShowsItemIdentity(t.el.closest('table'));
-  const items = (byDoctype.Item || []).filter(t => t.el.closest('td') && own(t));
-  const lines = canReadDoctype('Item') ? codeLines.filter(own) : [];
+  // 363.1, 375.1: an item in a table shows its full detail under its name -
+  // Design No, Combination ID, barcode, then each attribute - all but what
+  // the row already has a column for.
+  const items = (byDoctype.Item || []).filter(t => t.el.closest('td'));
+  const lines = canReadDoctype('Item') ? codeLines : [];
   if (!items.length && !lines.length) return;
   const ids = await itemIdentities([...items, ...lines].map(t => t.ref));
-  const identity = t => { const it = ids.get(t.ref); return it && [it.design_no, it.code].filter(Boolean).join(' · '); };
   items.forEach(t => {
-    const text = identity(t);
-    if (!text || !t.el.isConnected || t.el.querySelector('.item-identity')) return;
-    const line = document.createElement('small');
-    line.className = 'item-identity';
-    line.textContent = text;
-    t.el.appendChild(line);
+    const it = ids.get(t.ref);
+    if (!it || !t.el.isConnected || t.el.querySelector('.item-identity')) return;
+    t.el.append(...itemDetailLines(it, tableHeadings(t.el.closest('table'))));
   });
-  // The grey line already names the code; it changes only when there is a
-  // Design No to add.
+  // An entry line's grey code line becomes the same detail.
   lines.forEach(t => {
     const it = ids.get(t.ref);
-    if (it && it.design_no && t.el.isConnected) t.el.textContent = identity(t);
+    const detail = it && t.el.isConnected ? itemDetailLines(it, tableHeadings(t.el.closest('table'))) : [];
+    if (detail.length) t.el.replaceChildren(...detail);
   });
 }
 
-function tableShowsItemIdentity(table) {
+function tableHeadings(table) {
   const head = table && table.tHead && table.tHead.rows[table.tHead.rows.length - 1];
-  return !!head && [...head.cells].some(th => /\b(design|combination)\b/i.test(th.textContent));
+  return head ? [...head.cells].map(th => th.textContent.trim().toLowerCase()) : [];
+}
+
+// 375.1: the lines shown under an item's name, every value with its label:
+// "Design No D00004 · Combination ID D00004-Red · Barcode 890..." and then
+// "Colour Red · Polish Temple · Size 2". A value one of the table's columns
+// (heads, lower case) already shows is left out.
+function itemDetailLines(it, heads = []) {
+  const has = re => heads.some(h => re.test(h));
+  const ids = [
+    !has(/design/) && it.design_no && ['Design No', it.design_no],
+    !has(/combination/) && it.code && ['Combination ID', it.code],
+    !has(/barcode/) && it.barcode && it.barcode !== it.code && ['Barcode', it.barcode]
+  ].filter(Boolean);
+  const attrs = (it.attrs || []).filter(a => a.value && !heads.includes(String(a.label || '').toLowerCase()) && !heads.includes(String(a.code || '').toLowerCase()))
+    .map(a => [a.label || a.code, a.value]);
+  return [ids, attrs].filter(l => l.length).map(pairs => {
+    const line = document.createElement('small');
+    line.className = 'item-identity';
+    pairs.forEach(([label, value], i) => {
+      const b = document.createElement('b');
+      b.textContent = value;
+      line.append(i ? ' · ' + label + ' ' : label + ' ', b);
+    });
+    return line;
+  });
 }
 
 // 363.1: one call per screen for its items (/api/v1/items/describe), each
@@ -2883,7 +2953,24 @@ function validateFieldFormatInput(el, spec) {
   // Empty is always fine. This is the "not mandatory" guarantee, and it has
   // to hold here too or the form would contradict the server.
   if (!v) { showFieldFormatMessage(el, ''); return; }
+  // 410.5: a vendor's GSTIN box also takes URP (not registered for GST).
+  if (el.dataset.urp === '1' && v.toUpperCase() === 'URP') { showFieldFormatMessage(el, ''); return; }
   showFieldFormatMessage(el, fieldFormatValueIsValid(spec, v) ? '' : spec.hint);
+}
+
+// 410.5: a vendor's GSTIN box (record form, quick create) takes URP for a
+// supplier not registered for GST, and a vendor saved that way shows URP.
+function markVendorURPInput(input, record) {
+  if (!input || !vendorGSTINRequired()) return;
+  input.dataset.urp = '1';
+  input.setAttribute('placeholder', 'GSTIN, or URP if not registered');
+  if (record && record.gst_unregistered && !String(record.gstin || '').trim() && !input.value) input.value = 'URP';
+}
+
+// vendorGSTINRequired mirrors the server's ruleMandatory: a GSTIN only where
+// the field is a GSTIN, an India tenant (elsewhere it holds a TRN or VAT no.).
+function vendorGSTINRequired() {
+  return ((window.FIELD_META && window.FIELD_META.country) || 'IN') === 'IN';
 }
 
 // Client-side shape checks, kept deliberately loose - the server's regexes are
@@ -4044,6 +4131,7 @@ function bootstrap() {
     loadViewModule('/print-agent.js').catch(() => {}); // 234.5
     showApp();
     paintLastShell();
+    holdMenuForBoot(); // 391.1: from the first frame, not from init
     // 234.5: header paints before init; the timer is for a background tab
     let started = 0;
     const start = () => started++ || init();
@@ -4077,11 +4165,16 @@ async function init() {
   // for the slowest, not the sum. The Data Healer strip joins (waited for at most 1 s) so it
   // never pushes the first view down (CLS).
   const healerReady = loadViewModule('/view-data-healer.js?v=1').then(() => window.dataHealer?.mount(currentView, currentView === 'doctype-table' ? currentDoctype : '')).catch(() => {});
+  // 391.1: one menu draw, when its three reads are in (not after the healer's wait).
+  const menu = document.querySelector('.sidebar-menu');
+  holdMenuForBoot();
+  const menuReady = Promise.all([fetchRegisteredDoctypes(), fetchAndApplyPermissions(), fetchAndApplyModules()]).finally(() => {
+    menuBootHold = false;
+    try { renderSidebarSubmenu(); applyModuleEntitlements(); } finally { menu.style.visibility = ''; }
+  });
   await Promise.all([
     fetchLabels(),
-    fetchRegisteredDoctypes(),
-    fetchAndApplyPermissions(),
-    fetchAndApplyModules(),
+    menuReady,
     loadFieldFormats(),
     fetchSetupStatus(),
     fetchLocalization(),
@@ -4251,6 +4344,7 @@ const MENU_PERMISSION_MAP = {
   'menu-grn': { doctypes: ['GRN'] },
   'menu-purchase-returns': { doctypes: ['PurchaseReturn'] },
   'menu-vendors': { doctypes: ['Vendor'] },
+  'menu-product-photos': { update: ['ProductFamily', 'Item'] }, // 401.1: on top of data-like Purchase Order
   'menu-rfq': { doctypes: ['RFQ'] },
 
   'menu-inventory': { modules: ['Inventory'] },
@@ -4355,6 +4449,8 @@ const MENU_PERMISSION_MAP = {
   'menu-pim-markdown': { doctypes: ['MarkdownPlan'] },
   'menu-pim-drift': { doctypes: ['Item'] },
   'menu-pim-category-rules': { doctypes: ['CategoryAttributeRule'] },
+  'menu-pim-ai-photos': { doctypes: ['ProductMedia'], adminOnly: true }, // ask 413: keys and setup
+  'menu-pim-ai-drafts': { doctypes: ['ProductMedia'], update: ['ProductFamily', 'Item'] }, // ask 413: approve or reject is an owner update
   // 163.3: the reports read content, media and attribute values; any one of them shows the page.
   'menu-pim-reports': { doctypes: ['ProductContent', 'ProductMedia', 'ProductAttributeValue'] },
 
@@ -4368,6 +4464,7 @@ const MENU_PERMISSION_MAP = {
   // 55.21 (ask 191): API keys, OAuth clients and AI assistants are the client's own (admin.api-credentials).
   // 205.5: a role holding api.share (Share module API) shares only its own modules' API.
   'menu-api-access': { adminOnly: true, capability: ['api.share', 'admin.api-credentials'] },
+  'menu-addons': { adminOnly: true, capability: ['admin.api-credentials'] }, // 370.18
   'menu-subscription': { adminOnly: true }, // 50.12: the client's own plan, usage and invoices
   // Ask 191: the Auditor template's whole job is these logs (audit.logs), so its role sees them too; each log
   // then needs its own capability - Admin holds no system.logs (Stage 125), and Security Events is admin-only.
@@ -4517,7 +4614,8 @@ const MENU_MODULE_MAP = {
     "views": [
       "purchase-orders",
       "purchase-contracts",
-      "service-entry"
+      "service-entry",
+      "product-photos"
     ]
   },
   "menu-grn": {
@@ -4713,6 +4811,12 @@ const MENU_MODULE_MAP = {
       "api-access"
     ]
   },
+  "menu-addons": {
+    "module": "core",
+    "views": [
+      "addons"
+    ]
+  },
   "menu-subscription": {
     "module": "core",
     "views": [
@@ -4901,7 +5005,7 @@ function isMenuRuleVisible(rule) {
   if (rule.capability) return (!rule.strict && state.permissions.isAdmin) || state.permissions.capabilities.has(rule.capability);
   if (rule.devOnly) return state.permissions.isSuperAdmin; // 125.6
   if (rule.opOnly) return state.permissions.isOperator; // 132.10: the server's operator allowlist
-  if (rule.update) return canUpdateDoctype(rule.update);
+  if (rule.update) return [].concat(rule.update).some(canUpdateDoctype);
   if (rule.doctypes) return state.permissions.isAdmin || rule.doctypes.some(canReadDoctype);
   // 57.17: a module shows once the role can read anything in it.
   if (rule.modules) {
@@ -4934,6 +5038,7 @@ function applyBorrowedMenuRules() {
 }
 
 function applySidebarPermissions() {
+  if (menuBootHold) return; // 391.1
   Object.keys(MENU_PERMISSION_MAP).forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -4986,6 +5091,7 @@ function isMenuModuleVisible(moduleKey) {
 // never accidentally un-hide something applySidebarPermissions already
 // hid, or vice versa - an item needs both checks to pass to show at all.
 function applyModuleEntitlements() {
+  if (menuBootHold) return; // 391.1
   Object.keys(MENU_MODULE_MAP).forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -5169,6 +5275,7 @@ function fillSetupRowFor(doctype) {
 }
 
 function renderSidebarSubmenu() {
+  if (menuBootHold) return; // 391.1: init draws the menu once
   const sub = document.getElementById('submenu-master');
   if (!sub) return;
   sub.replaceChildren();
@@ -5585,7 +5692,7 @@ function setupEventListeners() {
   // Offline Queue Gaps (24.36) - same generic doctype-table pattern as Offline Sync Review above.
   document.getElementById('menu-pos-offline-gaps').addEventListener('click', (e) => { e.preventDefault(); setActiveMenu('menu-pos-offline-gaps'); closeSubmenus(); currentDoctype = 'POSOfflineQueueGap'; currentSearchQuery = ''; currentTablePage = 1; renderView('doctype-table'); });
 
-  ['menu-inventory', 'menu-journal-vouchers', 'menu-transfers', 'menu-stock-moves', 'menu-stock-locations', 'menu-location-movement', 'menu-putaway', 'menu-warehouse-cockpit', 'menu-bin-conditions', 'menu-bin-tools', 'menu-cycle-count', 'menu-asn', 'menu-lpn', 'menu-bin-replenishment', 'menu-wave-picking', 'menu-mobile-picking', 'menu-users', 'menu-roles', 'menu-prefix-configs', 'menu-approval-rules', 'menu-dynamic-labels', 'menu-extension-hooks', 'menu-api-access', 'menu-subscription', 'menu-audit-logs', 'menu-system-status', 'menu-configuration', 'menu-tenant-entitlements', 'menu-tenant-usage', 'menu-platform-console', 'menu-control-panel'].forEach(id => {
+  ['menu-inventory', 'menu-journal-vouchers', 'menu-transfers', 'menu-stock-moves', 'menu-stock-locations', 'menu-location-movement', 'menu-putaway', 'menu-warehouse-cockpit', 'menu-bin-conditions', 'menu-bin-tools', 'menu-cycle-count', 'menu-asn', 'menu-lpn', 'menu-bin-replenishment', 'menu-wave-picking', 'menu-mobile-picking', 'menu-users', 'menu-roles', 'menu-prefix-configs', 'menu-approval-rules', 'menu-dynamic-labels', 'menu-extension-hooks', 'menu-api-access', 'menu-addons', 'menu-subscription', 'menu-audit-logs', 'menu-system-status', 'menu-configuration', 'menu-tenant-entitlements', 'menu-tenant-usage', 'menu-platform-console', 'menu-control-panel'].forEach(id => {
     const btn = document.getElementById(id);
     if (btn) {
       btn.addEventListener('click', (e) => {
@@ -5866,12 +5973,28 @@ function setupAppVersionPopup() {
   const show = () => { pop.classList.remove('hidden'); line.setAttribute('aria-expanded', 'true'); };
   const hide = () => { pop.classList.add('hidden'); line.setAttribute('aria-expanded', 'false'); };
 
-  line.addEventListener('mouseenter', show);
-  line.addEventListener('mouseleave', hide);
+  // 377.3: pointer events, so a tap's enter does not open what its click
+  // then toggles shut. A mouse gets the same enter and leave as before.
+  line.addEventListener('pointerenter', (e) => { if (isHoverPointer(e)) show(); });
+  line.addEventListener('pointerleave', (e) => { if (isHoverPointer(e)) hide(); });
   line.addEventListener('focus', show);
   line.addEventListener('blur', hide);
+  // 377.3: Chrome on a phone focuses the button as the finger lands, which
+  // opens the popup, so the click then toggled it shut. A finger's tap goes
+  // by the state it found; a mouse and the keyboard toggle as before.
+  let tapFoundOpen = null;
+  line.addEventListener('pointerdown', (e) => {
+    tapFoundOpen = isHoverPointer(e) ? null : !pop.classList.contains('hidden');
+  });
+  line.addEventListener('pointercancel', () => { tapFoundOpen = null; });
   line.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (tapFoundOpen !== null) {
+      const wasOpen = tapFoundOpen;
+      tapFoundOpen = null;
+      wasOpen ? hide() : show();
+      return;
+    }
     pop.classList.contains('hidden') ? show() : hide();
   });
   document.addEventListener('click', (e) => {
@@ -5897,6 +6020,8 @@ function setActiveMenu(menuId) {
     const groupTrigger = flyoutParent.querySelector('.menu-item-group');
     if (groupTrigger && groupTrigger !== activeMenu) groupTrigger.classList.add('active');
   }
+  // 373.2: and the group row it sits in, so an open menu shows which group holds this screen.
+  activeMenu.closest('.has-subflyout')?.querySelector(':scope > .submenu-parent')?.classList.add('active');
 }
 
 // Visual gap between a module row and its flyout panel. The same value is
@@ -5987,6 +6112,16 @@ function pointerAimingAtOpenFlyout(exceptContainer) {
 
 function cancelFlyoutHide() {
   if (flyoutHideTimer) { clearTimeout(flyoutHideTimer); flyoutHideTimer = null; }
+}
+
+// 377.4: a finger does not hover. A tap sends pointerenter as it lands and
+// pointerleave as it lifts, and iPhone Safari drops the click when the enter
+// has just opened a menu. So the flyout opened, the leave shut it 200 ms
+// later, and only sometimes did a click come in time to reopen it ("once it
+// is working once not"). Touch opens by tap and closes by a tap elsewhere;
+// a mouse and a pen keep hover exactly as before.
+function isHoverPointer(e) {
+  return !e || e.pointerType !== 'touch';
 }
 
 // 326.1: one popup at a time. A page's own drop-down list or date picker is
@@ -6135,7 +6270,8 @@ function bindSubFlyoutRows(flyout) {
     if (row.dataset.subBound) return;
     row.dataset.subBound = '1';
     const sub = row.classList.contains('has-subflyout');
-    row.addEventListener('pointerenter', () => {
+    row.addEventListener('pointerenter', (e) => {
+      if (!isHoverPointer(e)) return; // 377.4
       clearTimeout(subFlyoutTimer);
       if (sub && !flyout.querySelector('.subflyout-open')) return openSubFlyout(row);
       if (!row.classList.contains('subflyout-open')) subFlyoutTimer = setTimeout(() => sub ? openSubFlyout(row) : closeSubFlyouts(flyout), 150);
@@ -6157,7 +6293,8 @@ function setupModuleFlyouts() {
   document.querySelectorAll('.menu-item-container:not(.has-flyout)').forEach(item => {
     if (item.dataset.flyoutBound) return;
     item.dataset.flyoutBound = '1';
-    item.addEventListener('pointerenter', () => {
+    item.addEventListener('pointerenter', (e) => {
+      if (!isHoverPointer(e)) return; // 377.4
       cancelFlyoutOpen();
       cancelFlyoutHide();
       const delay = pointerAimingAtOpenFlyout(null) ? FLYOUT_AIM_GRACE_MS : FLYOUT_SWITCH_DELAY_MS;
@@ -6201,7 +6338,7 @@ function setupModuleFlyouts() {
       }, remaining);
     };
 
-    const onPointerEnter = () => { hoverStart = performance.now(); showOnHover(); };
+    const onPointerEnter = (e) => { if (!isHoverPointer(e)) return; hoverStart = performance.now(); showOnHover(); };
 
     // Open as soon as the pointer reaches the module row or its arrow, and
     // keep it open for as long as the pointer is anywhere in the container's
@@ -6224,14 +6361,15 @@ function setupModuleFlyouts() {
     // open panel and this row waits, stop sweeping and it opens on the next
     // move. Previously a pending timer made this handler a no-op, so whichever
     // delay was picked on entry ran to term no matter what the pointer did.
-    container.addEventListener('pointermove', showOnHover);
+    container.addEventListener('pointermove', (e) => { if (isHoverPointer(e)) showOnHover(); });
     // pointerleave, NOT mouseleave: pointer events fire ahead of their
     // compatibility mouse events, so a mouseleave here landed *after* the
     // next row's pointerenter had already cancelled the pending close - it
     // then scheduled a fresh close that nothing cancelled, and the menu shut
     // 260ms later while the pointer was still on its way to it. Same family
     // on both sides keeps the order leave-then-enter.
-    container.addEventListener('pointerleave', () => {
+    container.addEventListener('pointerleave', (e) => {
+      if (!isHoverPointer(e)) return; // 377.4
       hoverStart = 0;
       cancelFlyoutOpen(container);
       scheduleFlyoutHide();
@@ -6339,6 +6477,7 @@ const STATIC_VIEW_MENU_IDS = {
   'extension-hooks': 'menu-extension-hooks',
   'extension-hook-log': 'menu-extension-hooks',
   'api-access': 'menu-api-access',
+  addons: 'menu-addons',
   subscription: 'menu-subscription',
   'audit-logs': 'menu-audit-logs',
   'privacy-approvals': 'menu-privacy-approvals',
@@ -6517,6 +6656,7 @@ async function renderView(view, keep) {
   document.body.classList.toggle('rf-shell', view.split(':')[0] === 'rf-traceability');
   const root = document.getElementById('view-root');
   const top = root.scrollTop;
+  if (!keep && shownHash) window.backMemoSave?.(shownHash, root); // 370.6
   if (keep) root.setAttribute('aria-busy', 'true');
   else { root.innerHTML = ''; root.scrollTop = 0; }
 
@@ -6555,6 +6695,9 @@ async function renderView(view, keep) {
     scratch.remove();
     if (focusedInView?.isConnected) focusedInView.focus({ preventScroll: true });
     if (keep) { root.scrollTop = top; window.steadyApply?.(memo, root); }
+    else if (Date.now() - backNavAt < 3000) window.backMemoApply?.(location.hash, root); // 370.6
+    backNavAt = 0;
+    shownHash = location.hash;
     syncDocumentTitle();
     // Chromium can cache a stale containing-block rect for sticky content (a
     // frozen table header) inserted into a scroll container in the reflow that
@@ -6683,8 +6826,12 @@ function getTranslatedLabel(text) {
 // and "/api/v1/" -> "/api/v 1/" (found live, reverted before shipping).
 // Already-humanized text never matches translateDOM's later re-scan (its
 // raw doctype-name keys have no space), so the two passes cannot conflict.
+// 403.9: a record type shown under another name; what is stored keeps its name.
+const DOCTYPE_SHOWN_AS = { Voucher: 'Coupon', CouponOnPurchase: 'Coupon on purchase' };
 function getDoctypeLabel(name) {
-  return humanizeIdentifier(getTranslatedLabel(name));
+  const custom = getTranslatedLabel(name);
+  if (custom === name && DOCTYPE_SHOWN_AS[name]) return DOCTYPE_SHOWN_AS[name];
+  return humanizeIdentifier(custom);
 }
 
 // BLD-035: a shared translation from a document's real stored `status` value
@@ -6848,6 +6995,14 @@ async function renderHomeView(container) {
   if (state.permissions.isAdmin || state.permissions.capabilities.has('api.share')) {
     loadViewModule('/view-api-access.js')
       .then(m => m.mountApiAccessAttention(statsRow)).catch(() => {});
+  }
+
+  // 370.6: the rest of My work (orders, catalog, CRM, exceptions) under the
+  // approvals, each row with why it is yours, how long it has waited and the
+  // next step. Same module instance as the My work screen (?v=1).
+  if (isHomeActionVisible({ menuId: 'menu-approvals' })) {
+    const work = container.appendChild(document.createElement('div'));
+    loadViewModule('/view-inbox.js?v=1').then(m => m.mountHomeWork(work)).catch(() => {});
   }
 
   // Scope-led setup: only the masters behind what THIS session can actually

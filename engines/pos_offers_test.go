@@ -251,6 +251,37 @@ func TestPOSOffers(t *testing.T) {
 		}
 	})
 
+	// Item 358.2 (D2): the cashier can take an automatic offer off the bill;
+	// a coupon offer stays until its code is taken out.
+	t.Run("a skipped automatic offer is left out, a coupon offer is not", func(t *testing.T) {
+		clearOffers()
+		seedOffer(t, "AUTO", map[string]interface{}{
+			"name": "10% off", "offer_type": "Percentage Off", "scope": "Bill",
+			"discount_pct": 10, "stackable": "Yes",
+		})
+		seedOffer(t, "CPN", map[string]interface{}{
+			"name": "FLAT50", "offer_type": "Flat Off", "scope": "Bill",
+			"discount_amount": 50, "coupon_code": "FLAT50", "stackable": "Yes",
+		})
+		skip := func(ids ...string) *OfferEvaluation {
+			eval, err := EvaluatePOSOffers(tenantID, OfferEvaluationInput{Lines: baseCart(), CouponCodes: []string{"FLAT50"}, SkipOffers: ids})
+			if err != nil {
+				t.Fatalf("evaluate: %v", err)
+			}
+			return eval
+		}
+		if eval := skip(); eval.TotalDiscount != 170 || len(eval.Applied) != 2 {
+			t.Fatalf("both offers: want 170 off from 2 offers, got %v from %d", eval.TotalDiscount, len(eval.Applied))
+		}
+		eval := skip(idPrefix + "AUTO")
+		if eval.TotalDiscount != 50 || len(eval.Applied) != 1 || eval.Applied[0].CouponCode != "FLAT50" {
+			t.Fatalf("auto skipped: want only the coupon's 50, got %v from %+v", eval.TotalDiscount, eval.Applied)
+		}
+		if eval := skip(idPrefix + "CPN"); eval.TotalDiscount != 170 {
+			t.Fatalf("a coupon offer is not skipped by id: want 170, got %v", eval.TotalDiscount)
+		}
+	})
+
 	t.Run("an unknown coupon code is reported back", func(t *testing.T) {
 		clearOffers()
 		eval := evaluate(t, baseCart(), "", []string{"NOPE"})

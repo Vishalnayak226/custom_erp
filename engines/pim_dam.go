@@ -114,7 +114,7 @@ func ReadMediaTransform(tenantID, mediaID, preset string) ([]byte, string, error
 	var drive *s3Client
 	cacheKey := ""
 	if mediaOnDrive(data) {
-		if drive, err = imageDriveForRead(tenantID); err != nil {
+		if drive, err = driveForMedia(tenantID, data); err != nil {
 			return nil, "", err
 		}
 		cacheKey = mediaDerivedKey(strField(data, "object_key"), preset)
@@ -204,11 +204,11 @@ func parseMediaFilename(filename string) (itemCode, mediaRole string) {
 // actions and 36.3.5's variant preflight already use, rather than one bad
 // file aborting the whole batch.
 type BulkMediaUploadOutcome struct {
-	Filename string `json:"filename"`
-	ItemCode string `json:"item_code"`
+	Filename  string `json:"filename"`
+	ItemCode  string `json:"item_code"`
 	MediaRole string `json:"media_role"`
-	MediaID  string `json:"media_id,omitempty"`
-	Error    string `json:"error,omitempty"`
+	MediaID   string `json:"media_id,omitempty"`
+	Error     string `json:"error,omitempty"`
 }
 
 // BulkUploadMediaZip unpacks a zip of images and saves each one through the

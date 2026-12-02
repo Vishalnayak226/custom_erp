@@ -56,9 +56,15 @@ func TestStage135PIMPublishToShopifyIsLinked(t *testing.T) {
 	if in := f.seen["productSet"][len(f.seen["productSet"])-1]["input"].(map[string]interface{}); in["id"] != nil {
 		t.Errorf("first publish creates the product: %v", in["id"])
 	}
+	if s := f.seen["show"]; len(s) != 1 || s[0]["id"] != links[0].ProductGID { // 400.3
+		t.Errorf("the new product is put on the Online Store once: %v", s)
+	}
 
 	if status, _, errMsg := publish(skus[1]); status != "Published" {
 		t.Fatalf("second publish: %s %s", status, errMsg)
+	}
+	if len(f.seen["show"]) != 1 {
+		t.Errorf("a later send leaves the product's sales channels to the shop: %v", f.seen["show"])
 	}
 	if in := f.seen["productSet"][len(f.seen["productSet"])-1]["input"].(map[string]interface{}); in["id"] != links[0].ProductGID {
 		t.Errorf("the design's other item updates the linked product, never a duplicate: %v", in["id"])

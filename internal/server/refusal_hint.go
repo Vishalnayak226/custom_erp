@@ -23,6 +23,9 @@ func refusalHint(code, text, catalogue string) string {
 	case strings.Contains(t, "given in exchange") || strings.Contains(t, "the exchange needs"):
 		// 267.2: an exchange item that is inactive or not free to sell.
 		return "Pick another item to give in exchange, or leave the box blank to refund it."
+	case strings.Contains(t, "is not connected to this app"):
+		// 376.1: a courier with no connection here.
+		return "Connect it under Credentials, or ship by hand: print the label and hand the parcel over."
 	case strings.Contains(t, "already exists") || strings.Contains(t, "already used") || strings.Contains(t, "already in use") || strings.Contains(t, "already registered"):
 		return "Open the existing record, or use a different value."
 	}

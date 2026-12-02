@@ -78,7 +78,7 @@ Four triggers, deliberately not everything that gets logged (to avoid alert fati
 
 **What's sent**: severity, source (module/schema), and a truncated (300-char) message only — never a full stack trace or request body, since the payload leaves this process for a third-party webhook. Full detail stays in `system_error_logs` / the Activity Log, one hop away via the correlation id already alongside it in `erp-server.out.log`.
 
-**To activate**: set `OPS_ALERT_WEBHOOK_URL` in the environment the server, `manage.ps1` and `deploy/backup.sh` all run in (same variable name for all three — one webhook covers Go-side and script-side alerts). On production that means `/etc/erp/erp.env`, which both the `systemd` unit and the backup cron already load. A Slack incoming webhook URL looks like `https://hooks.slack.com/services/T000/B000/XXXX`; a Teams classic incoming webhook looks like `https://<tenant>.webhook.office.com/webhookb2/...`. Until it is set, every `Deploy.cmd` run (and `Deploy.cmd -Check`) prints a **WARNING** *alerts* line (gate D1b, 158.2). The warning does not stop the deploy.
+**To activate**: set `OPS_ALERT_WEBHOOK_URL` in the environment the server, `manage.ps1` and `deploy/backup.sh` all run in (same variable name for all three — one webhook covers Go-side and script-side alerts). On production that means `/etc/erp/erp.env`, which both the `systemd` unit and the backup cron already load. A Slack incoming webhook URL looks like `https://hooks.slack.com/services/T000/B000/XXXX`; a Teams classic incoming webhook looks like `https://<tenant>.webhook.office.com/webhookb2/...`. A Telegram bot works too (checked 2026-11-30, ask 366): `https://api.telegram.org/bot<token>/sendMessage?chat_id=<chat id>` takes the same `{"text": ...}` body. The URL holds the bot's token, so treat it as a secret like the others in `erp.env`. Until it is set, every `Deploy.cmd` run (and `Deploy.cmd -Check`) prints a **WARNING** *alerts* line (gate D1b, 158.2). The warning does not stop the deploy.
 
 ---
 
@@ -202,9 +202,9 @@ Sections 1-6 are about the service being up. This section is for someone **attac
 
 ### 7.7 Till fraud
 
-- **Signs:** *Many cancels, voids or price overrides by one user*; *Many returns by one user*; *Many large bill discounts by one cashier*; *Many sales sent as offline by one cashier* (an offline sale skips the stock floor and the high-value cash check, so one sent while the till was online is a red flag).
+- **Signs:** *Many cancels, voids or price overrides by one user*; *Many returns by one user*; *Many large bill discounts by one cashier*; *Many sales sent as offline by one cashier* (an offline sale skips the stock floor and the high-value cash check, so one sent while the till was online is a red flag); *Coupon or gift card entry locked* (five wrong codes in 10 minutes: someone may be guessing codes).
 - **Contain:** the store manager reviews the bills with the cashier before the till closes; sign the cashier out if it continues.
-- **Keep:** the POS_BILL_CANCELLED / POS_SALE_VOIDED / POS_PRICE_OVERRIDE rows, the return requests, the bills with their discount reasons, and the till session report.
+- **Keep:** the POS_BILL_CANCELLED / POS_SALE_VOIDED / POS_PRICE_OVERRIDE / COUPON_CODE_WRONG / COUPON_ENTRY_LOCKED rows, the return requests, the bills with their discount reasons, and the till session report.
 
 ### 7.8 Audit evidence failed or stopped
 

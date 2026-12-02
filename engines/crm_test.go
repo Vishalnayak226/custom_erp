@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -386,6 +387,7 @@ func TestCRMSendGateAllowlistAndMissingData(t *testing.T) {
 // M13-A01: a restart during a 24-hour wait resumes it and sends once.
 func TestCRMJourneyRestartDuringWait(t *testing.T) {
 	e := newCRMTestEnv(t)
+	e.mockSender(CRMChannelWhatsApp, "accept") // 396.5: a journey switches on only when it can send
 	tpl := e.template(CRMChannelWhatsApp, CRMPurposeService, "Thanks for joining, {{customer.first_name|there}}.")
 	j, err := SaveCRMJourney(e.tenantID, "", "Welcome test", "", CRMJourneyDefinition{Trigger: CRMJourneyTrigger{Type: "event", Event: CRMEventCustomerCreated},
 		Steps: []CRMJourneyStep{{Type: "wait", Hours: 24}, {Type: "send", Channel: CRMChannelWhatsApp, TemplateID: tpl, Purpose: CRMPurposeService}}}, "test")
@@ -441,6 +443,7 @@ func TestCRMJourneyRestartDuringWait(t *testing.T) {
 // of the same cart ends it, another cart's purchase does not.
 func TestCRMJourneyCartRecovery(t *testing.T) {
 	e := newCRMTestEnv(t)
+	e.mockSender(CRMChannelWhatsApp, "accept") // 396.5
 	tpl := e.template(CRMChannelWhatsApp, CRMPurposeMarketing, "Your cart is waiting.")
 	j, _ := SaveCRMJourney(e.tenantID, "", "Cart", "", CRMJourneyDefinition{Trigger: CRMJourneyTrigger{Type: "event", Event: CRMEventCartAbandoned, StaleHours: 24}, PerCart: true,
 		Goal: &CRMJourneyGoal{Event: CRMEventCartPurchased}, CooldownDays: 1,
@@ -895,10 +898,12 @@ func TestCRMCampaignEndToEnd(t *testing.T) {
 	}
 	camp, err := SaveCRMCampaign(e.tenantID, "", CRMCampaignInput{Name: "Weekend", Channel: "SMS", SegmentID: seg.ID, TemplateID: tpl, Budget: 100,
 		Voucher: &struct {
-			DiscountType  string `json:"discount_type"`
-			DiscountValue int    `json:"discount_value"`
-			ValidDays     int    `json:"valid_days"`
-			Channel       string `json:"channel"`
+			DiscountType   string  `json:"discount_type"`
+			DiscountValue  int     `json:"discount_value"`
+			ValidDays      int     `json:"valid_days"`
+			Channel        string  `json:"channel"`
+			MaxDiscount    float64 `json:"max_discount"`
+			DiscountBudget float64 `json:"discount_budget"`
 		}{DiscountType: "Percentage", DiscountValue: 10, ValidDays: 7}}, "maker")
 	if err != nil {
 		t.Fatal(err)
@@ -1156,4 +1161,304 @@ func (e *crmTestEnv) approvalRule(doctype string) error {
 	}
 	_, err := UpsertApprovalRule(e.tenantID, doctype, 0, nil, "Store Manager", nil)
 	return err
+}
+
+// 396.2: every update shows on the customer's timeline - the message names
+// the journey that sent it and its status trail, the journey run its steps,
+// and the customer's reply is its own entry. All of it from rows already kept.
+func TestCRMTimelineShowsEveryUpdate(t *testing.T) {
+	e := newCRMTestEnv(t)
+	e.mockSender(CRMChannelWhatsApp, "deliver")
+	tpl := e.template(CRMChannelWhatsApp, CRMPurposeService, "Thanks for joining, {{customer.first_name|there}}.")
+	j, err := SaveCRMJourney(e.tenantID, "", "Timeline welcome", "", CRMJourneyDefinition{Trigger: CRMJourneyTrigger{Type: "event", Event: CRMEventCustomerCreated},
+		Steps: []CRMJourneyStep{{Type: "send", Channel: CRMChannelWhatsApp, TemplateID: tpl, Purpose: CRMPurposeService}}}, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PublishCRMJourney(e.tenantID, j.ID, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SetCRMJourneyEnabled(e.tenantID, j.ID, true, false, "test"); err != nil {
+		t.Fatal(err)
+	}
+	c, phone := e.customer("Timeline Tara", nil)
+	e.allow(e.e164(phone))
+	if err := RecordCRMEvent(e.schema, c, CRMEventCustomerCreated, c, nil); err != nil {
+		t.Fatal(err)
+	}
+	RunCRMTickForSchema(e.schema)
+	RunCRMTickForSchema(e.schema)
+	sendID := e.str(`SELECT id FROM {s}.crm_sends WHERE customer_id = $1 AND run_kind = 'journey'`, c)
+	if st, why := e.sendStatus(sendID); st != crmSendDelivered {
+		t.Fatalf("the journey's message is %s (%s), want Delivered", st, why)
+	}
+	_ = crmApplyStatusCallback(e.schema, "mock-"+sendID, "", "read", "", nil, "whatsapp")
+	if _, err := crmRecordInbound(e.schema, CRMChannelWhatsApp, e.e164(phone), "Thank you!", "wamid.TL396"); err != nil {
+		t.Fatal(err)
+	}
+
+	tl, err := GetCRMTimeline(e.tenantID, c, "", 50, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trail := regexp.MustCompile(`\d{2} [A-Z][a-z]{2} \d{2}:\d{2}`)
+	found := map[string]CRMTimelineEntry{}
+	for _, en := range tl.Entries {
+		found[en.Kind] = en
+	}
+	msg, ok := found["message"]
+	if !ok || !strings.Contains(msg.Detail, "Journey Timeline welcome") || !strings.Contains(msg.Detail, "Delivered ") || !strings.Contains(msg.Detail, "Read ") || !trail.MatchString(msg.Detail) {
+		t.Fatalf("the message does not show its journey and status trail: %+v", msg)
+	}
+	jr, ok := found["journey"]
+	if !ok || !strings.Contains(jr.Detail, "started") || !strings.Contains(jr.Detail, "step 1 send: message queued") {
+		t.Fatalf("the journey run does not show its steps: %+v", jr)
+	}
+	rep, ok := found["reply"]
+	if !ok || rep.Title != "WhatsApp reply" || rep.Detail != "Thank you!" {
+		t.Fatalf("the customer's reply is not on the timeline: %+v (all: %+v)", rep, tl.Entries)
+	}
+	// the Messages filter on the customer page asks for message,reply
+	only, err := GetCRMTimeline(e.tenantID, c, "", 50, []string{"message", "reply"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, en := range only.Entries {
+		if en.Kind != "message" && en.Kind != "reply" {
+			t.Fatalf("the Messages filter returned a %s entry", en.Kind)
+		}
+	}
+	if len(only.Entries) != 2 {
+		t.Fatalf("the Messages filter returned %d entries, want the message and the reply", len(only.Entries))
+	}
+}
+
+// 396.4 / 396.5: the journey page says what would stop each message step; a
+// journey switches on (and changes while on) only when nothing would; Test
+// sends every message step to a test-list customer now.
+func TestCRMJourneyCheckAndTest(t *testing.T) {
+	e := newCRMTestEnv(t)
+	tpl := e.template(CRMChannelWhatsApp, CRMPurposeService, "Hi {{customer.first_name|there}}, your code is {{voucher.code}}.")
+	step := CRMJourneyStep{Type: "send", Channel: CRMChannelWhatsApp, TemplateID: tpl, Purpose: CRMPurposeService}
+	def := CRMJourneyDefinition{Trigger: CRMJourneyTrigger{Type: "event", Event: CRMEventCustomerCreated}, Steps: []CRMJourneyStep{{Type: "wait", Hours: 2}, step}}
+	j, err := SaveCRMJourney(e.tenantID, "", "Check me", "", def, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PublishCRMJourney(e.tenantID, j.ID, "test"); err != nil {
+		t.Fatalf("an off journey publishes with red lines: %v", err)
+	}
+	line := func() string {
+		c, err := CheckCRMJourney(e.tenantID, j.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Ready {
+			return ""
+		}
+		return c.problems()
+	}
+	if p := line(); !strings.Contains(p, "no active WhatsApp sender") {
+		t.Fatalf("no sender: %q", p)
+	}
+	if _, err := SetCRMJourneyEnabled(e.tenantID, j.ID, true, false, "test"); err == nil || !strings.Contains(err.Error(), "fix these first") {
+		t.Fatalf("switched on with no sender: %v", err)
+	}
+	e.mockSender(CRMChannelWhatsApp, "deliver")
+	if p := line(); !strings.Contains(p, "Step 2") || !strings.Contains(p, "gives no voucher") {
+		t.Fatalf("voucher code without a voucher: %q", p)
+	}
+	step.Voucher = map[string]interface{}{"discount_type": "Percentage", "discount_value": 10, "valid_days": 7, "channel": "Any"}
+	def.Steps[1] = step
+	if _, err := SaveCRMJourney(e.tenantID, j.ID, "Check me", "", def, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if p := line(); p != "" {
+		t.Fatalf("a complete journey still has red lines: %q", p)
+	}
+	if _, err := PublishCRMJourney(e.tenantID, j.ID, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SetCRMJourneyEnabled(e.tenantID, j.ID, true, false, "test"); err != nil {
+		t.Fatalf("a green journey did not switch on: %v", err)
+	}
+
+	c, phone := e.customer("Test Tanvi", nil)
+	e.allow(e.e164(phone))
+	res, err := SendCRMJourneyTest(e.tenantID, j.ID, c, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Sends) != 1 || res.Sends[0].Step != 2 || res.Sends[0].Send.Status != "Delivered" || !strings.Contains(res.Sends[0].Send.Body, "TESTCODE") {
+		t.Fatalf("test send: %+v", res.Sends)
+	}
+	if n := e.count(`SELECT COUNT(*) FROM {s}.crm_sends WHERE customer_id = $1 AND run_kind = 'test'`, c); n != 1 {
+		t.Fatalf("test sends kept: %d", n)
+	}
+	if n := e.count(`SELECT COUNT(*) FROM {s}.documents WHERE doctype = 'Voucher' AND data->>'customer_id' = $1`, c); n != 0 {
+		t.Fatalf("a test issued %d real voucher(s)", n)
+	}
+	other, _ := e.customer("Not Listed", nil)
+	res, err = SendCRMJourneyTest(e.tenantID, j.ID, other, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Sends) != 1 || res.Sends[0].Send.Status == "Delivered" {
+		t.Fatalf("a test reached a customer off the test list: %+v", res.Sends[0].Send)
+	}
+
+	// The sender goes away while the journey is on: the list flags it and a
+	// change cannot be published until it is back.
+	e.exec(`UPDATE {s}.crm_senders SET status = 'Off'`)
+	list, err := ListCRMJourneys(e.tenantID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range list {
+		if x.ID == j.ID && !x.NeedsFix {
+			t.Fatal("an on journey that cannot send is not flagged on the list")
+		}
+	}
+	def.CooldownDays = 3
+	if _, err := SaveCRMJourney(e.tenantID, j.ID, "Check me", "", def, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PublishCRMJourney(e.tenantID, j.ID, "test"); err == nil || !strings.Contains(err.Error(), "it is on") {
+		t.Fatalf("published a change to an on journey that cannot send: %v", err)
+	}
+}
+
+// 396.6: a journey whose last step is a message completes as it queues it; the
+// message still goes, and "switch off and stop" still cancels it.
+func TestCRMJourneyLastMessageStillSends(t *testing.T) {
+	e := newCRMTestEnv(t)
+	e.mockSender(CRMChannelWhatsApp, "deliver")
+	tpl := e.template(CRMChannelWhatsApp, CRMPurposeService, "Welcome, {{customer.first_name|there}}.")
+	j, err := SaveCRMJourney(e.tenantID, "", "Last step send", "", CRMJourneyDefinition{Trigger: CRMJourneyTrigger{Type: "event", Event: CRMEventCustomerCreated},
+		Steps: []CRMJourneyStep{{Type: "send", Channel: CRMChannelWhatsApp, TemplateID: tpl, Purpose: CRMPurposeService}}}, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PublishCRMJourney(e.tenantID, j.ID, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SetCRMJourneyEnabled(e.tenantID, j.ID, true, false, "test"); err != nil {
+		t.Fatal(err)
+	}
+	sent, phone := e.customer("Last Lata", nil)
+	e.allow(e.e164(phone))
+	_ = RecordCRMEvent(e.schema, sent, CRMEventCustomerCreated, sent, nil)
+	RunCRMTickForSchema(e.schema)
+	RunCRMTickForSchema(e.schema)
+	if st, why := e.sendStatus(e.str(`SELECT id FROM {s}.crm_sends WHERE customer_id = $1 AND run_kind = 'journey'`, sent)); st != crmSendDelivered {
+		t.Fatalf("the last step's message is %s (%s), want Delivered", st, why)
+	}
+	held, _ := e.customer("Last Lalit", nil)
+	_ = RecordCRMEvent(e.schema, held, CRMEventCustomerCreated, held, nil)
+	crmProcessEvents(e.schema)
+	crmAdvanceJourneys(e.schema)
+	id := e.str(`SELECT id FROM {s}.crm_sends WHERE customer_id = $1 AND run_kind = 'journey'`, held)
+	if st, _ := e.sendStatus(id); st != crmSendQueued {
+		t.Fatalf("before the stop the message is %s, want Queued", st)
+	}
+	if _, err := SetCRMJourneyEnabled(e.tenantID, j.ID, false, true, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if st, why := e.sendStatus(id); st != crmSendCancelled || why != "JOURNEY_ENDED" {
+		t.Fatalf("after switch off and stop the message is %s (%s), want Cancelled (JOURNEY_ENDED)", st, why)
+	}
+}
+
+// 396.3: a step's WhatsApp message that fails goes once as SMS when the step
+// names an SMS template; Check and Test cover that SMS too.
+func TestCRMJourneySMSWhenWhatsAppFails(t *testing.T) {
+	e := newCRMTestEnv(t)
+	e.mockSender(CRMChannelWhatsApp, "reject")
+	e.mockSender(CRMChannelSMS, "deliver")
+	wa := e.template(CRMChannelWhatsApp, CRMPurposeService, "Your order is ready, {{customer.first_name|there}}.")
+	sms := e.template(CRMChannelSMS, CRMPurposeService, "Order ready, {{customer.first_name|there}}.")
+	trigger := CRMJourneyTrigger{Type: "event", Event: CRMEventCustomerCreated}
+	// a draft saves as it is; Publish (and Check) refuse a wrong fallback
+	for name, step := range map[string]CRMJourneyStep{
+		"an SMS step with an SMS to send if WhatsApp fails":        {Type: "send", Channel: CRMChannelSMS, TemplateID: sms, Purpose: CRMPurposeService, FallbackTemplateID: sms},
+		"a WhatsApp template as the SMS to send if WhatsApp fails": {Type: "send", Channel: CRMChannelWhatsApp, TemplateID: wa, Purpose: CRMPurposeService, FallbackTemplateID: wa},
+	} {
+		bad, err := SaveCRMJourney(e.tenantID, "", name, "", CRMJourneyDefinition{Trigger: trigger, Steps: []CRMJourneyStep{step}}, "test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := PublishCRMJourney(e.tenantID, bad.ID, "test"); err == nil {
+			t.Fatalf("published %s", name)
+		}
+	}
+	j, err := SaveCRMJourney(e.tenantID, "", "Order ready", "", CRMJourneyDefinition{Trigger: trigger,
+		Steps: []CRMJourneyStep{{Type: "send", Channel: CRMChannelWhatsApp, TemplateID: wa, Purpose: CRMPurposeService, FallbackTemplateID: sms}}}, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.exec(`UPDATE {s}.crm_templates SET status = 'Inactive' WHERE id = $1`, sms)
+	if c, err := CheckCRMJourney(e.tenantID, j.ID); err != nil || c.Ready || !strings.Contains(c.problems(), "(if WhatsApp fails): the template is off") {
+		t.Fatalf("an SMS template that is off passed the check: %+v %v", c, err)
+	}
+	e.exec(`UPDATE {s}.crm_templates SET status = 'Active' WHERE id = $1`, sms)
+	if _, err := PublishCRMJourney(e.tenantID, j.ID, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SetCRMJourneyEnabled(e.tenantID, j.ID, true, false, "test"); err != nil {
+		t.Fatal(err)
+	}
+
+	c, phone := e.customer("Fallback Farah", nil)
+	e.allow(e.e164(phone))
+	_ = RecordCRMEvent(e.schema, c, CRMEventCustomerCreated, c, nil)
+	for i := 0; i < 3; i++ {
+		RunCRMTickForSchema(e.schema)
+	}
+	waID := e.str(`SELECT id FROM {s}.crm_sends WHERE customer_id = $1 AND run_kind = 'journey' AND channel = 'WhatsApp'`, c)
+	if st, _ := e.sendStatus(waID); st != crmSendFailed {
+		t.Fatalf("the WhatsApp message is %s, want Failed", st)
+	}
+	smsID := e.str(`SELECT id FROM {s}.crm_sends WHERE customer_id = $1 AND run_kind = 'journey' AND channel = 'SMS'`, c)
+	if st, why := e.sendStatus(smsID); st != crmSendDelivered {
+		t.Fatalf("the SMS sent instead is %s (%s), want Delivered", st, why)
+	}
+	// a second failure report for the same message sends nothing more
+	_ = crmRecordOutcome(e.schema, waID, crmSendFailed, "", "failed again", nil, "provider")
+	RunCRMTickForSchema(e.schema)
+	if n := e.count(`SELECT COUNT(*) FROM {s}.crm_sends WHERE customer_id = $1 AND run_kind = 'journey'`, c); n != 2 {
+		t.Fatalf("%d journey messages, want the WhatsApp and one SMS", n)
+	}
+	tl, err := GetCRMTimeline(e.tenantID, c, "", 50, []string{"message"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	labelled := false
+	for _, en := range tl.Entries {
+		labelled = labelled || (strings.HasPrefix(en.Title, "SMS") && strings.Contains(en.Detail, "Journey Order ready · instead of WhatsApp"))
+	}
+	if !labelled {
+		t.Fatalf("the timeline does not say the SMS went instead of WhatsApp: %+v", tl.Entries)
+	}
+
+	res, err := SendCRMJourneyTest(e.tenantID, j.ID, c, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Sends) != 2 || !strings.HasSuffix(res.Sends[1].Name, "(if WhatsApp fails)") || res.Sends[1].Send.Channel != CRMChannelSMS || res.Sends[1].Send.Status != "Delivered" {
+		t.Fatalf("the test did not send the SMS too: %+v", res.Sends)
+	}
+	// switched off: a WhatsApp failure reported after that sends no SMS
+	late, _ := e.customer("Fallback Faiz", nil)
+	_ = RecordCRMEvent(e.schema, late, CRMEventCustomerCreated, late, nil)
+	crmProcessEvents(e.schema)
+	crmAdvanceJourneys(e.schema)
+	lateWA := e.str(`SELECT id FROM {s}.crm_sends WHERE customer_id = $1 AND run_kind = 'journey' AND channel = 'WhatsApp'`, late)
+	e.exec(`UPDATE {s}.crm_sends SET status = 'Accepted' WHERE id = $1`, lateWA)
+	if _, err := SetCRMJourneyEnabled(e.tenantID, j.ID, false, false, "test"); err != nil {
+		t.Fatal(err)
+	}
+	_ = crmRecordOutcome(e.schema, lateWA, crmSendFailed, "", "not on WhatsApp", nil, "provider")
+	if n := e.count(`SELECT COUNT(*) FROM {s}.crm_sends WHERE customer_id = $1 AND channel = 'SMS'`, late); n != 0 {
+		t.Fatalf("%d SMS sent after the journey was switched off", n)
+	}
 }

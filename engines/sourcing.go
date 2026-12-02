@@ -422,6 +422,65 @@ func resolveAllocationPlanScoped(tenantID, channel, shippingAddress string, line
 	return resolveAllocationPlanFor(tenantID, channel, shippingAddress, lines, exclude, false)
 }
 
+// channelShipOnly adds to exclude every stock location a Shopify channel
+// under One location did not tick (407.1): Shopify shows those stores' stock
+// added up, so only they ship its orders. Placement, a hop, a release from
+// hold and the route preview all pass through resolveAllocationPlanFor, so
+// one check covers them. Any other channel gets exclude back as it was; the
+// caller's map is never changed.
+func channelShipOnly(schema, channel string, exclude map[string]bool) (map[string]bool, error) {
+	if strings.TrimSpace(channel) == "" {
+		return exclude, nil
+	}
+	// A store is ticked by its record id; stock rows may carry its code.
+	rows, err := db.DB.Query(fmt.Sprintf(`SELECT l.id, COALESCE(l.data->>'code', '')
+		FROM %[1]s.documents c
+		JOIN %[1]s.documents l ON l.doctype = 'Location' AND l.id IN (SELECT jsonb_array_elements_text(c.data->'shopify'->'one_stores'))
+		WHERE c.doctype = 'Channel' AND c.id = $1 AND c.data->'shopify'->>'stock_layout' = $2
+		  AND jsonb_typeof(c.data->'shopify'->'one_stores') = 'array'`, schema), channel, ShopifyLayoutOne)
+	if err != nil {
+		return nil, err
+	}
+	allowed := map[string]bool{}
+	for rows.Next() {
+		var id, code string
+		if err := rows.Scan(&id, &code); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		allowed[id] = true
+		if code != "" {
+			allowed[code] = true
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(allowed) == 0 {
+		return exclude, nil
+	}
+	locs, err := db.DB.Query(fmt.Sprintf(`SELECT DISTINCT location_code FROM %s.inventory_availability`, schema))
+	if err != nil {
+		return nil, err
+	}
+	defer locs.Close()
+	out := map[string]bool{}
+	for k, v := range exclude {
+		out[k] = v
+	}
+	for locs.Next() {
+		var loc string
+		if err := locs.Scan(&loc); err != nil {
+			return nil, err
+		}
+		if !allowed[loc] {
+			out[loc] = true
+		}
+	}
+	return out, locs.Err()
+}
+
 // resolveAllocationPlanFor is resolveAllocationPlanScoped for an order that
 // must ship in one parcel when noSplit (332.12): Best Score weighs only
 // single-store plans, and a split plan from any rule falls through to the
@@ -433,6 +492,9 @@ func resolveAllocationPlanFor(tenantID, channel, shippingAddress string, lines [
 	}
 	if len(lines) == 0 {
 		return nil, errors.New("no lines to allocate")
+	}
+	if exclude, err = channelShipOnly(schema, channel, exclude); err != nil {
+		return nil, err
 	}
 
 	items := make([]map[string]interface{}, len(lines))

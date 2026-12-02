@@ -269,9 +269,37 @@ func cartKindRupees(data map[string]interface{}, kind string) float64 {
 	return PaiseToRupees(paise)
 }
 
+// upiPart is one UPI payment a till bill took: the reference keyed for it
+// (upper-cased; "" when none was keyed) and its amount.
+type upiPart struct {
+	ref    string
+	amount float64
+}
+
+// cartUPIParts is each UPI payment on a paid bill: a split part its own
+// amount, the Payment Mode part the bill's UPI money less the split UPI parts.
+func cartUPIParts(d map[string]interface{}) []upiPart {
+	var out []upiPart
+	split := 0.0
+	if parts, ok := d["tenders"].([]interface{}); ok {
+		for _, p := range parts {
+			m, ok := p.(map[string]interface{})
+			if !ok || strField(m, "mode") != "UPI" {
+				continue
+			}
+			amt := numFromInterface(m["amount"])
+			split += amt
+			out = append(out, upiPart{strings.ToUpper(strings.TrimSpace(strField(m, "reference"))), round2(amt)})
+		}
+	}
+	if strField(d, "payment_mode") == "UPI" {
+		out = append(out, upiPart{strings.ToUpper(strings.TrimSpace(strField(d, "payment_reference"))), round2(cartKindRupees(d, "UPI") - split)})
+	}
+	return out
+}
+
 // upiBillRefs is every UPI reference keyed on the till's paid bills between
-// two days, with what each took: a split part its own amount, the Payment
-// Mode part the bill's UPI money less the split UPI parts.
+// two days, with what each took (cartUPIParts).
 func upiBillRefs(schema, from, to string) (map[string][]upiBillRef, error) {
 	rows, err := db.DB.Query(fmt.Sprintf(`SELECT id, data FROM %s.documents WHERE doctype = 'POSCart' AND status = 'Paid' AND deleted_at IS NULL
 		AND created_at >= public.erp_day_start($1::date) AND created_at < public.erp_day_start($2::date + 1)
@@ -291,23 +319,9 @@ func upiBillRefs(schema, from, to string) (map[string][]upiBillRef, error) {
 		if json.Unmarshal(raw, &d) != nil {
 			continue
 		}
-		split := 0.0
-		if parts, ok := d["tenders"].([]interface{}); ok {
-			for _, p := range parts {
-				m, ok := p.(map[string]interface{})
-				if !ok || strField(m, "mode") != "UPI" {
-					continue
-				}
-				amt := numFromInterface(m["amount"])
-				split += amt
-				if ref := strings.ToUpper(strings.TrimSpace(strField(m, "reference"))); ref != "" {
-					out[ref] = append(out[ref], upiBillRef{id, round2(amt)})
-				}
-			}
-		}
-		if strField(d, "payment_mode") == "UPI" {
-			if ref := strings.ToUpper(strings.TrimSpace(strField(d, "payment_reference"))); ref != "" {
-				out[ref] = append(out[ref], upiBillRef{id, round2(cartKindRupees(d, "UPI") - split)})
+		for _, p := range cartUPIParts(d) {
+			if p.ref != "" {
+				out[p.ref] = append(out[p.ref], upiBillRef{id, p.amount})
 			}
 		}
 	}

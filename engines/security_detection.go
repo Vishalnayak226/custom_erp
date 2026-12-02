@@ -188,6 +188,10 @@ var securityDetectionRules = []SecurityDetectionRule{
 		Owner: "Platform operator", Threshold: 1, WindowMinutes: 3 * 24 * 60, DedupMinutes: 24 * 60,
 		FirstResponse: "Check the alert webhook address and the channel behind it; until a test gets through, urgent alerts may not reach anyone.",
 		Runbook:       runbookDoc + " §7.8", actions: []string{TestAlertAction}, statuses: []string{testAlertFailed}},
+	{Key: "coupon_entry_locked", Title: "Coupon or gift card entry locked", Severity: DetectionReview,
+		Owner: "Store manager", Threshold: 1, WindowMinutes: 60, DedupMinutes: 60,
+		FirstResponse: "Five wrong coupon or gift card numbers in 10 minutes: ask the cashier what was typed; someone may be guessing codes.",
+		Runbook:       runbookDoc + " §7.7", actions: []string{"COUPON_ENTRY_LOCKED"}, byActor: true}, // 403.5
 }
 
 // SecurityDetectionRules returns the rule catalog (for the Security pane and

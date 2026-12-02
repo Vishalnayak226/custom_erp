@@ -49,6 +49,9 @@ type CRMCampaignInput struct {
 		DiscountValue int    `json:"discount_value"`
 		ValidDays     int    `json:"valid_days"`
 		Channel       string `json:"channel"`
+		// 403.6: a % coupon's cap per bill, and the campaign's total discount.
+		MaxDiscount    float64 `json:"max_discount"`
+		DiscountBudget float64 `json:"discount_budget"`
 	} `json:"voucher,omitempty"`
 }
 
@@ -145,8 +148,14 @@ func SaveCRMCampaign(tenantID, id string, in CRMCampaignInput, actor string) (*C
 		if valid <= 0 {
 			valid = 30
 		}
-		data["voucher"] = map[string]interface{}{"discount_type": vt, "discount_value": in.Voucher.DiscountValue, "valid_days": valid,
+		cv := map[string]interface{}{"discount_type": vt, "discount_value": in.Voucher.DiscountValue, "valid_days": valid,
 			"channel": firstNonEmpty(in.Voucher.Channel, "Any")}
+		note, err := crmCampaignCouponTerms(vt, in.Voucher.DiscountValue, in.Voucher.MaxDiscount, in.Voucher.DiscountBudget, cv)
+		if err != nil {
+			return nil, err
+		}
+		data["voucher"] = cv
+		data["approval_note"] = note
 	}
 	if id == "" {
 		id = NewDocID("CMP")
@@ -457,6 +466,34 @@ func crmStartRun(schema, runID string) error {
 	return tx.Commit()
 }
 
+// crmCampaignCouponTerms checks a campaign coupon's cap and budget (403.6),
+// adds them to its terms, and gives the approver the worst case.
+func crmCampaignCouponTerms(vt string, value int, maxOff, budget float64, cv map[string]interface{}) (string, error) {
+	if maxOff < 0 || budget < 0 {
+		return "", crmErr(CRMCodeCampaign, "the coupon's max off and budget can't be negative")
+	}
+	if maxOff > 0 && vt == "Percentage" {
+		cv["max_discount"] = maxOff
+	}
+	if budget > 0 {
+		if vt == "Percentage" && maxOff <= 0 {
+			return "", crmErr(CRMCodeCampaign, "a %% coupon with a budget needs a max off per bill")
+		}
+		cv["discount_budget"] = budget
+	}
+	each := fmt.Sprintf("Coupon up to Rs %d each", value)
+	if vt == "Percentage" {
+		each = fmt.Sprintf("Coupon %d%% off, no cap per bill", value)
+		if maxOff > 0 {
+			each = fmt.Sprintf("Coupon up to Rs %.0f each", maxOff)
+		}
+	}
+	if budget > 0 {
+		return fmt.Sprintf("%s; budget Rs %.0f", each, budget), nil
+	}
+	return each + "; no budget", nil
+}
+
 // crmIssueCampaignVoucherTx gives one customer their own one-use code.
 func crmIssueCampaignVoucherTx(tx *sql.Tx, schema, campaignID, runID, customerID string, v map[string]interface{}) (code, value, expiry string, err error) {
 	var existing string
@@ -476,6 +513,10 @@ func crmIssueCampaignVoucherTx(tx *sql.Tx, schema, campaignID, runID, customerID
 	dt := strField(v, "discount_type")
 	dv := int(numFromInterface(v["discount_value"]))
 	value = fmt.Sprintf("%d%% off", dv)
+	maxOff := numFromInterface(v["max_discount"])
+	if dt != "Flat" && maxOff > 0 {
+		value = fmt.Sprintf("%d%% off up to %.0f", dv, maxOff)
+	}
 	if dt == "Flat" {
 		value = fmt.Sprintf("%d off", dv)
 	}
@@ -489,10 +530,18 @@ func crmIssueCampaignVoucherTx(tx *sql.Tx, schema, campaignID, runID, customerID
 	}
 	data := crmJSON(map[string]interface{}{"code": code, "discount_type": dt, "discount_value": dv, "expiry_date": exp.Format("2006-01-02"),
 		"max_uses": 1, "used_count": 0, "customer_id": customerID, "status": "Active", "channel": firstNonEmpty(ch, "Any"),
-		"campaign_id": campaignID, "campaign_run": runID})
+		"campaign_id": campaignID, "campaign_run": runID, "max_discount": crmMaxOff(dt, maxOff)})
 	_, err = tx.Exec(fmt.Sprintf(`INSERT INTO %s.documents (id, doctype, data, status, created_by) VALUES ($1, 'Voucher', $2, 'Active', 'campaign')`, schema),
 		NewDocID("VCH"), data)
 	return code, value, expiry, err
+}
+
+// crmMaxOff is a % coupon's cap, or nil (no cap) - 403.6.
+func crmMaxOff(dt string, maxOff float64) interface{} {
+	if dt == "Flat" || maxOff <= 0 {
+		return nil
+	}
+	return maxOff
 }
 
 // SetCRMCampaignRunState pauses, resumes or stops a run. Stopping cancels

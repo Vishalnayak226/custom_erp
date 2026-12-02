@@ -25,6 +25,7 @@ import (
 // BankImportResult is what one import loaded and skipped.
 type BankImportResult struct {
 	Format  string           `json:"format"`
+	Preview bool             `json:"preview,omitempty"` // 370.11: nothing was written
 	Loaded  int              `json:"loaded"`
 	Skipped int              `json:"skipped"`
 	Errors  []string         `json:"errors"`
@@ -39,7 +40,7 @@ type BankImportLine struct {
 	Reference string  `json:"reference_number"`
 	Amount    float64 `json:"amount"`
 	DrCr      string  `json:"dr_cr"`
-	Result    string  `json:"result"` // Loaded | Skipped
+	Result    string  `json:"result"` // Loaded | Skipped; a preview says New | Already loaded
 }
 
 type parsedStatementLine struct {
@@ -313,6 +314,18 @@ func statementLineID(account string, l parsedStatementLine, occurrence int) stri
 // Lines already loaded (same hash) are skipped; unreadable rows are listed in
 // Errors and do not stop the rest.
 func ImportBankStatement(tenantID, bankAccountID, format, content, actor string) (*BankImportResult, error) {
+	return importBankStatement(tenantID, bankAccountID, format, content, actor, false)
+}
+
+// PreviewBankStatement (370.11) reads the file exactly as the import would and
+// says, row by row, which lines are new and which are already loaded, and which
+// rows cannot be read. Nothing is written. A load that stopped part-way is
+// finished by loading the same file again: the lines already in are skipped.
+func PreviewBankStatement(tenantID, bankAccountID, format, content string) (*BankImportResult, error) {
+	return importBankStatement(tenantID, bankAccountID, format, content, "", true)
+}
+
+func importBankStatement(tenantID, bankAccountID, format, content, actor string, preview bool) (*BankImportResult, error) {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return nil, err
@@ -345,7 +358,7 @@ func ImportBankStatement(tenantID, bankAccountID, format, content, actor string)
 	if len(parsed) == 0 && len(errs) == 0 {
 		return nil, importErr("FIN-1704", "the file has no statement lines")
 	}
-	res := &BankImportResult{Format: format, Errors: errs, Lines: []BankImportLine{}}
+	res := &BankImportResult{Format: format, Preview: preview, Errors: errs, Lines: []BankImportLine{}}
 	if res.Errors == nil {
 		res.Errors = []string{}
 	}
@@ -356,6 +369,22 @@ func ImportBankStatement(tenantID, bankAccountID, format, content, actor string)
 		occ := seen[key]
 		seen[key]++
 		id := statementLineID(bankAccountID, l, occ)
+		if preview {
+			line := BankImportLine{Row: l.row, ID: id, TxnDate: l.date, Reference: l.reference, Amount: PaiseToRupees(l.amountPaise), DrCr: l.drCr, Result: "New"}
+			var there bool
+			if err := db.DB.QueryRow(fmt.Sprintf(`SELECT EXISTS (SELECT 1 FROM %s.documents WHERE id = $1)`, schema), id).Scan(&there); err != nil {
+				res.Errors = append(res.Errors, fmt.Sprintf("row %d: %v", l.row, err))
+				continue
+			}
+			if there {
+				line.Result = "Already loaded"
+				res.Skipped++
+			} else {
+				res.Loaded++
+			}
+			res.Lines = append(res.Lines, line)
+			continue
+		}
 		data := map[string]interface{}{
 			"bank_account": bankAccountID, "txn_date": l.date, "description": l.description, "reference_number": l.reference,
 			"amount": PaiseToRupees(l.amountPaise), "dr_cr": l.drCr, "match_status": "Unmatched",
@@ -380,6 +409,9 @@ func ImportBankStatement(tenantID, bankAccountID, format, content, actor string)
 			res.Loaded++
 		}
 		res.Lines = append(res.Lines, line)
+	}
+	if preview {
+		return res, nil
 	}
 	LogAuditEvent(tenantID, actor, "BANK_STATEMENT_IMPORTED", "SUCCESS", fmt.Sprintf("Bank statement %s on %s: %d loaded, %d skipped, %d errors", format, bankAccountID, res.Loaded, res.Skipped, len(res.Errors)))
 	return res, nil

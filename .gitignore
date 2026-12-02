@@ -86,3 +86,7 @@ release/reports/
 # Ask 352: the session board (cards, ready reports) and the stop switch stay on this machine
 release/board/
 release/freeze.txt
+# Asks 414 and 418: the sales deck (PPTX) and the overview (PDF) are made from their .md files by convert-sales-files.cmd
+docs/product/sales-pitch/sales-pitch-deck.pptx
+docs/product/sales-pitch/sales-pitch-deck.pdf
+docs/product/sales-pitch/wholeops-product-overview.pdf

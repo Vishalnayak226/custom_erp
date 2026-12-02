@@ -197,7 +197,7 @@ func kbErrorCodeReference(stamp string) map[string]string {
 // Knowledge Center article, so whole categories continue on
 // report-catalog-2.md and so on; report-catalog.md keeps its name and its
 // contents list opens the right page for every category.
-const kbReportCatalogPartBytes = 56 * 1024 // report entries render about 1.8x their Markdown
+const kbReportCatalogPartBytes = 44 * 1024 // report entries render about 1.8x their Markdown; 56 KiB left page 1 at 90% of the 120 KiB cap (365.5)
 
 // kbReportCatalog returns the report-catalog pages keyed by file name.
 func kbReportCatalog(stamp string) map[string]string {

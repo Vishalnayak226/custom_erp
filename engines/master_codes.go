@@ -8,7 +8,13 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/lib/pq"
 )
+
+// masterNumberTries is how many numbers a new master's code may skip because
+// they are already used; the New form's preview looks as far.
+const masterNumberTries = 50
 
 // Master codes (Stage 76.5).
 //
@@ -135,7 +141,30 @@ func GetMasterCodeSeries(tenantID, doctype string) (MasterCodeSeries, error) {
 	var current int64
 	_ = db.DB.QueryRow(fmt.Sprintf(`SELECT current_val FROM %s.sequence_counters
 		WHERE doc_type = $1 AND store_code = $2 AND financial_year = $2`, schema), doctype, counterWildcard).Scan(&current)
-	out.Next = fmt.Sprintf("%s%0*d", out.Prefix, out.Length, current+1)
+	// 408.3: the number the save really gives. The save skips a number
+	// already used (typed, imported, or given to a renamed store), so the
+	// New form's preview skips it too - one read for the next few numbers.
+	candidates := make([]string, masterNumberTries)
+	for i := range candidates {
+		candidates[i] = fmt.Sprintf("%s%0*d", out.Prefix, out.Length, current+1+int64(i))
+	}
+	used := map[string]bool{}
+	if rows, err := db.DB.Query(fmt.Sprintf(`SELECT id FROM %s.documents WHERE id = ANY($1)`, schema), pq.Array(candidates)); err == nil {
+		for rows.Next() {
+			var id string
+			if rows.Scan(&id) == nil {
+				used[id] = true
+			}
+		}
+		rows.Close()
+	}
+	out.Next = candidates[0]
+	for _, c := range candidates {
+		if !used[c] {
+			out.Next = c
+			break
+		}
+	}
 	return out, nil
 }
 
@@ -274,7 +303,7 @@ func PrepareMasterNumber(tenantID, location, doctype string, isCreate bool, payl
 	// documents.id is unique across every record type, so a number someone
 	// already used - typed by hand, imported, or printed by another series -
 	// is skipped rather than overwriting that record on the upsert.
-	for attempt := 0; attempt < 50; attempt++ {
+	for attempt := 0; attempt < masterNumberTries; attempt++ {
 		code, err := GenerateSequence(tenantID, doctype, "", "")
 		if err != nil {
 			if verr, ok := err.(*ValidationError); ok {

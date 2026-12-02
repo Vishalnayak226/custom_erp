@@ -63,3 +63,10 @@
   .img-tile-view, .img-add { height: 84px; }
   .img-combos { padding-left: 8px; }
 }
+
+/* 401.1: the Product Photos page. It fills the window, so a photo let go
+   below the box still lands on the page, not in a new browser tab. */
+.img-photos { min-height: calc(100vh - 120px); }
+.img-hint { margin-top: 6px; font-size: 12px; }
+.img-assign { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.img-assign .form-input { width: 220px; max-width: 100%; }

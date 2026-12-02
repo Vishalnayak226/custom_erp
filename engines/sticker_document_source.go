@@ -408,6 +408,9 @@ type StickerPreviewLine struct {
 	TemplateID   string `json:"template_id,omitempty"`
 	TemplateName string `json:"template_name"`
 	TemplateRule string `json:"template_rule"` // which rule picked it (Stage 70)
+	// Ask 393.1: the MRP the sticker prints - the lot's own MRP from its
+	// receipt, else the item's (as resolveStickerLabel). 0 = none set.
+	MRP float64 `json:"mrp,omitempty"`
 }
 
 // PreviewDocumentStickerLines is ResolveDocumentStickerLines plus the Item
@@ -435,6 +438,11 @@ func PreviewDocumentStickerLines(tenantID, sourceDoctype, sourceDocID string) ([
 				p.Category = v
 			}
 			p.ProductType = pimString(item["product_type"])
+			p.MRP = numFromInterface(item["mrp"])
+			code, _ := item["code"].(string)
+			if b, _ := GetBatch(tenantID, firstNonEmpty(code, line.SKU), line.BatchNo); b != nil && b.MRP > 0 {
+				p.MRP = b.MRP
+			}
 		}
 		tmpl, rule, err := ResolveStickerTemplateForItem(tenantID, item, p.Category)
 		if err == nil && tmpl != nil {

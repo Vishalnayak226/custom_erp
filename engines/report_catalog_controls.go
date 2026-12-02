@@ -18,6 +18,11 @@ func init() {
 		RegisterReportControlTotals(id, catGSTControls("cgst_amount", "sgst_amount", "igst_amount"))
 	}
 	RegisterReportControlTotals("cat-hsn-tax-summary", catGSTControls("gst_amount"))
+	// 329.8.1: these tie for the dates asked (catWindow), so the nightly check
+	// reads this month, not every sale ever made.
+	for _, id := range []string{"cat-sales-register", "cat-gst-document-tax-detail", "cat-gstr-1-hsn-summary", "cat-gstr-1-b2b-b2c-summary", "cat-hsn-tax-summary"} {
+		controlsTieForDates[id] = true
+	}
 	// AP / AR ageing: the existing subledger ties (payables open items vs 2100,
 	// approved invoices vs 1300), with this report's own rows as the detail.
 	RegisterReportControlTotals("cat-ap-aging", catDetailOver(payablesAgeingControlTotals, "outstanding_amount"))

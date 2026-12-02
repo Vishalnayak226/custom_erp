@@ -40,6 +40,7 @@ var CRMTemplateVariables = []struct{ Name, Label, Sample string }{
 	{"item.link", "Item link", "https://example.com/i/123"},
 	{"voucher.code", "Voucher code", "SZ7KQ2M9XP"},
 	{"voucher.value", "Voucher value", "10% off"},
+	{"voucher.from", "Voucher valid from", "1 Dec"}, // 397.4: a coupon on purchase can start later
 	{"voucher.expiry", "Voucher expiry", "30 Nov"},
 	{"points.expiring", "Points about to expire", "150"},
 	{"points.expiry_date", "When they expire", "15 Nov"},

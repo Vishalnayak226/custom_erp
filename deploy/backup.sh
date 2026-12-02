@@ -28,6 +28,9 @@
 #
 # Restore the off-box media copy (encrypted, see media_sync below):
 #   deploy/restore_media.sh <downloaded <prefix>/media folder> /opt/erp/media_store
+# and the audit archive copy (406.5, see audit_archive_sync below) the same way:
+#   deploy/restore_media.sh <downloaded <prefix>/audit-archives folder> /opt/erp/audit-archives
+#   deploy/restore_media.sh <downloaded <prefix>/keys folder> /opt/erp/.config/custom_erp
 #
 # ---------------------------------------------------------------------------
 # Tenant-scoped export (26.1.6)
@@ -226,14 +229,45 @@ offsite_put() {
 # as plain files, so the first run after this change sends every file again,
 # encrypted. deploy/restore_media.sh decrypts a downloaded copy.
 media_sync() {
-  local dir="${MEDIA_DIR:-/opt/erp/media_store}"
-  local manifest="${MEDIA_MANIFEST:-$BACKUP_DIR/media_manifest_enc.tsv}"
+  folder_sync "${MEDIA_DIR:-/opt/erp/media_store}" "${MEDIA_MANIFEST:-$BACKUP_DIR/media_manifest_enc.tsv}" \
+    media media media
+}
+
+# audit_archive_sync (406.5): the audit trail's archive files - rows past a
+# year, moved out of the database by engines/audit_archive.go and kept 8 years
+# - were in no backup. They go up the way media does, to
+# <prefix>/audit-archives/, and so does the key that opens them when it is a
+# file on this host (the server writes one when erp.env sets no
+# AUDIT_ARCHIVE_KEY): a copy nobody can open is no copy. The key goes up sealed
+# with the backup key, each night (it is 32 bytes), to <prefix>/keys/.
+audit_archive_sync() {
+  local key="${AUDIT_ARCHIVE_KEY_FILE:-/opt/erp/.config/custom_erp/audit_archive_key.local}" sealed rc=0
+  folder_sync "${AUDIT_ARCHIVE_DIR:-/opt/erp/audit-archives}" \
+    "${AUDIT_ARCHIVE_MANIFEST:-$BACKUP_DIR/audit_archive_manifest_enc.tsv}" \
+    audit-archives audit_archive "audit archive" || rc=$?
+  if [ "$rc" -ne 0 ] || [ ! -f "$key" ]; then
+    return "$rc"
+  fi
+  sealed="$(mktemp)"
+  if ! openssl enc -aes-256-cbc -pbkdf2 -salt -in "$key" -out "$sealed" -pass env:BACKUP_ENCRYPTION_KEY \
+     || ! offsite_put "$sealed" "$(offsite_prefix)/keys/$(basename "$key").enc"; then
+    alert_ops BACKUP_OFFSITE_FAILED "the audit archive key could not be copied off-box - the off-box audit archive copy cannot be opened without it"
+  fi
+  rm -f "$sealed"
+  return 0
+}
+
+# folder_sync DIR MANIFEST NAME SCOPE LABEL - media_sync's copy of one folder:
+# each new or changed file in DIR goes up sealed as <prefix>/NAME/<path>.enc,
+# MANIFEST lists what went, and the run is one backup_runs row with scope SCOPE.
+folder_sync() {
+  local dir="$1" manifest="$2" name="$3" scope="$4" label="$5"
   local prefix sent=0 bytes=0 failed=0 current todo sealed line rel size outcome
   if [ -z "${BACKUP_ENCRYPTION_KEY:-}" ]; then
-    RUN_SCOPE=media
-    record_run Failed "" "" "" "refused: no BACKUP_ENCRYPTION_KEY - media never leaves the box unencrypted"
+    RUN_SCOPE="$scope"
+    record_run Failed "" "" "" "refused: no BACKUP_ENCRYPTION_KEY - $label never leaves the box unencrypted"
     RUN_SCOPE=""
-    alert_ops BACKUP_OFFSITE_FAILED "media copy refused: BACKUP_ENCRYPTION_KEY is not set"
+    alert_ops BACKUP_OFFSITE_FAILED "$label copy refused: BACKUP_ENCRYPTION_KEY is not set"
     return 1
   fi
   export BACKUP_ENCRYPTION_KEY
@@ -249,14 +283,14 @@ media_sync() {
   if ! (cd "$dir" && find . -type f -printf '%P\t%s\t%T@\n') | LC_ALL=C sort > "$current" \
      || ! LC_ALL=C sort -u "$manifest" | LC_ALL=C comm -13 - "$current" > "$todo"; then
     rm -f "$current" "$todo" "$sealed"
-    alert_ops BACKUP_OFFSITE_FAILED "media copy: could not list $dir or read its manifest"
+    alert_ops BACKUP_OFFSITE_FAILED "$label copy: could not list $dir or read its manifest"
     return 0
   fi
   while IFS= read -r line; do
     rel="${line%%$'\t'*}"
     size="$(printf '%s' "$line" | cut -f2)"
     if openssl enc -aes-256-cbc -pbkdf2 -salt -in "$dir/$rel" -out "$sealed" -pass env:BACKUP_ENCRYPTION_KEY \
-       && offsite_put "$sealed" "$prefix/media/$rel.enc"; then
+       && offsite_put "$sealed" "$prefix/$name/$rel.enc"; then
       printf '%s\n' "$line" >> "$manifest"
       sent=$((sent + 1))
       bytes=$((bytes + size))
@@ -267,11 +301,11 @@ media_sync() {
   rm -f "$current" "$todo" "$sealed"
   outcome=Success
   [ "$failed" -eq 0 ] || outcome=Failed
-  RUN_SCOPE=media OFFSITE_KEY="$prefix/media/" OFFSITE_OUTCOME="$outcome"
+  RUN_SCOPE="$scope" OFFSITE_KEY="$prefix/$name/" OFFSITE_OUTCOME="$outcome"
   record_run "$outcome" "" "$bytes" "" "copied $sent new or changed file(s), $failed failed"
   RUN_SCOPE="" OFFSITE_KEY="" OFFSITE_OUTCOME=""
   if [ "$failed" -ne 0 ]; then
-    alert_ops BACKUP_OFFSITE_FAILED "media copy: $failed file(s) could not be uploaded off-box ($sent copied)"
+    alert_ops BACKUP_OFFSITE_FAILED "$label copy: $failed file(s) could not be uploaded off-box ($sent copied)"
   fi
   return 0
 }
@@ -296,8 +330,9 @@ offsite_lifecycle_get() { # OUT_FILE - prints the HTTP status
         -o "$1" -w '%{http_code}' "${OFFSITE_S3_ENDPOINT%/}/$OFFSITE_S3_BUCKET?lifecycle"
 }
 media_retention_check() {
-  local media body code="" rules line rule_prefix expiry days when id hits=""
+  local media archives body code="" rules line rule_prefix expiry days when id covers hits=""
   media="$(offsite_prefix)/media/"
+  archives="$(offsite_prefix)/audit-archives/" # 406.5: also goes up once
   body="$(mktemp)"
   code="$(offsite_lifecycle_get "$body" 2>/dev/null)" || true
   # A 404 is "no rule" only when the bucket says so - not a missing bucket.
@@ -333,18 +368,21 @@ media_retention_check() {
     expiry="${expiry%%</Expiration>*}"
     case "$expiry" in *"<Days>"*|*"<Date>"*) ;; *) continue ;; esac
     rule_prefix="$(printf '%s' "$line" | sed -n 's#.*<Prefix>\([^<]*\)</Prefix>.*#\1#p')"
-    case "$media" in "$rule_prefix"*) ;; *) continue ;; esac
+    covers=""
+    case "$media" in "$rule_prefix"*) covers="media" ;; esac
+    case "$archives" in "$rule_prefix"*) covers="${covers}${covers:+ and }audit archives" ;; esac
+    [ -n "$covers" ] || continue
     days="$(printf '%s' "$expiry" | sed -n 's#.*<Days>\([0-9]*\)</Days>.*#\1#p')"
     id="$(printf '%s' "$line" | sed -n 's#.*<ID>\([^<]*\)</ID>.*#\1#p')"
     when="on a set date"
     if [ -n "$days" ]; then when="after $days days"; fi
-    hits="$hits${hits:+; }rule '${id:-unnamed}' (prefix '${rule_prefix}', $when)"
+    hits="$hits${hits:+; }rule '${id:-unnamed}' (prefix '${rule_prefix}', $when, covers $covers)"
   done <<< "$rules"
   if [ -n "$hits" ]; then
-    alert_ops BACKUP_MEDIA_EXPIRES "the bucket deletes the media copy: $hits. Media goes up once, so an unchanged file loses its only off-box copy - scope the rule to $(offsite_prefix)/database/ and $(offsite_prefix)/tenant/ (docs/operations/backup-restore.md)"
+    alert_ops BACKUP_MEDIA_EXPIRES "the bucket deletes the media or audit archive copy: $hits. Those files go up once, so an unchanged file loses its only off-box copy - scope the rule to $(offsite_prefix)/database/ and $(offsite_prefix)/tenant/ (docs/operations/backup-restore.md)"
     return 1
   fi
-  echo "media retention: no expiry rule covers $media"
+  echo "media retention: no expiry rule covers $media or $archives"
   return 0
 }
 
@@ -465,6 +503,8 @@ echo "backup complete: $enc${OFFSITE_OUTCOME:+ (off-box: $OFFSITE_OUTCOME)}"
 # turn the database run, already recorded as a success, into a failure.
 if offsite_enabled && [ -z "$TENANT_SCHEMA" ]; then
   media_sync || true
+  # 406.5: and the audit trail's archive files, with their key.
+  audit_archive_sync || true
   # 49.10.6c.1: and says when the bucket would delete that copy.
   media_retention_check || true
 fi

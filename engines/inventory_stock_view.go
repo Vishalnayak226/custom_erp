@@ -180,12 +180,21 @@ func DesignNumbersOf(tenantID string, skus []string) (map[string]string, error) 
 const MaxDescribeItems = 200
 
 // ItemIdentity is how every screen names a combination (ask 363.1): its
-// Design No, its Combination ID and its barcode, beside its name.
+// Design No, its Combination ID and its barcode, beside its name - and each
+// of its attributes, labelled, in the client's attribute order (375.1).
 type ItemIdentity struct {
-	Code     string `json:"code"`
-	DesignNo string `json:"design_no,omitempty"`
-	Barcode  string `json:"barcode,omitempty"`
-	Name     string `json:"name"`
+	Code     string     `json:"code"`
+	DesignNo string     `json:"design_no,omitempty"`
+	Barcode  string     `json:"barcode,omitempty"`
+	Name     string     `json:"name"`
+	Attrs    []ItemFact `json:"attrs,omitempty"`
+}
+
+// ItemFact is one attribute of an item, as a screen shows it: "Colour Red".
+type ItemFact struct {
+	Code  string `json:"code"`
+	Label string `json:"label"`
+	Value string `json:"value"`
 }
 
 // DescribeItems is each SKU's identity, keyed by the id or code it was asked
@@ -202,11 +211,25 @@ func DescribeItems(tenantID string, skus []string) (map[string]ItemIdentity, err
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]ItemIdentity, len(info))
+	keys := make([]string, 0, len(info))
+	lines := make([]map[string]string, 0, len(info))
 	for sku, it := range info {
 		if it.Code != "" {
-			out[sku] = ItemIdentity{Code: it.Code, DesignNo: it.DesignNo, Barcode: it.Barcode, Name: it.FullName}
+			keys = append(keys, sku)
+			lines = append(lines, it.Attrs)
 		}
+	}
+	cols := OrderAttributeColumns(tenantID, lines) // rewrites each line's keys to the attribute's own code
+	out := make(map[string]ItemIdentity, len(keys))
+	for i, sku := range keys {
+		it := info[sku]
+		id := ItemIdentity{Code: it.Code, DesignNo: it.DesignNo, Barcode: it.Barcode, Name: it.FullName}
+		for _, c := range cols {
+			if v := lines[i][c.Code]; v != "" {
+				id.Attrs = append(id.Attrs, ItemFact{Code: c.Code, Label: c.Label, Value: v})
+			}
+		}
+		out[sku] = id
 	}
 	return out, nil
 }

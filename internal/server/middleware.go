@@ -318,6 +318,47 @@ func isPriorityRequest(r *http.Request) bool {
 		(r.Method == http.MethodPost && strings.HasSuffix(p, "/cancel"))
 }
 
+// tillWriteReserve (370.14) is the slots above both caps - the client's and
+// the server's - that only till and stock writes may use, so imports, report
+// runs and screen reads that fill a client's share never keep a cashier's
+// sale or a stock move waiting. A till write is also never turned away by the
+// fair-share guard: it is the work that guard exists to keep moving. Small on
+// purpose, like priorityReserve: each slot holds a pool connection, and the
+// default caps (15 a client, 44 the server) plus this stay under the pool (50).
+const tillWriteReserve = 3
+
+// tillWritePrefixes are the till and stock writes tillWriteReserve protects:
+// the sale, every POS write, stock adjustments and moves, transfers, goods
+// receipts, returns and store counts. tillWriteUploads are file uploads under
+// those prefixes; they are bulk work, not a till write.
+var (
+	tillWritePrefixes = []string{"/api/v1/pos/", "/api/v1/inventory/adjustments", "/api/v1/stock-locations/move",
+		"/api/v1/transfer/", "/api/v1/grn-steps/", "/api/v1/returns", "/api/v1/store-app/counts"}
+	tillWriteUploads = []string{"/api/v1/pos/offers/item-lists", "/api/v1/transfer/allocation"}
+)
+
+// isTillOrStockWrite names the requests that may use tillWriteReserve.
+func isTillOrStockWrite(r *http.Request) bool {
+	if r.Method != http.MethodPost && r.Method != http.MethodPut && r.Method != http.MethodPatch {
+		return false
+	}
+	p := r.URL.Path
+	if p == "/api/v1/checkout" {
+		return true
+	}
+	for _, up := range tillWriteUploads {
+		if strings.HasPrefix(p, up) {
+			return false
+		}
+	}
+	for _, pre := range tillWritePrefixes {
+		if strings.HasPrefix(p, pre) {
+			return true
+		}
+	}
+	return false
+}
+
 // lightAdmissionWait (47.11.3) is how long an ordinary request waits for a
 // slot before it is turned away. A screen open fires its reads at once - the
 // shell's boot calls and the list's own, 28 for a record list over HTTP/2 -
@@ -337,9 +378,14 @@ const lightAdmissionWait = 1500 * time.Millisecond
 // (a client's schema look-up while the pool is exhausted) held that lock, so
 // every client's sign-in and health check stalled behind it.
 func (l *tenantConcurrencyLimiter) acquireClassWait(done <-chan struct{}, tenantID string, heavy, priority bool, wait time.Duration) bool {
+	return l.acquireLaneWait(done, tenantID, heavy, priority, false, wait)
+}
+
+// acquireLaneWait is acquireClassWait with the till-write lane (370.14).
+func (l *tenantConcurrencyLimiter) acquireLaneWait(done <-chan struct{}, tenantID string, heavy, priority, till bool, wait time.Duration) bool {
 	limit := perTenantMaxConcurrentRequestsFor(tenantID)
 	globalCap := globalMaxConcurrentRequests()
-	if l.acquireClassGlobal(tenantID, heavy, priority, limit, globalCap) {
+	if l.acquireLaneGlobal(tenantID, heavy, priority, till, limit, globalCap) {
 		return true
 	}
 	if heavy || wait <= 0 {
@@ -354,7 +400,7 @@ func (l *tenantConcurrencyLimiter) acquireClassWait(done <-chan struct{}, tenant
 			return false
 		case <-tick.C:
 		}
-		if l.acquireClassGlobal(tenantID, heavy, priority, limit, globalCap) {
+		if l.acquireLaneGlobal(tenantID, heavy, priority, till, limit, globalCap) {
 			return true
 		}
 		if time.Now().After(deadline) {
@@ -389,16 +435,29 @@ func (l *tenantConcurrencyLimiter) acquireClassLimit(tenantID string, heavy, pri
 // under its share is still admitted. The priority lane is never blocked by
 // it. globalCap 0 turns the guard off. Nothing here touches the database.
 func (l *tenantConcurrencyLimiter) acquireClassGlobal(tenantID string, heavy, priority bool, limit, globalCap int) bool {
+	return l.acquireLaneGlobal(tenantID, heavy, priority, false, limit, globalCap)
+}
+
+// acquireLaneGlobal is acquireClassGlobal with the till-write lane (370.14):
+// a till or stock write may use tillWriteReserve above the client's cap and
+// above the server-wide cap, and the fair-share guard never refuses it.
+func (l *tenantConcurrencyLimiter) acquireLaneGlobal(tenantID string, heavy, priority, till bool, limit, globalCap int) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	capFor := limit
 	if priority {
 		capFor += priorityReserve
+	} else if till {
+		capFor += tillWriteReserve
 	}
 	if l.inFlight[tenantID] >= capFor {
 		return false
 	}
-	if globalCap > 0 && !priority {
+	if globalCap > 0 && till && !priority {
+		if l.total >= globalCap+tillWriteReserve {
+			return false
+		}
+	} else if globalCap > 0 && !priority {
 		if l.total >= globalCap {
 			return false
 		}
@@ -1320,7 +1379,7 @@ func apiMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		heavy := isHeavyRead(r)
 		admitted := false
 		admit := func() bool {
-			if !tenantConcurrency.acquireClassWait(r.Context().Done(), tenantID, heavy, isPriorityRequest(r), lightAdmissionWait) {
+			if !tenantConcurrency.acquireLaneWait(r.Context().Done(), tenantID, heavy, isPriorityRequest(r), isTillOrStockWrite(r), lightAdmissionWait) {
 				msg := "Too many concurrent requests in flight for this tenant - please retry shortly"
 				if heavy {
 					msg = "Reports and exports are busy for this business right now - this one did not run. Try again in a few seconds."

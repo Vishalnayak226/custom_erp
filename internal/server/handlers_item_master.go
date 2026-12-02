@@ -140,8 +140,14 @@ func handleGiftCardBalance(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid request")
 		return
 	}
-	view, err := engines.StoredValueBalance(r.Header.Get("Resolved-Tenant-ID"), req.CardNumber)
+	tenantID, userID := r.Header.Get("Resolved-Tenant-ID"), r.Header.Get("Resolved-User-ID")
+	if err := engines.CouponEntryLocked(tenantID, userID); err != nil { // 403.5
+		writeEngineError(w, r, err, http.StatusTooManyRequests)
+		return
+	}
+	view, err := engines.StoredValueBalance(tenantID, req.CardNumber)
 	if err != nil {
+		engines.NoteGiftCardMiss(tenantID, userID, err)
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return
 	}
@@ -149,7 +155,8 @@ func handleGiftCardBalance(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleGiftCardAction - POST /api/v1/stored-value/cards/action
-// {card_number, action: block|unblock|cancel, reason, location} (manager).
+// {card_number, action: block|unblock|cancel|reinstate, reason, location,
+// expires_on} (manager).
 func handleGiftCardAction(w http.ResponseWriter, r *http.Request) {
 	if !requireStoreManager(w, r) {
 		return
@@ -162,6 +169,8 @@ func handleGiftCardAction(w http.ResponseWriter, r *http.Request) {
 		// Stage 130.8: "reveal" names the card by its id (the Gift Card
 		// Liability report's Card ID) - its number is what was lost.
 		InstrumentID string `json:"instrument_id"`
+		// 403.7: "reinstate" gives an expired card a new expiry date.
+		ExpiresOn string `json:"expires_on"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid request")
@@ -179,8 +188,10 @@ func handleGiftCardAction(w http.ResponseWriter, r *http.Request) {
 		out, err = engines.CancelStoredValueIssue(tenantID, user, req.CardNumber, req.Reason, req.Location)
 	case "reveal":
 		out, err = engines.RevealStoredValueCard(tenantID, r.Header.Get("Resolved-Role"), user, req.InstrumentID)
+	case "reinstate":
+		out, err = engines.ReinstateStoredValue(tenantID, user, req.CardNumber, req.Reason, req.ExpiresOn)
 	default:
-		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "action must be block, unblock, cancel or reveal")
+		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "action must be block, unblock, cancel, reveal or reinstate")
 		return
 	}
 	if err != nil {

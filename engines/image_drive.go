@@ -265,6 +265,29 @@ func imageDriveForRead(tenantID string) (*s3Client, error) {
 	return c, nil
 }
 
+// driveForMedia reaches a drive-stored image record's file: the image drive,
+// or the bucket the record names when it sits in a bucket of its own
+// (object_bucket - AI photos can, ask 415), with the drive's endpoint and keys.
+// Records without object_bucket read exactly as before.
+func driveForMedia(tenantID string, data map[string]interface{}) (*s3Client, error) {
+	c, err := imageDriveForRead(tenantID)
+	if err != nil {
+		return nil, err
+	}
+	return c.inBucket(strField(data, "object_bucket")), nil
+}
+
+// inBucket is the same drive in another bucket; "" or the same bucket is the
+// drive itself.
+func (c *s3Client) inBucket(bucket string) *s3Client {
+	if bucket == "" || bucket == c.settings.Bucket {
+		return c
+	}
+	s := *c.settings
+	s.Bucket = bucket
+	return &s3Client{settings: &s, http: c.http, tenantID: c.tenantID}
+}
+
 // --- the S3 client ---------------------------------------------------------
 
 type s3Client struct {
@@ -322,12 +345,17 @@ func (c *s3Client) folderFor(ownerDoctype string) string {
 // used, so a photo is never written over another and the first one always
 // has the same address. Photos stored before keep their own keys.
 func (c *s3Client) ownerPhotoKey(tenantID, ownerDoctype, code, ext string) (string, error) {
+	base := safeMediaPathPart(code)
+	return nextPhotoKey(tenantID, code, c.folderFor(ownerDoctype)+"/"+base+"/", base, ext)
+}
+
+// nextPhotoKey is <dir><base><ext>, or <base>-N past every name the owner's
+// photos have used in dir (AI photos use it too, ask 413). dir ends in "/".
+func nextPhotoKey(tenantID, code, dir, base, ext string) (string, error) {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return "", err
 	}
-	base := safeMediaPathPart(code)
-	dir := c.folderFor(ownerDoctype) + "/" + base + "/"
 	rows, err := db.DB.Query(fmt.Sprintf(`SELECT COALESCE(data->>'object_key', '') FROM %s.documents
 		WHERE doctype = 'ProductMedia' AND data->>'item' = $1`, schema), code)
 	if err != nil {

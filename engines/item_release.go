@@ -79,7 +79,7 @@ func releaseItemOnDecision(tenantID, docID, decision, actorUserID string) {
 	if decision == "Rejected" {
 		status = ItemStatusBlocked
 	}
-	if err := setDocumentStatus(tenantID, "Item", docID, status, data); err != nil {
+	if err := setDocumentStatusBy(tenantID, actorUserID, "Item", docID, status, data); err != nil {
 		LogSystemError(tenantID, "", "ERROR", "releaseItemOnDecision", fmt.Sprintf("item %s: %v", docID, err), "")
 		return
 	}

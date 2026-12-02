@@ -67,3 +67,68 @@ func TestItemImagesOrDesign(t *testing.T) {
 		}
 	}
 }
+
+// 401.1: a photo dropped on the Product Photos page goes to the design or
+// combination it is named after anywhere in the catalog, by the PO page's
+// rules: full number or a unique last part, a suffix allowed, the longest
+// match wins, a shared last part matches nothing, and a design beats an item
+// with the same number. Deleted records are not in the catalog.
+func TestCatalogImageMatch(t *testing.T) {
+	db.InitDB(testConnStr())
+	schema, err := db.GetTenantSchema("default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanup := func() {
+		_, _ = db.DB.Exec("DELETE FROM " + schema + ".documents WHERE id LIKE 'S401%'")
+	}
+	cleanup()
+	defer cleanup()
+
+	docs := [][3]string{
+		{"S401-FAM-D1", "ProductFamily", `{"code":"S401D1","name":"Short design"}`},
+		{"S401-ITEM-I1", "Item", `{"code":"S401I1","name":"Short item"}`},
+		{"S401-FAM-LONG", "ProductFamily", `{"code":"S401TEST/D/000001","name":"Long design"}`},
+		{"S401-ITEM-LONG", "Item", `{"code":"S401TEST/D/000001-Red-S","name":"Long combination"}`},
+		{"S401-FAM-A", "ProductFamily", `{"code":"S401TEST/A/S401Q777","name":"Shared ending A"}`},
+		{"S401-FAM-B", "ProductFamily", `{"code":"S401TEST/B/S401Q777","name":"Shared ending B"}`},
+		{"S401-FAM-C", "ProductFamily", `{"code":"S401TEST/C/S401Q778","name":"Own ending"}`},
+		{"S401-FAM-D2", "ProductFamily", `{"code":"S401D2","name":"Design and item"}`},
+		{"S401-ITEM-D2", "Item", `{"code":"S401D2","name":"Design and item"}`},
+		{"S401-ITEM-DEL", "Item", `{"code":"S401DEL1","name":"Deleted"}`},
+	}
+	for _, d := range docs {
+		if _, err := db.DB.Exec("INSERT INTO "+schema+".documents (id, doctype, data, status, created_by) VALUES ($1, $2, $3, 'Active', 'system')", d[0], d[1], d[2]); err != nil {
+			t.Fatalf("insert %s: %v", d[0], err)
+		}
+	}
+	if _, err := db.DB.Exec("UPDATE " + schema + ".documents SET deleted_at = now() WHERE id = 'S401-ITEM-DEL'"); err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct{ file, doctype, code string }{
+		{"S401D1.jpg", "ProductFamily", "S401D1"},
+		{"s401d1 back.JPG", "ProductFamily", "S401D1"},
+		{"S401I1-2.jpg", "Item", "S401I1"},
+		{"S401TEST_D_000001_Red_S.jpg", "Item", "S401TEST/D/000001-Red-S"},
+		{"s401test-d-000001-red-s-2.png", "Item", "S401TEST/D/000001-Red-S"},
+		{"S401TEST-D-000001-2.jpg", "ProductFamily", "S401TEST/D/000001"},
+		{"S401Q778-front.jpg", "ProductFamily", "S401TEST/C/S401Q778"},
+		{"S401D2.jpg", "ProductFamily", "S401D2"},
+		{"S401Q777.jpg", "", ""},
+		{"S401DEL1.jpg", "", ""},
+		{"S401NOPE.jpg", "", ""},
+	}
+	for _, c := range cases {
+		doctype, code, reason, err := MatchCatalogImage("default", c.file)
+		if err != nil {
+			t.Fatalf("%s: %v", c.file, err)
+		}
+		if doctype != c.doctype || code != c.code {
+			t.Errorf("%s: got %q %q (%s), want %q %q", c.file, doctype, code, reason, c.doctype, c.code)
+		}
+		if c.code == "" && reason == "" {
+			t.Errorf("%s matched nothing but gave no reason", c.file)
+		}
+	}
+}

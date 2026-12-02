@@ -12,6 +12,9 @@
 //              when, usable now or why not, what it gave away).
 //   Campaign results (55.17) - each campaign (trigger, message, who it
 //              picks today, results). Its own page since 288.2.
+//   Generate coupons (397.3) - N coupons with the same terms, each with an
+//              unguessable code, printed on the receipt roll with a QR. A
+//              coupon on Coupon use prints again from its row.
 //   The Customer tab also shows the customer's recent bills, returns and
 //   usable vouchers (55.17) - the till's own customer context.
 
@@ -48,7 +51,7 @@ async function loyJSON(url, fallback) {
 }
 
 // Stage 155.7: each pane is its own sidebar entry ("loyalty:<pane>").
-const LOY_PAGES = { customer: ['menu-loyalty', 'Customer Points'], tiers: ['menu-loyalty-tiers', 'Tiers'], movement: ['menu-loyalty-movement', 'Points Movement'], offers: ['menu-loyalty-offers', 'Voucher use'], campaigns: ['menu-loyalty-campaigns', 'Campaign results'] }; // 288.2: offers was vouchers + campaigns
+const LOY_PAGES = { customer: ['menu-loyalty', 'Customer Points'], tiers: ['menu-loyalty-tiers', 'Tiers'], movement: ['menu-loyalty-movement', 'Points Movement'], offers: ['menu-loyalty-offers', 'Coupon use'], campaigns: ['menu-loyalty-campaigns', 'Campaign results'], generate: ['menu-loyalty-generate', 'Generate coupons'] }; // 288.2: offers was vouchers + campaigns; 397.3 generate
 export async function renderLoyaltyView(root) {
   const page = LOY_PAGES[currentViewTab] ? currentViewTab : 'customer';
   currentViewTab = page;
@@ -98,10 +101,10 @@ export async function renderLoyaltyView(root) {
       </section>
       <section data-loy-pane="offers" class="hidden">
         <div class="table-wrapper"><table>
-          <thead><tr><th>Code</th><th>Gives</th><th>For</th><th>Where</th><th>Valid</th><th>Used</th><th>Now</th><th>Discount given</th></tr></thead>
+          <thead><tr><th>Code</th><th>Gives</th><th>For</th><th>Where</th><th>Valid</th><th>Used</th><th>Now</th><th>Discount given</th><th></th></tr></thead>
           <tbody id="loy-vouchers"></tbody>
         </table></div>
-        <div class="s-1388c0"><button class="btn btn-outline btn-sm" type="button" data-loy-open="Voucher">Add or edit vouchers</button></div>
+        <div class="s-1388c0"><button class="btn btn-outline btn-sm" type="button" data-loy-open="Voucher">Add or edit coupons</button></div>
       </section>
       <section data-loy-pane="campaigns" class="hidden">
         <div class="table-wrapper"><table>
@@ -109,6 +112,30 @@ export async function renderLoyaltyView(root) {
           <tbody id="loy-campaigns"></tbody>
         </table></div>
         <div class="s-8a77e5"><button class="btn btn-outline btn-sm" type="button" data-loy-open="Campaign">Add or edit campaigns</button></div>
+      </section>
+      <section data-loy-pane="generate" class="hidden">
+        <div class="s-e42572">
+          <div class="form-group"><label class="form-label" for="cpn-count">How many</label><input type="number" id="cpn-count" class="form-input" min="1" max="500" value="10"></div>
+          <div class="form-group"><label class="form-label" for="cpn-type">Type</label><select id="cpn-type" class="form-input"><option value="Percentage">% off</option><option value="Flat">Rs off</option></select></div>
+          <div class="form-group"><label class="form-label" for="cpn-value">Value</label><input type="number" id="cpn-value" class="form-input" min="1"></div>
+          <div class="form-group"><label class="form-label" for="cpn-max">Max off Rs (% only)</label><input type="number" id="cpn-max" class="form-input" min="0"></div>
+          <div class="form-group"><label class="form-label" for="cpn-min">Min bill Rs</label><input type="number" id="cpn-min" class="form-input" min="0"></div>
+        </div>
+        <div class="s-e42572">
+          <div class="form-group"><label class="form-label" for="cpn-from">From</label><input type="date" id="cpn-from" class="form-input"></div>
+          <div class="form-group"><label class="form-label" for="cpn-until">Until</label><input type="date" id="cpn-until" class="form-input"></div>
+          <div class="form-group"><label class="form-label" for="cpn-channel">Use at</label><select id="cpn-channel" class="form-input"><option value="">Store and online</option><option value="POS">Store only</option><option value="Online">Online only</option></select></div>
+          <div class="form-group"><label class="form-label" for="cpn-uses">Uses per coupon</label><input type="number" id="cpn-uses" class="form-input" min="1" value="1"></div>
+          <label class="form-label"><input type="checkbox" id="cpn-nwo"> Not with offers</label>
+        </div>
+        <div class="s-e42572">
+          <div class="form-group"><label class="form-label" for="cpn-stores">Stores</label><input type="text" id="cpn-stores" class="form-input" placeholder="All"></div>
+          <div class="form-group"><label class="form-label" for="cpn-cities">Cities</label><input type="text" id="cpn-cities" class="form-input" placeholder="All"></div>
+          <div class="form-group"><label class="form-label" for="cpn-brands">Brands</label><input type="text" id="cpn-brands" class="form-input" placeholder="All"></div>
+          <div class="form-group"><label class="form-label" for="cpn-categories">Categories</label><input type="text" id="cpn-categories" class="form-input" placeholder="All"></div>
+        </div>
+        <div class="s-8a77e5"><button class="btn btn-primary" type="button" id="cpn-make">Generate</button></div>
+        <div id="cpn-result" class="s-8a77e5"></div>
       </section>
       <div id="loy-error" class="login-error hidden"></div>
     </div>`;
@@ -124,7 +151,10 @@ export async function renderLoyaltyView(root) {
     // Vouchers and campaigns are set up on their own records.
     const open = e.target.dataset.loyOpen;
     if (open) { currentDoctype = open; currentSearchQuery = ''; currentTablePage = 1; renderView('doctype-table'); }
+    const one = e.target.dataset.cpnPrint;
+    if (one) guardAgainstDoubleSubmit(e.target, 'Printing...', () => printCouponFromList(one));
   });
+  q('cpn-make').addEventListener('click', e => guardAgainstDoubleSubmit(e.currentTarget, 'Generating...', () => generateCoupons(panel)));
   attachCodeNamePicker(q('loy-customer-display'), q('loy-customer'), 'Customer');
   q('loy-customer').addEventListener('change', () => loadCustomer(panel));
   q('loy-adjust').addEventListener('click', () => adjustPoints(panel));
@@ -272,7 +302,7 @@ async function loadTiers(panel) {
 function drawTiers(panel) {
   const body = panel.querySelector('#loy-tiers');
   body.innerHTML = loyTiers.length ? loyTiers.map((t, i) => `<tr data-tier="${i}">
-      <td><input class="form-input" data-f="tier" value="${loyEsc(t.tier)}" ${t.id ? 'readonly' : ''} placeholder="e.g. Gold"></td>
+      <td><input class="form-input" data-f="tier" value="${loyEsc(t.tier)}" maxlength="50" placeholder="e.g. Gold"></td>
       <td><input type="number" min="0" step="1" class="form-input" data-f="min_spend" value="${t.min_spend}"></td>
       <td><input type="number" min="0.01" step="0.05" class="form-input" data-f="earn_multiplier" value="${t.earn_multiplier}"></td>
       <td><input class="form-input" data-f="benefits" value="${loyEsc(t.benefits || '')}" placeholder="e.g. Free alterations"></td>
@@ -285,11 +315,17 @@ function drawTiers(panel) {
     if (save !== undefined) {
       const row = body.querySelector(`[data-tier="${save}"]`);
       const val = f => row.querySelector(`[data-f="${f}"]`).value;
-      const rule = { tier: val('tier').trim(), min_spend: parseFloat(val('min_spend')) || 0, earn_multiplier: parseFloat(val('earn_multiplier')) || 1,
+      const t = loyTiers[Number(save)];
+      const rule = { id: t.id || 0, tier: val('tier').trim(), min_spend: parseFloat(val('min_spend')) || 0, earn_multiplier: parseFloat(val('earn_multiplier')) || 1,
         benefits: val('benefits').trim(), grace_days: parseInt(val('grace_days'), 10) || 0 };
+      // 397.1: a saved tier's new name moves everywhere the old one is used.
+      if (t.id && rule.tier && rule.tier !== t.tier
+        && !await showCustomConfirm(`Rename ${t.tier} to ${rule.tier}? Its customers, offers, segments and journeys move with it.`, 'Rename tier')) return;
       const res = await apiFetch('/api/v1/crm/loyalty-tier-rules', { method: 'POST', body: JSON.stringify(rule) });
       if (!res || !res.ok) { await showApiError(res, 'The tier was not saved.'); return; }
-      showToast(`Tier ${rule.tier} saved.`, { variant: 'success' });
+      const out = await res.json().catch(() => ({}));
+      const rn = out && out.renamed;
+      showToast(rn ? `${rn.from} renamed to ${rn.to} · ${rn.customers} customer${rn.customers === 1 ? '' : 's'} moved.` : `Tier ${rule.tier} saved.`, { variant: 'success' });
       loadTiers(panel);
     }
     if (del !== undefined) {
@@ -340,7 +376,7 @@ async function loadCustomerContext(panel, id) {
         <tbody>${rows(c.recent_bills || [], b => [{ copy: b.cart_number }, b.date, money(b.amount), b.lines], 'No bills yet.', 4)}</tbody></table></div>
       <div class="table-wrapper"><table><thead><tr><th>Returns</th><th>Bill</th><th>Status</th><th>Refund</th></tr></thead>
         <tbody>${rows(c.recent_returns || [], r => [{ copy: r.id }, { copy: r.bill }, r.status, r.refund ? money(r.refund) : '-'], 'No returns.', 4)}</tbody></table></div>
-      <div class="table-wrapper"><table><thead><tr><th>Vouchers to use</th><th>Gives</th><th>Expires</th></tr></thead>
+      <div class="table-wrapper"><table><thead><tr><th>Coupons to use</th><th>Gives</th><th>Expires</th></tr></thead>
         <tbody>${rows(c.vouchers || [], v => [v.code, v.offer, v.expires || '-'], 'None right now.', 3)}</tbody></table></div>
     </div>`;
 }
@@ -352,11 +388,12 @@ async function loadVouchers(panel) {
   const v = await loyJSON('/api/v1/loyalty/vouchers', null);
   const money = loyMoney;
   const vouchers = (v && v.vouchers) || [];
-  panel.querySelector('#loy-vouchers').innerHTML = !v ? '<tr><td colspan="8" class="txn-hint">The vouchers could not be looked up.</td></tr>'
+  panel.querySelector('#loy-vouchers').innerHTML = !v ? '<tr><td colspan="9" class="txn-hint">The coupons could not be looked up.</td></tr>'
     : vouchers.length ? vouchers.map(x => `<tr><td class="s-eed0f8">${loyEsc(x.code)}</td><td>${loyEsc(x.gives)}</td><td>${loyEsc(x.for)}</td><td>${loyEsc(x.where)}</td>
         <td>${loyEsc(x.valid_from || 'now')} to ${loyEsc(x.expiry_date || 'no end')}</td><td>${x.used_count}${x.max_uses ? ` of ${x.max_uses}` : ''}</td>
-        <td class="${x.usable ? 'u-good' : 'u-muted'}">${loyEsc(x.state)}</td><td>${money(x.discount_given)}</td></tr>`).join('')
-    : '<tr><td colspan="8" class="txn-hint">No vouchers yet.</td></tr>';
+        <td class="${x.usable ? 'u-good' : 'u-muted'}">${loyEsc(x.state)}</td><td>${money(x.discount_given)}</td>
+        <td>${x.printable && x.id ? `<button class="btn btn-outline btn-sm" type="button" data-cpn-print="${loyEsc(x.id)}">Print</button>` : ''}</td></tr>`).join('')
+    : '<tr><td colspan="9" class="txn-hint">No coupons yet.</td></tr>';
 }
 
 async function loadCampaigns(panel) {
@@ -369,4 +406,69 @@ async function loadCampaigns(panel) {
         <td>${loyEsc(x.message_preview || '-')}</td><td>${x.note ? 'No one' : x.status === 'Active' ? `${x.picks_today} customer${x.picks_today === 1 ? '' : 's'}` : 'Paused'}</td><td>${x.skipped_no_consent || 0}</td><td>${x.sent_to}</td>
         <td>${money(x.sales_since)}</td><td>${x.cost ? money(x.cost) : '-'}</td><td>${!x.sent_to ? 'Nothing sent yet' : x.roi == null ? '-' : `${Math.round(x.roi * 100)}%`}</td></tr>`).join('')
     : '<tr><td colspan="11" class="txn-hint">No campaigns yet.</td></tr>';
+}
+
+// generateCoupons (397.3): POST /api/v1/loyalty/coupons/generate with the
+// form's terms. The codes come back this once, so the result offers Print all.
+async function generateCoupons(panel) {
+  const q = id => panel.querySelector('#' + id);
+  const num = id => q(id).value === '' ? undefined : Number(q(id).value);
+  const terms = {
+    discount_type: q('cpn-type').value, discount_value: num('cpn-value'), max_discount: num('cpn-max'), min_bill: num('cpn-min'),
+    valid_from: q('cpn-from').value, expiry_date: q('cpn-until').value, channel: q('cpn-channel').value, max_uses: num('cpn-uses'),
+    stores: q('cpn-stores').value.trim(), cities: q('cpn-cities').value.trim(), brands: q('cpn-brands').value.trim(),
+    categories: q('cpn-categories').value.trim(), not_with_offers: q('cpn-nwo').checked
+  };
+  Object.keys(terms).forEach(k => { if (terms[k] === undefined || terms[k] === '' || terms[k] === false) delete terms[k]; });
+  const res = await apiFetch('/api/v1/loyalty/coupons/generate', { method: 'POST', body: JSON.stringify({ count: Number(q('cpn-count').value), terms }) });
+  if (!res || !res.ok) { await showApiError(res, 'The coupons were not made.'); return; }
+  const b = await res.json();
+  const box = q('cpn-result');
+  box.innerHTML = `<div class="txn-hint">${b.coupons.length} coupons · ${loyEsc(b.gives)} · ${loyEsc(b.status)} · ${loyEsc(b.batch)}</div>
+    <div class="s-8a77e5"><button class="btn btn-primary btn-sm" type="button" data-cpn-all>Print all</button></div>
+    <div class="table-wrapper s-8a77e5"><table><thead><tr><th>Code</th></tr></thead>
+      <tbody>${b.coupons.map(c => `<tr><td class="s-eed0f8">${loyEsc(c.code)}</td></tr>`).join('')}</tbody></table></div>`;
+  box.querySelector('[data-cpn-all]').addEventListener('click', e => guardAgainstDoubleSubmit(e.currentTarget, 'Printing...', () => printCoupons(b)));
+  showToast(`${b.coupons.length} coupons made.`, { variant: 'success' });
+}
+
+// printCouponFromList prints one coupon again from Coupon use (its slip
+// words come from GET /api/v1/loyalty/coupons/{id}/slip).
+async function printCouponFromList(id) {
+  const res = await apiFetch(`/api/v1/loyalty/coupons/${encodeURIComponent(id)}/slip`);
+  if (!res || !res.ok) { await showApiError(res, 'The coupon could not be printed.'); return; }
+  await printCoupons(await res.json());
+}
+
+// printCoupons puts every coupon of b on one roll slip, a cut line between
+// them: what it gives, a QR of the code, the code, when, and its terms.
+async function printCoupons(b) {
+  const v = new URL(import.meta.url).search;
+  const { encodeQR } = await import('./sticker-engine.js' + v);
+  const qr = text => {
+    const m = encodeQR(text, 'M');
+    if (!m) return '';
+    const n = m.size, pad = 4, cells = [];
+    m.modules.forEach((row, y) => row.forEach((on, x) => { if (on) cells.push(`M${x + pad},${y + pad}h1v1h-1z`); }));
+    return `<svg class="cpn-qr" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 2 * pad} ${n + 2 * pad}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${cells.join('')}" fill="#000"/></svg>`;
+  };
+  const shop = loyEsc((window.erpWorkingStore || {}).name || '');
+  const html = b.coupons.map(c => `${shop ? `<div class="cpn-small">${shop}</div>` : ''}<div class="cpn-head">${loyEsc(b.gives)}</div>
+    ${qr(c.code)}<div class="cpn-code">${loyEsc(c.code)}</div>
+    ${b.valid ? `<div class="cpn-small">${loyEsc(b.valid)}</div>` : ''}${(b.terms || []).map(t => `<div class="cpn-small">${loyEsc(t)}</div>`).join('')}`).join('<hr>');
+  const browser = () => {
+    const area = document.getElementById('receipt-print-area');
+    if (!area) return;
+    area.innerHTML = `<div class="tdp-slip">${html}</div>`;
+    area.classList.add('printing');
+    window.print();
+    setTimeout(() => area.classList.remove('printing'), 500);
+  };
+  try {
+    const docs = await import('./trade-docs.js' + v);
+    await docs.printSlip(html, b.batch || (b.coupons[0] || {}).id || 'Coupon', browser);
+  } catch (e) {
+    console.debug('[Loyalty] coupon slip unavailable, using the browser', e);
+    browser();
+  }
 }

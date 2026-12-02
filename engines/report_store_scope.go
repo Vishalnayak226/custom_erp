@@ -82,6 +82,105 @@ func checkReportStoreParams(d ReportDefinition, params map[string]string, access
 	return nil
 }
 
+// reportChosenStores (389.5, user 2026-12-01: "multi store selection ... it is
+// everywhere of erp where store selection present") is a store filter naming
+// several stores: the filter's key and the stores. A report's own query reads
+// its store filter as one store, so RunReportContext runs such a report as
+// "every store this user may see" and cuts the rows to the chosen stores, here
+// once for every report instead of in each one's SQL. key is "" when no store
+// filter names more than one store.
+func reportChosenStores(d ReportDefinition, params map[string]string) (key string, stores []string) {
+	for _, p := range d.Params {
+		if !isReportStoreKey(p.Key) {
+			continue
+		}
+		if list := splitStoreList(params[p.Key]); len(list) > 1 {
+			return p.Key, list
+		}
+	}
+	return "", nil
+}
+
+// oneStoreParams hands a store filter that names one store - written twice,
+// or with a trailing comma from the picker - to the report's own query as
+// that one code, which the query compares as written.
+func oneStoreParams(d ReportDefinition, params map[string]string) map[string]string {
+	var p map[string]string
+	for _, rp := range d.Params {
+		if !isReportStoreKey(rp.Key) {
+			continue
+		}
+		raw := params[rp.Key]
+		list := splitStoreList(raw)
+		if len(list) != 1 || list[0] == raw {
+			continue
+		}
+		if p == nil {
+			p = make(map[string]string, len(params))
+			for k, v := range params {
+				p[k] = v
+			}
+		}
+		p[rp.Key] = list[0]
+	}
+	if p == nil {
+		return params
+	}
+	return p
+}
+
+// reportTakesStoreList is whether a report's rows carry the store to cut by.
+func reportTakesStoreList(d ReportDefinition) bool {
+	return reportStoreKey(d) != ""
+}
+
+// storeParamTakesList is whether a store filter may name several stores: the
+// rows carry the store to cut by, and the filter is optional. A required
+// store (planning, slotting) is the one store the report works out for, so
+// it stays one. The report list marks such a filter (ReportParam.Multi) so
+// the screen offers the store picker there and one store elsewhere.
+func storeParamTakesList(d ReportDefinition, p ReportParam) bool {
+	return isReportStoreKey(p.Key) && !p.Required && reportTakesStoreList(d)
+}
+
+// applyReportChosenStores narrows a run to the stores its filter names
+// (389.5). It returns the params the report's query should read - the store
+// filter blank, so the query reads every store - and the access the rows are
+// then cut to. A report whose rows carry no store cannot be cut, and a
+// required store is the one store the report works out for, so a list is
+// refused there rather than read as no store at all. The stores were
+// already checked against the user's own (checkReportStoreParams), so the
+// chosen stores are inside what they may see.
+func applyReportChosenStores(d ReportDefinition, params map[string]string) (map[string]string, StoreAccess, bool, error) {
+	key, stores := reportChosenStores(d, params)
+	if key == "" {
+		return oneStoreParams(d, params), StoreAccess{}, false, nil
+	}
+	param := ReportParam{Key: key}
+	for _, p := range d.Params {
+		if p.Key == key {
+			param = p
+		}
+	}
+	if !storeParamTakesList(d, param) {
+		msg := d.Label + " reads one store at a time: pick one store"
+		if !param.Required {
+			msg += ", or leave it blank for all"
+		}
+		return nil, StoreAccess{}, false, &ValidationError{Code: "GLOBAL-0002", SubFor: firstNonEmpty(param.Label, param.Key), Message: msg + "."}
+	}
+	p := make(map[string]string, len(params))
+	for k, v := range params {
+		p[k] = v
+	}
+	p[key] = ""
+	chosen := StoreAccess{Stores: make(map[string]bool, len(stores))}
+	for _, s := range stores {
+		chosen.Stores[s] = true
+	}
+	return p, chosen, true, nil
+}
+
 // filterReportRowsByStore keeps the rows of stores the user may see. A row
 // with no store is dropped too: it cannot be shown to belong to theirs.
 func filterReportRowsByStore(rows []map[string]interface{}, key string, access StoreAccess) []map[string]interface{} {
@@ -173,4 +272,18 @@ func CheckReportStoreAccess(tenantID, reportID, role, userID string, params map[
 		return checkReportStoreParams(d, params, access)
 	}
 	return nil
+}
+
+// splitStoreList (389.5) is a store filter's stores: one code or a comma
+// list, trimmed, each once. Dashboards and reports read a filter this way.
+func splitStoreList(v string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, s := range strings.Split(v, ",") {
+		if s = strings.TrimSpace(s); s != "" && !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
 }

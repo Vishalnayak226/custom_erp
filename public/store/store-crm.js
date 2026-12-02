@@ -64,7 +64,7 @@ async function renderCustomer(ctx, id) {
     <h3 class="section-title">Last bills</h3>
     <ul class="rows">${(bills.entries || []).map(e => `<li><span>${esc(e.title)}<small>${esc(fmtDate(e.at))} · ${esc(e.detail || '')}</small></span><span class="qty">${e.amount != null ? esc(money(e.amount)) : ''}</span></li>`).join('') || '<li class="empty">No bills yet.</li>'}</ul>
     <h3 class="section-title">Wish list</h3>
-    <ul class="rows">${(c.wishlist || []).map(w => `<li><span>${esc(w.item_name || w.item_code)}</span><button type="button" class="link" data-keep="${esc(w.item_code)}">Ask the store to keep it</button></li>`).join('') || '<li class="empty">Nothing yet.</li>'}</ul>
+    <ul class="rows">${(c.wishlist || []).map(w => `<li><span>${esc(w.item_name || w.item_code)}<small data-item-detail="${esc(w.item_code)}">${esc(w.item_code)}</small></span><button type="button" class="link" data-keep="${esc(w.item_code)}">Ask the store to keep it</button></li>`).join('') || '<li class="empty">Nothing yet.</li>'}</ul>
     <div id="cw-scan"></div>
     <h3 class="section-title">Send a look on WhatsApp</h3>
     <div id="cl-scan"></div><div id="cl-out"></div>
@@ -74,6 +74,7 @@ async function renderCustomer(ctx, id) {
     <button type="button" class="btn btn-block" id="cn-add">Save the note</button>
     ${wa.reachable ? '' : `<div class="card"><p class="sub">Has ${esc(cu.name || 'the customer')} agreed to get offers on WhatsApp?</p>
       <button type="button" class="btn btn-block" id="cc-yes">Yes - they agreed just now</button></div>`}`;
+  ctx.itemDetail(main); // 375.4
   const reload = () => renderCustomer(ctx, id);
   main.querySelector('#cn-add').addEventListener('click', async () => {
     const note = main.querySelector('#cn-x').value.trim();

@@ -122,11 +122,13 @@ func handleLoyaltyTierRules(w http.ResponseWriter, r *http.Request) {
 			writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'tier' is required")
 			return
 		}
-		if err := engines.SaveLoyaltyTierRule(tenantID, req); err != nil {
+		// 397.1: a saved tier (id set) with a new name is renamed everywhere.
+		renamed, err := engines.SaveLoyaltyTierRuleRenamed(tenantID, req)
+		if err != nil {
 			writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{"tier": req.Tier, "status": "saved"})
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"tier": req.Tier, "status": "saved", "renamed": renamed})
 	case http.MethodDelete:
 		id, errID := strconv.Atoi(r.URL.Query().Get("id"))
 		if errID != nil {

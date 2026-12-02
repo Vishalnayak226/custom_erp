@@ -162,7 +162,7 @@ func CreateMaterialRequest(tenantID string, in MaterialRequestInput, userID, rol
 		}
 		return id, "Pending Approval", nil
 	}
-	if err := setDocumentStatus(tenantID, MaterialIssueDoctype, id, "Approved", data); err != nil {
+	if err := setDocumentStatusBy(tenantID, userID, MaterialIssueDoctype, id, "Approved", data); err != nil {
 		return id, "Draft", err
 	}
 	return id, "Approved", nil

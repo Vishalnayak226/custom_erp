@@ -36,13 +36,19 @@ func (shopifySDKConnector) Descriptor() ConnectorDescriptor {
 	return ConnectorDescriptor{Code: "Shopify", Kind: "webstore", PullOrders: true, PushInventory: true, PublishCatalogue: true, PushStatus: true}
 }
 
+// ValidateCredentials: the shop address and a login - a Dev Dashboard app's
+// client ID and secret (381.2), or a fixed access token.
 func (shopifySDKConnector) ValidateCredentials(cred map[string]string) error {
-	for _, field := range []string{"shop_domain", "access_token"} {
-		if strings.TrimSpace(cred[field]) == "" {
-			return fmt.Errorf("Shopify credential missing %s", field)
-		}
+	if strings.TrimSpace(cred["shop_domain"]) == "" {
+		return fmt.Errorf("Shopify credential missing shop_domain")
 	}
-	return nil
+	if shopifyUsesClientCredentials(cred) || strings.TrimSpace(cred["access_token"]) != "" {
+		return nil
+	}
+	if strings.TrimSpace(cred["client_id"]) != "" || strings.TrimSpace(cred["client_secret"]) != "" {
+		return fmt.Errorf("Shopify credential needs both client_id and client_secret")
+	}
+	return fmt.Errorf("Shopify credential missing client_id and client_secret (or access_token)")
 }
 
 func (shopifySDKConnector) MapError(err error) string {
@@ -54,7 +60,7 @@ func (shopifySDKConnector) MapError(err error) string {
 }
 
 func shopifyGQL(ctx context.Context, cred map[string]string, query string, vars map[string]interface{}, out interface{}) error {
-	resp, err := callShopifyGraphQL(ctx, cred["shop_domain"], cred["access_token"], query, vars)
+	resp, err := shopifyCall(ctx, cred, query, vars) // 381.2: fixed or 24-hour token
 	if err != nil {
 		return err
 	}
@@ -100,7 +106,7 @@ func (m shopifyMoney) f() float64 {
 // ShopifyRequiredScopes are the custom app's access the connector uses.
 // Fulfilment needs one of the fulfilment-order scopes (shopifyFulfilScopes).
 var ShopifyRequiredScopes = []string{"read_products", "write_products", "read_inventory", "write_inventory", "read_locations",
-	"read_orders", "write_orders", "read_customers"}
+	"read_orders", "write_orders", "read_customers", "write_publications"} // 400.3: the Online Store
 
 var shopifyFulfilScopes = []string{"write_merchant_managed_fulfillment_orders", "write_assigned_fulfillment_orders", "write_third_party_fulfillment_orders", "write_fulfillments"}
 
@@ -119,7 +125,8 @@ type ShopifyCheck struct {
 	Locations     []ShopifyLocation `json:"locations"`
 	Scopes        []string          `json:"scopes"`
 	MissingScopes []string          `json:"missing_scopes"`
-	Payouts       bool              `json:"payouts"` // read_shopify_payments_payouts granted
+	Payouts       bool              `json:"payouts"`        // read_shopify_payments_payouts granted
+	Apps          []ShopifyAppCheck `json:"apps,omitempty"` // 386.2: one line per app the modules use
 }
 
 const shopifyCheckQuery = `query { shop { name myshopifyDomain currencyCode }
@@ -636,6 +643,7 @@ func (shopifySDKConnector) PullShopifyOrders(ctx context.Context, cred map[strin
 // PullOrders is the SDK's generic form (the scheduler uses shopify_sync.go's
 // richer import; this keeps the SDK contract complete).
 func (c shopifySDKConnector) PullOrders(ctx context.Context, cred map[string]string, req ConnectorPullRequest) (ConnectorOrderPage, error) {
+	cred = shopifyLoginForWork(cred, "orders") // 386.2: the OMS app's login when it has one
 	orders, next, err := c.PullShopifyOrders(ctx, cred, req.UpdatedAfter, req.Cursor)
 	if err != nil {
 		return ConnectorOrderPage{}, err
@@ -669,12 +677,23 @@ func shopifyPaymentStatus(o ShopifyOrder) string {
 // --- stock -----------------------------------------------------------------------
 
 const shopifyInventorySetMutation = `mutation set($input: InventorySetQuantitiesInput!) {
-  inventorySetQuantities(input: $input) { userErrors { field message } } }`
+  inventorySetQuantities(input: $input) { userErrors { field message code } } }`
+
+// 400.2: Shopify takes no quantity for an item it stocks at no such location.
+const shopifyInventoryActivateMutation = `mutation activate($item: ID!, $loc: ID!) {
+  inventoryActivate(inventoryItemId: $item, locationId: $loc) { inventoryLevel { id } userErrors { field message } } }`
+
+type shopifyStockError struct {
+	Field   []string `json:"field"`
+	Message string   `json:"message"`
+	Code    string   `json:"code"`
+}
 
 // PushInventory sets "available" quantities: ProductID is the variant's
 // inventory item gid, LocationCode the Shopify location gid (shopify_sync.go
 // builds them from the links and the location map). 250 per call, grouped.
 func (shopifySDKConnector) PushInventory(ctx context.Context, cred map[string]string, updates []ConnectorInventoryUpdate) error {
+	cred = shopifyLoginForWork(cred, "stock") // 386.2
 	for start := 0; start < len(updates); start += 250 {
 		end := start + 250
 		if end > len(updates) {
@@ -691,20 +710,163 @@ func (shopifySDKConnector) PushInventory(ctx context.Context, cred map[string]st
 			}
 			qs = append(qs, map[string]interface{}{"inventoryItemId": u.ProductID, "locationId": u.LocationCode, "quantity": q})
 		}
+		if err := shopifySetStock(ctx, cred, qs); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// shopifySetStock sends one group of quantities. When Shopify refuses some
+// because the item is stocked at no such location (a product the ERP
+// published, or one made in Shopify admin without stock there), it stocks
+// those items there and sends the group once more (400.2).
+func shopifySetStock(ctx context.Context, cred map[string]string, qs []map[string]interface{}) error {
+	for try := 0; ; try++ {
 		var out struct {
 			Set struct {
-				UserErrors []shopifyUserError `json:"userErrors"`
+				UserErrors []shopifyStockError `json:"userErrors"`
 			} `json:"inventorySetQuantities"`
 		}
 		input := map[string]interface{}{"name": "available", "reason": "correction", "ignoreCompareQuantity": true, "quantities": qs}
 		if err := shopifyGQL(ctx, cred, shopifyInventorySetMutation, map[string]interface{}{"input": input}, &out); err != nil {
 			return err
 		}
-		if err := shopifyUserErrors(out.Set.UserErrors, "the stock"); err != nil {
-			return err
+		errs := out.Set.UserErrors
+		if len(errs) == 0 {
+			return nil
+		}
+		missing := shopifyNotStocked(errs, len(qs))
+		if try > 0 || len(missing) == 0 {
+			ue := make([]shopifyUserError, len(errs))
+			for i, e := range errs {
+				ue[i] = shopifyUserError{Field: e.Field, Message: e.Message}
+			}
+			return shopifyUserErrors(ue, "the stock")
+		}
+		done := map[string]bool{}
+		for _, i := range missing {
+			item, _ := qs[i]["inventoryItemId"].(string)
+			loc, _ := qs[i]["locationId"].(string)
+			if done[item+" "+loc] {
+				continue
+			}
+			done[item+" "+loc] = true
+			if err := shopifyActivate(ctx, cred, item, loc); err != nil {
+				return err
+			}
 		}
 	}
-	return nil
+}
+
+// shopifyNotStocked is the quantities (by index) Shopify refused because the
+// item is stocked at no such location; every one when such a refusal names
+// no quantity.
+func shopifyNotStocked(errs []shopifyStockError, n int) []int {
+	var idx []int
+	seen := map[int]bool{}
+	for _, e := range errs {
+		if e.Code != "ITEM_NOT_STOCKED_AT_LOCATION" && !strings.Contains(strings.ToLower(e.Message), "not stocked at the location") {
+			continue
+		}
+		i := -1
+		if len(e.Field) >= 3 && e.Field[1] == "quantities" {
+			if v, err := strconv.Atoi(e.Field[2]); err == nil && v >= 0 && v < n {
+				i = v
+			}
+		}
+		if i < 0 {
+			all := make([]int, n)
+			for j := range all {
+				all[j] = j
+			}
+			return all
+		}
+		if !seen[i] {
+			seen[i] = true
+			idx = append(idx, i)
+		}
+	}
+	return idx
+}
+
+// shopifyActivate stocks one item at one location. A first send for a large
+// catalogue can run into Shopify's rate limit: it waits and tries again.
+func shopifyActivate(ctx context.Context, cred map[string]string, item, loc string) error {
+	var out struct {
+		A struct {
+			UserErrors []shopifyUserError `json:"userErrors"`
+		} `json:"inventoryActivate"`
+	}
+	if err := shopifyGQLWait(ctx, cred, shopifyInventoryActivateMutation, map[string]interface{}{"item": item, "loc": loc}, &out); err != nil {
+		return err
+	}
+	return shopifyUserErrors(out.A.UserErrors, "stocking an item at the location")
+}
+
+// shopifyGQLWait is shopifyGQL that waits and asks again, up to five times,
+// while Shopify answers Throttled: these calls run one per item or product.
+func shopifyGQLWait(ctx context.Context, cred map[string]string, query string, vars map[string]interface{}, out interface{}) error {
+	for wait := 1; ; wait++ {
+		err := shopifyGQL(ctx, cred, query, vars, out)
+		if err == nil || wait >= 6 || !strings.Contains(err.Error(), "Throttled") {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Duration(wait) * time.Second):
+		}
+	}
+}
+
+// 400.4: every location, deactivated ones too, so a stock send can leave out
+// a mapped location Shopify has since deactivated.
+const shopifyAllLocationsQuery = `query { locations(first: 250, includeInactive: true) { edges { node { id name isActive } } } }`
+
+// ListLocations lists the shop's locations, active or not.
+func (shopifySDKConnector) ListLocations(ctx context.Context, cred map[string]string) ([]ShopifyLocation, error) {
+	var out struct {
+		Locations struct {
+			Edges []struct {
+				Node struct {
+					ID     string `json:"id"`
+					Name   string `json:"name"`
+					Active bool   `json:"isActive"`
+				} `json:"node"`
+			} `json:"edges"`
+		} `json:"locations"`
+	}
+	if err := shopifyGQLWait(ctx, cred, shopifyAllLocationsQuery, nil, &out); err != nil {
+		return nil, err
+	}
+	locs := []ShopifyLocation{}
+	for _, e := range out.Locations.Edges {
+		locs = append(locs, ShopifyLocation{ID: e.Node.ID, Name: e.Node.Name, Active: e.Node.Active})
+	}
+	return locs, nil
+}
+
+// shopifyDeadLocations are the mapped locations Shopify no longer has active
+// (deactivated or deleted), each named with its store for the message.
+func shopifyDeadLocations(mapped map[string]string, locs []ShopifyLocation) map[string]string {
+	known := map[string]ShopifyLocation{}
+	for _, l := range locs {
+		known[l.ID] = l
+	}
+	dead := map[string]string{}
+	for id, store := range mapped {
+		l, ok := known[id]
+		if ok && l.Active {
+			continue
+		}
+		name := id
+		if ok && l.Name != "" {
+			name = l.Name
+		}
+		dead[id] = fmt.Sprintf("%s (store %s)", name, store)
+	}
+	return dead
 }
 
 // ShopifyStockLevel is one variant's available quantity at one location.
@@ -791,6 +953,7 @@ func shopifyOrderGID(id string) string {
 // Items name lines and quantities - by Shopify line id or SKU); Cancelled /
 // Rejected cancels the order (stock back, no automatic refund); RTO tags it.
 func (shopifySDKConnector) PushOrderStatus(ctx context.Context, cred map[string]string, u ConnectorStatusUpdate) error {
+	cred = shopifyLoginForWork(cred, "orders") // 386.2
 	orderGID := shopifyOrderGID(u.ChannelOrderID)
 	switch strings.ToLower(strings.TrimSpace(u.Status)) {
 	case "shipped", "dispatched", "fulfilled", "handed over":
@@ -971,14 +1134,20 @@ func (shopifySDKConnector) DeregisterWebhooks(ctx context.Context, cred map[stri
 
 // RegisterWebhooks points every topic at callback: subscriptions already on
 // it are replaced ("Register again"), others' are left alone.
-func (shopifySDKConnector) RegisterWebhooks(ctx context.Context, cred map[string]string, callback string) ([]string, error) {
+func (c shopifySDKConnector) RegisterWebhooks(ctx context.Context, cred map[string]string, callback string) ([]string, error) {
+	return c.RegisterWebhookTopics(ctx, cred, callback, ShopifyWebhookTopics)
+}
+
+// RegisterWebhookTopics points these topics at callback for the app whose
+// login this is; Shopify keeps each app's subscriptions apart (386.2).
+func (shopifySDKConnector) RegisterWebhookTopics(ctx context.Context, cred map[string]string, callback string, topics []string) ([]string, error) {
 	// A subscription the shop will not delete is replaced by the new one
 	// anyway, so only a failed call stops the registration.
 	if _, _, err := shopifyHooksAt(ctx, cred, callback); err != nil {
 		return nil, err
 	}
 	done := []string{}
-	for _, topic := range ShopifyWebhookTopics {
+	for _, topic := range topics {
 		var out struct {
 			Create struct {
 				UserErrors []shopifyUserError `json:"userErrors"`
@@ -1305,21 +1474,56 @@ func (shopifySDKConnector) PublishShopifyProduct(ctx context.Context, cred map[s
 	return out.Set.Product.ID, links, nil
 }
 
+// 400.3: a product made through the API is on no sales channel, so the web
+// shop does not show it. Its first publish puts it on the Online Store.
+const shopifyPublicationsQuery = `query { publications(first: 50) { edges { node { id name } } } }`
+
+const shopifyPublishablePublishMutation = `mutation show($id: ID!, $input: [PublicationInput!]!) {
+  publishablePublish(id: $id, input: $input) { userErrors { field message } } }`
+
+// ShowOnOnlineStore puts a product on the shop's Online Store. A shop with no
+// Online Store (a headless shop) is left as it is.
+func (shopifySDKConnector) ShowOnOnlineStore(ctx context.Context, cred map[string]string, productGID string) error {
+	var pubs struct {
+		Publications struct {
+			Edges []struct {
+				Node struct {
+					ID   string `json:"id"`
+					Name string `json:"name"`
+				} `json:"node"`
+			} `json:"edges"`
+		} `json:"publications"`
+	}
+	if err := shopifyGQLWait(ctx, cred, shopifyPublicationsQuery, nil, &pubs); err != nil {
+		return err
+	}
+	store := ""
+	for _, e := range pubs.Publications.Edges {
+		if e.Node.Name == "Online Store" {
+			store = e.Node.ID
+		}
+	}
+	if store == "" {
+		return nil
+	}
+	var out struct {
+		P struct {
+			UserErrors []shopifyUserError `json:"userErrors"`
+		} `json:"publishablePublish"`
+	}
+	vars := map[string]interface{}{"id": productGID, "input": []map[string]interface{}{{"publicationId": store}}}
+	if err := shopifyGQLWait(ctx, cred, shopifyPublishablePublishMutation, vars, &out); err != nil {
+		return err
+	}
+	return shopifyUserErrors(out.P.UserErrors, "showing the product on the Online Store")
+}
+
 const shopifyVariantPricesMutation = `mutation prices($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
   productVariantsBulkUpdate(productId: $productId, variants: $variants) { userErrors { field message } } }`
 
 // PushVariantPrices sends prices for one product's variants (99.3.3).
 func (shopifySDKConnector) PushVariantPrices(ctx context.Context, cred map[string]string, productGID string, variants []ShopifyVariantLink) error {
-	vs := make([]map[string]interface{}, 0, len(variants))
-	for _, v := range variants {
-		vi := map[string]interface{}{"id": v.VariantGID, "price": shopifyMoneyString(v.Price)}
-		if v.CompareAt > v.Price {
-			vi["compareAtPrice"] = shopifyMoneyString(v.CompareAt)
-		} else {
-			vi["compareAtPrice"] = nil
-		}
-		vs = append(vs, vi)
-	}
+	vs := shopifyVariantPriceInputs(variants) // 405.3: the bulk job's lines are the same
 	var out struct {
 		Upd struct {
 			UserErrors []shopifyUserError `json:"userErrors"`

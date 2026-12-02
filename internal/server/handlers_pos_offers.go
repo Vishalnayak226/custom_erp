@@ -43,6 +43,13 @@ func handlePOSOffersPreview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	userID := r.Header.Get("Resolved-User-ID")
+	if len(req.CouponCodes) > 0 { // 403.5
+		if err := engines.CouponEntryLocked(tenantID, userID); err != nil {
+			writeEngineError(w, r, err, http.StatusTooManyRequests)
+			return
+		}
+	}
 	eval, err := engines.EvaluatePOSOffers(tenantID, engines.OfferEvaluationInput{
 		Lines:       req.Items,
 		CustomerID:  req.CustomerID,
@@ -53,6 +60,7 @@ func handlePOSOffersPreview(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusInternalServerError, "Failed to evaluate offers")
 		return
 	}
+	engines.NoteWrongCouponCodes(tenantID, userID, engines.WrongCouponCodes(tenantID, eval.UnmatchedCodes, nil))
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(eval)

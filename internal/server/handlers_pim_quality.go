@@ -112,10 +112,11 @@ func handlePIMLiveOn(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(links)
 }
 
-// handlePIMGenerateBarcode (36.7.4) mints a fresh, check-digit-correct
-// EAN-13 for the caller to paste into an Item's barcode field - gated on
-// Item "create" (the same right needed to actually use the code), not a
-// bespoke PIM permission of its own.
+// handlePIMGenerateBarcode (36.7.4) mints a fresh barcode for the caller to
+// paste into an Item's barcode field - gated on Item "create" (the same
+// right needed to actually use the code), not a bespoke PIM permission of
+// its own. An optional {"category": "..."} body gives the length that
+// category sets (368.1); with none, the client's length.
 func handlePIMGenerateBarcode(w http.ResponseWriter, r *http.Request) {
 	if !pimRequireMethod(w, r, http.MethodPost) {
 		return
@@ -124,7 +125,13 @@ func handlePIMGenerateBarcode(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	barcode, err := engines.GenerateEANBarcode(tenantID)
+	var body struct {
+		Category string `json:"category"`
+	}
+	if r.Body != nil {
+		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body) // empty or no body: the client's length
+	}
+	barcode, err := engines.GenerateItemBarcode(tenantID, body.Category)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusInternalServerError, err.Error())
 		return

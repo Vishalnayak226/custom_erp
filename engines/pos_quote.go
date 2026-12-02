@@ -120,6 +120,8 @@ type QuoteRequest struct {
 	Interstate  bool               `json:"interstate"`
 	CouponCodes []string           `json:"coupon_codes"`
 	Lines       []QuoteLineRequest `json:"items"`
+	// SkipOffers (item 358.2): automatic offers the cashier removed.
+	SkipOffers []string `json:"skip_offers,omitempty"`
 	// RedeemPoints (Stage 73.1.5) is the points the cashier wants this bill
 	// to take; the quote prices them and caps them at what the bill allows.
 	RedeemPoints int `json:"redeem_points"`
@@ -506,6 +508,7 @@ func ResolvePOSQuote(tenantID string, req QuoteRequest) (*QuoteResult, error) {
 		CouponCodes: req.CouponCodes,
 		Location:    req.Location,   // 215.8: an offer's stores
 		CartNumber:  req.CartNumber, // 215.8: this bill never counts against a use limit
+		SkipOffers:  req.SkipOffers, // 358.2
 	})
 	if err != nil {
 		return nil, err
@@ -572,38 +575,59 @@ func ResolvePOSQuote(tenantID string, req QuoteRequest) (*QuoteResult, error) {
 // offer - so it reaches the net, the GST and a later return the same way -
 // and listed with the applied offers (type Voucher) so checkout redeems it.
 // A code that is a voucher but cannot be used here gets its reason.
+// Ask 403: the coupon's stores, brands, minimum bill and caps are checked
+// on this bill, and a coupon that is not with offers replaces them when it
+// saves more (403.3).
 func applyTillVoucher(tenantID, customerID string, result *QuoteResult, offerEval *OfferEvaluation) {
 	if len(result.UnmatchedCodes) == 0 {
 		return
 	}
-	weights := make([]int64, len(result.Lines))
-	var left int64
+	bill := tillBill{Location: result.Location, OffersPaise: RupeesToPaise(offerEval.TotalDiscount), HasGifts: len(offerEval.Gifts) > 0}
 	for i, l := range result.Lines {
 		share := 0.0
 		if i < len(offerEval.LineDiscounts) {
 			share = offerEval.LineDiscounts[i]
 		}
-		weights[i] = RupeesToPaise(l.LineTotal) - RupeesToPaise(share)
-		if weights[i] > 0 {
-			left += weights[i]
-		}
+		bill.Skus = append(bill.Skus, l.Sku)
+		bill.Full = append(bill.Full, RupeesToPaise(l.LineTotal))
+		bill.Left = append(bill.Left, RupeesToPaise(l.LineTotal)-RupeesToPaise(share))
 	}
-	voucher, reasons := resolveTillVoucher(tenantID, customerID, result.UnmatchedCodes, left)
+	voucher, reasons := resolveTillVoucher(tenantID, customerID, result.UnmatchedCodes, bill)
 	if len(reasons) > 0 {
 		result.CouponMessages = reasons
 	}
 	if voucher == nil || voucher.DiscountPaise <= 0 {
 		return
 	}
-	for i, share := range allocatePaise(voucher.DiscountPaise, weights) {
+	if voucher.DropOffers {
+		var kept []AppliedOffer
+		for _, o := range result.AppliedOffers {
+			if o.OfferType == OfferTypeVoucher {
+				kept = append(kept, o)
+			} else if o.CouponCode != "" {
+				result.UnmatchedCodes = append(result.UnmatchedCodes, o.CouponCode)
+				if result.CouponMessages == nil {
+					result.CouponMessages = map[string]string{}
+				}
+				result.CouponMessages[o.CouponCode] = "not with coupon " + voucher.Code
+			}
+		}
+		result.AppliedOffers = kept
+		for i := range offerEval.LineDiscounts {
+			offerEval.LineDiscounts[i] = 0
+		}
+		offerEval.TotalDiscount = 0
+		result.OfferDiscount = 0
+	}
+	for i, share := range allocatePaise(voucher.DiscountPaise, voucher.Weights) {
 		if i < len(offerEval.LineDiscounts) {
 			offerEval.LineDiscounts[i] = PaiseToRupees(RupeesToPaise(offerEval.LineDiscounts[i]) + share)
 		}
 	}
 	discount := PaiseToRupees(voucher.DiscountPaise)
 	result.AppliedOffers = append(result.AppliedOffers, AppliedOffer{
-		OfferID: "VOUCHER:" + voucher.Code, Name: "Voucher " + voucher.Code, OfferType: OfferTypeVoucher, Scope: offerScopeBill,
-		CouponCode: voucher.Code, Discount: discount, Description: "issued voucher",
+		OfferID: "VOUCHER:" + voucher.Code, Name: "Coupon " + voucher.Code, OfferType: OfferTypeVoucher, Scope: offerScopeBill,
+		CouponCode: voucher.Code, Discount: discount, Description: "issued coupon",
 	})
 	result.OfferDiscount = round2(result.OfferDiscount + discount)
 	unmatched := result.UnmatchedCodes[:0]

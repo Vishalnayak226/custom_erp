@@ -1,734 +1,583 @@
 <h1 id="report-catalog-part-3">Report catalog (part 3) <a class="kb-anchor" href="#report-catalog-part-3" aria-label="Copy link to this section">#</a></h1>
-<p>This page continues the <a href="/help/report-catalog">report catalog</a>, which lists every category and explains how to run a report. It holds <strong>124</strong> reports, from PIM / PIMS to Stock Transfer.</p>
+<p>This page continues the <a href="/help/report-catalog">report catalog</a>, which lists every category and explains how to run a report. It holds <strong>98</strong> reports, from Inventory to Master Data &amp; Audit.</p>
 <h2 id="contents">Contents <a class="kb-anchor" href="#contents" aria-label="Copy link to this section">#</a></h2>
-<ul><li><a href="#pim-pims">PIM / PIMS</a> - 16 reports</li><li><a href="#procurement">Procurement</a> - 29 reports</li><li><a href="#procurement-grn">Procurement &amp; GRN</a> - 27 reports</li><li><a href="#quality">Quality</a> - 4 reports</li><li><a href="#sales">Sales</a> - 16 reports</li><li><a href="#sales-pos">Sales &amp; POS</a> - 22 reports</li><li><a href="#service">Service</a> - 1 reports</li><li><a href="#stock-transfer">Stock Transfer</a> - 9 reports</li></ul>
-<h2 id="pim-pims">PIM / PIMS <a class="kb-anchor" href="#pim-pims" aria-label="Copy link to this section">#</a></h2>
-<h3 id="r7006-attribute-definition-report">R7006 Attribute Definition Report <a class="kb-anchor" href="#r7006-attribute-definition-report" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-attribute-definition-report</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> Attribute Name · Attribute Value · Product Family · Family Attribute Required · Status · Created By</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r7007-attribute-group-report">R7007 Attribute Group Report <a class="kb-anchor" href="#r7007-attribute-group-report" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-attribute-group-report</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> Attribute Group · Attribute Name · Sequence No · Mandatory Flag · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r7013-category-attribute-mapping-report">R7013 Category / Attribute Mapping Report <a class="kb-anchor" href="#r7013-category-attribute-mapping-report" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-category-attribute-mapping-report</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> Product Family · Category Name · Channel · Attribute Name · Attribute Value · Mapping Status · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r7012-channel-publication-error-report">R7012 Channel Publication Error Report <a class="kb-anchor" href="#r7012-channel-publication-error-report" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-channel-publication-error-report</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> SKU · Channel SKU · Channel · Publication Status · Publication Error · Retry Count · Last Retry At</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r7011-channel-publication-status">R7011 Channel Publication Status <a class="kb-anchor" href="#r7011-channel-publication-status" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-channel-publication-status</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> SKU · Channel SKU · Channel · Publication Status · Publication Error · Created At · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r7010-channel-readiness-report">R7010 Channel Readiness Report <a class="kb-anchor" href="#r7010-channel-readiness-report" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-channel-readiness-report</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> SKU · Channel · Completeness % · Media Count · Channel Readiness · Publication Status · Publication Error</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r7014-duplicate-sku-barcode-exception">R7014 Duplicate SKU / Barcode Exception <a class="kb-anchor" href="#r7014-duplicate-sku-barcode-exception" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-duplicate-sku-barcode-exception</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> SKU · Barcode · EAN Code · Design No · Combination ID · Item Name · Reason · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r7008-family-attribute-mapping-report">R7008 Family Attribute Mapping Report <a class="kb-anchor" href="#r7008-family-attribute-mapping-report" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-family-attribute-mapping-report</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> Product Family · Attribute Group · Attribute Name · Mandatory Flag · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r7009-media-image-coverage-report">R7009 Media / Image Coverage Report <a class="kb-anchor" href="#r7009-media-image-coverage-report" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-media-image-coverage-report</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Active,Inactive,Draft</li></ul>
-<p><strong>Columns:</strong> SKU · Design No · Combination ID · Item Name · Media Count · Image URL · Channel Readiness · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r7004-missing-attribute-report">R7004 Missing Attribute Report <a class="kb-anchor" href="#r7004-missing-attribute-report" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-missing-attribute-report</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> Product Family · SKU · Item Name · Attribute Name · Family Attribute Required · Channel · Publication Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r7003-pim-workbench-queue">R7003 PIM Workbench Queue <a class="kb-anchor" href="#r7003-pim-workbench-queue" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-pim-workbench-queue</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Open,In Progress,Blocked,Done,Cancelled</li></ul>
-<p><strong>Columns:</strong> SKU · Item Name · Product Family · Status · Assigned To · Created At · Updated At · Ageing Days</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r7016-price-inventory-publish-status">R7016 Price / Inventory Publish Status <a class="kb-anchor" href="#r7016-price-inventory-publish-status" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-price-inventory-publish-status</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> SKU · Channel SKU · Channel · MRP · Available Qty · ERP Sync Time · Publication Status · Publication Error</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r7015-product-change-audit">R7015 Product Change Audit <a class="kb-anchor" href="#r7015-product-change-audit" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-product-change-audit</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> Audit ID · SKU · Field Changed · Old Value · New Value · Edit Reason · Edited By · Edited At</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r7002-product-completeness-report">R7002 Product Completeness Report <a class="kb-anchor" href="#r7002-product-completeness-report" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-product-completeness-report</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Active,Inactive,Draft</li></ul>
-<p><strong>Columns:</strong> Product Family · SKU · Item Name · Completeness % · Missing Attribute Count · Media Count · Channel Readiness · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r7005-product-family-variant-matrix">R7005 Product Family / Variant Matrix <a class="kb-anchor" href="#r7005-product-family-variant-matrix" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-product-family-variant-matrix</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Active,Inactive,Draft</li></ul>
-<p><strong>Columns:</strong> Product Family · Design No · Combination ID · SKU · Item Name · Style · Color · Polish · Size · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r7001-product-master-report">R7001 Product Master Report <a class="kb-anchor" href="#r7001-product-master-report" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-product-master-report</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Active,Inactive,Draft</li></ul>
-<p><strong>Columns:</strong> Product Family · Item Code · Item Name · SKU · Design No · Combination ID · Category Name · Brand · Style · Color · Polish · Size · HSN Code · MRP · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h2 id="procurement">Procurement <a class="kb-anchor" href="#procurement" aria-label="Copy link to this section">#</a></h2>
-<h3 id="r2060-back-orders">R2060 Back orders <a class="kb-anchor" href="#r2060-back-orders" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>backorder-list</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>Location</strong> (<code>location_code</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> SKU · Item · Location · Waiting · Orders · Oldest · In stock · Inward · On PO · In transit · To buy</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r3091-drop-ship-lines-open">R3091 Drop-ship lines open <a class="kb-anchor" href="#r3091-drop-ship-lines-open" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>dropship-open-lines</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> Order · Customer · Ship to · Item · Qty · Vendor · Purchase order · PO status · Expected</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r9045-expected-arrivals">R9045 Expected arrivals <a class="kb-anchor" href="#r9045-expected-arrivals" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>expected-arrivals</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>As of</strong> (<code>as_of</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> Due · Store · State · Kind · No. · Line · Vendor / from · Item · Name · Due qty · Still to come · Vendor confirmation · Confirmation no.</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2036-grn-corrections-log">R2036 GRN Corrections Log <a class="kb-anchor" href="#r2036-grn-corrections-log" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>grn-corrections</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> When · GRN · Line · SKU · Step · Field · Was · Now · Why · By</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2038-grn-payments">R2038 GRN Payments <a class="kb-anchor" href="#r2038-grn-payments" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>grn-payments</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>Vendor (blank = all)</strong> (<code>vendor</code>) - text, optional</li><li><strong>Due only</strong> (<code>due_only</code>) - select, optional, one of: ,Yes</li></ul>
-<p><strong>Columns:</strong> GRN · Vendor · Invoice No · Invoiced <em>(sensitive)</em> · We owe <em>(sensitive)</em> · Paid <em>(sensitive)</em> · Due <em>(sensitive)</em> · Status · Last paid · Paid by</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2046-grn-register">R2046 GRN Register <a class="kb-anchor" href="#r2046-grn-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>grn-register</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> GRN ID · PO Reference · Item Lines · Status · Date</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2032-grn-register-every-line-every-step">R2032 GRN Register - every line, every step <a class="kb-anchor" href="#r2032-grn-register-every-line-every-step" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>grn-line-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Vendor (blank = all)</strong> (<code>vendor</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> GRN · Child · Store · Vendor · Invoice No · PO · SKU · PO Qty · Received · Invoice Qty · GRN Qty · Rejected · Damaged · PO Price <em>(sensitive)</em> · Invoice Price <em>(sensitive)</em> · GRN Price <em>(sensitive)</em> · GST % · Old MRP · MRP · Batch · Step · Received · Posted</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2049-gate-entries-with-no-goods-receipt">R2049 Gate entries with no goods receipt <a class="kb-anchor" href="#r2049-gate-entries-with-no-goods-receipt" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>gate-entries-no-grn</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>After hours</strong> (<code>hours</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Gate entry · Vendor · PO · Location · Parcels · Arrived · Hours waiting</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2035-goods-receipts-waiting">R2035 Goods Receipts Waiting <a class="kb-anchor" href="#r2035-goods-receipts-waiting" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>grn-waiting</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> GRN · Vendor · Invoice No · Waiting for · Age (days) · Invoice Total <em>(sensitive)</em> · Excess awaiting approval</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2040-goods-receipt-discrepancies-by-vendor">R2040 Goods receipt discrepancies by vendor <a class="kb-anchor" href="#r2040-goods-receipt-discrepancies-by-vendor" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>grn-discrepancy-by-vendor</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> Vendor · Receipts · Received · Accepted · Rejected · Damaged · Short of the invoice · Invoice difference · Rejected %</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2031-goods-receipts-not-billed">R2031 Goods receipts not billed <a class="kb-anchor" href="#r2031-goods-receipts-not-billed" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>grn-not-billed</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> Goods receipt · Vendor · Posted · Days · Vendor invoice no.</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r9055-goods-received-before-po">R9055 Goods received before PO <a class="kb-anchor" href="#r9055-goods-received-before-po" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>goods-before-po</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> Receipt · Vendor · Reason · PO due by · Days overdue · Retro PO · State</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2042-goods-received-not-invoiced-grni">R2042 Goods received not invoiced (GRNI) <a class="kb-anchor" href="#r2042-goods-received-not-invoiced-grni" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>grni</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> Goods receipt · Date · Vendor · Store · Accepted value · Invoiced · Not invoiced · Price difference · Vendor invoices · AP hold</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2033-invoice-vs-grn-differences">R2033 Invoice vs GRN Differences <a class="kb-anchor" href="#r2033-invoice-vs-grn-differences" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>grn-invoice-differences</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Vendor (blank = all)</strong> (<code>vendor</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Month · Vendor · Receipts · Invoiced <em>(sensitive)</em> · Received and verified <em>(sensitive)</em> · Difference <em>(sensitive)</em> · Debit notes <em>(sensitive)</em> · Credit notes <em>(sensitive)</em> · Notes</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2030-late-and-early-receipts">R2030 Late and early receipts <a class="kb-anchor" href="#r2030-late-and-early-receipts" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>grn-receipt-timing</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> Goods receipt · PO · Vendor · Expected · Received · Timing</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2054-memo-stock">R2054 Memo stock <a class="kb-anchor" href="#r2054-memo-stock" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>memo-stock</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> Vendor · SKU · Receipt · Received · Sold · Returned · Lost · Open · Rate</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2045-open-purchase-commitments">R2045 Open Purchase Commitments <a class="kb-anchor" href="#r2045-open-purchase-commitments" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>po-commitments</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> Age Bucket · PO Count · Committed Amount <em>(sensitive)</em></p>
-<p><strong>Drill-down:</strong> yes - a row&#39;s <strong>View Details</strong> opens the transactions behind it.</p>
-<h3 id="r2062-open-to-buy">R2062 Open-to-buy <a class="kb-anchor" href="#r2062-open-to-buy" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>open-to-buy</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> Location · Legal entity · Category · Period · Level · Rank · Item or budget · Reason · Value · Budget · On POs · Left · Outcome</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2053-overdue-po-lines">R2053 Overdue PO lines <a class="kb-anchor" href="#r2053-overdue-po-lines" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>po-overdue-lines</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>As of</strong> (<code>as_of</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> PO · PO id · Line · Vendor · Item · Name · Due · Days late · Due qty · Still to come · Vendor confirmation · Confirmed on</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2039-po-expected-delivery-and-terms">R2039 PO expected delivery and terms <a class="kb-anchor" href="#r2039-po-expected-delivery-and-terms" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>po-delivery-and-terms</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> PO · Vendor · Store · Status · Expected delivery · Days late · Payment term · Delivery terms · Freight paid by · Quote valid until · Amendments · Value</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2037-po-vs-grn-price-variance">R2037 PO vs GRN Price Variance <a class="kb-anchor" href="#r2037-po-vs-grn-price-variance" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>grn-po-variance</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Vendor (blank = all)</strong> (<code>vendor</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Received · Vendor · PO · GRN · SKU · Qty · PO Price <em>(sensitive)</em> · GRN Price <em>(sensitive)</em> · Variance / unit <em>(sensitive)</em> · Variance % · Variance value <em>(sensitive)</em></p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2034-purchase-price-changes">R2034 Purchase Price Changes <a class="kb-anchor" href="#r2034-purchase-price-changes" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>grn-price-changes</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Vendor (blank = all)</strong> (<code>vendor</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Received · SKU · Vendor · GRN · Previous Price <em>(sensitive)</em> · Previous Vendor · New Price <em>(sensitive)</em> · Change % · Old MRP · New MRP</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2047-rfq-comparison-export">R2047 RFQ Comparison Export <a class="kb-anchor" href="#r2047-rfq-comparison-export" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>rfq-comparison</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>RFQ ID</strong> (<code>rfq_id</code>) - text, <strong>required</strong></li></ul>
-<p><strong>Columns:</strong> Quote ID · Vendor · Quoted Price <em>(sensitive)</em> · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2043-rejections-and-returns-by-reason">R2043 Rejections and Returns by Reason <a class="kb-anchor" href="#r2043-rejections-and-returns-by-reason" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>rejections-by-reason</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Vendor (blank = all)</strong> (<code>vendor</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> What · Reason code · Reason · Vendor · Documents · Qty</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2044-vendor-ledger">R2044 Vendor Ledger <a class="kb-anchor" href="#r2044-vendor-ledger" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>vendor-ledger</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>Vendor (optional)</strong> (<code>vendor_id</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> PO ID · Vendor · PO Number · Total Amount <em>(sensitive)</em> · Status · Date</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2041-vendor-document-and-transport-register">R2041 Vendor document and transport register <a class="kb-anchor" href="#r2041-vendor-document-and-transport-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>vendor-document-transport-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> Goods receipt · Received · Vendor · Store · Invoice no · Invoice date · Challan no · Challan date · LR / AWB · Vehicle · Transporter · Packages</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2050-vendor-invoices-dated-before-their-po">R2050 Vendor invoices dated before their PO <a class="kb-anchor" href="#r2050-vendor-invoices-dated-before-their-po" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>vendor-invoices-before-po</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> Invoice · Vendor · PO · Invoice date · PO date</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2061-vendor-lead-time-measured">R2061 Vendor lead time, measured <a class="kb-anchor" href="#r2061-vendor-lead-time-measured" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>vendor-lead-time</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>Vendor (optional)</strong> (<code>vendor</code>) - text, optional</li><li><strong>Days back (optional, 365)</strong> (<code>days</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Vendor · Level · Category · Item · Receipts · Mean days · Spread (days) · Fastest · Slowest · With a promised date · Late · Late % · Mean days late</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r9040-vendor-scorecard">R9040 Vendor scorecard <a class="kb-anchor" href="#r9040-vendor-scorecard" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>vendor-scorecard</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Vendor</strong> (<code>vendor</code>) - link, optional, one of: Vendor</li></ul>
-<p><strong>Columns:</strong> Vendor · Orders · Receipts · On time · Fill rate · QC reject · Defects per million · Open SCARs · Price variance · Bills · Bill mismatches</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h2 id="procurement-grn">Procurement &amp; GRN <a class="kb-anchor" href="#procurement-grn" aria-label="Copy link to this section">#</a></h2>
-<h3 id="r2010-cancelled-po-register">R2010 Cancelled PO Register <a class="kb-anchor" href="#r2010-cancelled-po-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-cancelled-po-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Approved,Partially Received,Received,Closed,Rejected,Cancelled</li></ul>
-<p><strong>Columns:</strong> PO Date · PO No · Vendor Name · PO Gross Value · Cancelled Qty · Reason · User Name · Approved By · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2011-expired-po-report">R2011 Expired PO Report <a class="kb-anchor" href="#r2011-expired-po-report" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-expired-po-report</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Approved,Partially Received,Received,Closed,Rejected,Cancelled</li></ul>
-<p><strong>Columns:</strong> PO Date · PO No · Vendor Name · Store Name · PO Qty · Received Qty · Pending Qty · PO Status · Remarks</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2024-grn-barcode-generation-register">R2024 GRN Barcode Generation Register <a class="kb-anchor" href="#r2024-grn-barcode-generation-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-grn-barcode-generation-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> GRN Date · GRN No · PO No · Vendor Name · Barcode · SKU · Design No · Combination ID · MRP · Purchase Price <em>(sensitive)</em> · Created By</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2023-grn-cancelled-register">R2023 GRN Cancelled Register <a class="kb-anchor" href="#r2023-grn-cancelled-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-grn-cancelled-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Received,Approved,Posted,Cancelled</li></ul>
-<p><strong>Columns:</strong> GRN Date · GRN No · PO No · Vendor Name · Received Qty · Reason · User ID · User Name · Approved By · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2021-grn-itemwise-detail">R2021 GRN Itemwise Detail <a class="kb-anchor" href="#r2021-grn-itemwise-detail" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-grn-itemwise-detail</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Received,Approved,Posted,Cancelled</li></ul>
-<p><strong>Columns:</strong> GRN Date · GRN No · PO No · Vendor Code · Vendor Name · Vendor Invoice No · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · Received Qty · Accepted Qty · Rejected Qty · PO Rate · Invoice Rate · Silver Rate / Gram <em>(sensitive)</em> · Making Charge / Gram <em>(sensitive)</em> · Silver + Making Cost / Gram <em>(sensitive)</em> · Purchase Price <em>(sensitive)</em> · MRP · User Name · GRN Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2022-grn-po-invoice-variance">R2022 GRN PO / Invoice Variance <a class="kb-anchor" href="#r2022-grn-po-invoice-variance" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-grn-po-invoice-variance</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Received,Approved,Posted,Cancelled</li></ul>
-<p><strong>Columns:</strong> GRN Date · GRN No · PO No · Vendor Invoice No · Vendor Name · Item Code · Item Name · PO Qty · Received Qty · Invoice Qty · PO Rate · Invoice Rate · Rate Variance · Amount Variance · Debit Note No · Credit Note No (Vendor)</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2025-grn-qc-rejection-exception">R2025 GRN QC / Rejection Exception <a class="kb-anchor" href="#r2025-grn-qc-rejection-exception" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-grn-qc-rejection-exception</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Received,Approved,Posted,Cancelled</li></ul>
-<p><strong>Columns:</strong> GRN Date · GRN No · PO No · Vendor Name · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · Received Qty · Accepted Qty · Rejected Qty · Reason Code · Reason · Status · Created By</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2020-grn-register">R2020 GRN Register <a class="kb-anchor" href="#r2020-grn-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-grn-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Received,Approved,Posted,Cancelled</li></ul>
-<p><strong>Columns:</strong> GRN Date · GRN No · PO No · Vendor Code · Vendor Name · Vendor Invoice No · Store Code · Store Name · Received Qty · Accepted Qty · Rejected Qty · GRN Status · Created By</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2027-grn-vs-vendor-invoice-reconciliation">R2027 GRN vs Vendor Invoice Reconciliation <a class="kb-anchor" href="#r2027-grn-vs-vendor-invoice-reconciliation" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-grn-vs-vendor-invoice-reconciliation</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Received,Approved,Posted,Cancelled</li></ul>
-<p><strong>Columns:</strong> GRN Date · GRN No · PO No · Vendor Invoice No · Vendor Name · Item Code · Item Name · Received Qty · Invoice Qty · Purchase Price <em>(sensitive)</em> · Invoice Rate · Amount Variance · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2009-po-amendment-history">R2009 PO Amendment History <a class="kb-anchor" href="#r2009-po-amendment-history" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-po-amendment-history</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> PO No · PO Date · Amendment No · Amendment Reason · Field Changed · Old Value · New Value · User Name · Edited At · Approved By</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2008-po-approval-pending-report">R2008 PO Approval Pending Report <a class="kb-anchor" href="#r2008-po-approval-pending-report" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-po-approval-pending-report</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Approved,Partially Received,Received,Closed,Rejected,Cancelled</li></ul>
-<p><strong>Columns:</strong> PO Date · PO No · Vendor Name · PO Gross Value · Approval Status · Created By · Approved By · Remarks</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2012-po-vs-grn-status">R2012 PO vs GRN Status <a class="kb-anchor" href="#r2012-po-vs-grn-status" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-po-vs-grn-status</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Approved,Partially Received,Received,Closed,Rejected,Cancelled</li></ul>
-<p><strong>Columns:</strong> PO No · PO Date · Vendor Name · Item Code · Item Name · Design No · Combination ID · PO Qty · Received Qty · Pending Qty · GRN No · GRN Date · PO Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2005-pending-open-po-report">R2005 Pending / Open PO Report <a class="kb-anchor" href="#r2005-pending-open-po-report" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-pending-open-po-report</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Approved,Partially Received,Received,Closed,Rejected,Cancelled</li></ul>
-<p><strong>Columns:</strong> PO Date · PO No · Vendor Code · Vendor Name · Store Code · Store Name · Item Code · Item Name · Design No · Combination ID · PO Qty · Received Qty · Pending Qty · PO Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2026-pending-grn-open-receipt">R2026 Pending GRN / Open Receipt <a class="kb-anchor" href="#r2026-pending-grn-open-receipt" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-pending-grn-open-receipt</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Approved,Partially Received,Received,Closed,Rejected,Cancelled</li></ul>
-<p><strong>Columns:</strong> Receipt Note Date · Receipt Note No · PO No · Vendor Name · Item Code · Item Name · PO Qty · Received Qty · Pending Qty · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2006-pending-po-with-image">R2006 Pending PO with Image <a class="kb-anchor" href="#r2006-pending-po-with-image" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-pending-po-with-image</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Approved,Partially Received,Received,Closed,Rejected,Cancelled</li></ul>
-<p><strong>Columns:</strong> PO Date · PO No · Vendor Name · Design No · Item Name · Category Name · PO Qty · Received Qty · Pending Qty · Image URL · PO Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2007-pending-po-with-variant-image">R2007 Pending PO with Variant Image <a class="kb-anchor" href="#r2007-pending-po-with-variant-image" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-pending-po-with-variant-image</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Approved,Partially Received,Received,Closed,Rejected,Cancelled</li></ul>
-<p><strong>Columns:</strong> PO Date · PO No · Vendor Name · Design No · Combination ID · SKU · Item Name · PO Qty · Received Qty · Pending Qty · Image URL · PO Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2015-purchase-itemwise-detail">R2015 Purchase Itemwise Detail <a class="kb-anchor" href="#r2015-purchase-itemwise-detail" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-purchase-itemwise-detail</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Received,Approved,Posted,Cancelled</li></ul>
-<p><strong>Columns:</strong> GRN Date · GRN No · Vendor Code · Vendor Name · Vendor Invoice No · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · Received Qty · Accepted Qty · Rejected Qty · Purchase Price <em>(sensitive)</em> · Taxable Amount · GST % · GST Amount · Net Amount</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2004-purchase-order-itemwise-detail">R2004 Purchase Order Itemwise Detail <a class="kb-anchor" href="#r2004-purchase-order-itemwise-detail" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-purchase-order-itemwise-detail</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Approved,Partially Received,Received,Closed,Rejected,Cancelled</li></ul>
-<p><strong>Columns:</strong> PO Date · PO No · Vendor Code · Vendor Name · Vendor GSTIN · Store Code · Store Name · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · HSN Code · PO Qty · PO Rate · PO Basic Value · GST % · PO GST Amount · PO Gross Value · Received Qty · Pending Qty · PO Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2003-purchase-order-register">R2003 Purchase Order Register <a class="kb-anchor" href="#r2003-purchase-order-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-purchase-order-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Approved,Partially Received,Received,Closed,Rejected,Cancelled</li></ul>
-<p><strong>Columns:</strong> PO Date · PO No · Vendor Code · Vendor Name · Vendor GSTIN · Store Code · Store Name · PO Status · PO Qty · PO Basic Value · PO GST Amount · PO Gross Value · Received Qty · Pending Qty · Created By · Approved By</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2014-purchase-register">R2014 Purchase Register <a class="kb-anchor" href="#r2014-purchase-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-purchase-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Received,Approved,Posted,Cancelled</li></ul>
-<p><strong>Columns:</strong> GRN Date · GRN No · Vendor Code · Vendor Name · Vendor GSTIN · Vendor Invoice No · Vendor Invoice Date · Taxable Amount · CGST Amount · SGST Amount · IGST Amount · Net Amount · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2001-purchase-requisition-register">R2001 Purchase Requisition Register <a class="kb-anchor" href="#r2001-purchase-requisition-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-purchase-requisition-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> Purchase Requisition No · Document Date · Store Code · Store Name · Item Code · Item Name · Category Name · Qty · Reason · Approval Status · Created By · Approved By</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2017-purchase-return-itemwise-detail">R2017 Purchase Return Itemwise Detail <a class="kb-anchor" href="#r2017-purchase-return-itemwise-detail" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-purchase-return-itemwise-detail</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Document Date · Document No · Return From Outlet · Transaction Source Location · Transaction Destination Location · Vendor Code · Vendor Name · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · Qty · GRN No · Purchase Price <em>(sensitive)</em> · Taxable Amount · GST Amount · Net Amount · Reason</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2016-purchase-return-register">R2016 Purchase Return Register <a class="kb-anchor" href="#r2016-purchase-return-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-purchase-return-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Document Date · Document No · Return From Outlet · Transaction Source Location · Transaction Destination Location · Vendor Code · Vendor Name · Qty · Taxable Amount · GST Amount · Net Amount · Debit Note No · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2002-rfq-quotation-comparison">R2002 RFQ / Quotation Comparison <a class="kb-anchor" href="#r2002-rfq-quotation-comparison" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-rfq-quotation-comparison</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> RFQ No · Document Date · Item Code · Item Name · Vendor Code · Vendor Name · Quotation No · PO Qty · PO Rate · Landed Cost <em>(sensitive)</em> · GST % · PO Gross Value · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2019-vendor-credit-note-register">R2019 Vendor Credit Note Register <a class="kb-anchor" href="#r2019-vendor-credit-note-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-vendor-credit-note-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Document Date · Credit Note No (Vendor) · Vendor Code · Vendor Name · GRN No · Vendor Invoice No · Taxable Amount · GST Amount · Net Amount · Reason · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2018-vendor-debit-note-register">R2018 Vendor Debit Note Register <a class="kb-anchor" href="#r2018-vendor-debit-note-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-vendor-debit-note-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Document Date · Debit Note No · Vendor Code · Vendor Name · GRN No · Vendor Invoice No · Taxable Amount · GST Amount · Net Amount · Reason · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r2013-vendor-performance-summary">R2013 Vendor Performance Summary <a class="kb-anchor" href="#r2013-vendor-performance-summary" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-vendor-performance-summary</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Approved,Partially Received,Received,Closed,Rejected,Cancelled</li></ul>
-<p><strong>Columns:</strong> From Date · To Date · Vendor Code · Vendor Name · PO Qty · Received Qty · Rejected Qty · Pending Qty · Amount Variance · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h2 id="quality">Quality <a class="kb-anchor" href="#quality" aria-label="Copy link to this section">#</a></h2>
-<h3 id="r7970-aql-sample-plan">R7970 AQL Sample Plan <a class="kb-anchor" href="#r7970-aql-sample-plan" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>aql-sample-plan</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>Lot size</strong> (<code>lot_size</code>) - text, <strong>required</strong></li><li><strong>AQL</strong> (<code>aql</code>) - select, optional, one of: 0.065,0.10,0.15,0.25,0.40,0.65,1.0,1.5,2.5,4.0,6.5</li></ul>
-<p><strong>Columns:</strong> Lot size · AQL · Code letter · Sample · Accept at · Reject at · Whole lot</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r9060-inspection-lots">R9060 Inspection lots <a class="kb-anchor" href="#r9060-inspection-lots" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>inspection-lots</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> Lot · Receipt · Vendor · Item · Store · Qty · Sample · Asked by · Passed · Failed · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r9061-inspections-due-by-stock-age">R9061 Inspections due by stock age <a class="kb-anchor" href="#r9061-inspections-due-by-stock-age" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>stock-age-inspections-due</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> Inspection · Store · Rule · Age · Age from · Outcome · Markdown · Due · Days left · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r7971-instruments-due-for-calibration">R7971 Instruments due for calibration <a class="kb-anchor" href="#r7971-instruments-due-for-calibration" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>calibration-due</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>Show</strong> (<code>show</code>) - select, optional, one of: Due and overdue,All</li></ul>
-<p><strong>Columns:</strong> Instrument · Name · Kept at · Last calibrated · Result · Next due · Days overdue · State</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h2 id="sales">Sales <a class="kb-anchor" href="#sales" aria-label="Copy link to this section">#</a></h2>
-<h3 id="r1026-competitor-price-gap">R1026 Competitor Price Gap <a class="kb-anchor" href="#r1026-competitor-price-gap" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>competitor-price-gap</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>Platform (optional)</strong> (<code>platform</code>) - select, optional, one of: Amazon,Flipkart,Myntra,Meesho,Ajio,Nykaa,Tata Cliq,JioMart,eBay,Own Website,Other</li><li><strong>Our SKU (optional)</strong> (<code>sku</code>) - text, optional</li><li><strong>Observed on or after (optional)</strong> (<code>since</code>) - date, optional</li><li><strong>We are (optional)</strong> (<code>position</code>) - select, optional, one of: Above,At,Below,No price on file</li></ul>
-<p><strong>Columns:</strong> Our SKU · Item · Our Price · Our Price From · Best Competitor Price · Platform · Gap (₹) · Gap (%) · We Are · Observed On · Observations · Source</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1028-customer-advance-register">R1028 Customer Advance Register <a class="kb-anchor" href="#r1028-customer-advance-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>advance-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>Store code (blank = all)</strong> (<code>store</code>) - text, optional</li><li><strong>Open only</strong> (<code>open</code>) - select, optional, one of: ,Yes</li></ul>
-<p><strong>Columns:</strong> Receipt voucher · Taken · Store · Customer · For · Expected · Taken · Used · Refunded · Balance · Status · Paid by</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1024-customer-ledger">R1024 Customer Ledger <a class="kb-anchor" href="#r1024-customer-ledger" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>customer-ledger</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>Customer (optional)</strong> (<code>customer</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Invoice ID · Customer · Invoice Number · Total Amount <em>(sensitive)</em> · Status · Date</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1032-customer-advances-outstanding-ageing">R1032 Customer advances outstanding (ageing) <a class="kb-anchor" href="#r1032-customer-advances-outstanding-ageing" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>advance-outstanding-ageing</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> Receipt voucher · Customer · Store · Taken · Expected · Balance · Age (days) · Age</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1036-discounts-by-type">R1036 Discounts by type <a class="kb-anchor" href="#r1036-discounts-by-type" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>discount-types</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> Date · Bill · Source · Store · Cashier · Manual bill · Manual item · Offer bill · Offer item · Coupon · Loyalty · Return redemption · Voucher · Total</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1025-gift-with-purchase-register">R1025 Gift With Purchase Register <a class="kb-anchor" href="#r1025-gift-with-purchase-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>gwp-issue-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> Date · Bill · Store · Customer · Gift · Qty · Offer</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1034-late-promise-lines">R1034 Late promise lines <a class="kb-anchor" href="#r1034-late-promise-lines" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>late-promise-lines</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> Item · Customer · Order · Qty · Promised · Days late · Reason</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1031-post-sale-edit-history">R1031 Post-Sale Edit History <a class="kb-anchor" href="#r1031-post-sale-edit-history" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>post-sale-edit-history</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from_date</code>) - date, optional</li><li><strong>To</strong> (<code>to_date</code>) - date, optional</li><li><strong>Document type</strong> (<code>document_type</code>) - select, optional, one of: ,Sales Invoice,Sales Order,Till bill</li><li><strong>Number</strong> (<code>document_id</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> When · Document · Number · Status then · Field · Before · After · Changed by · Reason</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1027-sales-register">R1027 Sales Register <a class="kb-anchor" href="#r1027-sales-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>sales-register</code></p>
-<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> Cart Number · Location · Payment Mode · Status · Sale Total <em>(sensitive)</em> · Date · Data Issue</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1023-sales-by-customer-reference">R1023 Sales by Customer Reference <a class="kb-anchor" href="#r1023-sales-by-customer-reference" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>sales-by-customer-reference</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from_date</code>) - date, optional</li><li><strong>To</strong> (<code>to_date</code>) - date, optional</li><li><strong>Customer PO / Ref</strong> (<code>customer_reference</code>) - text, optional</li><li><strong>Customer</strong> (<code>customer</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Customer PO / Ref · Document · Number · Date · Customer · From order · Amount · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r3095-sales-incentives">R3095 Sales incentives <a class="kb-anchor" href="#r3095-sales-incentives" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>sales-incentives</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> Salesman · Accrued · Clawed back · Paid · Balance</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1030-salesman-wise-sales">R1030 Salesman-wise Sales <a class="kb-anchor" href="#r1030-salesman-wise-sales" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>salesman-sales</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>Store code (blank = all)</strong> (<code>store</code>) - text, optional</li><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> Salesman · Bills · Sales</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1035-sold-below-cost">R1035 Sold below cost <a class="kb-anchor" href="#r1035-sold-below-cost" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>sold-below-cost</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> Date · Bill · Store · Cashier · Item · Qty · Sold at (ex GST) · Cost <em>(sensitive)</em> · Loss <em>(sensitive)</em> · Cleared by</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r3090-summary-invoice-groups">R3090 Summary invoice groups <a class="kb-anchor" href="#r3090-summary-invoice-groups" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>summary-invoice-groups</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> Bill-to · Currency · Place of supply · Customer PO · Orders · Total · GST basis · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1029-tender-wise-sales">R1029 Tender-wise Sales <a class="kb-anchor" href="#r1029-tender-wise-sales" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>tender-sales</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>Store code (blank = all)</strong> (<code>store</code>) - text, optional</li><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
-<p><strong>Columns:</strong> Tender · Amount</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1033-z-report-till-close">R1033 Z-report (till close) <a class="kb-anchor" href="#r1033-z-report-till-close" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>z-report</code></p>
+<ul><li><a href="#inventory">Inventory</a> - 56 reports</li><li><a href="#mis-management">MIS &amp; Management</a> - 10 reports</li><li><a href="#manufacturing">Manufacturing</a> - 21 reports</li><li><a href="#master-data-audit">Master Data &amp; Audit</a> - 11 reports</li></ul>
+<h2 id="inventory">Inventory <a class="kb-anchor" href="#inventory" aria-label="Copy link to this section">#</a></h2>
+<h3 id="r3069-backflush-consumption">R3069 Backflush Consumption <a class="kb-anchor" href="#r3069-backflush-consumption" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>backflush-consumption</code></p>
 <p><strong>Parameters:</strong></p>
 <ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>store</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Closed · Store · Till · Cashier · Bills · First bill · Last bill · Opening float · Cash sales · Cash refunds · Advances in · Advances refunded · Paid in · Paid out · Safe drops · Expected cash · Counted cash · Variance · Tenders · Card declared · Card difference · UPI declared · UPI difference · Status</p>
+<p><strong>Columns:</strong> Date · Bill · Store · Sold item · Group · Consumed · Qty · Default · Changed · Reason · Rule (version)</p>
 <p><strong>Drill-down:</strong> no.</p>
-<h2 id="sales-pos">Sales &amp; POS <a class="kb-anchor" href="#sales-pos" aria-label="Copy link to this section">#</a></h2>
-<h3 id="r1019-b2b-sales-register">R1019 B2B Sales Register <a class="kb-anchor" href="#r1019-b2b-sales-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-b2b-sales-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Approved,Posted,Paid,Overdue</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Sales Invoice Date · Sales Invoice No · GST Bill No · Customer ID · Customer Name · Customer GSTIN · PO Number · Place of Supply · Taxable Amount · CGST Amount · SGST Amount · IGST Amount · Bill Net Amount · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1013-cancelled-void-bill-register">R1013 Cancelled / Void Bill Register <a class="kb-anchor" href="#r1013-cancelled-void-bill-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-cancelled-void-bill-register</code></p>
+<h3 id="r3020-barcode-reprint-label-history">R3020 Barcode Reprint / Label History <a class="kb-anchor" href="#r3020-barcode-reprint-label-history" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-barcode-reprint-label-history</code></p>
 <p><strong>Parameters:</strong></p>
 <ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Sales Invoice Date · Sales Invoice No · Customer ID · Customer Name · Bill Net Amount · Reason · User ID · User Name · Approved By · Approved At · Status</p>
+<p><strong>Columns:</strong> Document Date · Barcode · SKU · Design No · Combination ID · Store Code · Store Name · Reason · User ID · User Name · Created At</p>
 <p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1017-credit-note-register">R1017 Credit Note Register <a class="kb-anchor" href="#r1017-credit-note-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-credit-note-register</code></p>
+<h3 id="r3009-barcode-wise-cost-mrp-report">R3009 Barcode-wise Cost &amp; MRP Report <a class="kb-anchor" href="#r3009-barcode-wise-cost-mrp-report" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-barcode-wise-cost-and-mrp-report</code></p>
 <p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Approved,Posted,Applied,Cancelled</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Document Date · Credit Note No · Original Bill No · Customer ID · Customer Name · Credit Note Amount · Status · Sales Invoice No · Created By</p>
+<ul><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> As Of Date · Store Code · Store Name · Location Name · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · Vendor Name · PO No · GRN No · Purchase Price <em>(sensitive)</em> · Landed Cost <em>(sensitive)</em> · MRP · Cost Value <em>(sensitive)</em> · MRP Value · Margin Amount <em>(sensitive)</em> · Margin % <em>(sensitive)</em> · Stock Status</p>
 <p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1015-customer-advance-itemwise-detail">R1015 Customer Advance Itemwise Detail <a class="kb-anchor" href="#r1015-customer-advance-itemwise-detail" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-customer-advance-itemwise-detail</code></p>
+<h3 id="r3080-batch-lookup-ageing">R3080 Batch Lookup &amp; Ageing <a class="kb-anchor" href="#r3080-batch-lookup-ageing" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>batch-ageing</code></p>
 <p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Advance Date · Advance No · Customer ID · Customer Name · Customer Mobile · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · Qty · MRP · Advance Amount · Advance Adjusted Amount · Advance Balance Amount · Advance Status · Sales Invoice No · POS Bill Status · POS Invoice No</p>
+<ul><li><strong>Scan batch, barcode or SKU</strong> (<code>scan</code>) - text, optional</li><li><strong>Older than (days)</strong> (<code>min_age_days</code>) - text, optional</li><li><strong>Show</strong> (<code>show</code>) - select, optional, one of: All batches,Only with stock left</li></ul>
+<p><strong>Columns:</strong> Batch · Item · Received On · Age (days) · Age Band · GRN · Supplier · Received Qty · Est. Left (FIFO) · Expires · Batch Status</p>
 <p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1014-customer-advance-summary">R1014 Customer Advance Summary <a class="kb-anchor" href="#r1014-customer-advance-summary" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-customer-advance-summary</code></p>
+<h3 id="r3071-consumption-by-cost-centre">R3071 Consumption by cost centre <a class="kb-anchor" href="#r3071-consumption-by-cost-centre" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>consumption-by-cost-centre</code></p>
 <p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Advance Date · Advance No · Customer ID · Customer Name · Customer Mobile · Advance Amount · Advance Adjusted Amount · Advance Balance Amount · Advance Status · Sales Invoice No · Created By</p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
+<p><strong>Columns:</strong> Cost centre · Department · Issued · Returned · Net consumption</p>
 <p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1016-customer-advance-utilization">R1016 Customer Advance Utilization <a class="kb-anchor" href="#r1016-customer-advance-utilization" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-customer-advance-utilization</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Advance No · Customer ID · Customer Name · Sales Invoice Date · Sales Invoice No · Advance Adjusted Amount · Advance Balance Amount · Status · Created By</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1020-export-international-sales-register">R1020 Export / International Sales Register <a class="kb-anchor" href="#r1020-export-international-sales-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-export-international-sales-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Approved,Posted,Paid,Overdue</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Sales Invoice Date · Sales Invoice No · Customer ID · Customer Name · Sales Channel · Place of Supply · Tax Type · Gross Amount · Taxable Amount · IGST Amount · Bill Net Amount · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1018-gift-card-voucher-register">R1018 Gift Card / Voucher Register <a class="kb-anchor" href="#r1018-gift-card-voucher-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-gift-card-voucher-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Document Date · Gift Card No · Customer ID · Customer Name · Gift Card Amount · Sales Invoice No · Tender Type · Status · Created By</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1005-net-sales-summary">R1005 Net Sales Summary <a class="kb-anchor" href="#r1005-net-sales-summary" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-net-sales-summary</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Document Date · Store Code · Store Name · Sales Channel · Bill Count · Sold Qty · Return Qty · Net Sales Qty · Sales Amount · Sales Return Amount · Net Sales Amount · Discount Amount · GST Amount</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1012-sales-bill-edit-audit-report">R1012 Sales Bill Edit Audit Report <a class="kb-anchor" href="#r1012-sales-bill-edit-audit-report" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-sales-bill-edit-audit-report</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Sales Invoice Date · Sales Invoice No · Audit ID · Edit Action · Field Changed · Old Value · New Value · Edit Reason · Edited By · Edited At</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1009-sales-counter-summary">R1009 Sales Counter Summary <a class="kb-anchor" href="#r1009-sales-counter-summary" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-sales-counter-summary</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> From Date · To Date · Store Code · Store Name · Counter · Bill Count · Sold Qty · Return Qty · Net Sales Amount · Tender Amount</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1021-sales-design-image-register">R1021 Sales Design Image Register <a class="kb-anchor" href="#r1021-sales-design-image-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-sales-design-image-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Sales Invoice Date · Sales Invoice No · Design No · Item Name · Category Name · Sold Qty · Image URL</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1010-sales-discount-analysis">R1010 Sales Discount Analysis <a class="kb-anchor" href="#r1010-sales-discount-analysis" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-sales-discount-analysis</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Sales Invoice Date · Sales Invoice No · Customer ID · Customer Name · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · MRP · Gross Value · Customer Redeem Points · Item Discount · Offer Discount · Bill Discount · Discount Amount · Item Taxable Amount · GST Amount · Item Net Amount</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1002-sales-itemwise-detail">R1002 Sales Itemwise Detail <a class="kb-anchor" href="#r1002-sales-itemwise-detail" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-sales-itemwise-detail</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Sales Invoice Date · Sales Invoice No · GST Bill No · Customer ID · Customer Name · Sales Channel · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · Sold Qty · MRP · Gross Value · Customer Redeem Points · Item Discount · Offer Discount · Bill Discount · Packing Charges · Item Taxable Amount · GST % · GST Amount · Item Net Amount · Salesperson Name</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1011-sales-margin-analysis">R1011 Sales Margin Analysis <a class="kb-anchor" href="#r1011-sales-margin-analysis" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-sales-margin-analysis</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Sales Invoice Date · Sales Invoice No · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · Sold Qty · Item Net Amount · Purchase Price <em>(sensitive)</em> · Landed Cost <em>(sensitive)</em> · Margin Amount <em>(sensitive)</em> · Margin % <em>(sensitive)</em></p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1001-sales-register">R1001 Sales Register <a class="kb-anchor" href="#r1001-sales-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-sales-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Approved,Posted,Paid,Overdue</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Sales Invoice Date · Sales Invoice No · GST Bill No · Customer ID · Customer Name · Customer Mobile · Sales Channel · Customer GSTIN · PO Number · Bill Count · Gross Amount · Discount Amount · Item Discount · Offer Discount · Bill Discount · Taxable Amount · GST Amount · Bill Net Amount · Tender Type · Salesperson Name · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1004-sales-return-itemwise-detail">R1004 Sales Return Itemwise Detail <a class="kb-anchor" href="#r1004-sales-return-itemwise-detail" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-sales-return-itemwise-detail</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Sales Return Date · Sales Return No · Original Bill No · Customer ID · Customer Name · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · Return Qty · MRP · Gross Value · Customer Redeem Points · Item Discount · Packing Charges · Item Taxable Amount · GST % · GST Amount · Item Net Amount · Reason</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1003-sales-return-register">R1003 Sales Return Register <a class="kb-anchor" href="#r1003-sales-return-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-sales-return-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Sales Return Date · Sales Return No · GST Bill No · Original Bill No · Customer ID · Customer Name · Sales Channel · Return Qty · Taxable Amount · GST Amount · Net Amount · Credit Note No · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1007-sales-tender-detail">R1007 Sales Tender Detail <a class="kb-anchor" href="#r1007-sales-tender-detail" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-sales-tender-detail</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Sales Invoice Date · Sales Invoice No · Customer Name · Tender Type · Tender Amount · Reference No · Bill Net Amount · Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1006-sales-tender-summary">R1006 Sales Tender Summary <a class="kb-anchor" href="#r1006-sales-tender-summary" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-sales-tender-summary</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Document Date · Store Code · Store Name · Tender Type · Bill Count · Tender Amount · Net Sales Amount</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1022-sales-variant-image-register">R1022 Sales Variant Image Register <a class="kb-anchor" href="#r1022-sales-variant-image-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-sales-variant-image-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Sales Invoice Date · Sales Invoice No · Design No · Combination ID · SKU · Item Name · Sold Qty · Image URL</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r1008-salesman-sales-summary">R1008 Salesman Sales Summary <a class="kb-anchor" href="#r1008-salesman-sales-summary" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-salesman-sales-summary</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> From Date · To Date · Store Code · Store Name · Salesperson ID · Salesperson Name · Bill Count · Sold Qty · Net Sales Amount · ABV · UPT · Discount Amount</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h2 id="service">Service <a class="kb-anchor" href="#service" aria-label="Copy link to this section">#</a></h2>
-<h3 id="r6072-service-sla-breaches">R6072 Service SLA Breaches <a class="kb-anchor" href="#r6072-service-sla-breaches" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>service-sla-breaches</code></p>
+<h3 id="r3076-current-stock">R3076 Current Stock <a class="kb-anchor" href="#r3076-current-stock" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>current-stock</code></p>
 <p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
-<p><strong>Columns:</strong> Ticket · Customer · Status · Breach Type · Respond By · Resolve By</p>
+<p><strong>Columns:</strong> SKU · Location · On Hand · Available to sell · Reserved · Held · Base available · Committed · Safety Stock · Blocked · QC Hold · Damaged · Channel Buffer</p>
 <p><strong>Drill-down:</strong> no.</p>
-<h2 id="stock-transfer">Stock Transfer <a class="kb-anchor" href="#stock-transfer" aria-label="Copy link to this section">#</a></h2>
-<h3 id="r3042-transfer-approval-cancellation-audit">R3042 Transfer Approval / Cancellation Audit <a class="kb-anchor" href="#r3042-transfer-approval-cancellation-audit" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-transfer-approval-cancellation-audit</code></p>
+<h3 id="r3003-current-stock-barcode-detail">R3003 Current Stock Barcode Detail <a class="kb-anchor" href="#r3003-current-stock-barcode-detail" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-current-stock-barcode-detail</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> As Of Date · Store Code · Store Name · Location Code · Location Name · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · EAN Code · MRP · Purchase Price <em>(sensitive)</em> · Stock Status · Rack · Shelf · Box</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3002-current-stock-itemwise-detail">R3002 Current Stock Itemwise Detail <a class="kb-anchor" href="#r3002-current-stock-itemwise-detail" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-current-stock-itemwise-detail</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> As Of Date · Store Code · Store Name · Location Code · Location Name · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · Available Qty · Blocked Qty · In-Transit Qty · MRP · MRP Value · Stock Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3001-current-stock-summary">R3001 Current Stock Summary <a class="kb-anchor" href="#r3001-current-stock-summary" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-current-stock-summary</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> As Of Date · Store Code · Store Name · Location Code · Location Name · Category Name · SKU · Available Qty · Blocked Qty · In-Transit Qty · MRP Value</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3013-current-stock-with-image">R3013 Current Stock with Image <a class="kb-anchor" href="#r3013-current-stock-with-image" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-current-stock-with-image</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> As Of Date · Store Code · Store Name · Location Name · Design No · Combination ID · SKU · Item Name · Category Name · Available Qty · MRP · Image URL</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3062-delivery-challan-register">R3062 Delivery challan register <a class="kb-anchor" href="#r3062-delivery-challan-register" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>delivery-challan-register</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
+<p><strong>Columns:</strong> Date · Challan · Purpose · Store · Party · Item · Lot · Issued · Back good · Back damaged · Back rejected · Written off · Still out · Expected back · Status · E-way bill</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3073-demand-forecast-trend">R3073 Demand Forecast (Trend) <a class="kb-anchor" href="#r3073-demand-forecast-trend" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>demand-forecast</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>SKU</strong> (<code>sku</code>) - text, <strong>required</strong></li><li><strong>Location</strong> (<code>location_code</code>) - text, <strong>required</strong></li><li><strong>Forecast Days</strong> (<code>forecast_days</code>) - text, <strong>required</strong></li></ul>
+<p><strong>Columns:</strong> SKU · Location · Forecasted Qty</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3096-demand-forecast">R3096 Demand forecast <a class="kb-anchor" href="#r3096-demand-forecast" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>planning-forecast</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Location (optional)</strong> (<code>location</code>) - text, optional</li><li><strong>Item (optional)</strong> (<code>sku</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Item · Location · Per day · Next 28 days · Model per day · Override · Spread per day · Method · Level · Confidence · Computed</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3064-e-way-bill-register">R3064 E-way bill register <a class="kb-anchor" href="#r3064-e-way-bill-register" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>ewaybill-register</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
+<p><strong>Columns:</strong> Date · Document · Type · From · To · Value · E-way bill · EWB no · Valid until · Vehicle · Why</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3097-forecast-accuracy-back-test">R3097 Forecast accuracy (back-test) <a class="kb-anchor" href="#r3097-forecast-accuracy-back-test" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>forecast-accuracy</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Group (optional)</strong> (<code>group</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Category x cluster · Method · Chosen · WAPE % · Bias % · MAE · MASE · Series · Cut-offs · Run</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3098-forecast-overrides-vs-the-model">R3098 Forecast overrides vs the model <a class="kb-anchor" href="#r3098-forecast-overrides-vs-the-model" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>forecast-overrides</code></p>
+<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
+<p><strong>Columns:</strong> Override · Days scored · Sold · Model said · Override said · Model error · Override error · Closer</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3065-goods-in-receiving">R3065 Goods In Receiving <a class="kb-anchor" href="#r3065-goods-in-receiving" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>grn-in-receiving</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Store code (blank = all)</strong> (<code>store</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Store · SKU · In receiving · Receipts · Received since</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3063-goods-out-on-challan-by-party">R3063 Goods out on challan, by party <a class="kb-anchor" href="#r3063-goods-out-on-challan-by-party" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>challan-outstanding-returnables</code></p>
+<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
+<p><strong>Columns:</strong> Party · Challans · Still out · Value · Not due · Overdue up to 30 days · 31-60 days · Over 60 days</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3083-held-pieces">R3083 Held pieces <a class="kb-anchor" href="#r3083-held-pieces" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>held-pieces</code></p>
+<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
+<p><strong>Columns:</strong> Item · Piece · Customer · Held until · Advance · Store · Held by · Note</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3012-inventory-matrix-summary">R3012 Inventory Matrix Summary <a class="kb-anchor" href="#r3012-inventory-matrix-summary" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-inventory-matrix-summary</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> As Of Date · Store Code · Store Name · Category Name · Design No · Unique Design Count · Available Qty · MRP Value</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3060-inventory-valuation">R3060 Inventory Valuation <a class="kb-anchor" href="#r3060-inventory-valuation" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>inventory-valuation</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Store (optional)</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> SKU · Qty On Hand · Unit Cost (Avg) <em>(sensitive)</em> · Total Value <em>(sensitive)</em> · Costed · Rate From</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3011-inventory-by-location-summary">R3011 Inventory by Location Summary <a class="kb-anchor" href="#r3011-inventory-by-location-summary" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-inventory-by-location-summary</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> As Of Date · Store Code · Store Name · Location Code · Location Name · Closing Stock Qty · Unique Design Count · MRP Value</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3068-item-classification-register">R3068 Item Classification Register <a class="kb-anchor" href="#r3068-item-classification-register" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>item-classification-register</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Item Type</strong> (<code>item_type</code>) - text, optional</li><li><strong>Sellability</strong> (<code>sellability</code>) - select, optional, one of: ,Normal sale,Promo only,Not sellable,Stored-value issue only</li></ul>
+<p><strong>Columns:</strong> SKU · Item · Item Type · Class · Stock · Valuation · Accounting · Sellability · Bill · Capture · Consumption · Item overrides · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3108-lost-sales-at-the-till">R3108 Lost sales at the till <a class="kb-anchor" href="#r3108-lost-sales-at-the-till" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>lost-sales</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Location (optional)</strong> (<code>location</code>) - text, optional</li><li><strong>Days (optional, 30)</strong> (<code>days</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Location · Item · Asked · Times · Took the substitute · Substitutes · Last asked</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3019-mrp-change-register">R3019 MRP Change Register <a class="kb-anchor" href="#r3019-mrp-change-register" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-mrp-change-register</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
+<p><strong>Columns:</strong> Document Date · Document No · Store Code · Store Name · Design No · Combination ID · Barcode · MRP · New Value · Reason · Status · Created By · Approved By</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3072-material-issue-and-return-register">R3072 Material issue and return register <a class="kb-anchor" href="#r3072-material-issue-and-return-register" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>material-issue-register</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
+<p><strong>Columns:</strong> Date · Document · Type · Store · Department · Cost centre · Item · Qty · Value · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3018-negative-stock-exception">R3018 Negative Stock Exception <a class="kb-anchor" href="#r3018-negative-stock-exception" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-negative-stock-exception</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> As Of Date · Store Code · Store Name · Location Name · SKU · Barcode · Item Name · Closing Stock Qty · Reason · Source Document No</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3070-non-valuated-stock">R3070 Non-Valuated Stock <a class="kb-anchor" href="#r3070-non-valuated-stock" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>non-valuated-stock</code></p>
+<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
+<p><strong>Columns:</strong> SKU · Item · Item Type · Store · On hand · Available</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3075-pegged-demand-supply">R3075 Pegged Demand &amp; Supply <a class="kb-anchor" href="#r3075-pegged-demand-supply" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>pegged-demand-supply</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>SKU</strong> (<code>sku</code>) - text, <strong>required</strong></li><li><strong>Location (for on-hand supply)</strong> (<code>location_code</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Kind · Type · Reference · Qty · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3016-physical-stock-count-register">R3016 Physical Stock Count Register <a class="kb-anchor" href="#r3016-physical-stock-count-register" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-physical-stock-count-register</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Open,Counting,Review,Closed,Posted</li></ul>
+<p><strong>Columns:</strong> Document Date · Count Reference · Store Code · Store Name · Location Name · System Qty · Physical Qty · Difference Qty · Status · Created By · Approved By</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3017-physical-stock-variance-report">R3017 Physical Stock Variance Report <a class="kb-anchor" href="#r3017-physical-stock-variance-report" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-physical-stock-variance-report</code></p>
 <p><strong>Parameters:</strong></p>
 <ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Transfer Out No · Document Date · From Store · To Store · Edit Action · Reason · User ID · User Name · Approved By · Approved At · Status</p>
+<p><strong>Columns:</strong> Document Date · Count Reference · Store Code · Store Name · Location Name · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · System Qty · Physical Qty · Difference Qty · Reason · Purchase Price <em>(sensitive)</em> · MRP · Approval Status</p>
 <p><strong>Drill-down:</strong> no.</p>
-<h3 id="r3039-transfer-barcode-traceability">R3039 Transfer Barcode Traceability <a class="kb-anchor" href="#r3039-transfer-barcode-traceability" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-transfer-barcode-traceability</code></p>
+<h3 id="r3103-piece-age">R3103 Piece age <a class="kb-anchor" href="#r3103-piece-age" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>piece-age</code></p>
 <p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Approved,Dispatched,In Transit,Partially Received,Received,Closed,Cancelled</li></ul>
-<p><strong>Columns:</strong> Barcode · SKU · Design No · Combination ID · Transfer Out No · Transfer Out Date · Transfer In No · Transfer In Date · From Store · To Store · Transfer Status</p>
+<ul><li><strong>Location (optional)</strong> (<code>location</code>) - text, optional</li><li><strong>Grade (optional)</strong> (<code>grade</code>) - select, optional, one of: ,Healthy or protected,Slow or excess,Dead or end of life</li></ul>
+<p><strong>Columns:</strong> Location · Serial · Item · Name · Received · Age (days) · Grade · Cost</p>
 <p><strong>Drill-down:</strong> no.</p>
-<h3 id="r3040-transfer-gst-e-way-control">R3040 Transfer GST / E-Way Control <a class="kb-anchor" href="#r3040-transfer-gst-e-way-control" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-transfer-gst-e-way-control</code></p>
+<h3 id="r3104-planning-kpis">R3104 Planning KPIs <a class="kb-anchor" href="#r3104-planning-kpis" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>planning-kpis</code></p>
 <p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Approved,Dispatched,In Transit,Partially Received,Received,Closed,Cancelled</li></ul>
-<p><strong>Columns:</strong> Transfer Out Date · Transfer Out No · From Store · To Store · Taxable Amount · GST Amount · IRN · IRN Status · E-Way Bill No · E-Way Status · Status</p>
+<ul><li><strong>Location (optional)</strong> (<code>location</code>) - text, optional</li><li><strong>Days back (optional, 30)</strong> (<code>days</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Location · Area · KPI · Value · Unit · Basis</p>
 <p><strong>Drill-down:</strong> no.</p>
-<h3 id="r3037-transfer-in-itemwise-detail">R3037 Transfer In Itemwise Detail <a class="kb-anchor" href="#r3037-transfer-in-itemwise-detail" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-transfer-in-itemwise-detail</code></p>
+<h3 id="r3099-planning-runs">R3099 Planning runs <a class="kb-anchor" href="#r3099-planning-runs" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>planning-runs</code></p>
+<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
+<p><strong>Columns:</strong> Run · Date · Status · Entity · Transfers · Purchases · Urgent · Held · Exceptions · By · Error</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3107-policy-simulator">R3107 Policy simulator <a class="kb-anchor" href="#r3107-policy-simulator" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>policy-simulator</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Item</strong> (<code>sku</code>) - text, <strong>required</strong></li><li><strong>Location</strong> (<code>location</code>) - text, <strong>required</strong></li><li><strong>Days replayed (optional, 180)</strong> (<code>days</code>) - text, optional</li><li><strong>Candidate type (optional)</strong> (<code>type</code>) - text, optional</li><li><strong>Candidate min (optional)</strong> (<code>min</code>) - text, optional</li><li><strong>Candidate max (optional)</strong> (<code>max</code>) - text, optional</li><li><strong>Candidate review days (optional)</strong> (<code>review_days</code>) - text, optional</li><li><strong>Candidate lead days (optional)</strong> (<code>lead_days</code>) - text, optional</li><li><strong>Candidate safety stock (optional)</strong> (<code>safety_qty</code>) - text, optional</li><li><strong>Candidate service % (optional)</strong> (<code>service</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Location · Scenario · Policy · Reorder at · Order up to · Review days · Lead days · Demand · Sold · Fill rate % · Stock-out days · Days in stock % · Average stock · Average stock value · Orders · Units ordered</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3105-redistribution-outcome">R3105 Redistribution outcome <a class="kb-anchor" href="#r3105-redistribution-outcome" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>redistribution-outcome</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>To location (optional)</strong> (<code>location</code>) - text, optional</li><li><strong>Days after the move (optional)</strong> (<code>days</code>) - text, optional</li><li><strong>Moves in the last days (optional, 180)</strong> (<code>since</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> To · From · Item · Approved · Moved · Sold after · Sell-through % · Donor kept · Donor sold · Donor sell-through % · Lift (points)</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3074-reorder-suggestions-configured">R3074 Reorder Suggestions (Configured) <a class="kb-anchor" href="#r3074-reorder-suggestions-configured" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>reorder-suggestions</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Location</strong> (<code>location_code</code>) - text, <strong>required</strong></li><li><strong>Default Lead Time (days)</strong> (<code>default_lead_time_days</code>) - text, <strong>required</strong></li><li><strong>Default Safety Stock</strong> (<code>default_safety_stock</code>) - text, <strong>required</strong></li></ul>
+<p><strong>Columns:</strong> SKU · Location · Available · Daily Velocity · Reorder Point · Suggested Qty · Safety Stock · Lead Time (days) · On Order · In Transit · Waiting · Position</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3100-safety-stock-check">R3100 Safety stock check <a class="kb-anchor" href="#r3100-safety-stock-check" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>safety-stock-check</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Location (optional)</strong> (<code>location</code>) - text, optional</li><li><strong>Item (optional)</strong> (<code>sku</code>) - text, optional</li><li><strong>Only big gaps</strong> (<code>gap_only</code>) - select, optional, one of: No,Yes</li></ul>
+<p><strong>Columns:</strong> Item · Location · Policy · Mode · Typed · Computed · Used · Gap · Typed covers % · Target · Per day · Spread per day · Lead days · Lead spread · Lead from · Review days · Run</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3106-season-buy">R3106 Season buy <a class="kb-anchor" href="#r3106-season-buy" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>season-buy</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Location (optional)</strong> (<code>location</code>) - text, optional</li><li><strong>Category (optional)</strong> (<code>category</code>) - text, optional</li><li><strong>Season days (optional, 90)</strong> (<code>days</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Location · Item · Category · Price · Cost · Cost of one short · Cost of one over · Critical ratio % · Season demand · Spread · Order up to · Available · Buy · Value</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3081-stock-ageing-by-grn-batch">R3081 Stock Ageing (by GRN batch) <a class="kb-anchor" href="#r3081-stock-ageing-by-grn-batch" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>stock-ageing</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Scan barcode or SKU (optional)</strong> (<code>scan</code>) - text, optional</li><li><strong>Store (optional)</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Item · On Hand · 0-30 days · 31-60 days · 61-90 days · 91-180 days · Over 180 days · Before batch numbers · Oldest Batch Held · Oldest Received On</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3007-stock-aging">R3007 Stock Aging <a class="kb-anchor" href="#r3007-stock-aging" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-stock-aging</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> As Of Date · Store Code · Store Name · Location Name · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · Available Qty · MRP · Stock Age Days · Age Bucket · Last GRN Date · Last Sale Date · MRP Value</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3079-stock-book-vs-ledger-drift-finder">R3079 Stock Book vs Ledger (drift finder) <a class="kb-anchor" href="#r3079-stock-book-vs-ledger-drift-finder" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>stock-book-vs-ledger</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Item Code (optional)</strong> (<code>sku</code>) - text, optional</li><li><strong>Location (optional)</strong> (<code>location</code>) - text, optional</li><li><strong>Include rows that agree</strong> (<code>all</code>) - select, optional, one of: No,Yes</li></ul>
+<p><strong>Columns:</strong> Item · Location · On hand (book) · Ledger total · Difference · Ledger lines · In own locations · Set aside (book) · What it suggests</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3004-stock-details-period-wise">R3004 Stock Details - Period Wise <a class="kb-anchor" href="#r3004-stock-details-period-wise" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-stock-details-period-wise</code></p>
 <p><strong>Parameters:</strong></p>
 <ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Transfer In Date · Transfer In No · Transfer Out No · From Store · To Store · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · Qty · Receipt Date · Transfer Status · Reason · Remarks</p>
+<p><strong>Columns:</strong> From Date · To Date · Store Code · Store Name · Location Code · Location Name · EAN Code · Barcode · Item Name · Design No · Style · Color · Polish · Size · Brand · Configured Attribute 1 · Configured Attribute 2 · Category Name · Transaction HSN Code · GST % · Item Type · Rack · Shelf · Box · Opening Stock Qty · Inward Qty · Outward Qty · Closing Stock Qty · Stock Value at Purchase Price <em>(sensitive)</em> · Stock Value at Landed Cost <em>(sensitive)</em> · Stock Value at Selling Price · Stock Value at MRP · Stock Value Excl. Tax</p>
 <p><strong>Drill-down:</strong> no.</p>
-<h3 id="r3036-transfer-in-register">R3036 Transfer In Register <a class="kb-anchor" href="#r3036-transfer-in-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-transfer-in-register</code></p>
+<h3 id="r3078-stock-ledger">R3078 Stock Ledger <a class="kb-anchor" href="#r3078-stock-ledger" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>stock-ledger</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>SKU (optional)</strong> (<code>sku</code>) - text, optional</li><li><strong>Location (optional)</strong> (<code>location_code</code>) - text, optional</li><li><strong>Voucher Type (optional)</strong> (<code>voucher_type</code>) - text, optional</li><li><strong>From (optional)</strong> (<code>start</code>) - date, optional</li><li><strong>To (optional)</strong> (<code>end</code>) - date, optional</li></ul>
+<p><strong>Columns:</strong> Date · SKU · Location · Qty Delta · UOM · Running Balance · Voucher Type · Voucher ID · Unit Cost · Unit Price · Tax % · From Location/Bin · To Location/Bin · From Condition · To Condition · User</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3005-stock-ledger">R3005 Stock Ledger <a class="kb-anchor" href="#r3005-stock-ledger" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-stock-ledger</code></p>
 <p><strong>Parameters:</strong></p>
 <ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Transfer In Date · Transfer In No · Transfer Out No · From Store · To Store · Qty · Receipt Date · Transfer Status · Created By</p>
+<p><strong>Columns:</strong> Movement Date · Store Code · Store Name · Location Code · Location Name · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · Movement Type · Qty · Source Document Type · Source Document No · Stock Status · Created By</p>
 <p><strong>Drill-down:</strong> no.</p>
-<h3 id="r3038-transfer-in-transit-aging">R3038 Transfer In-Transit Aging <a class="kb-anchor" href="#r3038-transfer-in-transit-aging" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-transfer-in-transit-aging</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Approved,Dispatched,In Transit,Partially Received,Received,Closed,Cancelled</li></ul>
-<p><strong>Columns:</strong> Transfer Out Date · Transfer Out No · From Store · To Store · Dispatch Date · In-Transit Days · Qty · In-Transit Qty · Transfer Status</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r3035-transfer-out-itemwise-detail">R3035 Transfer Out Itemwise Detail <a class="kb-anchor" href="#r3035-transfer-out-itemwise-detail" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-transfer-out-itemwise-detail</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Approved,Dispatched,In Transit,Partially Received,Received,Closed,Cancelled</li></ul>
-<p><strong>Columns:</strong> Transfer Out Date · Transfer Out No · From Store · To Store · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · Qty · Transfer Status · Dispatch Date · E-Way Bill No · IRN</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r3034-transfer-out-register">R3034 Transfer Out Register <a class="kb-anchor" href="#r3034-transfer-out-register" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-transfer-out-register</code></p>
-<p><strong>Parameters:</strong></p>
-<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Pending Approval,Approved,Dispatched,In Transit,Partially Received,Received,Closed,Cancelled</li></ul>
-<p><strong>Columns:</strong> Transfer Out Date · Transfer Out No · From Store · To Store · Qty · Transfer Status · Dispatch Date · E-Way Bill No · IRN · Created By</p>
-<p><strong>Drill-down:</strong> no.</p>
-<h3 id="r3041-transfer-shortage-excess-exception">R3041 Transfer Shortage / Excess Exception <a class="kb-anchor" href="#r3041-transfer-shortage-excess-exception" aria-label="Copy link to this section">#</a></h3>
-<p><strong>Report id:</strong> <code>cat-transfer-shortage-excess-exception</code></p>
+<h3 id="r3006-stock-ledger-category-summary">R3006 Stock Ledger - Category Summary <a class="kb-anchor" href="#r3006-stock-ledger-category-summary" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-stock-ledger-category-summary</code></p>
 <p><strong>Parameters:</strong></p>
 <ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
-<p><strong>Columns:</strong> Transfer Out No · Transfer In No · From Store · To Store · Item Code · Item Name · SKU · Barcode · Design No · Combination ID · Category Name · Qty · Received Qty · Difference Qty · Reason · Remarks · Status</p>
+<p><strong>Columns:</strong> From Date · To Date · Category Code · Category Name · Store Code · Store Name · Location Code · Location Name · Opening Stock Qty · Inward Qty · Outward Qty · Closing Stock Qty</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3010-stock-movement-history">R3010 Stock Movement History <a class="kb-anchor" href="#r3010-stock-movement-history" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-stock-movement-history</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Movement Date · Barcode · SKU · Design No · Combination ID · From Location · To Location · Movement Type · Qty · Source Document Type · Source Document No · Created By</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3008-stock-valuation-summary">R3008 Stock Valuation Summary <a class="kb-anchor" href="#r3008-stock-valuation-summary" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-stock-valuation-summary</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> As Of Date · Store Code · Store Name · Location Name · Category Name · Closing Stock Qty · Stock Value at Purchase Price <em>(sensitive)</em> · Stock Value at Landed Cost <em>(sensitive)</em> · Stock Value at MRP · Stock Value Excl. Tax</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3066-stock-adjustment-register">R3066 Stock adjustment register <a class="kb-anchor" href="#r3066-stock-adjustment-register" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>inventory-adjustment-register</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
+<p><strong>Columns:</strong> Date · Adjustment · Store · Item · Qty · Before · After · Reason · Value · Status · Flag</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3077-stock-by-location">R3077 Stock by Location <a class="kb-anchor" href="#r3077-stock-by-location" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>stock-by-location</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Store code (blank = all)</strong> (<code>store</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Store · SKU · Main · Inward · In-Transit · QC Hold · Damage · On Hold · Purchase Return · Own locations · Sellable</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3102-stock-health-and-exit-list">R3102 Stock health and exit list <a class="kb-anchor" href="#r3102-stock-health-and-exit-list" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>stock-health</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Location (optional)</strong> (<code>location</code>) - text, optional</li><li><strong>Grade (optional)</strong> (<code>grade</code>) - select, optional, one of: ,Healthy or protected,Slow or excess,Dead or end of life,Blocked</li></ul>
+<p><strong>Columns:</strong> Location · Item · Name · Category · Grade · Why · Available · Days of cover (-1 = no demand) · Days since sale · Above target · Value · Vendor · Policy</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3067-stock-losses-by-reason-and-store">R3067 Stock losses by reason and store <a class="kb-anchor" href="#r3067-stock-losses-by-reason-and-store" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>inventory-loss-by-reason</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
+<p><strong>Columns:</strong> Store · Reason · Lines · Units lost · Value</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3101-transfer-lanes">R3101 Transfer lanes <a class="kb-anchor" href="#r3101-transfer-lanes" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>transfer-lanes</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Location (optional)</strong> (<code>location</code>) - text, optional</li><li><strong>Days back (optional, 180)</strong> (<code>days</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> From · To · Transfers · Mean days · Spread (days) · Fastest · Slowest · Km (-1 = not known) · Band · Cost per piece</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3082-transfer-shortages-by-reason">R3082 Transfer shortages by reason <a class="kb-anchor" href="#r3082-transfer-shortages-by-reason" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>transfer-shortage-by-reason</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
+<p><strong>Columns:</strong> Reason · Transfers · Damaged · Lost · Returned to source · Excess</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3061-transfers-in-transit-too-long">R3061 Transfers in transit too long <a class="kb-anchor" href="#r3061-transfers-in-transit-too-long" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>transfers-in-transit-long</code></p>
+<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
+<p><strong>Columns:</strong> Transfer · From · To · Dispatched · Days in transit</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r3021-unique-design-inventory-summary">R3021 Unique Design Inventory Summary <a class="kb-anchor" href="#r3021-unique-design-inventory-summary" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-unique-design-inventory-summary</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> As Of Date · Store Code · Store Name · Category Name · Unique Design Count · Available Qty · MRP Value</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h2 id="mis-management">MIS &amp; Management <a class="kb-anchor" href="#mis-management" aria-label="Copy link to this section">#</a></h2>
+<h3 id="r9019-ageing-inventory-value">R9019 Ageing Inventory Value <a class="kb-anchor" href="#r9019-ageing-inventory-value" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-ageing-inventory-value</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> As Of Date · Store Name · Category Name · Age Bucket · Closing Stock Qty · Stock Value at Purchase Price <em>(sensitive)</em> · Stock Value at MRP</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9015-category-performance-summary">R9015 Category Performance Summary <a class="kb-anchor" href="#r9015-category-performance-summary" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-category-performance-summary</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> From Date · To Date · Category Name · Sold Qty · Net Sales Amount · Margin Amount <em>(sensitive)</em> · Margin % <em>(sensitive)</em> · Closing Stock Qty · MRP Value · Sell Through %</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9012-daily-business-summary">R9012 Daily Business Summary <a class="kb-anchor" href="#r9012-daily-business-summary" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-daily-business-summary</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Document Date · Store Code · Store Name · Bill Count · Sold Qty · Return Qty · Net Sales Amount · ABV · UPT · Discount Amount · Closing Stock Qty · MRP Value</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9017-fast-slow-moving-stock">R9017 Fast / Slow Moving Stock <a class="kb-anchor" href="#r9017-fast-slow-moving-stock" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-fast-slow-moving-stock</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> As Of Date · SKU · Design No · Item Name · Category Name · Available Qty · Sold Qty · Stock Age Days · Last Sale Date · MRP Value · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9016-gross-margin-summary">R9016 Gross Margin Summary <a class="kb-anchor" href="#r9016-gross-margin-summary" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-gross-margin-summary</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> From Date · To Date · Store Name · Category Name · Net Sales Amount · Cost Value <em>(sensitive)</em> · Margin Amount <em>(sensitive)</em> · Margin % <em>(sensitive)</em></p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9020-inventory-turnover-summary">R9020 Inventory Turnover Summary <a class="kb-anchor" href="#r9020-inventory-turnover-summary" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-inventory-turnover-summary</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> From Date · To Date · Store Name · Category Name · Sold Qty · Closing Stock Qty · Inventory Turnover · Sell Through %</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9021-management-stock-sales-summary">R9021 Management Stock &amp; Sales Summary <a class="kb-anchor" href="#r9021-management-stock-sales-summary" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-management-stock-and-sales-summary</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> From Date · To Date · Store Name · Category Name · Net Sales Amount · Sold Qty · Closing Stock Qty · MRP Value · Margin % <em>(sensitive)</em> · Stock Cover Days</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9013-sales-vs-target">R9013 Sales vs Target <a class="kb-anchor" href="#r9013-sales-vs-target" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-sales-vs-target</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> From Date · To Date · Store Code · Store Name · Target Amount · Net Sales Amount · Achievement % · Rank</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9018-stock-cover-report">R9018 Stock Cover Report <a class="kb-anchor" href="#r9018-stock-cover-report" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-stock-cover-report</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> As Of Date · Store Name · Category Name · SKU · Available Qty · Sold Qty · Stock Cover Days · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9014-store-performance-ranking">R9014 Store Performance / Ranking <a class="kb-anchor" href="#r9014-store-performance-ranking" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-store-performance-ranking</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> From Date · To Date · Store Code · Store Name · Bill Count · Sold Qty · Net Sales Amount · ABV · UPT · Margin % <em>(sensitive)</em> · Rank</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h2 id="manufacturing">Manufacturing <a class="kb-anchor" href="#manufacturing" aria-label="Copy link to this section">#</a></h2>
+<h3 id="r7018-bom-costing-report">R7018 BOM Costing Report <a class="kb-anchor" href="#r7018-bom-costing-report" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-bom-costing-report</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
+<p><strong>Columns:</strong> BOM Code · Parent Item · Component Item · Component Qty · Purchase Price <em>(sensitive)</em> · Standard Cost <em>(sensitive)</em> · Cost Value <em>(sensitive)</em> · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7017-bom-register">R7017 BOM Register <a class="kb-anchor" href="#r7017-bom-register" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-bom-register</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
+<p><strong>Columns:</strong> BOM Code · Parent Item · Component Item · Component Qty · UOM · Status · Created By</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7031-batch-lot-traceability">R7031 Batch / Lot Traceability <a class="kb-anchor" href="#r7031-batch-lot-traceability" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-batch-lot-traceability</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Document Date · Production Order No · Parent Item · Component Item · Barcode · Source Document No · Movement Type · Qty · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7034-job-work-cost-yield-and-wastage">R7034 Job work cost, yield and wastage <a class="kb-anchor" href="#r7034-job-work-cost-yield-and-wastage" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>job-work-yield</code></p>
+<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
+<p><strong>Columns:</strong> Order · Job worker · Sent · Came back as · Consumed · Output accepted · Output rejected · Yield % (of expected) · Scrap / loss % · Material value · Processing charge · Cost per output</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7033-job-work-outstanding-qty-and-weight">R7033 Job work outstanding (qty and weight) <a class="kb-anchor" href="#r7033-job-work-outstanding-qty-and-weight" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>job-work-outstanding</code></p>
+<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
+<p><strong>Columns:</strong> Order · Job worker · Line · Item · Sent · Accepted · Rejected · Scrap / loss · Loss awaiting approval · Still out · Net weight out · Fine weight out · Sent · Due back · Days overdue · Statutory return by</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7029-mrp-suggestions">R7029 MRP Suggestions <a class="kb-anchor" href="#r7029-mrp-suggestions" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-mrp-suggestions</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Proposed,Approved,Rejected,Converted</li></ul>
+<p><strong>Columns:</strong> As Of Date · Component Item · Available Qty · Reserved Qty · MRP Suggestion Qty · Promise Date · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7021-material-issue-consumption-report">R7021 Material Issue / Consumption Report <a class="kb-anchor" href="#r7021-material-issue-consumption-report" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-material-issue-consumption-report</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Document Date · Production Order No · Component Item · Component Qty · Qty · From Location · Work Center · Actual Cost <em>(sensitive)</em> · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7022-material-usage-variance">R7022 Material Usage Variance <a class="kb-anchor" href="#r7022-material-usage-variance" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-material-usage-variance</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Production Order No · Component Item · Component Qty · Qty · Variance Qty · Standard Cost <em>(sensitive)</em> · Actual Cost <em>(sensitive)</em> · Cost Variance <em>(sensitive)</em></p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7040-production-capacity-schedule">R7040 Production Capacity Schedule <a class="kb-anchor" href="#r7040-production-capacity-schedule" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>production-capacity-schedule</code></p>
+<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
+<p><strong>Columns:</strong> Production Order · Operation Seq · Work Center · Needed Minutes · Finite Date · Infinite Date · Overflow (past due date)</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7035-production-cost-variance">R7035 Production Cost Variance <a class="kb-anchor" href="#r7035-production-cost-variance" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>production_cost_variance</code></p>
+<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
+<p><strong>Columns:</strong> Production Order · BOM · Quantity · Standard Cost (Total) · Actual Cost · Variance · Variance % · Flag</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7019-production-order-register">R7019 Production Order Register <a class="kb-anchor" href="#r7019-production-order-register" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-production-order-register</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Released,In Progress,Completed,Closed,Cancelled</li></ul>
+<p><strong>Columns:</strong> Production Order No · Document Date · Parent Item · BOM Code · Planned Qty · Completed Qty · WIP Qty · Work Center · Routing · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7041-production-order-status">R7041 Production Order Status <a class="kb-anchor" href="#r7041-production-order-status" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>production-order-status</code></p>
+<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
+<p><strong>Columns:</strong> Order ID · BOM · Finished Item · Qty · Status · Date</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7023-production-receipt-completion">R7023 Production Receipt / Completion <a class="kb-anchor" href="#r7023-production-receipt-completion" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-production-receipt-completion</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Released,In Progress,Completed,Closed,Cancelled</li></ul>
+<p><strong>Columns:</strong> Document Date · Production Order No · Parent Item · Completed Qty · Scrap Qty · Yield % · To Location · QC Result · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7027-production-schedule">R7027 Production Schedule <a class="kb-anchor" href="#r7027-production-schedule" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-production-schedule</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Released,In Progress,Completed,Closed,Cancelled</li></ul>
+<p><strong>Columns:</strong> Document Date · Production Order No · Parent Item · Work Center · Planned Qty · Promise Date · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7025-quality-inspection-report">R7025 Quality Inspection Report <a class="kb-anchor" href="#r7025-quality-inspection-report" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-quality-inspection-report</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Released,Rejected,Open,Closed</li></ul>
+<p><strong>Columns:</strong> Document Date · Production Order No · Parent Item · Work Center · QC Result · Rejected Qty · Reason · User Name · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7026-rework-rejection-report">R7026 Rework / Rejection Report <a class="kb-anchor" href="#r7026-rework-rejection-report" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-rework-rejection-report</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Released,Rejected,Open,Closed</li></ul>
+<p><strong>Columns:</strong> Document Date · Production Order No · Parent Item · Rejected Qty · Qty · Reason · QC Result · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7032-standard-vs-actual-cost">R7032 Standard vs Actual Cost <a class="kb-anchor" href="#r7032-standard-vs-actual-cost" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-standard-vs-actual-cost</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Released,In Progress,Completed,Closed,Cancelled</li></ul>
+<p><strong>Columns:</strong> Production Order No · Parent Item · Completed Qty · Standard Cost <em>(sensitive)</em> · Actual Cost <em>(sensitive)</em> · Cost Variance <em>(sensitive)</em> · Margin % <em>(sensitive)</em></p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7030-subcontracting-job-work-report">R7030 Subcontracting / Job Work Report <a class="kb-anchor" href="#r7030-subcontracting-job-work-report" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-subcontracting-job-work-report</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Document Date · Job Work No · Vendor Code · Vendor Name · Component Item · Qty · Expected Return Date · Work Result · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7028-work-center-capacity-load">R7028 Work Center Capacity / Load <a class="kb-anchor" href="#r7028-work-center-capacity-load" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-work-center-capacity-load</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> From Date · To Date · Work Center · Planned Qty · Completed Qty · WIP Qty · Achievement %</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7020-work-in-process-report">R7020 Work In Process Report <a class="kb-anchor" href="#r7020-work-in-process-report" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-work-in-process-report</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Released,In Progress,Completed,Closed,Cancelled</li></ul>
+<p><strong>Columns:</strong> As Of Date · Production Order No · Parent Item · Work Center · Routing · Planned Qty · Completed Qty · WIP Qty · Actual Cost <em>(sensitive)</em> · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r7024-yield-scrap-analysis">R7024 Yield / Scrap Analysis <a class="kb-anchor" href="#r7024-yield-scrap-analysis" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-yield-scrap-analysis</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Draft,Released,In Progress,Completed,Closed,Cancelled</li></ul>
+<p><strong>Columns:</strong> From Date · To Date · Production Order No · Parent Item · Planned Qty · Completed Qty · Scrap Qty · Yield % · Reason</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h2 id="master-data-audit">Master Data &amp; Audit <a class="kb-anchor" href="#master-data-audit" aria-label="Copy link to this section">#</a></h2>
+<h3 id="r9007-approval-history-report">R9007 Approval History Report <a class="kb-anchor" href="#r9007-approval-history-report" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-approval-history-report</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Document Type · Document No · Approval Status · Approved By · Approved At · Reason · Remarks</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9010-backdated-entry-report">R9010 Backdated Entry Report <a class="kb-anchor" href="#r9010-backdated-entry-report" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-backdated-entry-report</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Pending,Approved,Rejected</li></ul>
+<p><strong>Columns:</strong> Document Type · Document No · Document Date · Created At · Store Name · User ID · User Name · Reason · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9001-item-master-register">R9001 Item Master Register <a class="kb-anchor" href="#r9001-item-master-register" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-item-master-register</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Active,Inactive,Draft</li></ul>
+<p><strong>Columns:</strong> Item Code · Item Name · SKU · Barcode · EAN Code · Design No · Combination ID · Category Name · Subcategory · Brand · Style · Color · Polish · Size · HSN Code · GST % · MRP · Item Type · Status</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9004-master-data-change-audit">R9004 Master Data Change Audit <a class="kb-anchor" href="#r9004-master-data-change-audit" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-master-data-change-audit</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
+<p><strong>Columns:</strong> Audit ID · Document Type · Document No · Field Changed · Old Value · New Value · Edit Reason · Edited By · Edited At</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9009-report-download-audit">R9009 Report Download Audit <a class="kb-anchor" href="#r9009-report-download-audit" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-report-download-audit</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
+<p><strong>Columns:</strong> Report Name · From Date · To Date · User ID · User Name · Export Format · Download At · IP Address <em>(sensitive)</em></p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9006-role-permission-audit">R9006 Role Permission Audit <a class="kb-anchor" href="#r9006-role-permission-audit" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-role-permission-audit</code></p>
+<p><strong>Parameters:</strong> none - it runs as soon as you pick it.</p>
+<p><strong>Columns:</strong> Document Date · Document No · Status · Created By · Approved By · Remarks</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9002-store-location-master-register">R9002 Store / Location Master Register <a class="kb-anchor" href="#r9002-store-location-master-register" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-store-location-master-register</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Active,Inactive</li></ul>
+<p><strong>Columns:</strong> Legal Entity · Store Code · Store Name · Outlet ID · GSTIN · Location Code · Location Name · Status · Created By · Created At</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9011-transaction-cancellation-audit">R9011 Transaction Cancellation Audit <a class="kb-anchor" href="#r9011-transaction-cancellation-audit" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-transaction-cancellation-audit</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> Document Type · Document No · Document Date · Store Name · Edit Action · Reason · User ID · User Name · Approved By · Approved At</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9005-user-access-matrix-report">R9005 User Access Matrix Report <a class="kb-anchor" href="#r9005-user-access-matrix-report" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-user-access-matrix-report</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>Store</strong> (<code>location</code>) - text, optional</li></ul>
+<p><strong>Columns:</strong> User ID · User Name · Status · Store Code · Store Name · Created At · Approved By</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9008-user-activity-log">R9008 User Activity Log <a class="kb-anchor" href="#r9008-user-activity-log" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-user-activity-log</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li></ul>
+<p><strong>Columns:</strong> Created At · User ID · User Name · Edit Action · Document Type · Document No · IP Address <em>(sensitive)</em> · Remarks</p>
+<p><strong>Drill-down:</strong> no.</p>
+<h3 id="r9003-vendor-master-register">R9003 Vendor Master Register <a class="kb-anchor" href="#r9003-vendor-master-register" aria-label="Copy link to this section">#</a></h3>
+<p><strong>Report id:</strong> <code>cat-vendor-master-register</code></p>
+<p><strong>Parameters:</strong></p>
+<ul><li><strong>From</strong> (<code>from</code>) - date, optional</li><li><strong>To</strong> (<code>to</code>) - date, optional</li><li><strong>Status (optional)</strong> (<code>status</code>) - select, optional, one of: ,Active,Inactive</li></ul>
+<p><strong>Columns:</strong> Vendor Code · Vendor Name · Vendor GSTIN · Status · Created By · Created At</p>
 <p><strong>Drill-down:</strong> no.</p>

@@ -57,7 +57,12 @@ func handleGSTR2BImport(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusBadRequest, "the file could not be read")
 		return
 	}
-	res, err := engines.ImportGSTR2B(tenantID, r.URL.Query().Get("month"), raw, userID)
+	var res *engines.GSTR2BImportResult
+	if r.URL.Query().Get("preview") == "1" { // 370.11: read the file, write nothing
+		res, err = engines.PreviewGSTR2B(tenantID, r.URL.Query().Get("month"), raw)
+	} else {
+		res, err = engines.ImportGSTR2B(tenantID, r.URL.Query().Get("month"), raw, userID)
+	}
 	if err != nil {
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return

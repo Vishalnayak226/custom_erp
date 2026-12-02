@@ -19,6 +19,7 @@ function lineHtml(esc, lot, qty) {
 function heldHtml(esc, l, codes) {
   return `<article class="card" data-held="${esc(l.id)}">
     <h2>${esc(l.sku)} · ${esc(String(l.held_qty))} held</h2>
+    <div data-item-detail="${esc(l.sku)}"></div>
     <div class="sub">Failed · ${esc(l.status)}${l.batch_no ? ' · ' + esc(l.batch_no) : ''}</div>
     <label class="field"><span>Scrap reason</span><select class="input" data-code><option value="">Choose</option>${codes.map(c => `<option value="${esc(c.code)}">${esc(c.label || c.code)}</option>`).join('')}</select></label>
     <label class="field"><span>Note</span><input class="input" data-note maxlength="300"></label>
@@ -42,6 +43,7 @@ async function renderInspect(ctx) {
   if (!lots.length && !held.length) { main.innerHTML = '<p class="empty">Nothing to inspect.</p>'; return; }
   main.innerHTML = lots.map(l => `<article class="card" data-lot="${esc(l.id)}">
       <h2>${esc(l.sku)} · ${esc(String(l.qty))}</h2>
+      <div data-item-detail="${esc(l.sku)}"></div>
       <div class="sub">${esc(l.reason)} · sample ${esc(String(l.sample_size))}${l.batch_no ? ' · ' + esc(l.batch_no) : ''}</div>
       <div class="lines">${lineHtml(esc, l, l.qty)}</div>
       <div class="actions"><button type="button" class="btn" data-a="add">Add line</button></div>
@@ -50,6 +52,7 @@ async function renderInspect(ctx) {
       <label class="field" data-why hidden><span>Reason</span><textarea class="textarea" maxlength="300"></textarea></label>
       <div class="actions"><button type="button" class="btn btn-primary" data-a="save">Save</button>${l.can_waive ? '<button type="button" class="btn" data-a="waive">Waive</button>' : ''}</div>
     </article>`).join('') + held.map(l => heldHtml(esc, l, codes)).join('');
+  ctx.itemDetail(main); // 375.4
   const byId = Object.fromEntries(lots.map(l => [l.id, l]));
   main.querySelectorAll('[data-lot]').forEach(card => card.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-a]');

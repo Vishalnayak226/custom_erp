@@ -291,7 +291,7 @@ func TestStage95MatchImageFile(t *testing.T) {
 		{"photo.jpg", nil},
 	}
 	for _, c := range cases {
-		got, reason := matchImageFile(owners, c.file)
+		got, reason := matchImageFile(owners, c.file, "on this PO")
 		if got != c.want {
 			t.Errorf("%s: got %v (%s), want %v", c.file, got, reason, c.want)
 		}
@@ -302,10 +302,10 @@ func TestStage95MatchImageFile(t *testing.T) {
 	// Two designs ending 000006 on one PO: the short form is ambiguous and
 	// so not used; the full number still works.
 	two := []*ImageOwner{design, other}
-	if got, _ := matchImageFile(two, "000006.jpg"); got != nil {
+	if got, _ := matchImageFile(two, "000006.jpg", "on this PO"); got != nil {
 		t.Errorf("a short form two designs share must not match, got %v", got)
 	}
-	if got, _ := matchImageFile(two, "Design-WH-26-27-000006.jpg"); got != other {
+	if got, _ := matchImageFile(two, "Design-WH-26-27-000006.jpg", "on this PO"); got != other {
 		t.Errorf("the full number must still match, got %v", got)
 	}
 }

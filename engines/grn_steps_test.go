@@ -274,6 +274,53 @@ func TestStage94GRNSteps(t *testing.T) {
 			t.Fatalf("want GOODSR-0945, got %v", err)
 		}
 	})
+	// 399.2: until the last child posts, the lines not yet posted stay
+	// editable at every step; the posted child keeps its lines and its key.
+	t.Run("open lines stay editable until the last child posts", func(t *testing.T) {
+		posted := func(v *GRNStepView) {
+			t.Helper()
+			a := v.Lines[0]
+			if !a.Posted || a.Child != "B" || a.ReceivedQty != 11 || a.GRNQty != 11 || a.AcceptedQty != 10 {
+				t.Fatalf("posted line 1 changed: %+v", a)
+			}
+			if len(v.Children) == 0 || v.Children[0].Key != "B" || v.Children[0].Status != GRNStepPosted {
+				t.Fatalf("posted child B must stay first, got %+v", v.Children)
+			}
+		}
+		var edit GRNReceiveEdit // a posted line's figures are kept as posted
+		json.Unmarshal([]byte(`{"lines":[{"line_no":1,"received_qty":99}],"reason":"399.2"}`), &edit)
+		r, err := SaveGRNReceive(tenantID, "system", grnID, edit)
+		if err != nil || r.Step != GRNStepReceived || len(r.Children) != 1 {
+			t.Fatalf("receive after one child posted: %v step %s children %+v", err, r.Step, r.Children)
+		}
+		posted(r)
+		if _, err := PostGRNChildStep(tenantID, "system", "", grnID, "A", GRNPostInput{MRP: map[string]float64{"2": 449}}); code(err) != "GOODSR-0944" {
+			t.Fatalf("a reopened receipt posts only after its price check, got %v", err)
+		}
+		vv, err := VerifyGRNStep(tenantID, "system", "Super Admin", grnID, GRNVerifyInput{Lines: []GRNVerifyLine{
+			{LineNo: 1, GRNQty: price(0)}, {LineNo: 2, GRNPrice: price(200)}, {LineNo: 3, GRNQty: price(3)}}})
+		if err != nil || vv.Lines[2].GRNQty != 3 || vv.Lines[2].AcceptedQty != 3 {
+			t.Fatalf("verify an open line: %v %+v", err, vv.Lines[2])
+		}
+		posted(vv)
+		if vv, err = VerifyGRNStep(tenantID, "system", "Super Admin", grnID, GRNVerifyInput{Lines: []GRNVerifyLine{
+			{LineNo: 2, GRNPrice: price(200)}, {LineNo: 3, GRNQty: price(4)}}}); err != nil || vv.Lines[2].AcceptedQty != 4 {
+			t.Fatalf("verify back: %v", err)
+		}
+		// D moved to Same: B has posted, so the open Same child is B2.
+		pv, err := PriceCheckGRNStep(tenantID, "system", grnID, GRNPriceCheckInput{Moves: map[string]string{skuD: GRNGroupSame}})
+		if err != nil || pv.Lines[2].Child != "B2" || pv.Lines[1].Child != "A" || len(pv.Children) != 3 || pv.Children[2].Key != "B2" || pv.Children[2].Status != "Open" {
+			t.Fatalf("price check after a child posted: %v lines %+v children %+v", err, pv.Lines, pv.Children)
+		}
+		posted(pv)
+		if pv, err = PriceCheckGRNStep(tenantID, "system", grnID, GRNPriceCheckInput{Regroup: true}); err != nil || pv.Lines[2].Child != "C" {
+			t.Fatalf("regroup: %v", err)
+		}
+		posted(pv)
+		if _, err := PostGRNChildStep(tenantID, "system", "", grnID, "B", GRNPostInput{}); code(err) != "GOODSR-0944" {
+			t.Fatalf("a posted child posts once, got %v", err)
+		}
+	})
 	if _, err = PostGRNChildStep(tenantID, "system", "", grnID, "A", GRNPostInput{MRP: map[string]float64{"2": 449}}); err != nil {
 		t.Fatalf("post child A: %v", err)
 	}

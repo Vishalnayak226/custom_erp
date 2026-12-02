@@ -81,6 +81,10 @@ func StartIntegrationLogRetentionSweeper(ctx context.Context, interval time.Dura
 				if _, err := SweepExpiredSandboxTenants(); err != nil {
 					LogBackgroundJobError("SANDBOX-EXPIRY-SWEEP", "sweep", "public", err)
 				}
+				// 407.3: today's table sizes for the Storage page's growth.
+				if err := RecordTableSizes(time.Now()); err != nil {
+					LogBackgroundJobError("TABLE-SIZE-HISTORY", "record", "public", err)
+				}
 				schemas, err := listRegisteredTenantSchemas()
 				if err != nil {
 					log.Printf("[INTEGRATION-LOG-SWEEP] Failed to list tenant schemas: %v", err)
@@ -110,6 +114,10 @@ func StartIntegrationLogRetentionSweeper(ctx context.Context, interval time.Dura
 					// 47.18.3: raw import files on the same hourly tick.
 					if _, err := SweepImportFileRetention(tenantID); err != nil {
 						LogBackgroundJobError("IMPORT-FILE-SWEEP", "sweep", schema, err)
+					}
+					// 404.2: channel sync runs, 90 days (a failed one a year).
+					if _, err := SweepChannelSyncRuns(tenantID); err != nil {
+						LogBackgroundJobError("CHANNEL-SYNC-RUN-SWEEP", "sweep", schema, err)
 					}
 					// 297.2: uploads left over a day lose their bytes; an
 					// expired batch's staged rows still there are purged.

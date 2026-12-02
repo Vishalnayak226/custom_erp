@@ -28,8 +28,10 @@ async function openGstrFiles() {
         <div id="gf-g1-note"></div>
         <h4>GSTR-2B</h4>
         <div class="form-group"><label class="form-label" for="gf-file">GSTR-2B JSON</label><input id="gf-file" class="form-input" type="file" accept=".json,application/json"></div>
+        <button type="button" class="btn btn-outline" data-gf-preview>Preview</button>
         <button type="button" class="btn btn-primary" data-gf-import>Import</button>
         <button type="button" class="btn btn-outline" data-gf-reconcile>Match again</button>
+        <div id="gf-preview"></div>
         <div class="form-group"><label class="form-label" for="gf-status">Status</label>
           <select id="gf-status" class="form-input">${G2B_STATUSES.map(s => `<option value="${escapeHTMLText(s)}">${escapeHTMLText(s || 'All')}</option>`).join('')}</select></div>
         <div id="gf-lines"></div>
@@ -43,6 +45,7 @@ async function openGstrFiles() {
     const t = e.target;
     if (t === overlay || t.closest('[data-gf-close]')) { close(); return; }
     if (t.closest('[data-gf-g1]')) await gstrDownload(month());
+    else if (t.closest('[data-gf-preview]')) await gstr2bImport(month(), true);
     else if (t.closest('[data-gf-import]')) await gstr2bImport(month());
     else if (t.closest('[data-gf-reconcile]')) {
       const res = await apiFetch(`/api/v1/gstr2b/reconcile?month=${encodeURIComponent(month())}`, { method: 'POST' });
@@ -86,13 +89,21 @@ async function gstrDownload(month) {
   document.getElementById('gf-g1-note').innerHTML = `<p>${r.matches ? 'Totals agree with the GST return summary.' : 'Totals differ from the GST return summary.'}</p>${tally ? `<p>${escapeHTMLText(tally)}</p>` : ''}${notes ? `<ul>${notes}</ul>` : ''}`;
 }
 
-async function gstr2bImport(month) {
+// 370.11: Preview reads the file and says what Import would do to the month
+// (lines in, lines replaced, decisions kept and dropped); it writes nothing.
+async function gstr2bImport(month, preview = false) {
   const file = document.getElementById('gf-file').files[0];
   if (!file) { showToast('Choose the GSTR-2B JSON file', 'error'); return; }
-  const res = await apiFetch(`/api/v1/gstr2b/import?month=${encodeURIComponent(month)}`, { method: 'POST', body: await file.text() });
+  const res = await apiFetch(`/api/v1/gstr2b/import?month=${encodeURIComponent(month)}${preview ? '&preview=1' : ''}`, { method: 'POST', body: await file.text() });
   if (!res) return;
   if (!res.ok) { await showApiError(res, 'The file could not be imported.'); return; }
   const out = await res.json();
+  const note = document.getElementById('gf-preview');
+  if (preview) {
+    if (note) note.innerHTML = `<p>Preview · ${out.imported} lines · replaces ${out.replaces || 0} · decisions kept ${out.kept_decisions || 0} · dropped ${out.dropped_decisions || 0}</p>`;
+    return;
+  }
+  if (note) note.innerHTML = '';
   showToast(`${out.imported} lines imported`, 'success');
   await gstr2bLoadLines();
 }

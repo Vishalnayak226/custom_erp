@@ -327,3 +327,56 @@ if (!document.querySelector('link[href*="txn-screen.css"]')) {
 export function txnMoney(v) {
   return typeof window.formatMoney === 'function' ? window.formatMoney(Number(v) || 0) : (Number(v) || 0).toFixed(2);
 }
+
+// txnPopGroups (410.1, the owner: "no scrren changes UI with any colun or
+// dropdown, show in pop up"): a secondary group in a screen's head - a
+// <details class="txn-pop"> (terms, charges, transport papers) - is a button,
+// and open, its fields float in a popup over the screen, which keeps its
+// shape. The fields never leave the page, so the screen reads and saves them
+// by id as before. The button counts the fields that hold a value. Call it
+// once the groups are filled (after renderJSONLineEditor).
+export function txnPopGroups(root) {
+  if (!root) return;
+  // Called again (after fields were filled by code), it recounts.
+  root.querySelectorAll('details.txn-pop[data-pop]').forEach(d => d.txnRecount?.());
+  root.querySelectorAll('details.txn-pop:not([data-pop])').forEach(d => {
+    d.dataset.pop = '1';
+    d.open = false;
+    const summary = d.querySelector(':scope > summary');
+    if (!summary) return;
+    // data-pop-title names a popup whose button text changes (a status chip).
+    const title = d.dataset.popTitle || summary.textContent.trim();
+    const body = document.createElement('div');
+    body.className = 'txn-pop-body';
+    body.setAttribute('role', 'dialog');
+    body.setAttribute('aria-label', title);
+    body.innerHTML = '<div class="txn-pop-head"><h3 class="modal-title"></h3><button type="button" class="btn btn-primary btn-sm" data-pop-done>Done</button></div>';
+    body.querySelector('h3').textContent = title;
+    [...d.childNodes].filter(n => n !== summary).forEach(n => body.appendChild(n));
+    d.appendChild(body);
+    const count = document.createElement('span');
+    count.className = 'txn-pop-count';
+    summary.appendChild(count);
+    // A line table (charges) counts its rows; a set of fields, those filled.
+    const table = body.querySelector('input[type=hidden][name]');
+    const recount = () => {
+      let n = 0;
+      try { const rows = JSON.parse(table ? table.value || '[]' : 'null'); if (Array.isArray(rows)) n = rows.length; } catch (_) { n = 0; }
+      if (!table) {
+        n = [...body.querySelectorAll('input:not([type=hidden]):not([type=checkbox]), select, textarea')]
+          .filter(el => String(el.value || '').trim()).length;
+      }
+      count.textContent = n ? String(n) : '';
+    };
+    const close = () => { d.open = false; summary.focus(); };
+    body.querySelector('[data-pop-done]').addEventListener('click', close);
+    d.addEventListener('toggle', () => {
+      if (d.open) body.querySelector('input:not([type=hidden]), select, textarea')?.focus();
+      else recount();
+    });
+    d.addEventListener('keydown', e => { if (e.key === 'Escape' && d.open) { e.stopPropagation(); close(); } });
+    body.addEventListener('input', recount);
+    d.txnRecount = recount;
+    recount();
+  });
+}

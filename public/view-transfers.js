@@ -22,7 +22,7 @@
 let transferLineItems = [];
 
 // Stage 68: the transaction-screen bar's shared pieces, same version.
-const { txnContext, txnRestorePane, txnPageTitle, txnNewButton, txnDone, txnStockFromTo, mountStockFromTo, readStockFromTo } = await import('./txn-screen.js' + new URL(import.meta.url).search);
+const { txnContext, txnRestorePane, txnPageTitle, txnNewButton, txnDone, txnStockFromTo, mountStockFromTo, readStockFromTo, txnPopGroups } = await import('./txn-screen.js' + new URL(import.meta.url).search);
 
 const TRANSFER_STATUS_BADGE = {
   Draft: 'badge-secondary', 'Pending Approval': 'badge-warning', Approved: 'badge-success', Packed: 'badge-success',
@@ -52,6 +52,8 @@ async function renderTransfersView(container) {
       ${txnContext()}${txnStockFromTo('Transfer Out', 'txn-main-only')}
       ${txnNewButton({ screen: 'transfer-screen', label: 'New Transfer' })}
       <div id="transfer-sum" class="txn-sum txn-main-only"></div>
+      <!-- 410.1: freight opens in a popup from the bar. -->
+      <div class="txn-pops txn-main-only"><details id="transfer-charges" class="txn-pop" hidden><summary>Freight</summary></details></div>
       <div class="txn-actions txn-main-only">
         <div id="transfer-form-error" class="login-error hidden"></div>
         <button class="btn btn-primary" id="transfer-create-btn">Create Transfer</button>
@@ -73,7 +75,6 @@ async function renderTransfersView(container) {
           <label class="form-label" for="transfer-purpose">Purpose</label>
           <select id="transfer-purpose" class="form-select"><option value="">Replenishment</option><option>New store</option><option>Launch allocation</option></select>
         </div>
-        <details id="transfer-charges" hidden class="s-3717df"><summary class="s-160dd9">Freight</summary></details>
       </div>
       <div class="txn-entry">
         <div class="form-group txn-entry-main">
@@ -144,6 +145,7 @@ async function renderTransfersView(container) {
     { key: 'only_lines', label: 'Only SKUs', type: 'data' },
     { key: 'exclude_lines', label: 'Leave out SKUs', type: 'data' }
   ]) }, '');
+  txnPopGroups(screen); // 410.1
   if (canReadDoctype('TradeChargeCode')) {
     apiFetch('/api/v1/doc/TradeChargeCode?limit=1').then(r => (r && r.ok ? r.json() : [])).then(rows => { if (rows.length) freight.hidden = false; }).catch(() => {});
   }

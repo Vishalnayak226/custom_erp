@@ -19,8 +19,8 @@ applies_to: source registries; not release acceptance
 
 # Error code reference
 
-Every refusal in this application carries a code. There are **1046** of them,
-across **84** areas. This page is produced from the running catalog, so it
+Every refusal in this application carries a code. There are **1065** of them,
+across **85** areas. This page is produced from the running catalog, so it
 cannot describe a code the application does not have, or miss one it does.
 
 Search is usually faster than scrolling: type the code into the search box
@@ -38,7 +38,7 @@ open the right page.
 
 ## Contents
 
-- [API Access](#api-access) - 18 codes
+- [API Access](#api-access) - 23 codes
 - [Admin / Configuration](#admin-configuration) - 21 codes
 - [Approvals / Workflow](#approvals-workflow) - 8 codes
 - [Audit & Compliance](#audit-compliance) - 2 codes
@@ -52,6 +52,7 @@ open the right page.
 - [CRM / Feedback](#crm-feedback) - 1 codes
 - [CRM / Journeys](#crm-journeys) - 1 codes
 - [CRM / Lists](#crm-lists) - 1 codes
+- [CRM / Loyalty](#crm-loyalty) - 2 codes
 - [CRM / Messages](#crm-messages) - 1 codes
 - [CRM / Pipeline](#crm-pipeline) - 3 codes
 - [CRM / Privacy](#crm-privacy) - 1 codes
@@ -70,7 +71,7 @@ open the right page.
 - [Expense Management](#expense-management) - 15 codes
 - [Extension Hooks / Customization](#extension-hooks-customization) - 4 codes
 - [Finance](#finance) - 22 codes
-- [Finance & Accounting](#finance-accounting) - 111 codes
+- [Finance & Accounting](error-code-reference-2.md#finance-accounting) - 113 codes
 - [Fixed Assets](error-code-reference-2.md#fixed-assets) - 20 codes
 - [GST](error-code-reference-2.md#gst) - 9 codes
 - [Global](error-code-reference-2.md#global) - 23 codes
@@ -82,17 +83,17 @@ open the right page.
 - [Integration / API](error-code-reference-2.md#integration-api) - 14 codes
 - [Integrations](error-code-reference-2.md#integrations) - 1 codes
 - [Inventory](error-code-reference-2.md#inventory) - 24 codes
-- [Inventory / Warehouse](error-code-reference-2.md#inventory-warehouse) - 29 codes
-- [Item Master](error-code-reference-2.md#item-master) - 4 codes
-- [Manufacturing](error-code-reference-2.md#manufacturing) - 7 codes
-- [Manufacturing / Production](error-code-reference-2.md#manufacturing-production) - 16 codes
-- [Master Data](error-code-reference-2.md#master-data) - 52 codes
-- [Mobile App / Device](error-code-reference-2.md#mobile-app-device) - 7 codes
-- [Notifications](error-code-reference-2.md#notifications) - 6 codes
-- [Observability / Incident](error-code-reference-2.md#observability-incident) - 3 codes
+- [Inventory / Warehouse](error-code-reference-3.md#inventory-warehouse) - 29 codes
+- [Item Master](error-code-reference-3.md#item-master) - 4 codes
+- [Manufacturing](error-code-reference-3.md#manufacturing) - 7 codes
+- [Manufacturing / Production](error-code-reference-3.md#manufacturing-production) - 16 codes
+- [Master Data](error-code-reference-3.md#master-data) - 52 codes
+- [Mobile App / Device](error-code-reference-3.md#mobile-app-device) - 7 codes
+- [Notifications](error-code-reference-3.md#notifications) - 6 codes
+- [Observability / Incident](error-code-reference-3.md#observability-incident) - 3 codes
 - [Omnichannel / OMS](error-code-reference-3.md#omnichannel-oms) - 5 codes
 - [Order Management](error-code-reference-3.md#order-management) - 12 codes
-- [PIM](error-code-reference-3.md#pim) - 57 codes
+- [PIM](error-code-reference-3.md#pim) - 66 codes
 - [PIM / Product Publishing](error-code-reference-3.md#pim-product-publishing) - 8 codes
 - [POS / Billing](error-code-reference-3.md#pos-billing) - 52 codes
 - [POS / Offline & Cash Drawer](error-code-reference-3.md#pos-offline-cash-drawer) - 8 codes
@@ -101,16 +102,16 @@ open the right page.
 - [Planning](error-code-reference-3.md#planning) - 1 codes
 - [Procurement](error-code-reference-3.md#procurement) - 1 codes
 - [Procurement / RFQ](error-code-reference-3.md#procurement-rfq) - 6 codes
-- [Purchase Order](error-code-reference-3.md#purchase-order) - 82 codes
-- [Purchase Requisition](error-code-reference-3.md#purchase-requisition) - 6 codes
-- [Purchase Return](error-code-reference-3.md#purchase-return) - 1 codes
-- [Purchase Return / RTV](error-code-reference-3.md#purchase-return-rtv) - 5 codes
-- [Quality](error-code-reference-3.md#quality) - 8 codes
-- [Quality & Maintenance](error-code-reference-3.md#quality-maintenance) - 12 codes
-- [RFQ](error-code-reference-3.md#rfq) - 6 codes
-- [Reports](error-code-reference-3.md#reports) - 3 codes
-- [Reports & Exports](error-code-reference-3.md#reports-exports) - 8 codes
-- [SaaS / Multi-Tenant](error-code-reference-3.md#saas-multi-tenant) - 8 codes
+- [Purchase Order](error-code-reference-4.md#purchase-order) - 83 codes
+- [Purchase Requisition](error-code-reference-4.md#purchase-requisition) - 6 codes
+- [Purchase Return](error-code-reference-4.md#purchase-return) - 1 codes
+- [Purchase Return / RTV](error-code-reference-4.md#purchase-return-rtv) - 5 codes
+- [Quality](error-code-reference-4.md#quality) - 8 codes
+- [Quality & Maintenance](error-code-reference-4.md#quality-maintenance) - 12 codes
+- [RFQ](error-code-reference-4.md#rfq) - 6 codes
+- [Reports](error-code-reference-4.md#reports) - 3 codes
+- [Reports & Exports](error-code-reference-4.md#reports-exports) - 8 codes
+- [SaaS / Multi-Tenant](error-code-reference-4.md#saas-multi-tenant) - 8 codes
 - [Sales / POS](error-code-reference-4.md#sales-pos) - 40 codes
 - [Sales Return](error-code-reference-4.md#sales-return) - 9 codes
 - [Security](error-code-reference-4.md#security) - 10 codes
@@ -145,6 +146,11 @@ open the right page.
 | `APIKEY-0516` | Action not on the list | That action is not available through the API. | Read GET /api/public/v1/actions for the list of actions this key can run. | Medium | 404 |
 | `APIKEY-0517` | Report not found | That report is not available to this key. | Read GET /api/public/v1/reports for the reports this key can run. | Medium | 404 |
 | `APIKEY-0518` | API server fault | The server could not finish the call. | Try again; if it keeps failing, quote the correlation id to support. | High | 500 |
+| `APIKEY-0519` | Add-on paused | This add-on is paused, so its key is refused. | Ask an administrator to resume it on Settings, Add-ons. | Medium | 403 |
+| `APIKEY-0520` | Add-on manifest not valid | The add-on manifest did not pass its check. | Fix each problem listed, then run Test install again. | Medium | 422 |
+| `APIKEY-0521` | Add-on change not allowed now | This change cannot be made to the add-on now. | Wait for its request in Approvals to be decided. An add-on's key changes only on Settings, Add-ons. | Medium | 409 |
+| `APIKEY-0522` | Add-on not placed on this document type | This key is not an active add-on's, or the add-on has no place on this document type. | Add a placement for the document type to the add-on's manifest and have the new version approved. | Medium | 403 |
+| `APIKEY-0523` | Add-on note not valid | The add-on's note is not valid. | Send a status of Pending, Passed or Failed, a summary of at most 200 characters and, if any, an https link. | Medium | 422 |
 
 ## Admin / Configuration
 
@@ -259,6 +265,13 @@ open the right page.
 | Code | When it happens | What you see | What to do | Severity | HTTP |
 |---|---|---|---|---|---|
 | `CRMPLT-1115` | Static list upload not valid (no phone column, no source, bad expiry) | The list can't be uploaded. | Upload a CSV with a phone column, say where the numbers came from, and give the expiry as YYYY-MM-DD. | Low | 422 |
+
+## CRM / Loyalty
+
+| Code | When it happens | What you see | What to do | Severity | HTTP |
+|---|---|---|---|---|---|
+| `CRMPLT-1133` | Coupon refused on save (discount 0 or over 90%, ends before it starts, a negative limit, a code already used, a used coupon's code or discount changed, or approval rules not met) | This coupon can't be saved as it is. | Fix the field shown. A used coupon keeps its code and discount: end it and make a new one. | Low | 422 |
+| `CRMPLT-1134` | Coupon or gift card entry locked after 5 wrong numbers in 10 minutes | Code entry is locked for a few minutes. | Remove the code and finish the bill, or try again after the minutes shown. | Medium | 429 |
 
 ## CRM / Messages
 
@@ -459,120 +472,4 @@ open the right page.
 | `FIN-1772` | Tally opening sent while the company already has one waiting or posted | This company already has an opening. | Decide the opening in Approvals; an opening is loaded once. | Medium | 422 |
 | `FIN-1773` | Tally file with no as-on date, no heading row, a missing column, or no rows | This Tally file cannot be read. | Choose the as-on date and a file with the columns section, name, ref, date, due_date, debit and credit. | Medium | 422 |
 | `FIN-1774` | Tally opening sent with problems left in the file, with nothing to post, or approved but not found | The opening cannot be sent yet. | Fix the problems the preview lists, then send it. | Medium | 422 |
-
-## Finance & Accounting
-
-| Code | When it happens | What you see | What to do | Severity | HTTP |
-|---|---|---|---|---|---|
-| `EINV-0980` | E-invoice GSTIN set-up not valid | This e-invoice set-up cannot be saved. | Read the reason: a valid GSTIN, an available provider, turnover band, document and supply types, a start date, and credentials before switching it on. | Medium | 422 |
-| `EINV-0981` | E-invoice document number already used under the GSTIN this year | This document number already has an e-invoice under this GSTIN. | A number is never reused, even after its IRN is cancelled - issue the document under a new number from its series. | High | 422 |
-| `EINV-0982` | E-invoice action not allowed in its state | This e-invoice cannot do that now. | Fix the listed problems and press Validate first, or open the record to see what it is waiting for. | Medium | 422 |
-| `EINV-0983` | Changing a tax field of a document that has an IRN | This document has an IRN - its tax details cannot change. | Cancel the IRN within 24 hours (E-Invoice workbench, needs approval), or correct it with a credit / debit note. | High | 422 |
-| `EINV-0984` | IRN cancellation not allowed | This IRN cannot be cancelled this way. | Only the tax role (Accountant) cancels an acknowledged IRN, with a reason code and a reason, within 24 hours; after that issue a credit note. | Medium | 422 |
-| `EINV-0985` | Portal IRN entry not valid | This portal IRN cannot be entered. | The tax role enters the 64-character IRN, Ack No, Ack Date, the signed QR text and the reason, for a document that has no IRN yet. | Medium | 422 |
-| `EINV-0986` | E-invoiced sale sent to silent printing | This invoice carries its IRN and QR, so it prints from the browser. | No action: the browser print opens with the IRN, Ack and the IRP's signed QR. | Low | 422 |
-| `FIN-0021` | Exchange rate not usable (same currency on both sides, zero or negative, or none on file for the date) | The exchange rate can't be used. | Pick two different currencies and a rate greater than zero; if the rate is missing, add it under Setup -> Exchange Rate for that date, or type the rate on the document. | Medium | 422 |
-| `FIN-0260` | Financial period locked | Financial period is locked. Posting is not allowed. | Select open period or request reopening. | Critical | 409 |
-| `FIN-0261` | Bank statement mismatch | Bank statement amount/reference does not match system payment. Please reconcile manually. | Review and manually match/unmatch. | High | 200 |
-| `FIN-0501` | Period close attempted with close tasks not signed off | This period cannot close yet - some close tasks are not signed off. | Open the period's close tasks; each owner signs theirs off with evidence, then close. | High | 409 |
-| `FIN-0502` | Accounting period, close task or reopen request not found | That accounting period, close task or reopen request was not found. | Refresh Accounting Periods and open the period again. | Low | 404 |
-| `FIN-0503` | Close task changed while the period is closed | Close tasks can only change while the period is open. | Request a reopen of the period; once it is approved the tasks open for the next close round. | Medium | 409 |
-| `FIN-0504` | Close or reconciliation control action by a role other than Accountant or Super Admin | Only an Accountant or a Super Admin can do this. | Ask your Accountant (Finance Head) or a Super Admin. | High | 403 |
-| `FIN-0505` | Close task owner is not an active user | The owner must be an active user. | Choose the username of the person who will sign this task off. | Low | 422 |
-| `FIN-0506` | Close task already signed off, or not signed off | This close task is not in a state that allows that. | Refresh the close tasks; undo a sign-off before changing it. | Low | 409 |
-| `FIN-0507` | Sign-off evidence or reopen reason missing or too short | Write the evidence or reason - it is what the decision rests on. | Say what you checked and what it showed, or why the period must reopen (at least 10 characters). | Medium | 422 |
-| `FIN-0508` | Close task signed off by someone other than its owner | Only the task's owner can sign it off. | Ask the owner to sign it, or ask an Accountant to reassign the task to you. | High | 403 |
-| `FIN-0509` | Period reopen not allowed (not closed, or a request already pending) | A reopen cannot be requested for this period now. | Only a closed period reopens, one request at a time - check Approvals for the pending one. | Medium | 409 |
-| `FIN-0510` | Bank account or statement line not found | That bank account or statement line was not found. | Refresh Bank Reconciliation and choose the bank account again. | Low | 404 |
-| `FIN-0511` | Reconciliation change on a statement line dated in a closed period | This statement line is in a closed period, so its reconciliation is frozen. | Request a reopen of that period if the reconciliation must change. | High | 409 |
-| `FIN-0512` | Manual bank match not valid (entry on another account, wrong side, already matched) | Those book entries cannot be matched to this line. | Choose unmatched entries on this bank's GL account, on the side the statement line implies. | Medium | 422 |
-| `FIN-0513` | Bank match amounts do not agree | The amounts do not agree, so the match was not made. | Post the bank charge or correction for the difference first (Journal Voucher), then match. | Medium | 422 |
-| `FIN-0514` | Bank rule match settings out of range | The rule settings are out of range. | Use a tolerance of 0 to 10,000 and a date window of 0 to 31 days. | Low | 422 |
-| `FIN-0515` | Bank exception missing owner or reason, or not in the queue | The exception needs an owner and a reason. | Name an active user as owner and say what is wrong with the line. | Low | 422 |
-| `FIN-0516` | Marketplace or card/UPI payout cannot be matched to this bank line | That payout cannot be matched to this bank line. | Match a payout to a Credit line, after the settlement file is reconciled, from the right clearing account. | Medium | 422 |
-| `FIN-0517` | Receipt or payment amount not valid - more than the outstanding balance, not positive, or nothing outstanding | That amount cannot be settled against this invoice. | Enter an amount above zero and no more than the outstanding balance shown on the invoice, or leave it as offered to settle the whole balance. | Medium | 422 |
-| `FIN-0518` | Part-payment of a foreign-currency invoice or bill | A foreign-currency invoice can only be settled in full. | Settle or pay the whole amount in one go - the realised exchange difference is booked on the full settlement. | Medium | 422 |
-| `FIN-0519` | Settlement reference already used for a different amount on this invoice | That reference is already used for a different amount on this invoice. | Refresh the invoice to see the payment already recorded; a new payment needs a new reference. | Medium | 409 |
-| `FIN-0520` | Settlement reference has characters or a length that is not allowed | The payment reference is not valid. | Use up to 64 letters, digits, dots, dashes, underscores or slashes. | Low | 422 |
-| `FIN-0521` | TDS payment on a vendor bill that is already part-paid | TDS is withheld on a whole bill, and this bill is already part-paid. | Pay the remaining balance with Pay (without TDS), and record the TDS separately with your accountant. | Medium | 409 |
-| `FIN-0522` | Credit note names a foreign-currency sales invoice that is still open | This credit note cannot be applied to a foreign-currency invoice. | Settle that invoice in full, or remove the invoice from the note and post it as a refund. | Medium | 422 |
-| `FIN-0841` | Pay with TDS on a bill in a foreign currency | TDS cannot be worked out on a bill in a foreign currency. | Pay the bill with Pay, which converts at the payment rate; record any withholding on a foreign payment separately. | Medium | 422 |
-| `FIN-0842` | Matching a vendor bill that is paid, part-paid or awaiting approval | This bill can no longer be matched. | A bill is matched once, before it is paid. Check its payments under Supplier bills; a wrong bill is corrected with a debit or credit note. | Medium | 422 |
-| `FIN-0843` | Journal voucher lines refused (unreadable, unbalanced, or an amount with more than two decimals) | These voucher lines cannot be saved. | Give each line a debit or a credit of up to two decimals, and make the debits equal the credits. | Medium | 422 |
-| `FIN-0844` | Changing the amounts of a document that has posted to the accounts | The amounts of a posted document cannot be changed. | Correct it with a credit or debit note, or reverse it; other details of the document can still be edited. | High | 422 |
-| `FIN-0850` | A sale names a piece or batch it cannot sell | This piece or batch cannot be sold here. Check the code and the store. | Scan the piece or batch again, or sell it from the store that holds it. | Medium | 422 |
-| `FIN-0851` | A credit note names a piece it cannot bring back | This piece cannot be brought back on this note. | Check that the piece was sold on this invoice and has not already come back. | Medium | 422 |
-| `FIN-0860` | Order accepted over the customer's credit limit - put on Credit hold | This order takes the customer over their credit limit, so it is on hold. | Ask a Store Manager to approve the release request in the approval inbox, or cancel the order. | Medium | 422 |
-| `FIN-0861` | Sales invoice posting refused - a stop customer over the credit limit | This customer is over their credit limit and set to stop, so the invoice cannot be posted. | Collect payment or raise the customer's credit limit, then post again. | Medium | 422 |
-| `FIN-0870` | Posting to a blocked account | That account is blocked, so nothing was posted. | Unblock the account in the Chart of Accounts, or point the posting rule at another account. | Medium | 422 |
-| `FIN-0871` | Posting to an account that is not in the chart | That account is not in the chart of accounts, so nothing was posted. | Add the account in the Chart of Accounts, or correct the posting rule that names it. | Medium | 422 |
-| `FIN-0872` | Manual journal line on a no-manual-posting control account | That account is a control account and takes no manual journal. | Post through the account's own document, or ask an accountant to lift the flag in the Chart of Accounts. | Medium | 422 |
-| `FIN-0873` | Chart of accounts change request is not valid | That account change cannot be saved. | Fix the field named in the message and save again. | Low | 422 |
-| `FIN-0890` | Charge code account missing, blocked or not in the chart | That account cannot take this charge. | Pick an unblocked account from the Chart of Accounts. | Medium | 422 |
-| `FIN-0891` | Charge code account of the wrong type | That account is the wrong type for this charge. | Pick an account of the type the message names. | Medium | 422 |
-| `FIN-0892` | Buying charge code without a payee or into-cost answer | This charge code is missing a setting. | Fill in Paid to and Into item cost. | Medium | 422 |
-| `FIN-0893` | Charge code GST rate outside 0 to 100 | This GST rate is not allowed. | Enter a rate from 0 to 100. | Medium | 422 |
-| `FIN-0894` | Charge entry saved by hand | Charge entries are written by the system. | Post the receipt or book the bill instead. | Medium | 422 |
-| `FIN-0895` | Charge entry that cannot be billed | This charge cannot be billed. | Pick a charge that is awaiting a bill. | Medium | 422 |
-| `FIN-0896` | Charge bill with a field missing or not valid | This bill is not complete. | Fill in the vendor, bill number, date and amount. | Medium | 422 |
-| `FIN-0897` | Charge entry already on a different bill | This charge is already on another bill. | Open that bill, or pick another charge. | Medium | 422 |
-| `FIN-0898` | Charge bill from a vendor other than the charge's carrier | This bill is from a different vendor than the charge. | Pick the carrier named on the charge. | Medium | 422 |
-| `FIN-0899` | Charge bill number already used for this vendor | That bill number is already used. | Check the number on the bill. | Medium | 422 |
-| `FIN-0910` | Vendor bill deleted with a payment or approval on it | This bill has a payment or an approval on it. | Reverse the payment or decide the approval first. | Medium | 422 |
-| `FIN-0911` | Production or job work output given a piece code already in use | That piece code is already in use. | Scan or type another code. | Medium | 422 |
-| `FIN-0912` | Production or job work output named on an item that keeps no codes or lots | This item keeps no piece codes or lots. | Leave them blank, or set the item's tracking first. | Medium | 422 |
-| `FIN-0920` | Vendor advance with a missing vendor, amount or date | The advance needs a vendor, a positive amount and a valid date. | Pick the vendor, enter the amount in rupees and paise, and check the date. | Medium | 422 |
-| `FIN-0921` | Vendor advance against a purchase order that is not the vendor's or is closed | This purchase order cannot take an advance. | Choose an open purchase order of the same vendor, or leave the order blank. | Medium | 422 |
-| `FIN-0922` | Applying or refunding more than the advance still holds | That is more than is left on the advance. | Use the open amount shown on the advance, or less. | Medium | 422 |
-| `FIN-0923` | Applying an advance to a bill that cannot take it | This bill cannot take the advance. | Apply it to a Matched rupee bill of the same vendor (and the same purchase order, if the advance names one). | Medium | 422 |
-| `FIN-0924` | Cancelling an advance that was already applied or refunded | This advance has been used, so it cannot be cancelled. | Refund what is still open; the applied part stays on its bill. | Medium | 422 |
-| `FIN-0925` | Applying or refunding an advance with nothing open | Nothing is open on this advance. | Check the advance's status; a refunded, fully applied or cancelled advance has nothing left. | Medium | 422 |
-| `FIN-0926` | Vendor advance saved by hand | Vendor advances are made by Give advance. | Use Give advance, Apply, Refund or Cancel on Vendor Advances. | Medium | 422 |
-| `FIN-0930` | Bills without a PO switched off | Bills without a PO are switched off. | Ask an admin to turn on Bills without a PO in Settings. | Medium | 422 |
-| `FIN-0931` | Expense bill vendor, number, date or lines not usable | This bill can't be entered. | Fix what the message names. | Medium | 422 |
-| `FIN-0932` | Expense bill line account, amount, rate or credit not usable | A line on this bill can't be booked. | Fix the line the message names. | Medium | 422 |
-| `FIN-0933` | Expense bill typed in or changed by a plain save | Bills without a PO are entered on their own page. | Use New on Bills without a PO. | Medium | 422 |
-| `FIN-0934` | Expense bill link or cancel refused | That can't be done to this bill. | Fix what the message names. | Medium | 422 |
-| `FIN-0935` | Expense bill not booked yet | This bill is not booked yet. | Wait for its approval. | Medium | 422 |
-| `FIN-0950` | Journal line missing a dimension its account requires | A journal line is missing a required dimension. | Fill the cost centre, department, store, employee or tag the message names, or ask finance to exempt the account. | Medium | 422 |
-| `FIN-0951` | Journal line dimension suspended, unknown or too long | A journal line uses a dimension that is not usable. | Pick an active cost centre, department, store or employee; a suspended one stays on old entries only. | Medium | 422 |
-| `FIN-0952` | Line dimensions on a voucher in another currency | Line dimensions are not available in another currency. | Set the dimensions on the whole voucher, or enter it in the home currency. | Medium | 422 |
-| `FIN-0953` | Journal template whose lines do not balance or split to 100 | The template lines do not add up. | Make debits equal credits, or each side of a percent split total 100. | Medium | 422 |
-| `FIN-0954` | Journal dimension rule with no dimension or a reversed account range | The dimension rule is incomplete. | Name the dimension for a required rule, and give the account range from low to high. | Medium | 422 |
-| `FIN-0970` | GSTR-1 filed month: sales posting refused | This month is locked: its GSTR-1 is filed. | Correct it with a credit or debit note, or ask an admin to unmark the month. | Medium | 422 |
-| `FIN-0971` | Sales posting in a period On Hold | This period is on hold for sales. | Release the period, or date the sale in an open period. | Medium | 422 |
-| `FIN-0972` | GSTR-1 mark, unmark or period hold refused | That cannot be done to this month or period. | Check the month has ended, is marked, and give a reason to unmark. | Medium | 422 |
-| `FIN-0973` | Customer-vendor pair refused | These two cannot be paired. | Pick one customer and one vendor that are not already in an active pair. | Medium | 422 |
-| `FIN-0974` | Set-off voucher input refused | The set-off is not complete. | Pick the pair, an amount, a clearing account and valid dates. | Medium | 422 |
-| `FIN-0975` | Set-off clearing account missing or unusable | No clearing account is set for set-off. | An admin picks it in Settings under Finance. | Medium | 422 |
-| `FIN-0976` | Set-off more than a balance | That is more than one side owes. | Use the balances shown for the pair, or less. | Medium | 422 |
-| `FIN-0977` | Set-off reversal refused | This set-off cannot be reversed now. | Reverse a posted set-off once, on or after its own date. | Medium | 422 |
-| `FIN-0978` | Set-off voucher saved by hand as posted | Set-offs are posted by approval. | Submit the draft for approval. | Medium | 422 |
-| `FIN-0979` | Invoice line names an account that is not an income account | That is not an income account. | Pick a Revenue account from the chart. | Medium | 422 |
-| `FIN-1720` | Timesheet refused (hours out of range, no date, employee or project, inactive project, or an approved entry edited) | This timesheet cannot be saved. | Enter hours above 0 up to 24, the date, an employee and an Active project. An approved timesheet cannot be changed. | Medium | 422 |
-| `FIN-1721` | Timesheet sent for approval for an employee with no cost rate | The employee has no cost rate. | Set the cost rate per hour on the employee, then send the timesheet again. | Medium | 422 |
-| `FIN-1722` | Project milestone refused (no value, bad percent, unknown or inactive project, no customer to bill, or edited after completion) | This milestone cannot be saved or completed. | Give it an amount or a percent of the contract value, pick an Active project with a customer if it is billable, and do not edit a completed milestone. | Medium | 422 |
-| `FIN-1723` | Project budget refused (no lines, unknown cost type, negative or repeated line) or the report asked without a project | The project budget is not valid. | Add each cost type once (Labour, Materials, Expenses or Other) with an amount, and pick a project for the report. | Low | 422 |
-| `FIN-1724` | Project revenue run refused (setting off, bad month, or cost-to-complete project with no estimated cost) | Project revenue cannot be recognised. | Turn on project revenue recognition in Settings, enter the month like 2026-11, and set an estimated cost on cost-to-complete projects. | Medium | 422 |
-| `FIN-1725` | Service SLA setting not valid (hours text or escalation target) | That SLA setting is not valid. | Write hours like Low=24,Medium=8,High=4,Critical=1 and the target as user:<id> or role:<name>. | Low | 422 |
-| `FIN-1726` | Payment link refused: Razorpay not set up or refused, invoice not posted, nothing owed or not in rupees | A payment link could not be made. | Check the reason shown. An administrator saves the Razorpay keys under Settings → Integrations; a link is for a posted rupee invoice with a balance. | Medium | 422 |
-| `FIN-1727` | Payment run run directly instead of through approval | A payment run is paid through approval. | Send the run for approval. Once it is approved, download the bank file and give it to the bank. | Medium | 422 |
-| `FIN-1728` | Bill already held by a payment run waiting for approval or approved | This bill is in another payment run. | Wait for that run to be paid, or reject it on Home to release the bill. | Medium | 422 |
-| `FIN-1729` | Foreign-currency bill put in a payment run | A foreign-currency bill cannot go in a run. | Pay it on its own with Pay on the bill. | Medium | 422 |
-| `FIN-1730` | Vendor in a payment run has no bank account number or IFSC | The vendor has no bank details. | Add the bank account number and IFSC on the vendor, then send the run again. | Medium | 422 |
-| `FIN-1731` | Vendor bank details changed after the payment run was approved | The vendor's bank details changed. | Reject the run on Home and send a new one, so the new details are approved. | Medium | 422 |
-| `FIN-1732` | Bank file, UTR or bank response on a payment run that is not approved, or nothing left to send | This run is not approved yet, or is already paid. | Wait for the run's approval on Home. A run whose bills the bank has all confirmed needs nothing more. | Medium | 422 |
-| `FIN-1733` | Payment run line not valid: bill not in the run, repeated, not Matched, nothing owed, already paid or returned, no UTR, or UTR used before | This bill cannot be paid in this run. | Check the reason shown. Put only Matched bills with an amount owed in a run, once each, and give each payment its own UTR. | Medium | 422 |
-| `FINANC-0055` | Document not balanced | Accounting entry is not balanced. Debit and credit totals must match. | Correct finance details or request approval. | High | 422 |
-| `FINANC-0056` | GL account inactive | Selected GL account is inactive. Please select an active GL account. | Correct finance details or request approval. | High | 422 |
-| `FINANC-0057` | Cost center missing | Cost center is required for this transaction. | Correct finance details or request approval. | High | 422 |
-| `FINANC-0058` | Profit center missing | Profit center is required for this transaction. | Correct finance details or request approval. | High | 422 |
-| `FINANC-0059` | Currency exchange rate missing | Exchange rate is missing for the selected currency and date. | Correct finance details or request approval. | High | 422 |
-| `FINANC-0060` | Posting blocked | Posting is blocked because required accounting configuration is missing. | Correct finance details or request approval. | High | 409 |
-| `FINANC-0061` | Reversal date invalid | Reversal date must be within an open posting period. | Correct finance details or request approval. | High | 422 |
-| `FINANC-0062` | Duplicate journal reference | A journal with the same reference already exists. | Correct finance details or request approval. | High | 409 |
-| `FINANC-0063` | Budget exceeded | Transaction exceeds the available budget. Approval is required. | Correct finance details or request approval. | High | 422 |
-| `FINANC-0064` | TDS section missing | TDS section is required for this vendor/payment. | Correct finance details or request approval. | High | 422 |
-| `FINANC-0065` | TDS amount invalid | TDS amount cannot exceed payable amount. | Correct finance details or request approval. | High | 422 |
-| `FINANC-0066` | Advance adjustment exceeds balance | Advance adjustment amount exceeds available advance balance. | Correct finance details or request approval. | High | 422 |
 

@@ -238,6 +238,78 @@ func handleUploadOwnerImage(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(img)
 }
 
+// --- the Product Photos page (401.1) -------------------------------------------
+// A folder of photos dropped at once: each file goes to the design or
+// combination it is named after anywhere in the catalog. Only someone who may
+// change designs or items gets in, so a name cannot be used to probe codes.
+
+func requireAnyImageOwner(w http.ResponseWriter, r *http.Request) bool {
+	tenantID, role := r.Header.Get("Resolved-Tenant-ID"), r.Header.Get("Resolved-Role")
+	for _, doctype := range []string{"ProductFamily", "Item"} {
+		allowed, err := checkPermission(tenantID, role, doctype, "update")
+		if err != nil {
+			writeAPIErrorGeneric(w, r, http.StatusInternalServerError, err.Error())
+			return false
+		}
+		if allowed {
+			return true
+		}
+	}
+	writeAPIErrorGeneric(w, r, http.StatusForbidden, "You do not have permission to change design or item images")
+	return false
+}
+
+func handleGetDropImages(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyImageOwner(w, r) {
+		return
+	}
+	storage, bucket := engines.ImageStorage(r.Header.Get("Resolved-Tenant-ID"))
+	_ = json.NewEncoder(w).Encode(map[string]string{"storage": storage, "bucket": bucket})
+}
+
+// handleDropImage adds one file to the record it is named after, or to the
+// one whose number is typed in name_as (the page's "Add it to..." box). A
+// file that matches nothing comes back matched=false with the reason.
+func handleDropImage(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyImageOwner(w, r) {
+		return
+	}
+	b, name, ok := readImageUpload(w, r)
+	if !ok {
+		return
+	}
+	tenantID := r.Header.Get("Resolved-Tenant-ID")
+	as := strings.TrimSpace(r.FormValue("name_as"))
+	matchOn := name
+	if as != "" {
+		matchOn = as + ".jpg"
+	}
+	res := engines.POImageResult{File: name}
+	doctype, code, reason, err := engines.MatchCatalogImage(tenantID, matchOn)
+	if err != nil {
+		writeImageError(w, r, err)
+		return
+	}
+	if code == "" {
+		res.Reason = reason
+		if as != "" {
+			res.Reason = "no single design or combination has the ID " + as
+		}
+		_ = json.NewEncoder(w).Encode(res)
+		return
+	}
+	if !ownerDoctypeAllowed(w, r, doctype, "update") {
+		return
+	}
+	img, err := engines.SaveOwnerImage(tenantID, doctype, code, r.Header.Get("Resolved-User-ID"), b, name, false)
+	if err != nil {
+		writeImageError(w, r, err)
+		return
+	}
+	res.Matched, res.Doctype, res.Code, res.Image = true, doctype, code, img
+	_ = json.NewEncoder(w).Encode(res)
+}
+
 func handleOwnerImageAction(set bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		mediaID, ok := decodeMediaID(w, r)

@@ -217,6 +217,10 @@ func TestMasterCodesShortAndAskedOnce(t *testing.T) {
 	if _, err := db.DB.Exec("INSERT INTO "+schema+".documents (id, doctype, data, status, created_by) VALUES ('ZQ0003', $1, '{}', 'Active', 'system')", dt); err != nil {
 		t.Fatal(err)
 	}
+	// 408.3: the New form's preview skips it too, not only the save.
+	if series, err := GetMasterCodeSeries("default", dt); err != nil || series.Next != "ZQ0004" {
+		t.Errorf("preview after ZQ0003 was taken = %q (%v), want ZQ0004", series.Next, err)
+	}
 	third := map[string]interface{}{}
 	if err := PrepareMasterNumber("default", "", dt, true, third); err != nil || third["code"] != "ZQ0004" {
 		t.Errorf("third code = %v (%v), want ZQ0004 (ZQ0003 is taken)", third["code"], err)

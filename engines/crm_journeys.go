@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -70,6 +71,10 @@ type CRMJourneyStep struct {
 	DueHours   int                    `json:"due_hours,omitempty"`
 	Points     int                    `json:"points,omitempty"`   // give_points (146.2.7)
 	Occasion   string                 `json:"occasion,omitempty"` // give_points: birthday or anniversary
+
+	// FallbackTemplateID is an SMS template sent once when this step's
+	// WhatsApp message fails (396.3).
+	FallbackTemplateID string `json:"fallback_template_id,omitempty"`
 }
 
 // CRMJourneyDefinition is a whole journey.
@@ -97,6 +102,7 @@ type CRMJourney struct {
 	ExitedGoal     int                   `json:"exited_goal"`
 	Sent           int                   `json:"sent"`
 	StepCounts     map[int]int           `json:"step_counts,omitempty"`
+	NeedsFix       bool                  `json:"needs_fix,omitempty"` // 396.5, list only
 	UpdatedAt      time.Time             `json:"updated_at"`
 }
 
@@ -263,6 +269,16 @@ func crmValidateJourney(schema string, def *CRMJourneyDefinition) error {
 			if crmPurpose(s.Purpose) == "" {
 				return crmErr(CRMCodeJourney, "%sa message is marketing or service", at)
 			}
+			if s.FallbackTemplateID != "" {
+				if crmChannel(s.Channel) != CRMChannelWhatsApp {
+					return crmErr(CRMCodeJourney, "%sonly a WhatsApp message can fall back to SMS", at)
+				}
+				if fb, err := crmGetTemplate(schema, s.FallbackTemplateID); err != nil {
+					return crmErr(CRMCodeJourney, "%sthe SMS template no longer exists", at)
+				} else if fb.Channel != CRMChannelSMS {
+					return crmErr(CRMCodeJourney, "%sthe template for when WhatsApp fails is for %s, not SMS", at, fb.Channel)
+				}
+			}
 		case "task":
 			if strings.TrimSpace(s.Title) == "" {
 				return crmErr(CRMCodeJourney, "%sa task needs a title", at)
@@ -351,6 +367,11 @@ func PublishCRMJourney(tenantID, id, actor string) (*CRMJourney, error) {
 	if err := crmValidateJourney(schema, j.Draft); err != nil {
 		return nil, err
 	}
+	if j.Enabled { // 396.5: a journey that is on is never changed into one that cannot send
+		if chk := crmCheckJourney(schema, j.Draft); !chk.Ready {
+			return nil, crmErr(CRMCodeJourney, "it is on, so fix these first: %s", chk.problems())
+		}
+	}
 	if j.Published != nil && string(crmJSON(j.Published)) == string(crmJSON(j.Draft)) {
 		return j, nil
 	}
@@ -387,12 +408,24 @@ func SetCRMJourneyEnabled(tenantID, id string, enabled, stopLive bool, actor str
 	if enabled && j.CurrentVersion == 0 {
 		return nil, crmErr(CRMCodeJourney, "publish the journey before switching it on")
 	}
+	if enabled { // 396.5: on means sending - every step must be able to
+		if chk := crmCheckJourney(schema, j.Published); !chk.Ready {
+			return nil, crmErr(CRMCodeJourney, "fix these first: %s", chk.problems())
+		}
+	}
 	if _, err := db.DB.Exec(fmt.Sprintf(`UPDATE %s.crm_journeys SET enabled = $2, updated_at = NOW() WHERE id = $1`, schema), id, enabled); err != nil {
 		return nil, err
 	}
 	if !enabled && stopLive {
 		if _, err := db.DB.Exec(fmt.Sprintf(`UPDATE %s.crm_journey_runs SET state = 'Exited', exit_reason = 'switched off', ended_at = LOCALTIMESTAMP, updated_at = LOCALTIMESTAMP
 			WHERE journey_id = $1 AND state IN ('Active', 'Waiting')`, schema), id); err != nil {
+			return nil, err
+		}
+		// 396.6: a run that already completed may still have its last message waiting.
+		if _, err := db.DB.Exec(fmt.Sprintf(`UPDATE %[1]s.crm_sends s SET status = 'Cancelled', reason_code = 'JOURNEY_ENDED', reason_detail = 'The journey was switched off',
+			decided_at = LOCALTIMESTAMP, final_at = LOCALTIMESTAMP
+			WHERE s.run_kind = 'journey' AND s.status IN ('Queued', 'Deferred')
+			AND EXISTS (SELECT 1 FROM %[1]s.crm_journey_runs r WHERE r.journey_id = $1 AND s.run_id LIKE r.id || ':%%')`, schema), id); err != nil {
 			return nil, err
 		}
 	}
@@ -470,10 +503,52 @@ func ListCRMJourneys(tenantID string) ([]CRMJourney, error) {
 	for _, id := range ids {
 		if j, err := GetCRMJourney(tenantID, id); err == nil {
 			j.StepCounts = nil
+			// 396.5: a journey that is on but can no longer send (a template
+			// switched off, a sender removed) says so on the list.
+			j.NeedsFix = j.Enabled && !crmCheckJourney(schema, j.Published).Ready
 			out = append(out, *j)
 		}
 	}
 	return out, nil
+}
+
+// crmJourneySMSFallback sends a journey's failed WhatsApp message once as
+// SMS when its step names an SMS template (396.3) - the number is not on
+// WhatsApp, Meta refused it, or the provider could not be reached. Not once
+// the journey is switched off. The run x customer x channel key keeps it to
+// one; the send gate still checks SMS consent, quiet hours, limits and
+// whether the run ended or met its goal.
+func crmJourneySMSFallback(schema, sendID string) {
+	var runID, customerID, purpose string
+	var rawVars []byte
+	if err := db.DB.QueryRow(fmt.Sprintf(`SELECT run_id, customer_id, purpose, COALESCE(vars, '{}'::jsonb) FROM %s.crm_sends
+		WHERE id = $1 AND run_kind = 'journey' AND channel = $2`, schema), sendID, CRMChannelWhatsApp).Scan(&runID, &customerID, &purpose, &rawVars); err != nil {
+		return // not a journey's WhatsApp message
+	}
+	cut := strings.LastIndex(runID, ":")
+	if cut < 0 {
+		return
+	}
+	step, err := strconv.Atoi(runID[cut+1:])
+	if err != nil {
+		return
+	}
+	var journeyID string
+	var version int
+	if err := db.DB.QueryRow(fmt.Sprintf(`SELECT r.journey_id, r.version FROM %[1]s.crm_journey_runs r JOIN %[1]s.crm_journeys j ON j.id = r.journey_id
+		WHERE r.id = $1 AND j.enabled`, schema), runID[:cut]).Scan(&journeyID, &version); err != nil {
+		return // gone, or switched off: nothing new goes out
+	}
+	def, err := crmJourneyVersion(schema, journeyID, version)
+	if err != nil || step < 0 || step >= len(def.Steps) || def.Steps[step].FallbackTemplateID == "" {
+		return
+	}
+	vars := map[string]string{}
+	_ = json.Unmarshal(rawVars, &vars)
+	if _, _, err := crmQueueSend(db.DB, schema, CRMSendRequest{RunKind: "journey", RunID: runID, CustomerID: customerID, Channel: CRMChannelSMS,
+		Purpose: purpose, TemplateID: def.Steps[step].FallbackTemplateID, Vars: vars, ExpiresInHours: 48, CreatedBy: "journey"}); err != nil {
+		log.Printf("crm: SMS instead of WhatsApp for %s: %v", sendID, err)
+	}
 }
 
 var crmJourneyVersionCache sync.Map // schema|id|v -> *CRMJourneyDefinition (versions never change)

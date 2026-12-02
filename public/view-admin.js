@@ -2361,7 +2361,7 @@ function configFieldHtml(s) {
       <label class="form-label s-eed0f8" for="${id}">${cfgEsc(s.label)}${configSearch ? ` <span class="badge">${cfgEsc(s.module)}</span>` : ''}</label>
       ${s.description ? `<p class="page-subtitle s-1fa41a">${cfgEsc(s.description)}</p>` : ''}
       <div>${control}</div>
-      ${s.default !== undefined && String(s.default) !== String(s.value) ? `<p class="text-muted s-4a2dc7">Default: ${cfgEsc(s.default)}${s.unit ? ' ' + cfgEsc(s.unit) : ''}</p>` : ''}
+      ${s.default !== undefined && String(s.default) !== String(s.value) ? `<p class="text-muted s-4a2dc7">Default: ${cfgEsc(s.default)}${s.unit ? ' ' + cfgEsc(s.unit) : ''}${s.changed_at ? ` · ${s.changed_by ? cfgEsc(s.changed_by) + ', ' : ''}${cfgEsc(s.changed_at)}` : ''}</p>` : ''}
     </div>
   `;
 }

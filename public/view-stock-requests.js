@@ -12,7 +12,7 @@
 // cancel and details are the Stock Movement actions (view-transfers.js),
 // which stay on this page afterwards.
 
-const { txnPagedSection, txnRestorePane, txnDone, sessionStore } = await import('./txn-screen.js' + new URL(import.meta.url).search);
+const { txnPagedSection, txnRestorePane, txnDone, sessionStore, txnPopGroups } = await import('./txn-screen.js' + new URL(import.meta.url).search);
 
 const SCREEN = 'stock-request-screen';
 const INCOMING = 'stock-request-incoming';
@@ -122,6 +122,7 @@ async function refreshStockRequestList() {
     <thead><tr><th>Request</th><th>${incoming ? 'For' : 'From'}</th><th>Items</th><th>Reason</th><th>Needed by</th><th>Status</th><th></th></tr></thead>
     <tbody>${srRows.map(r => stockRequestRow(r, incoming)).join('')}</tbody>
   </table>`;
+  txnPopGroups(body);
 }
 
 function stockRequestRow(r, incoming) {
@@ -135,7 +136,7 @@ function stockRequestRow(r, incoming) {
   return `<tr>
     <td class="s-355794">${no}</td>
     <td>${h(where)}</td>
-    <td><details><summary>${live.length} item${live.length === 1 ? '' : 's'} · ${unitsText(r.units)}</summary><ul>${lines}</ul></details></td>
+    <td><details class="txn-pop" data-pop-title="${h(r.request_no || r.id)} · items"><summary>${live.length} item${live.length === 1 ? '' : 's'} · ${unitsText(r.units)}</summary><ul>${lines}</ul></details></td>
     <td>${reason}</td>
     <td>${h(r.needed_by || '')}</td>
     <td>${status}</td>
@@ -416,7 +417,7 @@ function renderStockRequestLines() {
       const best = opts.find(o => (p.plan || []).some(x => x.from === o.location)) || opts[0];
       const why = p ? `${p.short > 0 ? `<span class="badge badge-danger">Short ${units(p.short)}</span> ` : ''}${pick ? `<b>${pick}</b>` : (opts.length ? '' : 'No location has it to spare')}
         ${best && best.why && best.why.length ? `<div class="text-muted">${h(best.why.join(' · '))}</div>` : ''}
-        ${opts.length ? `<details><summary>${opts.length} source${opts.length === 1 ? '' : 's'}</summary><table>
+        ${opts.length ? `<details class="txn-pop" data-pop-title="Sources · ${h(line.sku)}"><summary>${opts.length} source${opts.length === 1 ? '' : 's'}</summary><table>
           <thead><tr><th>Location</th><th class="num">Spare</th><th class="num">Has</th><th>Distance</th><th class="num">Cover</th><th class="num">Score</th></tr></thead>
           <tbody>${opts.map(o => `<tr title="${h((o.why || []).join(' · '))}"><td>${h(o.name || o.location)}</td><td class="num">${units(o.spare)}</td><td class="num">${units(o.available)}</td><td>${h(distanceText(o))}</td><td class="num">${o.cover_days >= 0 ? `${Math.round(o.cover_days)} d` : '-'}</td><td class="num">${Math.round(o.score)}</td></tr>`).join('')}</tbody>
         </table></details>` : ''}` : '';
@@ -431,6 +432,7 @@ function renderStockRequestLines() {
       </tr>`;
     }).join('')}</tbody>
   </table>`;
+  txnPopGroups(el);
   el.querySelectorAll('[data-sr-qty]').forEach(inp => inp.addEventListener('change', () => {
     const n = parseInt(inp.value, 10);
     srLines[Number(inp.dataset.srQty)].qty = n > 0 ? n : '';

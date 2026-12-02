@@ -91,7 +91,7 @@ func TestInventoryIntercompanyStock(t *testing.T) {
 	}
 	wantLegs := func(docID string, paise int64) {
 		t.Helper()
-		want := []leg{{entA, "1200", 0, paise}, {entA, "1700", paise, 0}, {entB, "1200", paise, 0}, {entB, "2500", 0, paise}}
+		want := []leg{{entA, "1260", 0, paise}, {entA, "1700", paise, 0}, {entB, "1200", paise, 0}, {entB, "2500", 0, paise}}
 		if got := legs(docID); fmt.Sprint(got) != fmt.Sprint(want) {
 			t.Fatalf("%s postings %v, want %v (A: Dr 1700 Cr 1200; B: Dr 1200 Cr 2500)", docID, got, want)
 		}

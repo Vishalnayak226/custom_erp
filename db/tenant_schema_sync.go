@@ -41,6 +41,7 @@ import (
 	"database/sql"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -95,13 +96,15 @@ type TenantSchemaSyncReport struct {
 	IndexesCreated []string
 	SequencesOwned []string
 	TriggersAdded  []string
-	RowsAdded      map[string]int
-	Warnings       []string
+	// TriggersDropped are replaced triggers taken off (406.2).
+	TriggersDropped []string
+	RowsAdded       map[string]int
+	Warnings        []string
 }
 
 // Changed reports whether the sync altered anything.
 func (r TenantSchemaSyncReport) Changed() bool {
-	if len(r.TablesCreated)+len(r.ColumnsAdded)+len(r.IndexesCreated)+len(r.SequencesOwned)+len(r.TriggersAdded) > 0 {
+	if len(r.TablesCreated)+len(r.ColumnsAdded)+len(r.IndexesCreated)+len(r.SequencesOwned)+len(r.TriggersAdded)+len(r.TriggersDropped) > 0 {
 		return true
 	}
 	for _, n := range r.RowsAdded {
@@ -122,6 +125,9 @@ func (r TenantSchemaSyncReport) Summary() string {
 	}
 	if len(r.TriggersAdded) > 0 {
 		parts = append(parts, fmt.Sprintf("%d triggers", len(r.TriggersAdded)))
+	}
+	if len(r.TriggersDropped) > 0 {
+		parts = append(parts, fmt.Sprintf("%d replaced triggers off", len(r.TriggersDropped)))
 	}
 	keys := make([]string, 0, len(r.RowsAdded))
 	for k := range r.RowsAdded {
@@ -467,14 +473,24 @@ func SyncTenantSchemaTx(tx *sql.Tx, schema string) (TenantSchemaSyncReport, erro
 		}
 	}
 
-	// 7b. The edit log (Stage 47.16.4a, Rule 3(1)). LIKE ... INCLUDING ALL
-	// copies no triggers, so a new client gets it here - ProvisionTenantSchema
-	// runs this sync - and a client that has lost it gets it back on -migrate.
-	if missing, err := DocumentEditLogMissingTx(tx, schema); err != nil {
-		rep.Warnings = append(rep.Warnings, "edit log: "+err.Error())
-	} else if missing && try("edit log", fmt.Sprintf(`CREATE TRIGGER %s AFTER UPDATE ON %s.documents FOR EACH ROW
-		WHEN (OLD.data IS DISTINCT FROM NEW.data) EXECUTE FUNCTION %s()`, DocumentEditLogTrigger, s, documentEditLogFunction)) {
-		rep.TriggersAdded = append(rep.TriggersAdded, "documents."+DocumentEditLogTrigger)
+	// 7b. The record audit (47.16.4a, Rule 3(1); 406.2). LIKE ... INCLUDING
+	// ALL copies no triggers, so a new client gets them here - ProvisionTenantSchema
+	// runs this sync - a client that has lost one gets it back on -migrate,
+	// and the two triggers they replaced come off again (an older binary's
+	// sync puts trg_log_document_changes back after a rollback).
+	if missing, legacy, err := DocumentAuditMissingTx(tx, schema); err != nil {
+		rep.Warnings = append(rep.Warnings, "record audit: "+err.Error())
+	} else {
+		for _, name := range legacy {
+			if try("record audit", fmt.Sprintf(`DROP TRIGGER IF EXISTS %s ON %s.documents`, pq.QuoteIdentifier(name), s)) {
+				rep.TriggersDropped = append(rep.TriggersDropped, "documents."+name)
+			}
+		}
+		for _, tr := range missing {
+			if try("record audit", fmt.Sprintf(tr.ddl, s)) {
+				rep.TriggersAdded = append(rep.TriggersAdded, "documents."+tr.name)
+			}
+		}
 	}
 
 	// 8. Least-privilege grants (only on a hardened cluster).
@@ -582,32 +598,64 @@ func indexDefs(tx *sql.Tx, schema, alsoIn string) ([]indexDef, error) {
 	return out, rows.Err()
 }
 
-// DocumentEditLogTrigger is the Stage 47.16.4a edit-log trigger on a schema's
-// documents table: one audit_logs row per save that changes `data`, with the
-// old and new value of each changed field
-// (db/migrations/migrations_stage47_16_4a_edit_log_every_client.sql).
-const DocumentEditLogTrigger = "trg_log_document_changes"
+// The record-audit triggers on a schema's documents table (406.2, which
+// replaced the 47.16.4a edit-log trigger): every create, change, status
+// change, soft delete, restore and delete writes its audit_logs row in the
+// change's own transaction, and an update that does not name its editor is
+// logged as the system's (406.3). Order matters for the four BEFORE UPDATE
+// triggers: Postgres fires them by name.
+// db/migrations/migrations_stage406_2_audit_every_record_change.sql has the
+// functions and the reasons.
+type documentAuditTrigger struct{ name, ddl string }
 
-const documentEditLogFunction = "public.erp_log_document_edit"
+// DocumentAuditLogTrigger is the trigger that writes a change's row.
+const DocumentAuditLogTrigger = "trg_doc_audit_4_log"
 
-// DocumentEditLogMissingTx reports whether schema has a documents table that
-// lacks the edit-log trigger. It is an error for the trigger's function not to
-// exist: the binary is ahead of its migration.
-func DocumentEditLogMissingTx(tx *sql.Tx, schema string) (bool, error) {
+var documentAuditTriggers = []documentAuditTrigger{
+	{"trg_doc_audit_create", `CREATE TRIGGER trg_doc_audit_create AFTER INSERT ON %s.documents FOR EACH ROW EXECUTE FUNCTION public.erp_audit_document_change()`},
+	{"trg_doc_audit_1_mark", `CREATE TRIGGER trg_doc_audit_1_mark BEFORE UPDATE ON %s.documents FOR EACH ROW EXECUTE FUNCTION public.erp_document_audit_editor('mark')`},
+	{"trg_doc_audit_2_editor", `CREATE TRIGGER trg_doc_audit_2_editor BEFORE UPDATE OF updated_by ON %s.documents FOR EACH ROW EXECUTE FUNCTION public.erp_document_audit_editor('editor')`},
+	{"trg_doc_audit_3_reason", `CREATE TRIGGER trg_doc_audit_3_reason BEFORE UPDATE OF edit_reason ON %s.documents FOR EACH ROW EXECUTE FUNCTION public.erp_document_audit_editor('reason')`},
+	{DocumentAuditLogTrigger, `CREATE TRIGGER trg_doc_audit_4_log BEFORE UPDATE ON %s.documents FOR EACH ROW EXECUTE FUNCTION public.erp_audit_document_change()`},
+	{"trg_doc_audit_purge", `CREATE TRIGGER trg_doc_audit_purge AFTER DELETE ON %s.documents REFERENCING OLD TABLE AS gone FOR EACH STATEMENT EXECUTE FUNCTION public.erp_audit_document_change()`},
+}
+
+// documentAuditLegacyTriggers are the triggers 406.2 replaced; each would log
+// a change a second time.
+var documentAuditLegacyTriggers = []string{"trg_log_document_changes", "trg_log_document_insert_delete"}
+
+// DocumentAuditMissingTx lists the record-audit triggers schema's documents
+// table lacks and the replaced ones it still has. It is an error for the
+// trigger functions not to exist: the binary is ahead of its migration.
+func DocumentAuditMissingTx(tx *sql.Tx, schema string) (missing []documentAuditTrigger, legacy []string, err error) {
 	if ok, err := regclassExists(tx, schema, "documents"); err != nil || !ok {
-		return false, err
+		return nil, nil, err
 	}
-	var fn, attached bool
-	if err := tx.QueryRow(`SELECT to_regprocedure($1 || '()') IS NOT NULL,
-		EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
-		         WHERE n.nspname = $2 AND c.relname = 'documents' AND t.tgname = $3 AND NOT t.tgisinternal)`,
-		documentEditLogFunction, schema, DocumentEditLogTrigger).Scan(&fn, &attached); err != nil {
-		return false, err
+	var fn bool
+	if err := tx.QueryRow(`SELECT to_regprocedure('public.erp_audit_document_change()') IS NOT NULL
+		AND to_regprocedure('public.erp_document_audit_editor()') IS NOT NULL`).Scan(&fn); err != nil {
+		return nil, nil, err
 	}
-	if !attached && !fn {
-		return true, fmt.Errorf("%s() does not exist - run erp-server -migrate", documentEditLogFunction)
+	have, err := queryStrings(tx, `SELECT t.tgname::text FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+		JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname = $1 AND c.relname = 'documents' AND NOT t.tgisinternal`, schema)
+	if err != nil {
+		return nil, nil, err
 	}
-	return !attached, nil
+	for _, tr := range documentAuditTriggers {
+		if !slices.Contains(have, tr.name) {
+			missing = append(missing, tr)
+		}
+	}
+	for _, name := range documentAuditLegacyTriggers {
+		if slices.Contains(have, name) {
+			legacy = append(legacy, name)
+		}
+	}
+	if len(missing) > 0 && !fn {
+		return nil, nil, fmt.Errorf("public.erp_audit_document_change() does not exist - run erp-server -migrate")
+	}
+	return missing, legacy, nil
 }
 
 func regclassExists(tx *sql.Tx, schema, table string) (bool, error) {

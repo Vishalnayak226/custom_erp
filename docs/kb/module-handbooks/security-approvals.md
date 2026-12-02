@@ -346,6 +346,8 @@ role, amount, and comment (a rejection's is mandatory, everything else's is
 optional). `LogAuditEvent` also records `APPROVAL_DECISION` and
 `APPROVAL_BULK_DECISION` entries visible from **Audit Logs** (screen id
 `audit-logs`).
+Every decision also shows in the **Audit trail** report, with every other
+change in the account: see [Audit trail](../admin-operations/audit-trail.md).
 
 ### Privacy approvals
 

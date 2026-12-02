@@ -2121,7 +2121,8 @@ func TestStage130ConnectorSetup(t *testing.T) {
 	if err := SaveChannelCredential("default", ch, map[string]string{"shop_domain": "t130.myshopify.com"}); err != nil {
 		t.Fatal(err)
 	}
-	if c, _ = CheckChannelSetup("default", ch); c["ready"] != false || !strings.Contains(fmt.Sprint(c["missing"]), "Admin API access token") {
+	// 381.2: the guide asks for a Dev Dashboard app's client ID and secret; a fixed Admin API token still passes (below).
+	if c, _ = CheckChannelSetup("default", ch); c["ready"] != false || !strings.Contains(fmt.Sprint(c["missing"]), "Client secret") {
 		t.Errorf("half saved: %v", c)
 	}
 	if err := SaveChannelCredential("default", ch, map[string]string{"shop_domain": "t130.myshopify.com", "access_token": "shpat_T130SECRET"}); err != nil {

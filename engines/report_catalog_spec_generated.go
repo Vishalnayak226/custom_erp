@@ -1112,4 +1112,7 @@ var reportNumbers = map[string]string{
 	"store-day-books":                                          "R5177",
 	"schedule3-balance-sheet":                                  "R5178",
 	"schedule3-profit-and-loss":                                "R5179",
+	"upi-bills-not-confirmed":                                  "R5180",
+	"audit-trail":                                              "R9064",
+	"gift-card-breakage":                                       "R5181",
 }

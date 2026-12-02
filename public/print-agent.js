@@ -216,6 +216,50 @@
     });
   }
 
+  /* 258.5: QZ Tray, the print program of a marketplace panel such as Myntra,
+   * uses the same ports. Whichever starts second takes the next port, so the
+   * first socket that opens may be QZ Tray's. getVersion with details tells
+   * them apart: PrintBridge answers its protocol version as text, QZ Tray 2.1
+   * and later its product details as an object. A socket that is not
+   * PrintBridge is closed before the certificate is sent, since a certificate
+   * raises QZ Tray's "connect" prompt, and the next port is tried. The
+   * version answered is the handshake's getVersion. */
+  var IDENTIFY_TIMEOUT_MS = 5000;
+  function openAgent(url, ms) {
+    return openSocket(url, ms).then(function (ws) {
+      return new Promise(function (resolve, reject) {
+        var uid = newUID(), settled = false;
+        function done(err, version) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          ws.onmessage = null;
+          ws.onclose = null;
+          if (!err) { ws.pbVersion = version; resolve(ws); return; }
+          try { ws.close(); } catch (e) { /* already gone */ }
+          if (err.notPrintBridge) {
+            try { if (localStorage.getItem(URL_KEY) === url) localStorage.removeItem(URL_KEY); } catch (e) { /* no storage */ }
+          }
+          reject(err);
+        }
+        var timer = setTimeout(function () { done(new Error('no answer')); }, IDENTIFY_TIMEOUT_MS);
+        ws.onmessage = function (evt) {
+          var msg;
+          try { msg = JSON.parse(evt.data); } catch (e) { return; }
+          if (!msg || msg.uid !== uid) return;
+          if (typeof msg.result === 'string') { done(null, msg.result); return; }
+          var err = new Error('another print program answers on ' + url);
+          err.notPrintBridge = true;
+          done(err);
+        };
+        ws.onclose = function () { done(new Error('closed')); };
+        try {
+          ws.send(JSON.stringify({ call: 'getVersion', params: { details: true }, timestamp: Date.now(), uid: uid }));
+        } catch (e) { done(e); }
+      });
+    });
+  }
+
   function attachHandlers(ws) {
     ws.onmessage = function (evt) {
       var msg;
@@ -359,7 +403,7 @@
       return chain.catch(function (err) {
         var left = until ? until - Date.now() : Infinity;
         if (left <= 0) throw err;
-        return openSocket(url, Math.min(i === 0 ? FIRST_TRY_TIMEOUT_MS : CONNECT_TIMEOUT_MS, left));
+        return openAgent(url, Math.min(i === 0 ? FIRST_TRY_TIMEOUT_MS : CONNECT_TIMEOUT_MS, left));
       });
     }, Promise.reject(new Error('start')));
   }
@@ -373,7 +417,7 @@
     function poll() {
       var left = until - Date.now();
       if (left <= 0) return Promise.reject(new Error('not answering'));
-      return openSocket(url, left).catch(function (err) {
+      return openAgent(url, left).catch(function (err) {
         if (until - Date.now() <= 1000) throw err;
         return later(1000).then(poll);
       });
@@ -387,11 +431,20 @@
    * every few seconds instead of connect(), whose eight tries a round are what
    * make the browser start holding tries back. */
   function listening(secure) {
-    var url = secure ? 'wss://' + SECURE_HOST + ':' + SECURE_PORTS[0] : 'ws://' + INSECURE_HOST + ':' + INSECURE_PORTS[0];
-    return openSocket(url, FIRST_TRY_TIMEOUT_MS).then(function (ws) {
-      try { ws.close(); } catch (e) { /* already gone */ }
-      return true;
-    }, function () { return false; });
+    var urls = secure
+      ? SECURE_PORTS.map(function (p) { return 'wss://' + SECURE_HOST + ':' + p; })
+      : INSECURE_PORTS.map(function (p) { return 'ws://' + INSECURE_HOST + ':' + p; });
+    // 258.5: a port QZ Tray holds answers but is not PrintBridge, which is
+    // then on a later port. Only that case tries the next one.
+    function from(i) {
+      return openAgent(urls[i], FIRST_TRY_TIMEOUT_MS).then(function (ws) {
+        try { ws.close(); } catch (e) { /* already gone */ }
+        return true;
+      }, function (err) {
+        return err && err.notPrintBridge && i + 1 < urls.length ? from(i + 1) : false;
+      });
+    }
+    return from(0);
   }
   function later(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
@@ -459,7 +512,7 @@
       // round; otherwise a round, cut off at 6 s.
       var last = lastUrl();
       var first = last && Date.now() - failedAt < 120000
-        ? openSocket(last, FIRST_TRY_TIMEOUT_MS)
+        ? openAgent(last, FIRST_TRY_TIMEOUT_MS)
         : openAny(Date.now() + FIRST_TRY_TIMEOUT_MS);
       return first.catch(function (err) {
         // Reinstalling: up to 25 s. Woken now or a moment ago: until 10 s
@@ -477,8 +530,8 @@
       lastUrl(ws.pbUrl);
       attachHandlers(ws);
       // Handshake order matters and matches the official client: an
-      // unsigned getVersion first, then the certificate.
-      return send('getVersion', null);
+      // unsigned getVersion first (openAgent asked it), then the certificate.
+      return ws.pbVersion;
     }).then(function (version) {
       trayVersion = version;
       return sendCertificate();

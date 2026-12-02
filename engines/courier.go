@@ -95,7 +95,9 @@ func courierAdapter(provider string) (CourierAdapter, error) {
 	defer courierMu.RUnlock()
 	adapter, ok := courierAdapters[strings.ToLower(strings.TrimSpace(provider))]
 	if !ok {
-		return nil, fmt.Errorf("unsupported courier provider %q", provider)
+		// 376.1: said plainly. A booking at such a courier was never sent
+		// to it, so its pickup and cancel are recorded here by hand.
+		return nil, fmt.Errorf("%s is not connected to this app - nothing was sent to it", strings.TrimSpace(provider))
 	}
 	return adapter, nil
 }
@@ -199,7 +201,77 @@ func AllocateCourierAWB(ctx context.Context, tenantID, provider, bookingID strin
 	return recordCourierAWB(tenantID, claim.schema, provider, bookingID, awb, "COURIER_AWB_ALLOCATED", "system", nil)
 }
 
+// CourierPickupByHand is the pickup reference of a pickup recorded here for a
+// booking no courier holds (376.1).
+const CourierPickupByHand = "By hand"
+
+// courierStepByHand (376.1) records Pickup or Cancel here for a booking that
+// was never sent to a courier. Book on the Ship screen saves the booking with
+// our own AWB and calls no courier, and a courier the app has no connection to
+// (only Delhivery and Shiprocket have one) can never be sent one, so asking a
+// courier to pick up or cancel it failed every time and the parcel was stuck.
+// handled is false for a booking a courier holds (provider_awb set): that one
+// goes on to the courier as before. A booking whose send to a courier is under
+// way or unanswered may be at the courier, so it waits for Resolve.
+func courierStepByHand(tenantID, bookingID string, step courierStep, patch map[string]interface{}, precheck func(data map[string]interface{}, status string) error) (done string, handled bool, err error) {
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return "", false, err
+	}
+	tx, err := db.DB.Begin()
+	if err != nil {
+		return "", false, err
+	}
+	defer tx.Rollback()
+	data, status, err := lockLogisticsBooking(tx, schema, bookingID)
+	if err != nil {
+		return "", false, err
+	}
+	if courierDataString(data, "provider_awb") != "" {
+		return "", false, nil
+	}
+	if done = courierDataString(data, step.doneKey); done != "" {
+		return done, true, nil
+	}
+	carrier := courierDataString(data, "carrier")
+	if courierDataString(data, "awb_allocation_claimed_at") != "" {
+		sentTo := courierDataString(data, "awb_booking_provider")
+		if sentTo == "" {
+			sentTo = carrier
+		}
+		ref := courierDataString(data, "courier_reference")
+		if ref == "" {
+			ref = bookingID
+		}
+		return "", true, courierUnconfirmed(sentTo, ref, fmt.Sprintf("Booking %s was sent to %s and its answer is not known.", bookingID, sentTo))
+	}
+	if err := precheck(data, status); err != nil {
+		return "", true, err
+	}
+	encoded, _ := json.Marshal(patch)
+	if _, err := tx.Exec(fmt.Sprintf(`UPDATE %s.documents SET data = (data - $3::text - $4::text) || $1::jsonb, updated_at = CURRENT_TIMESTAMP WHERE id = $2 AND doctype = 'LogisticsBooking'`, schema), encoded, bookingID, step.claimKey, step.stateKey); err != nil {
+		return "", true, err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", true, err
+	}
+	LogAuditEvent(tenantID, "system", "COURIER_"+strings.ToUpper(step.name)+"_BY_HAND", "SUCCESS", fmt.Sprintf("booking=%s carrier=%s", bookingID, carrier))
+	return courierDataString(patch, step.doneKey), true, nil
+}
+
 func ScheduleCourierPickup(ctx context.Context, tenantID, provider, bookingID, pickupName string, pickupAt time.Time) (string, error) {
+	byHand := map[string]interface{}{"pickup_reference": CourierPickupByHand, "pickup_by_hand": true, "pickup_name": strings.TrimSpace(pickupName), "pickup_scheduled_at": pickupAt.UTC().Format(time.RFC3339)}
+	if ref, handled, err := courierStepByHand(tenantID, bookingID, courierPickupStep, byHand, func(data map[string]interface{}, status string) error {
+		if status == "Delivered" || status == "RTO" || status == "Cancelled" {
+			return fmt.Errorf("booking %s is already %s", bookingID, status)
+		}
+		if courierDataString(data, "courier_cancelled_at") != "" {
+			return fmt.Errorf("booking %s is cancelled", bookingID)
+		}
+		return nil
+	}); handled || err != nil {
+		return ref, err
+	}
 	adapter, err := courierAdapter(provider)
 	if err != nil {
 		return "", err
@@ -260,6 +332,15 @@ func ScheduleCourierPickup(ctx context.Context, tenantID, provider, bookingID, p
 }
 
 func CancelCourierShipment(ctx context.Context, tenantID, provider, bookingID string) error {
+	byHand := map[string]interface{}{"courier_cancelled_at": time.Now().UTC().Format(time.RFC3339), "cancelled_by_hand": true}
+	if _, handled, err := courierStepByHand(tenantID, bookingID, courierCancelStep, byHand, func(data map[string]interface{}, status string) error {
+		if status != "AWB Assigned" {
+			return fmt.Errorf("booking %s is already %s, so it cannot be cancelled", bookingID, status)
+		}
+		return nil
+	}); handled || err != nil {
+		return err
+	}
 	adapter, err := courierAdapter(provider)
 	if err != nil {
 		return err

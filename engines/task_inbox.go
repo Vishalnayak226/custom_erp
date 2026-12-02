@@ -37,6 +37,47 @@ type TaskInboxItem struct {
 	Overdue      bool      `json:"overdue"`
 	Count        int       `json:"count,omitempty"`
 	Priority     string    `json:"priority,omitempty"`
+	// State is the shared transaction state (370.9, txn_state.go): Saved,
+	// Pending, Posted, Failed or Outcome unknown. Empty on rows that are a
+	// to-do rather than a transaction (an approval, a catalog task).
+	State string `json:"state,omitempty"`
+	// NextStep (370.6) is what to do on opening the row, in a few words. A
+	// source may set its own (an order-desk queue's next action); every other
+	// row gets one from inboxNextStep, so Home and My work never show a row
+	// without one.
+	NextStep string `json:"next_step,omitempty"`
+}
+
+// inboxNextStep (370.6) is the default next step for a row whose source set
+// none: by transaction state first, then by what the row opens.
+func inboxNextStep(it TaskInboxItem) string {
+	switch it.State {
+	case TxnOutcomeUnknown:
+		return "Check it happened, then retry or close"
+	case TxnFailed:
+		return "Fix the cause and retry"
+	}
+	switch {
+	case it.Source == "Approval":
+		return "Approve or reject"
+	case it.DocType == "ImportJob":
+		return "Fix the rows and resume"
+	case it.DocType == "PIMImportSchedule":
+		return "Fix the schedule and run it again"
+	case it.DocType == "PIMTask":
+		return "Do the task and mark it done"
+	case it.Source == "CRM":
+		return "Follow up and close the task"
+	case it.Source == "Data quality":
+		return "Fix or merge the records"
+	case strings.HasPrefix(it.View, "einvoice"):
+		return "Resend, extend or record it"
+	case it.View == "reports":
+		return "Find the difference and correct it"
+	case it.Source == "Order desk":
+		return "Work the queue"
+	}
+	return "Open and resolve"
 }
 
 // TaskInboxScope says which sources the viewer may see; the HTTP layer fills
@@ -48,6 +89,13 @@ type TaskInboxScope struct {
 	Exceptions bool
 	// DataQuality (170.41): the master-data problem queue.
 	DataQuality bool
+	// Recovery (370.9): interrupted transactions - stopped bill cancels,
+	// commands with no outcome or a failure, jobs and events out of retries.
+	// Rows are limited to the viewer's stores (UserStoreAccess).
+	Recovery bool
+	// Channels (404.1): channel parts whose latest sync run failed, for the
+	// account's administrators.
+	Channels bool
 }
 
 // TaskInbox is the whole inbox plus per-source counts and any source that
@@ -149,14 +197,15 @@ func ListTaskInbox(tenantID string, scope TaskInboxScope) (*TaskInbox, error) {
 			}
 			oldest, _ := rows[0]["since"].(time.Time)
 			first, _ := rows[0]["reason"].(string)
+			next, _ := rows[0]["next_action"].(string)
 			more := ""
 			if capped {
 				more = "+" // 267.3: the queue holds more than its cap
 			}
 			inbox.Items = append(inbox.Items, TaskInboxItem{
 				Source: "Order desk", Title: fmt.Sprintf("%s: %d%s", def.Label, len(rows), more),
-				Reason: "Oldest: " + first + " - " + fmt.Sprint(rows[0]["next_action"]),
-				View:   "oms", Queue: def.ID, WaitingSince: oldest, Count: len(rows),
+				Reason: "Oldest: " + first, NextStep: next, // 370.6: its own column now
+				View: "oms", Queue: def.ID, WaitingSince: oldest, Count: len(rows),
 				Overdue: time.Since(oldest) > 24*time.Hour,
 			})
 			inbox.Counts["oms"] += len(rows)
@@ -223,6 +272,25 @@ func ListTaskInbox(tenantID string, scope TaskInboxScope) (*TaskInbox, error) {
 		if items, err := TransactionExceptionItems(tenantID); err != nil {
 			inbox.Errors["exceptions"] = err.Error()
 		} else {
+			for i := range items {
+				if items[i].State == "" {
+					items[i].State = exceptionRowState(items[i].Title)
+				}
+			}
+			inbox.Items = append(inbox.Items, items...)
+			for _, it := range items {
+				inbox.Counts["exceptions"] += it.Count
+			}
+		}
+	}
+
+	// 370.9: interrupted transactions, each with its original reference.
+	if scope.Recovery {
+		if access, err := UserStoreAccess(tenantID, scope.UserID); err != nil {
+			inbox.Errors["recovery"] = err.Error()
+		} else if items, err := RecoveryExceptionItems(tenantID, scope.UserID, access); err != nil {
+			inbox.Errors["recovery"] = err.Error()
+		} else {
 			inbox.Items = append(inbox.Items, items...)
 			for _, it := range items {
 				inbox.Counts["exceptions"] += it.Count
@@ -241,6 +309,21 @@ func ListTaskInbox(tenantID string, scope TaskInboxScope) (*TaskInbox, error) {
 		}
 	}
 
+	// 404.1: a failed channel sync, one row per channel and part.
+	if scope.Channels {
+		if items, err := ChannelSyncFailureItems(tenantID); err != nil {
+			inbox.Errors["channels"] = err.Error()
+		} else {
+			inbox.Items = append(inbox.Items, items...)
+			inbox.Counts["channels"] += len(items)
+		}
+	}
+
+	for i := range inbox.Items {
+		if inbox.Items[i].NextStep == "" {
+			inbox.Items[i].NextStep = inboxNextStep(inbox.Items[i])
+		}
+	}
 	sort.SliceStable(inbox.Items, func(i, j int) bool {
 		a, b := inbox.Items[i], inbox.Items[j]
 		if a.Overdue != b.Overdue {

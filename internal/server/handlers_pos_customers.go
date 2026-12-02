@@ -108,7 +108,8 @@ func handlePOSAdvances(w http.ResponseWriter, r *http.Request) {
 		// store credit, as one more row it can pay from.
 		if q.Get("with_store_credit") == "1" && strings.TrimSpace(q.Get("customer_id")) != "" {
 			if bal, errSC := engines.StoreCreditBalance(tenantID, q.Get("customer_id")); errSC == nil && bal > 0 {
-				list = append(list, engines.CustomerAdvance{Number: engines.StoreCreditTenderRef, CustomerID: q.Get("customer_id"), Balance: bal, Status: "Store credit"})
+				list = append(list, engines.CustomerAdvance{Number: engines.StoreCreditTenderRef, CustomerID: q.Get("customer_id"), Balance: bal, Status: "Store credit",
+					NeedsCode: engines.StoreCreditNeedsCode(tenantID)}) // 403.11
 			}
 		}
 		_ = json.NewEncoder(w).Encode(list)
@@ -253,4 +254,44 @@ func handlePOSSalesHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = json.NewEncoder(w).Encode(h)
+}
+
+// handleStoreCreditOTPStart - POST /api/v1/pos/store-credit/otp/start
+// {customer_id, cart_number} (403.11): sends the customer the code that lets
+// their store credit pay this bill.
+func handleStoreCreditOTPStart(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		CustomerID string `json:"customer_id"`
+		CartNumber string `json:"cart_number"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid request")
+		return
+	}
+	id, err := engines.StartStoreCreditOTP(r.Header.Get("Resolved-Tenant-ID"), req.CustomerID, req.CartNumber, r.Header.Get("Resolved-User-ID"))
+	if err != nil {
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(map[string]string{"challenge_id": id})
+}
+
+// handleStoreCreditOTPVerify - POST /api/v1/pos/store-credit/otp/verify
+// {challenge_id, otp} (403.11): the code the customer read back.
+func handleStoreCreditOTPVerify(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ChallengeID string `json:"challenge_id"`
+		OTP         string `json:"otp"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid request")
+		return
+	}
+	if err := engines.VerifyStoreCreditOTP(r.Header.Get("Resolved-Tenant-ID"), strings.TrimSpace(req.ChallengeID), strings.TrimSpace(req.OTP)); err != nil {
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"verified": true, "challenge_id": req.ChallengeID})
 }

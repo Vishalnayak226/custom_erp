@@ -611,6 +611,7 @@ func BuildReceiptPayload(tenantID, cartNumber string, printer AgentPrinter) (*Ag
 		}
 		return c
 	}, pimString(data["remarks"])))
+	nextCoupon := issuedCouponFromCart(data).Line() // 397.4: the coupon this bill earned
 
 	var totals receiptTotals
 	type receiptLine struct {
@@ -820,6 +821,9 @@ func BuildReceiptPayload(tenantID, cartNumber string, printer AgentPrinter) (*Ag
 		if remarks != "" {
 			b.WriteString(escposWrap("Remarks: "+remarks, cols))
 		}
+		if nextCoupon != "" {
+			b.WriteString(escposWrap(nextCoupon, cols))
+		}
 		b.WriteString(strings.Repeat("-", cols) + "\n")
 		b.WriteString(escAlignCenter)
 		b.WriteString(escposCentered("Thank you", cols))
@@ -922,6 +926,11 @@ table{width:100%;border-collapse:collapse;} td{padding:1px 0;} td.r{text-align:r
 					return ""
 				}
 				return `<div>Remarks: ` + html.EscapeString(remarks) + `</div>`
+			}() + func() string {
+				if nextCoupon == "" {
+					return ""
+				}
+				return `<div><b>` + html.EscapeString(nextCoupon) + `</b></div>`
 			}() + `<hr>
 <div class="c">Thank you</div>
 </body></html>`,

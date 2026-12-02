@@ -34,7 +34,7 @@ func TestBulkImportCSVRestoresTheMasterIDCodeInvariant(t *testing.T) {
 	defer cleanup()
 
 	// Stage 76.2: a Vendor needs its State.
-	csv := "code,name,state\n" + vendorCode + ",Import Invariant Vendor,Karnataka\n"
+	csv := "code,name,state,gstin\n" + vendorCode + ",Import Invariant Vendor,Karnataka,URP\n"
 	res, err := BulkImportCSV("default", "Vendor", strings.NewReader(csv), "system", "HR/Admin", false)
 	if err != nil {
 		t.Fatalf("BulkImportCSV: %v", err)

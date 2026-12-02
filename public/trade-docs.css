@@ -254,11 +254,20 @@ tr.grn-rate-diff td { background: var(--warning-soft-bg); }
 
 /* Stage 114.2: the PO lines grouped by design, the totals strip under them
    and the keyboard hints (the user's sample PO screen, not a copy). */
-.po-lines tr.po-design-head td { background: var(--bg-color); font-size: 12px; padding-top: 10px; padding-bottom: 6px; border-top: 2px solid var(--border-color); }
+/* 410.2: no heading row per design; its first line opens the group with a
+   rule and carries the pencil that edits the design. */
+.po-lines tr.po-design-first td { border-top: 2px solid var(--border-color); }
+.po-design-cell { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 
-/* Stage 126: Edit on a design heading; a picked item name reads as a value,
-   not as a dimmed read-only box; a missing state asked in the supply banner. */
-.po-design-edit { margin-left: 10px; padding: 1px 10px; }
+/* Stage 126: a picked item name reads as a value, not as a dimmed read-only
+   box; a missing state asked in the supply banner. */
+.po-design-edit {
+  width: 24px; height: 24px; padding: 0;
+  border: 1px solid transparent; border-radius: 6px;
+  background: transparent; color: var(--primary-color);
+  font-size: 14px; line-height: 1; cursor: pointer;
+}
+.po-design-edit:hover { border-color: var(--primary-color); background-color: var(--primary-light); }
 .txn-entry .form-input.po-entry-picked[readonly] { color: var(--text-main); font-weight: 600; cursor: default; }
 .po-state-ask { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .po-state-ask .po-state-pick { width: auto; min-width: 180px; padding: 3px 8px; }
@@ -278,3 +287,8 @@ tr.grn-rate-diff td { background: var(--warning-soft-bg); }
 .tdp-slip { width: 80mm; box-sizing: border-box; padding: 3mm 4mm; background: #fff; color: #000; font: 12px/1.4 system-ui, sans-serif; }
 .tdp-slip .receipt-line { display: flex; justify-content: space-between; gap: 8px; }
 .tdp-slip hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+/* 397.3: a printed coupon - what it gives, its QR and code, when and how. */
+.tdp-slip .cpn-head { font-size: 16px; font-weight: 700; text-align: center; }
+.tdp-slip .cpn-qr { width: 30mm; height: 30mm; margin: 4px auto; }
+.tdp-slip .cpn-code { font: 700 15px Consolas, Monaco, monospace; letter-spacing: 1px; text-align: center; }
+.tdp-slip .cpn-small { font-size: 11px; text-align: center; }

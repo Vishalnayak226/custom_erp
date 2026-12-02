@@ -232,6 +232,12 @@ func logApprovalAction(tenantID, doctype, docID, action, actorUserID, actorRole 
 }
 
 func setDocumentStatus(tenantID, doctype, docID, newStatus string, data map[string]interface{}) error {
+	return setDocumentStatusBy(tenantID, "", doctype, docID, newStatus, data)
+}
+
+// setDocumentStatusBy is setDocumentStatus with the person named in the
+// record's audit row (406.3). An empty actor logs it as "system".
+func setDocumentStatusBy(tenantID, actor, doctype, docID, newStatus string, data map[string]interface{}) error {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return err
@@ -241,7 +247,7 @@ func setDocumentStatus(tenantID, doctype, docID, newStatus string, data map[stri
 	if err != nil {
 		return err
 	}
-	_, err = db.DB.Exec(fmt.Sprintf(`
+	_, err = execAsActor(actor, fmt.Sprintf(`
 		UPDATE %s.documents SET data = $1, status = $2, updated_at = CURRENT_TIMESTAMP
 		WHERE doctype = $3 AND id = $4`, schema), marshaled, newStatus, doctype, docID)
 	return err
@@ -251,6 +257,12 @@ func setDocumentStatus(tenantID, doctype, docID, newStatus string, data map[stri
 // is still in `from` (Stage 49.10.4): a stale reader cannot reopen a decided
 // document.
 func setDocumentStatusFrom(tenantID, doctype, docID, from, newStatus string, data map[string]interface{}) error {
+	return setDocumentStatusFromBy(tenantID, "", doctype, docID, from, newStatus, data)
+}
+
+// setDocumentStatusFromBy is setDocumentStatusFrom with the person named in
+// the record's audit row (406.3).
+func setDocumentStatusFromBy(tenantID, actor, doctype, docID, from, newStatus string, data map[string]interface{}) error {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return err
@@ -260,7 +272,7 @@ func setDocumentStatusFrom(tenantID, doctype, docID, from, newStatus string, dat
 	if err != nil {
 		return err
 	}
-	res, err := db.DB.Exec(fmt.Sprintf(`
+	res, err := execAsActor(actor, fmt.Sprintf(`
 		UPDATE %s.documents SET data = $1, status = $2, updated_at = CURRENT_TIMESTAMP
 		WHERE doctype = $3 AND id = $4 AND status = $5`, schema), marshaled, newStatus, doctype, docID, from)
 	if err != nil {
@@ -324,7 +336,7 @@ func SubmitForApproval(tenantID, doctype, docID, requesterUserID, requesterRole 
 		return &ValidationError{Code: "ADMINC-0032", Message: fmt.Sprintf("%s has no approval rule configured - nothing to route this to", doctype)}
 	}
 
-	if err := setDocumentStatusFrom(tenantID, doctype, docID, "Draft", "Pending Approval", data); err != nil {
+	if err := setDocumentStatusFromBy(tenantID, requesterUserID, doctype, docID, "Draft", "Pending Approval", data); err != nil {
 		return err
 	}
 	return logApprovalAction(tenantID, doctype, docID, "Submitted", requesterUserID, requesterRole, amount, "")
@@ -577,6 +589,11 @@ func DecideApproval(tenantID, doctype, docID, actorUserID, actorRole, actorLocat
 	if err != nil {
 		return err
 	}
+	// 406.3: the decider is named in the record's audit row, not in
+	// updated_by, which stays the maker the next round checks.
+	if err := SetAuditActorTx(tx, actorUserID); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(fmt.Sprintf(`
 		UPDATE %s.documents SET data = $1, status = $2, updated_at = CURRENT_TIMESTAMP
 		WHERE doctype = $3 AND id = $4`, schema), marshaled, newStatus, doctype, docID); err != nil {
@@ -807,7 +824,7 @@ func ResetToPendingOnEdit(tenantID, doctype, docID, editorUserID, editorRole str
 	// back to the raw amount for documents saved before the currency stamp.
 	amount := DocumentBaseAmount(data)
 	delete(data, "escalated_to_role") // Stage 148.39
-	if err := setDocumentStatus(tenantID, doctype, docID, "Pending Approval", data); err != nil {
+	if err := setDocumentStatusBy(tenantID, editorUserID, doctype, docID, "Pending Approval", data); err != nil {
 		return err
 	}
 	return logApprovalAction(tenantID, doctype, docID, "Modified", editorUserID, editorRole, amount, "Reset to Pending Approval after edit")

@@ -37,13 +37,14 @@ async function renderToday(ctx, params) {
     </div>
     ${t.target_note ? `<p class="hint">${esc(t.target_note)}</p>` : ''}
     <h3 class="section-title">Top items today</h3>
-    ${t.top_items.length ? `<ul class="rows">${t.top_items.map(i => `<li><span>${esc(i.name)}<small>${esc(i.sku)} · ${qty(i.qty)} sold</small></span><span class="qty">${esc(money(i.amount, cur))}</span></li>`).join('')}</ul>`
+    ${t.top_items.length ? `<ul class="rows">${t.top_items.map(i => `<li><span>${esc(i.name)}<small data-item-detail="${esc(i.sku)}">${esc(i.sku)}</small><small>${qty(i.qty)} sold</small></span><span class="qty">${esc(money(i.amount, cur))}</span></li>`).join('')}</ul>`
       : '<p class="empty">Nothing sold yet today.</p>'}
     <h3 class="section-title">Salesmen</h3>
     ${t.salesmen.length ? `<ol class="rows ranked">${t.salesmen.map(s => `<li><span>${esc(s.name)}<small>${qty(s.bills)} bill${s.bills === 1 ? '' : 's'}</small></span><span class="qty">${esc(money(s.amount, cur))}</span></li>`).join('')}</ol>`
       : '<p class="empty">No bills yet today.</p>'}
     <div class="links"><button type="button" class="link" id="today-refresh">Refresh</button></div>`;
   ctx.main.querySelector('#today-refresh').addEventListener('click', () => renderToday(ctx, params));
+  ctx.itemDetail(main); // 375.4
 }
 
 async function renderLowStock(ctx) {
@@ -59,9 +60,10 @@ async function renderLowStock(ctx) {
   if (ctx.routeName() !== 'low-stock') return;
   const items = res.items || [];
   main.innerHTML = items.length ? `
-    <ul class="rows">${items.map(i => `<li><a class="row-link" href="#/scan?code=${encodeURIComponent(i.sku)}"><span>${esc(i.name)}<small>${esc(i.sku)}${i.safety ? ` · keep at least ${qty(i.safety)}` : ''}</small></span>
+    <ul class="rows">${items.map(i => `<li><a class="row-link" href="#/scan?code=${encodeURIComponent(i.sku)}"><span>${esc(i.name)}<small data-item-detail="${esc(i.sku)}">${esc(i.sku)}</small>${i.safety ? `<small>Keep at least ${qty(i.safety)}</small>` : ''}</span>
       <span class="qty${i.free > 0 ? '' : ' zero'}">${i.free > 0 ? `${qty(i.free)} left` : 'None left'}</span></a></li>`).join('')}</ul>`
     : '<p class="empty">Nothing is running low at this store.</p>';
+  ctx.itemDetail(main); // 375.4
 }
 
 export const routes = {

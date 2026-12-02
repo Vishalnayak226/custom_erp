@@ -26,8 +26,8 @@ func TestSettingsRegistry(t *testing.T) {
 			wantErr  bool
 		}{
 			{"loyalty.point_expiry_days", "365", false},
-			{"loyalty.point_expiry_days", "0", true},   // below Min 1
-			{"loyalty.point_expiry_days", "abc", true}, // not an int
+			{"loyalty.point_expiry_days", "0", true},               // below Min 1
+			{"loyalty.point_expiry_days", "abc", true},             // not an int
 			{"security.loyalty_otp_validity_minutes", "999", true}, // above Max 60
 			{"loyalty.recompute_tier_on_earn", "true", false},
 			{"loyalty.recompute_tier_on_earn", "maybe", true},
@@ -58,11 +58,27 @@ func TestSettingsRegistry(t *testing.T) {
 		if got := GetSettingInt(tenantID, key); got != 365 {
 			t.Fatalf("expected registered default 365 when unset, got %d", got)
 		}
+		// 370.10: the list says who saved a setting and when; a default has neither.
+		changed := func() (string, string) {
+			for _, s := range ListSettingsWithValues(tenantID) {
+				if s.Key == key {
+					return s.ChangedBy, s.ChangedAt
+				}
+			}
+			t.Fatalf("%s missing from the list", key)
+			return "", ""
+		}
+		if by, at := changed(); by != "" || at != "" {
+			t.Fatalf("an unsaved setting must not name a changer: %q %q", by, at)
+		}
 		if err := SetSetting(tenantID, key, "180", "test"); err != nil {
 			t.Fatalf("set: %v", err)
 		}
 		if got := GetSettingInt(tenantID, key); got != 180 {
 			t.Fatalf("expected 180 after override, got %d", got)
+		}
+		if by, at := changed(); by != "test" || len(at) != 10 {
+			t.Fatalf("a saved setting must name who saved it and the day: %q %q", by, at)
 		}
 		if got := GetSettingIntForSchema(schema, key); got != 180 {
 			t.Fatalf("expected schema-scoped read to see 180, got %d", got)

@@ -22,100 +22,7 @@ Part 2 of 6 of the [Admin Guide](admin-guide.md). Previous: [Foundation, users a
 
 *Continues [Part B — Day-to-Day Operation](admin-guide-foundation-users-and-settings.md#part-b--day-to-day-operation) › [B.3 Configuring the System (no code required)](admin-guide-foundation-users-and-settings.md#b3-configuring-the-system-no-code-required).*
 
-#### B.3.0.4 Which locations a till may sell from (`Location.sellable`, Stage 53)
-
-Every **Location** record carries a **Sellable** flag (`Yes` / `No`), next to its Type. It answers one question: *may a POS till ring up a sale here?*
-
-It is deliberately **not** the same question as **Type**. A warehouse with a trade counter does sell; a shop being fitted out does not. Type is what the place *is*; Sellable is what it may *do*. Set them independently.
-
-**What it gates — three places, all of them:**
-
-| Where | Behaviour when `Sellable = No` |
-|---|---|
-| The **POS till** | The till sells from the working store at the top of the screen; a store with `Sellable = No` shows *"… is not a selling store"* on the session line and offers no Open Session. |
-| **Open Session** | Refused, with error `POSOFF-0245`: *"… is not a selling location — a POS till cannot sell from it."* |
-| **Complete Sale** | Refused with the same error, independently of the session check. |
-
-Checkout is checked separately from session-open on purpose. An **offline-queued sale replays through checkout without ever re-opening a session**, and a Location can be switched to `No` while a session is still open — neither case would be caught by a session-time check alone.
-
-**How an existing location got its value.** The Stage 53.1 migration backfilled every Location that had no value:
-
-1. A location that has **demonstrably sold before** — a `POSCart` or `POSSession` exists against it — was set to **Yes**.
-2. Otherwise, a location typed **Store** was set to **Yes**.
-3. Everything else was set to **No**.
-
-Rule 1 exists because of a trap worth understanding before you audit this. The Stage 17.9 migration seeded a Location row for every location code already in use with a **hardcoded Type of `Warehouse`** — so on a tenant whose shops were never re-typed by hand, *every* Location is a "Warehouse". A naive "Store sells, nothing else does" backfill would have left such a tenant with **zero sellable locations and every till refusing every sale**. Rule 1 is what makes the migration a no-op for any till that was working the day before it ran.
-
-> **Check this after the migration, do not assume it.** Run through Setup → Core → **Location** and confirm each shop you actually trade from reads `Sellable = Yes`. The backfill is evidence-based, not clairvoyant: a **newly opened shop that has never rung a sale and was typed `Warehouse`** comes out as `No` and will refuse to open a till until you change it. That is a one-field edit, and it is the correct direction to be wrong in — a refused sale is visible and fixable in seconds, whereas a sale silently booked against head office is neither.
-
-**Three more things to know:**
-
-- **An unregistered location code still sells.** A location code that has no `Location` record at all is permitted. Location is still a free-text column on most doctypes (Stage 17.9 deliberately declined to convert them to Link fields), so refusing unregistered codes would break tenants that never populated the master. Only an explicit `No` — or a `Location` record that resolves to "not sellable" — refuses.
-- **A blank flag is derived, not ignored.** The field is optional (making it mandatory would have rejected a save of every pre-existing Location the next time anyone edited one). A Location saved without it is **stamped on save** — `Store` → `Yes`, anything else → `No` — so in practice every row carries a real value. That is also what lets the POS picker filter on `sellable=Yes` and get exactly the set the server would accept; a picker that offered a location checkout would refuse is precisely the drift the stamp prevents.
-- **An explicit value is never overwritten.** If you set `Yes` on a warehouse, it stays `Yes`.
-
-#### B.3.0.5 What a POS receipt says about your business (Stage 53)
-
-The receipt header is built from **two master records**, not from anything typed at the till:
-
-- **Location** → the shop's name and code.
-- **Location → Legal Entity → LegalEntity** → the company name, **GSTIN** and state.
-
-Plus the bill number, the date and time, and the cashier's username (taken from their resolved identity at checkout, never from the browser).
-
-**Fill in the Legal Entity to get a tax-compliant receipt.** Setup → Core → **LegalEntity**, set `name`, `gstin` (the **State** then fills itself from the GSTIN, and **State Code** shows its short code, e.g. KA) and the address lines, then set **Legal Entity** on each selling Location — a Location left without a State takes its Legal Entity's. Until you do, the receipt prints the shop name and bill details but carries **no company name and no GSTIN**.
-
-This degrades rather than failing, deliberately: a missing Location record, a Location with no legal entity, or an entity with no GSTIN each simply leave that line off. A receipt must always print — the alternative is a cashier holding a paid sale and no paper.
-
-Both print paths build the same header: the server-side ESC-POS/HTML rebuild (`engines/qz_payload.go`, used whenever PrintBridge and a Receipt printer are set up) and the browser fallback. If you ever see them disagree, that is a defect — report it.
-
-#### B.3.0.6 Refresh and Reset — what each one actually clears (Stage 53.17)
-
-Support calls go wrong when these two are treated as the same button at two strengths. They are not. **Refresh** is the round-arrow icon at the top right of the shell. **Reset** is in the user menu at the bottom left, under **My Profile** (item 276.15 moved it there so it is not pressed by mistake).
-
-**Refresh** (`sync-btn`) re-fetches labels and the registered-doctype list, then re-renders. Nothing else is touched. It is the right answer to *"I renamed a field and cannot see it"*.
-
-**Reset** (`reset-btn`) clears, in this order:
-
-1. Every `erp_swr_*` entry in **sessionStorage** — the stale-while-revalidate cache behind every record list and field-metadata read. This is the cache that actually makes a screen lie.
-2. `erp_nav_state` in localStorage, so the sidebar rebuilds from the fresh doctype list rather than a remembered shape that may name retired screens.
-3. The in-memory `state` caches (doctypes, field metadata, fetched rows, labels, permissions), re-fetched immediately afterwards.
-4. The POS till's in-memory state, via `clearPOSTillState()` — called through `window` because `view-pos.js` is lazy-loaded (BLD-041) and may not be present at all.
-5. **The lazy view modules themselves** — the registry is cleared *and* a `reset=<timestamp>` param is added to the next `import()`, because clearing the registry alone would re-fetch the identical URL straight out of the browser's HTTP cache.
-
-**Tell users plainly that a browser reload is not a substitute.** F5 re-runs the app against the same sessionStorage and localStorage, so the stale copy is read straight back in. Reset is the only path that drops those copies before rebuilding.
-
-**Three deliberate non-actions**, each of which has been asked about:
-
-- **It does not sign the user out.** The token, role and username in localStorage are untouched. Resetting a screen must not eject a cashier mid-shift; that is what Sign Out is for.
-- **It does not reset the theme.** A personal preference is not stale data.
-- **It refuses to run while offline POS sales are queued.** `erp_pos_offline_queue` holds *completed sales that have not reached the server*. They are not cache, and clearing them would destroy them, so Reset blocks with a message naming the count rather than proceeding — the same posture `closePOSSessionFlow` already takes. Let them sync, then Reset.
-
-> **Deploy note.** Lazy view modules are versioned by `VIEW_MODULE_VERSION` in `public/app.js`, which must be kept **in step with `index.html`'s `app.js?v=N` and `db.js?v=N`** on every release. Release gate G4 bumps all three. Before Stage 53.17 the lazy modules had no cache-busting at all, so the shell could update while the screens a user actually looks at kept running the previous deploy's code. A module loads another with its own `?v=` (`import('./x.js' + new URL(import.meta.url).search)`), never a static `import`, and a test fails on any unstamped script (297.1). Open tabs then reload themselves at the next safe moment (admin guide C.2.1).
-
-#### B.3.0.7 Stock locations — what sells, store by store (Stage 85.B)
-
-**Inventory → Stock Locations** (Super Admin). Stock inside a store sits in named locations; this is the master that names them, says which sell and says which each store uses. It is part of the ERP, not the WMS: a client without the warehouse module has all of it.
-
-| Location | What it is | Sells? | Physically in store? |
-|---|---|---|---|
-| **Main** | the selling stock | always | yes |
-| **Inward** | received (goods receipt or transfer in), not yet on sale | never | yes |
-| **In-Transit** | sent on a transfer, not received yet | never | **no** |
-| **QC Hold** | waiting for a quality check | **your choice** | yes |
-| **Damage** | damaged stock | **your choice** | yes |
-| **On Hold** | held by a hold code (recall, dispute) | never | yes |
-| **Purchase Return** | set aside for the vendor (warehouses) | never | yes |
-| your own (*Alteration*, *Display only*, *At repair*…) | stock kept away from sale | never | **your choice** |
-
-- **Names, store kinds, "for new stores" and "in use"** are editable on every location; **+ New Location** adds your own. A location still holding stock cannot be switched off or taken from a store (`STKLOC-0861`) — move the stock out first (**Inventory → Move Stock**).
-- **Stores tab:** which locations each store uses. A store never saved here uses every location marked for new stores; Main is always on.
-- **Transactions tab:** each transaction's from / to. **Goods Receipt** and **Transfer In** "to" can be **Inward** (goods are checked before they go on sale) or one of your locations; the receipt lands there in the same transaction. The rest show how they work (a sale takes Main, then any location marked sellable; a sales return goes where its QC result sends it).
-- **What "sellable" changes:** the available-to-sell figure everywhere (till, online channels, sourcing, reports, the public API) counts Main plus QC Hold / Damage when you mark them sellable, and a sale that is short in Main takes the rest from them. A sale can never take stock held in your own locations or under a hold code.
-- **Corrected at the Stage 85 release — available-to-sell rises where you have damaged or QC stock.** QC Hold and Damage were subtracted from the good stock's figure although they were never part of it (a store with 10 good and 2 damaged showed 8 sellable). They are now counted only if sellable. Expect higher, correct figures on the till and the channels for those items.
-- **The WMS follows it:** a bin's condition Good / Damaged / QC-Hold / RTV moves the units into Main / Damage / QC Hold / Purchase Return, and the Bin Conditions screen shows the ERP names.
-- **Physically in store? (Stage 107):** says whether a location's stock is on the premises. In-Transit never is - it is already left out of the store's on-hand. For your own locations choose **Not in the store** for stock that has left the building but is still yours (at a repair shop, out for alteration): a **stock count** then does not expect it on the shelf, so it is not reported short. It does not change what sells.
-- **Reports:** *Stock by Location*.
+*Till sale locations, the POS receipt, Refresh and Reset, and stock locations (B.3.0.4-B.3.0.7) are in [Tills and stock locations](admin-guide-tills-and-stock-locations.md).*
 
 #### B.3.0.8 The till's customers, tenders, salesmen, bills and advances (Stage 85.C–85.E)
 
@@ -123,7 +30,7 @@ Support calls go wrong when these two are treated as the same button at two stre
 - **Customer master fields:** Address Line 1/2, City, State (+ code), PIN, PAN, GSTIN, date of birth, anniversary, gender. An Indian GSTIN is checked with its check digit (`CUSTOM-0869`) and fills the State and the PAN; a PAN is checked (`CUSTOM-0870`).
 - **Walk-in customers:** each store's first walk-in bill creates its walk-in customer (*Walk-in - <store>*, placeholder number 1111111111, 2222222222 … for the next store). It is never printed on a bill, never earns points, and every bill without a customer is billed to it. Do not edit it into a real customer.
 - **Large bills** (Configuration → Point of Sale): *Buyer's address needed from*, *PAN needed above*, *Cash refused from* - amounts (a number box; anything else is refused). Blank uses your home country's rule (India: ₹50,000 to a buyer without a GSTIN, CGST Rule 46(e); PAN above ₹2,00,000 or Form 97, IT Rules r.159; cash of ₹2,00,000 or more refused, s.269ST. UK and Germany: full details from 250; UAE: AED 10,000). **0 switches a rule off.** Enforced at checkout (`POSOFF-0866 / 0867 / 0868`). The cash limit counts the same customer's cash on every paid till bill that day, at any store, not only this bill (s.269ST is per person per day); the walk-in customer is not added up, since it stands for many people. A bill with a buyer GSTIN needs no PAN or Form 97: the GSTIN carries the PAN. The till shows what Complete Sale will ask for under the total (*Cash over limit*, *Address needed*, *PAN or Form 97*, *B2B details needed*) before the cashier gets there (ask 215.4).
-- **Tenders:** Setup → Masters → **POS Tender**. Name (*HDFC Card*, *Paytm*), **Kind** (Cash / Card / UPI — this decides the clearing account, 1100 / 1101 / 1102, so nothing changes in the books), *Ask for a reference*, *Opens the cash drawer*, **Stores** (codes, comma separated; blank = every store), order, status. Cash, Card and UPI are seeded. An administrator can also add one from the till: **Add tender…** at the bottom of its **Payment Mode** box opens the same form (name, kind, status), and the till then lists it. Users who cannot create a POS Tender do not see that choice. Bills keep the tender's name: *Reports → Sales → Tender-wise Sales*, and the session close lists every tender.
+- **Tenders:** Setup → Masters → **POS Tender**. Name (*HDFC Card*, *Paytm*), **Kind** (Cash / Card / UPI — this decides the clearing account, 1100 / 1101 / 1102, so nothing changes in the books), *Ask for a reference*, *Opens the cash drawer*, **Stores** (the store picker; **All stores** = every store), order, status. Cash, Card and UPI are seeded. An administrator can also add one from the till: **Add tender…** at the bottom of its **Payment Mode** box opens the same form (name, kind, status), and the till then lists it. Users who cannot create a POS Tender do not see that choice. Bills keep the tender's name: *Reports → Sales → Tender-wise Sales*, and the session close lists every tender.
 - **UPI QR at the till (185.1):** on each **Location**, **UPI ID for the till QR** is the store's UPI ID from BharatPe, PhonePe, Paytm or its bank (*store@ybl*). A UPI tender can carry its own **UPI ID (blank = the store's)**, for a second provider. With one set, choosing that UPI tender at the till shows a QR for the exact amount; the cashier then types the payment's UPI reference (UTR). A UPI ID must look like name@provider, and only a UPI tender takes one (`POSOFF-0878`). These providers have no public merchant API, so the ERP is not told of the payment: it is checked from the provider's statement (Finance, integrations and go-live guide, B.3.27).
 - **Salesmen:** Setup → Masters → **Salesman** (name, store, phone, *Default salesman of the store*, Active / Left), and on each **Location** *Ask the salesman at the till*: Off / Optional / Mandatory (`POSOFF-0876`). *Reports → Sales → Salesman-wise Sales*.
 - **Sales incentives (off until you turn them on):** Settings → Modules → **Sales incentives**. Add **Incentive Rule** records (category, from margin %, incentive %; a blank category is the fallback) and one **Incentive Profile** per salesman (salesman, store-app user name, employee). Choose the split on the sales invoice (*Salesman* or *Salesman split*, percentages add to 100; `SALESP-0740`). Each posted sale books Dr expense / Cr accrued incentives (accounts 5500 and 2400 as shipped; change under Configuration: *sales_incentives.expense_account*, *sales_incentives.accrued_account*), once per sale. A later rule change never changes past accruals. Returns (at the till or by a credit note on the return) and cancels claw back in the same split. **Run Payroll** pays the balance as *Incentive pay* for the employee linked in the profile. *Reports → Sales → Sales incentives*.
@@ -160,14 +67,18 @@ In **Slabs**, steps are separated by `;` or new lines, each `from=value`; a valu
 
 | Applies To | Scope Value | The offer covers |
 |---|---|---|
-| Bill | (not used) | The whole sale |
-| Item | Pick the item | That one SKU |
+| All products (whole bill) | (not used) | The whole sale |
+| One item | Pick the item | That one combination |
 | Category | Pick from the categories already on your items | Every item whose **Category** is that value |
-| Product Group | Pick a PIM **Product Group** | Every product in the group. A *Dynamic* group follows its rules, so products joining or leaving the group join or leave the offer automatically |
-| SKU List | Type the SKU codes (or barcodes), separated by commas or one per line | Exactly those SKUs |
-| Design List | Type the design numbers, separated by commas or one per line | Every item of those designs, so "10% off these 40 designs" is one offer |
+| Product group | Pick a PIM **Product Group** | Every product in the group. A *Dynamic* group follows its rules, so products joining or leaving the group join or leave the offer automatically |
+| Combination list | Type the Combination IDs (or barcodes), separated by commas or one per line, or use **Search an item to add** under the box | Exactly those combinations |
+| Design list | Type the Design IDs or design numbers, separated by commas or one per line, or use **Search a design to add** under the box | Every combination of those designs, so "10% off these 40 designs" is one offer |
 
-**Get items**, **Exclude items** and each line of **Combo lists** take SKUs, barcodes and design numbers mixed.
+The search under a list box finds an item by its name, Design No, Combination ID or barcode (every word you type must match). Picking a result adds its code to the box: the Combination ID, or in a **Design list** the item's design. A code already in the list is not added twice. For hundreds of codes, use **Bulk Import › Item lists** (below).
+
+The menu names changed on 2026-12-01 (388.1); what is saved did not. **All products (whole bill)** is saved as *Bill*, **One item** as *Item*, **Combination list** as *SKU List* and **Design list** as *Design List*. Exports, the Item lists file and older offers use those saved names.
+
+**Get items**, **Exclude items** and each line of **Combo lists** take Combination IDs, barcodes and design numbers mixed. Each has its own search under it: a pick adds the Combination ID, and in **Combo lists** it goes on the last line (press Enter in the box to start the next list).
 
 Product Groups are made under **Setup → PIM → PIM Product Group**. From the offer form, pick **Product Group** in **Applies To** and press **New product group** under the group box: the Product Group list opens in a new tab, so the offer you are filling in stays as it is. Press **New** there, name the group, choose *Static* (add the products) or *Dynamic* (set its rules) and save. Back on the offer tab, click the group box again and the new group is in the list. If a group is later deactivated or deleted, offers pointing at it simply stop applying (they never spread to the whole bill).
 
@@ -175,10 +86,10 @@ Everything else is an optional condition, and they all have to be true at once:
 
 - **Minimum Bill Amount / Minimum Qty** — the "spend ₹2000 and get…" family.
 - **Coupon Code** — leave blank and the offer applies automatically; fill it in and it only applies when the cashier types that code.
-- **Customer Tier** — restricts the offer to one loyalty tier. Note a walk-in with no customer on the sale has no tier, so these never apply to anonymous sales.
+- **Customer Tier** — restricts the offer to one loyalty tier. Renaming the tier (CRM › Tiers) renames it here too. Note a walk-in with no customer on the sale has no tier, so these never apply to anonymous sales.
 - **Customer Tag** — restricts the offer to customers carrying that tag (blank = everyone). A sale with no customer never matches a tagged offer.
 - **Offer Type = Bonus Points** (Stage 146.2.1) — gives extra points, not a discount. **Bonus per** *Spend* (**Bonus points** per **Per ₹ spent** rupees on what the scope covers), *Unit* (per unit) or *Bill* (once per bill). Valid dates, tier, minimums and Priority work as above; *Stackable = No* ends the bonus list at that rule. Base points always apply; bonus points wait and expire like them, one ledger line per rule. Nothing changes until such an offer exists.
-- **Stores** — store codes, separated by commas (blank = every store). Applies to every offer type.
+- **Stores** — the store picker (Admin Guide *Choosing stores*): **All stores** (every store, including ones opened later), or **Chosen stores**, ticked one by one or by region or state. It is saved as store codes separated by commas. Applies to every offer type.
 - **Valid From / Valid To** — leave either blank for open-ended.
 - **Days** — *Mon-Fri*, *Sat, Sun*, *Weekend*, *Weekdays* (blank = every day). **From time / To time** — the hours it runs, in the business's time zone (blank = all day); *22:00* to *02:00* runs over midnight. A day or time that does not read is refused on save.
 - **Exclude items** — SKUs or design numbers that never take the offer, even a whole-bill one.
@@ -196,17 +107,17 @@ Three behaviours worth knowing before you design a promotion:
 **Uploading offers (215.10).** Offers list → **Bulk Import**. The **File** box picks what the CSV holds:
 
 - **Offers**: one row per offer, one column per box (**Download Template CSV** and **Download Column Guide** give them). A row with an `id` updates that offer; a blank cell keeps what it had.
-- **Item lists**: the long lists, one code per row, in three columns: `offer` (its id or name), `list` and `code` (an SKU, barcode or design number). `list` is **Applies to** (the offer's SKU or Design List), **Get** (Buy A Get B), **Exclude**, or **Combo 1**, **Combo 2** ... Each list the file names **replaces** that list on the offer; lists it does not name stay as they were. **Download Template CSV** gives an example.
+- **Item lists**: the long lists, one code per row, in three columns: `offer` (its id or name), `list` and `code` (an SKU, barcode or design number). `list` is **Applies to** (the offer's Combination list or Design list), **Get** (Buy A Get B), **Exclude**, or **Combo 1**, **Combo 2** ... Each list the file names **replaces** that list on the offer; lists it does not name stay as they were. **Download Template CSV** gives an example.
 
-**Preview (no changes written)** checks the file first: an Item lists preview shows each change as *offer · list: codes before → codes after*. **Process Import** saves. A code that is no item or design, a list the offer's type does not use, or a design in an SKU List is refused by row number. An offer with any refused row is left as it was, whole; fix its rows and upload again. Uploads need the right to change offers.
+**Preview (no changes written)** checks the file first: an Item lists preview shows each change as *offer · list: codes before → codes after*. **Process Import** saves. A code that is no item or design, a list the offer's type does not use, or a design in a Combination list is refused by row number. An offer with any refused row is left as it was, whole; fix its rows and upload again. Uploads need the right to change offers.
 
 **Three kinds of discount (215.5, 215.11).** A bill keeps three discounts apart, applied in this order:
 
-1. **Item discount**: a line sold below its list price through the line's **Override**. The cashier gives a % off, ₹ off each or a new price.
+1. **Item discount**: a line sold below its list price through the **%** button beside the line's price (shown to users with *pos.price_override*). The cashier gives a % off, ₹ off each or a new price.
 2. **Offer discount**: the offers above and any issued vouchers.
 3. **Bill discount**: the cashier's % or ₹ off the whole bill.
 
-GST is worked on what is left after all three. Each bill line stores its share of the bill discount, so the **Sales Register** (per bill), **Sales Itemwise Detail** and **Sales Discount Analysis** (per line) show **Item Discount**, **Offer Discount** and **Bill Discount** in their own columns. **Campaign Performance** and **Coupon / Voucher Usage Report** count offers and vouchers only, not the bill discount. Bills made before this change are split the same way from what they stored.
+At the till all three show only in the **Savings** panel (387.1); a cart line shows price × quantity. GST is worked on what is left after all three. Each bill line stores its share of the bill discount, so the **Sales Register** (per bill), **Sales Itemwise Detail** and **Sales Discount Analysis** (per line) show **Item Discount**, **Offer Discount** and **Bill Discount** in their own columns. **Campaign Performance** and **Coupon / Voucher Usage Report** count offers and vouchers only, not the bill discount. Bills made before this change are split the same way from what they stored.
 
 A line override is checked against the price-override approval slab with a reason code (category *Price Override*). The bill discount needs a reason above **Discount needs a reason above** (Settings > Point of Sale). The approval slab judges the cashier's own discounts together: a 9% line cut plus a 9% bill discount is judged as the 17% it is, not as two 9%s under a 10% slab. Offers are the business's own and are left out.
 
@@ -218,10 +129,19 @@ A line override is checked against the price-override approval slab with a reaso
 
 An offline sale has already happened, so it is never stopped: it is recorded, and the manager who validates it on **POS → Offline Sales** sees it in the report. The till is told only which item is below cost, never the cost. **Reports → Sales → Sold below cost** lists every paid bill the check caught, with the booked cost and the loss. The cost and loss columns show to managers and finance only.
 
-**Suggest as you type at the till** (Settings > Point of Sale, `pos.suggestions`, on; item 346.14). On: the item box, the **Mobile** box and the bill boxes (Return tab, **More… → Exchange**) list up to 10 matches as the cashier types. Off: they search only on Enter; the customer **Name** box still lists names. A till picks up the change when it is reloaded or signed in again.
+**Suggest as you type at the till** (Settings > Point of Sale, `pos.suggestions`, on; item 346.14). On: the item box, the **Mobile** box and the bill boxes (Return tab, **More… → Exchange**) list up to 10 matches as the cashier types; a number nobody has shows **No matching Customer** with **+ Create** (382.1). Off: they search only on Enter; the customer **Name** box still lists names. A till picks up the change when it is reloaded or signed in again.
 
 
-**Issued vouchers at the till** (Stage 73.2.10). A **Voucher** (CRM → Voucher, or a bulk CSV of codes) is a code you hand out: *Flat* or *Percentage*, with **Max Uses**, an **Expiry Date**, and optionally **Restricted to Customer**, **Valid From** and **Where it can be used** (*Any*, *POS* or *Online* — blank is Any). A cashier types it into the till's **Coupon code** box; a code no Offer claims is looked up as a voucher, applied after the offers (one voucher per bill), shared across the lines like an offer so it reaches the GST and any later return the same way, and used up only when the sale posts. The panel tells the cashier why a voucher was refused. Max Uses is enforced under a row lock, so the last use cannot be spent twice.
+**Issued vouchers at the till** (Stage 73.2.10). A **Voucher** (Loyalty → Coupons, or a bulk CSV of codes; screens call it a coupon) is a code you hand out: *Flat* or *Percentage*, with **Max Uses**, an **Expiry Date**, and optionally **Restricted to Customer**, **Valid From** and **Where it can be used** (*Any*, *POS* or *Online* — blank is Any). A cashier types it into the till's **Coupon code** box; a code no Offer claims is looked up as a voucher, applied after the offers (one voucher per bill), shared across the lines like an offer so it reaches the GST and any later return the same way, and used up only when the sale posts. The panel tells the cashier why a voucher was refused. Max Uses is enforced under a row lock, so the last use cannot be spent twice.
+
+**Coupon rules, approval and printed coupons** (ask 403, 397.2, 397.3). A coupon also takes **Max discount Rs** (caps a % coupon), **Min bill Rs**, **Uses per customer**, **Stores**, **Cities**, **Brands** and **Categories** (comma lists, blank = all) and **Not with offers**. Each use is kept in `voucher_redemptions`.
+- **Save checks** (`CRMPLT-1133`): the discount is above 0, a % is 1-90, the expiry is after the start, a code is used once in any letter case, and once a coupon has been used its code and discount cannot change.
+- **Approval** (Configuration → CRM → **Coupons need approval**, `crm.voucher_approval`, off). On: set a **Voucher** rule in **Settings → Approval Rules** first. A new coupon, or a change to a live one's discount, limits or dates, waits as Draft for that approver, who sees the change in words (*Discount 10 → 20*). Coupons a campaign issues follow the campaign's approval.
+- **Who sees codes** (**Roles that see full coupon codes**, `crm.voucher_code_roles`, default *Store Manager*; administrators always do). Other roles see a customer's, a campaign's or a generated coupon's code as ••••AB12 and cannot generate or print. An export of the coupon list (`COUPON_CODES_EXPORTED`) and each printed slip (`COUPON_PRINTED`) are logged.
+- **Generate coupons** (Loyalty → Generate coupons) makes up to 500 at a time in one batch, each with its own random code, and prints a slip each (User Guide §4.8). Logged as `COUPON_BATCH_GENERATED`.
+- **Campaign budget.** A campaign's voucher has **Max off per bill Rs** and **Coupon budget Rs**: once its coupons' discounts, used plus held on open bills, reach the budget, the till refuses the rest.
+- **Wrong codes** (403.5): 5 wrong coupon or gift card numbers in 10 minutes lock code entry for that user for 10 minutes (`CRMPLT-1134`, audit `COUPON_ENTRY_LOCKED`, which the security alerts watch). A server restart lifts a lock.
+- **Coupon on purchase** (397.4; Loyalty → Coupon on purchase, `COP`). A paid bill of **Bill of Rs or more** earns one coupon for the next visit: type, value, **Max discount Rs**, **Next bill min Rs**, **Starts after days** (0 = same day), **Valid for days**. **Brands** / **Categories** count only those lines; **Stores** limits where. **Send on** WhatsApp (blank), SMS, Email or None, with an optional **Message template** (`{{voucher.from}}` is the first day); use an approved WhatsApp template. Consent, quiet hours and limits apply. Of the Active rules a bill reaches, the highest bill wins; walk-ins earn none. A full return ends the unused coupon and its queued message (`COUPON_ENDED`). A print layout you saved needs a `{fields.next_coupon}` text element. A failed issue never stops the sale (error log: `coupon_on_purchase`).
 
 #### B.3.0.3 Database Schema Design — adding, editing and removing fields
 
@@ -300,11 +220,11 @@ Things to understand before you change one:
 - **Barcode counters are fixed (Stage 126.4).** **Barcode (counter)** and **Receipt-date barcode (counter)** mint the digits inside every EAN barcode: only their **Status** can change. A different length breaks every barcode; a different Restart or Store would repeat barcodes already printed. The **GRN batch number** keeps the case you type its prefix in (`bt` prints `bt-261021-0001`); a store's code in it is saved in capitals.
 
 - The server numbers every master itself, for every role: the forms no longer call the admin-only number endpoint, so a Store Manager can create a vendor.
-- A save that is refused gives its number back; an import row is numbered only after it passes validation. A number already used by any record is skipped, never overwritten.
+- A save that is refused gives its number back; an import row is numbered only after it passes validation. A number already used by any record is skipped, never overwritten, and the New form's *"… (given on save)"* skips it too. For example, once a store's code is changed by hand to `S00002`, New Store offers `S00003`.
 - **Currency, UOM and HSN Code** are not numbered: their code *is* the value (`INR`, `PCS`, `7113`) and is typed on the form.
 - Codes issued before Stage 76 keep their long shape (`Vendor/HQ/2026/000006`) until an Admin renumbers them (below).
 
-**Renumbering old long codes (Stage 76.6 / 93.11).** When a master list (Vendor, Customer, Item and the rest) still holds records on an old long code, an Admin sees one line at the top of that list: *"N … records on an old code · Renumber"*. Click **Renumber** to open the panel, with each record's old and new code (item 276.11 keeps the list in view until then). Other roles never see it, and it goes away once no record of that kind is left on a long code.
+**Renumbering old long codes (Stage 76.6 / 93.11).** When a master list (Vendor, Customer, Item, Stores and the rest) still holds records on an old long code, such as `Location/HQ/2026/000001`, an Admin sees one line at the top of that list: *"N … records on an old code · Renumber"*. Click **Renumber** to open the panel, with each record's old and new code (item 276.11 keeps the list in view until then). Other roles never see it, and it goes away once no record of that kind is left on a long code.
 1. If the code format was never set, the panel asks for it once (**Prefix**, **Digits**, with the suggestion filled in). **Show the new codes** redraws the old → new list in that format.
 2. **Show what changes** lists every table and column that holds these codes, with its row count. Every record that points at a code is rewritten in the same step.
 3. **Item** codes carry a warning: barcode stickers and sales-channel listings that print the old code must be redone. Tick *I will reprint the stickers and update the channel listings* first.
@@ -466,7 +386,7 @@ Cost needs no setup and cannot be turned off. The rules are in the User Guide, �
 - **Credit and online sales.** A Sales Invoice drafted for a shipped order now carries its CGST/SGST/IGST, worked out the same way package invoices are. Posting it books the tax to `2200`/`2201`/`2202` GST Output Payable and only the rest to `4100` Sales Revenue, the same split a POS sale makes. Before this, credit sales put their whole value in revenue, so their GST never reached the GST return.
 - **GST Return Summary** shows **Input Tax Credit** (the period's movement on `1500`, which includes GST on expense claims) and **Net GST Payable** (output tax minus input credit; a negative figure is credit carried forward).
 - These follow standard Indian GST treatment. Have your CA confirm eligibility rules (blocked credits under Section 17(5), reversals) for your business; the system records all input GST as claimable.
-- **A PO's CGST + SGST / IGST is never chosen by hand (Stage 49.5.6b).** It is derived from the vendor's state and the billing store's state on every save, import and API call; the old `interstate_override` field is kept on the record but always stored false, and a client's `interstate` value is ignored. **Vendor → State** is required by rule (the Database Schema Design screen cannot make it optional; a GSTIN fills it). A PO for a vendor with no State and no GSTIN is refused (**PURCHA-4961**) on save, import, submit for approval, RFQ award, supply-proposal approval and the bulk purchase upload. Vendors and POs saved before this are not changed; before go-live, give every vendor a state (Setup → Vendors, or an import with a `state` column). A store with no state still makes intra-state POs - give every store, or its Legal Entity, a state.
+- **A PO's CGST + SGST / IGST is never chosen by hand (Stage 49.5.6b).** It is derived from the vendor's state and the billing store's state on every save, import and API call; the old `interstate_override` field is always stored false, and a client's `interstate` value is ignored. **Vendor → State** and, in India, **Vendor → GSTIN** are required by rule (no screen can make them optional; a GSTIN fills the state; **URP** = not registered for GST, 410.5). A PO for a vendor with no State and no GSTIN is refused (**PURCHA-4961**) on every save, import, approval, RFQ award and bulk upload. Older vendors and POs are kept (a vendor is asked on its next edit); before go-live, give every vendor both. A store with no state still makes intra-state POs - give every store, or its Legal Entity, a state.
 
 #### Currency and exchange-rate setup (Stage 37 foundation)
 
@@ -563,6 +483,9 @@ now expose `available_to_sell`, calculated by the reservation engine's shared
 formula from base availability minus reserved, safety, blocked, QC-hold,
 damaged, channel-buffer and active-hold quantities. `available` remains the
 base bucket in the API for compatibility; do not use it alone to promise stock.
+The channel-buffer term stays 0 (405.1): each channel's safety buffer comes
+off only the stock that channel is sent, and the next stock push clears a
+figure an earlier build wrote there.
 The browser check placed an actual Hold against a disposable stock row and
 confirmed Available to sell fell while On hand did not. A later isolated
 Chromium run followed Place Hold → linked Hold Release Request Draft → Submit
@@ -581,14 +504,19 @@ generic create validation accepts only Draft, nonnegative whole-unit counts
 with no system-owned values. A Chromium run posted a zero-variance line.
 Variance/recount approval and historical balance remediation remain unverified.
 
-**Barcode policy (Stage 57.7)** — two settings under **Configuration → Inventory**:
+**Barcode policy (Stage 57.7, 368.1)** — three settings under **Configuration → Inventory**:
 
 | Setting | Choices |
 |---|---|
 | **Generate barcodes at** | **SKU creation** (default): a new Item saved without a barcode gets one immediately. **Goods receipt**: it gets one the first time it is received. **Off**: barcodes are only scanned, typed, or made with the **Generate** button. |
 | **New barcode for each receipt date** | **No** (default): the same barcode for a SKU every time. **Yes**: each day a SKU is received it also gets that day's own barcode, printed on that receipt's stickers. |
+| **Barcode length** | **13 digits** (default): an EAN-13, `020` + a 9-digit number + check digit. **8 digits**: an EAN-8, `2` + a 6-digit number + check digit. **6 digits**: the 6-digit number alone. Shorter codes fit a small tail tag. |
 
 Barcodes belong to the **SKU** — each Item, i.e. each variant. A design / Product Family has none. **Barcode** is no longer a field anyone has to type on the Item form; one you type or scan yourself is always kept, and nothing ever replaces an existing barcode.
+
+**Barcode length per category (368.1).** Each **Category** (Setup → Category) has a **Barcode length**: 6, 8, 13 or Default. An Item gets the length of its category; a category on Default takes its parent category's, and with none set the **Barcode length** setting applies. Example: Barcode length 8 for the client and 6 on Earrings gives every earring a 6-digit code and everything else an 8-digit one. All lengths count on one number, so no two codes repeat. The 6- and 8-digit codes stop at number 999,999; past that, set 13. Receipt-date barcodes stay 13 digits. The **Generate** button on the Item form uses the category chosen on the form.
+
+Items that already have a generated 13-digit barcode keep it until the **Barcode length** heal runs (**Settings → Data Healer**). It gives each one the short code of its own number (`0200000010287` becomes `001028` or `20010288`) and keeps the old code under **Setup → Item Barcode** as an *Additional* code, so tags already printed still scan. Codes typed by hand, codes in a 13-digit category and codes whose short form another Item already uses are left alone. The heal can run again after any later length change. Reprint the tags of the items it changed.
 
 **Receipt-date barcodes** are EAN-13s of the form `02` + `YYMMDD` + a 4-digit number for that day + check digit (up to 9,999 per day). They are listed under **Setup → Item Barcode** with the SKU, the date and the receipt(s) that used them. Scanning one anywhere — POS, pick/pack, sticker re-print — finds its SKU. One code per SKU per day: a second receipt of the same SKU on the same day reuses that day's code.
 

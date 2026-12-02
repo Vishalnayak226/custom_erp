@@ -12,6 +12,46 @@
       }
     },
     "schemas": {
+      "AddonNote": {
+        "properties": {
+          "addon_id": {
+            "type": "string"
+          },
+          "addon_name": {
+            "type": "string"
+          },
+          "addon_status": {
+            "type": "string"
+          },
+          "event_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "addon_id",
+          "addon_name",
+          "addon_status",
+          "title"
+        ],
+        "type": "object"
+      },
       "Error": {
         "properties": {
           "code": {
@@ -448,6 +488,120 @@
         "summary": "Run an action",
         "tags": [
           "Actions"
+        ]
+      }
+    },
+    "/api/public/v1/addon-notes/{type}/{id}": {
+      "put": {
+        "description": "An active add-on's note on a record it may read, shown on the record under the add-on's placement. One note per add-on per record: writing again replaces it. Idempotency-Key is required. Body: status (Pending, Passed or Failed), summary (at most 200 characters), url (https), event_id.\n\nRequired scope: `\u003cmodule\u003e:read or \u003cmodule\u003e:write`.",
+        "operationId": "putAddon-notesTypeId",
+        "parameters": [
+          {
+            "description": "The document type, such as GRN.",
+            "in": "path",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The record id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantHeader"
+          },
+          {
+            "description": "A unique id per write. A retry with the same id is not done twice.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddonNote"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The Idempotency-Key header is missing."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The API credential is missing, malformed, revoked or expired. The response never says which."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The credential authenticated but does not hold the scope this endpoint requires."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A parameter was present but not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Per-minute rate limit or daily quota exhausted. Retry-After says how long to wait."
+          }
+        },
+        "summary": "Write an add-on note",
+        "tags": [
+          "Addon-notes"
         ]
       }
     },

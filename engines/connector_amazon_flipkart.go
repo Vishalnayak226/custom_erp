@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -81,7 +82,9 @@ func (amazonSPConnector) PullOrders(ctx context.Context, c map[string]string, re
 	endpoint, _ := url.Parse(amazonBase(c) + "/orders/2026-01-01/orders")
 	q := endpoint.Query()
 	q.Set("marketplaceIds", c["marketplace_id"])
-	q.Set("includedData", "RECIPIENT,BUYER")
+	// FULFILLMENT carries the order's status and who ships it; without it a
+	// v2026 order has no status at all (402.1).
+	q.Set("includedData", "BUYER,RECIPIENT,FULFILLMENT")
 	if req.Limit > 0 {
 		q.Set("maxResultsPerPage", strconv.Itoa(req.Limit))
 	}
@@ -95,8 +98,12 @@ func (amazonSPConnector) PullOrders(ctx context.Context, c map[string]string, re
 	var response struct {
 		Orders []struct {
 			OrderID     string `json:"orderId"`
-			OrderStatus string `json:"orderStatus"`
-			Buyer       struct {
+			OrderStatus string `json:"orderStatus"` // older shape, read only when fulfillment is absent
+			Fulfillment struct {
+				Status      string `json:"fulfillmentStatus"`
+				FulfilledBy string `json:"fulfilledBy"`
+			} `json:"fulfillment"`
+			Buyer struct {
 				Name string `json:"buyerName"`
 			} `json:"buyer"`
 			Recipient struct {
@@ -104,6 +111,7 @@ func (amazonSPConnector) PullOrders(ctx context.Context, c map[string]string, re
 					Name         string `json:"name"`
 					AddressLine1 string `json:"addressLine1"`
 					AddressLine2 string `json:"addressLine2"`
+					AddressLine3 string `json:"addressLine3"`
 					City         string `json:"city"`
 					State        string `json:"stateOrRegion"`
 					PostalCode   string `json:"postalCode"`
@@ -112,8 +120,9 @@ func (amazonSPConnector) PullOrders(ctx context.Context, c map[string]string, re
 				} `json:"deliveryAddress"`
 			} `json:"recipient"`
 			Items []struct {
-				Quantity int `json:"quantityOrdered"`
-				Product  struct {
+				OrderItemID string `json:"orderItemId"`
+				Quantity    int    `json:"quantityOrdered"`
+				Product     struct {
 					SellerSKU string `json:"sellerSku"`
 					Price     struct {
 						UnitPrice struct {
@@ -134,36 +143,64 @@ func (amazonSPConnector) PullOrders(ctx context.Context, c map[string]string, re
 	for _, row := range response.Orders {
 		// lastUpdatedAfter surfaces every status transition, including a
 		// buyer cancellation - Amazon does not filter those out of this
-		// feed. Skip anything not actually fulfillable so a cancelled or
-		// not-yet-payment-confirmed order can't be imported as Confirmed
-		// and picked/shipped for a sale that will never be paid.
-		switch strings.ToLower(row.OrderStatus) {
-		case "canceled", "cancelled", "pending", "pendingavailability", "unfulfillable":
+		// feed. An order not yet paid or not fulfillable is skipped, so it
+		// cannot be picked for a sale that will never be paid; one already
+		// shipped is not picked again. A cancellation comes back marked, so
+		// the sync can cancel the OMS order it already made (402.1).
+		status := row.Fulfillment.Status
+		if status == "" {
+			status = row.OrderStatus
+		}
+		cancelled := false
+		switch strings.ToLower(strings.ReplaceAll(status, "_", "")) {
+		case "canceled", "cancelled":
+			cancelled = true
+		case "pending", "pendingavailability", "unfulfillable", "shipped":
 			continue
 		}
 		address := row.Recipient.DeliveryAddress
-		o := ConnectorOrder{ChannelOrderID: row.OrderID, CustomerName: row.Buyer.Name, CustomerPhone: address.Phone, ShippingState: address.State, ShippingAddress: strings.TrimSpace(strings.Join([]string{address.Name, address.AddressLine1, address.AddressLine2, address.City, address.State, address.PostalCode, address.Country}, " ")), PaymentStatus: "Confirmed"}
+		o := ConnectorOrder{ChannelOrderID: row.OrderID, CustomerName: row.Buyer.Name, CustomerPhone: address.Phone, ShippingState: address.State, ShippingAddress: strings.Join(strings.Fields(strings.Join([]string{address.Name, address.AddressLine1, address.AddressLine2, address.AddressLine3, address.City, address.State, address.PostalCode, address.Country}, " ")), " "), PaymentStatus: "Confirmed"}
+		if cancelled {
+			o.Status = ChannelOrderCancelled
+		}
+		// Amazon ships an FBA order from its own warehouse (402.9).
+		o.FulfilledByChannel = strings.EqualFold(row.Fulfillment.FulfilledBy, "AMAZON")
 		for _, line := range row.Items {
 			amount, _ := strconv.ParseFloat(line.Product.Price.UnitPrice.Amount, 64)
-			o.Lines = append(o.Lines, ConnectorOrderLine{ChannelSKU: line.Product.SellerSKU, Quantity: line.Quantity, UnitPrice: amount})
+			o.Lines = append(o.Lines, ConnectorOrderLine{ChannelSKU: line.Product.SellerSKU, Quantity: line.Quantity, UnitPrice: amount, ChannelLineID: line.OrderItemID})
 		}
 		page.Orders = append(page.Orders, o)
 	}
 	return page, nil
 }
-func (amazonSPConnector) PushInventory(ctx context.Context, c map[string]string, updates []ConnectorInventoryUpdate) error {
-	token, err := amazonToken(ctx, c)
+func (a amazonSPConnector) PushInventory(ctx context.Context, c map[string]string, updates []ConnectorInventoryUpdate) error {
+	results, err := a.PushInventoryEach(ctx, c, updates)
 	if err != nil {
 		return err
 	}
+	return errors.Join(results...)
+}
+
+// PushInventoryEach sends each listing's stock and goes on past a listing
+// Amazon refuses (402.11). A refused sign-in, a rate limit or Amazon down
+// stops the push: the rest would fail the same way.
+func (amazonSPConnector) PushInventoryEach(ctx context.Context, c map[string]string, updates []ConnectorInventoryUpdate) ([]error, error) {
+	token, err := amazonToken(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	results := make([]error, 0, len(updates))
 	for _, u := range updates {
 		endpoint := fmt.Sprintf("%s/listings/2021-08-01/items/%s/%s?marketplaceIds=%s", amazonBase(c), url.PathEscape(c["seller_id"]), url.PathEscape(u.ChannelSKU), url.QueryEscape(c["marketplace_id"]))
 		payload := map[string]interface{}{"productType": "PRODUCT", "patches": []map[string]interface{}{{"op": "merge", "path": "/attributes/fulfillment_availability", "value": []map[string]interface{}{{"fulfillment_channel_code": "DEFAULT", "quantity": u.Quantity}}}}}
-		if err := connectorJSONRequest(ctx, "Amazon", http.MethodPatch, endpoint, amazonHeaders(token), payload, nil); err != nil {
-			return err
+		sendErr := connectorJSONRequest(ctx, "Amazon", http.MethodPatch, endpoint, amazonHeaders(token), payload, nil)
+		var httpErr *ConnectorHTTPError
+		if sendErr != nil && (!errors.As(sendErr, &httpErr) || httpErr.Status == 401 || httpErr.Status == 403 || httpErr.Status == 429 || httpErr.Status >= 500) {
+			return results, sendErr
 		}
+		results = append(results, sendErr)
 	}
-	return nil
+	return results, nil
 }
 func (amazonSPConnector) PushOrderStatus(ctx context.Context, c map[string]string, u ConnectorStatusUpdate) error {
 	if isOrderDecision(u.Status) {
@@ -184,7 +221,13 @@ func (amazonSPConnector) PushOrderStatus(ctx context.Context, c map[string]strin
 		}
 		items = append(items, map[string]interface{}{"orderItemId": item.OrderItemID, "quantity": item.Quantity})
 	}
-	payload := map[string]interface{}{"marketplaceId": c["marketplace_id"], "packageDetail": map[string]interface{}{"packageReferenceId": "1", "carrierCode": u.Carrier, "trackingNumber": u.TrackingNumber, "shipDate": time.Now().UTC().Format(time.RFC3339), "orderItems": items}}
+	// packageReferenceId must be a positive number unique within the order,
+	// so a second package of a split order gets 2, not 1 again (402.1).
+	pkg := u.PackageNumber
+	if pkg <= 0 {
+		pkg = 1
+	}
+	payload := map[string]interface{}{"marketplaceId": c["marketplace_id"], "packageDetail": map[string]interface{}{"packageReferenceId": strconv.Itoa(pkg), "carrierCode": u.Carrier, "carrierName": u.Carrier, "trackingNumber": u.TrackingNumber, "shipDate": time.Now().UTC().Format(time.RFC3339), "orderItems": items}}
 	return connectorJSONRequest(ctx, "Amazon", http.MethodPost, endpoint, amazonHeaders(token), payload, nil)
 }
 func (amazonSPConnector) PublishProduct(ctx context.Context, c map[string]string, p ChannelProductPayload) (string, error) {
@@ -294,7 +337,7 @@ func (flipkartConnector) PullOrders(ctx context.Context, c map[string]string, re
 	for _, s := range response.Shipments {
 		o := ConnectorOrder{ChannelOrderID: s.ShipmentID, CustomerName: "Flipkart order " + s.ShipmentID, ShippingAddress: "Flipkart protected address", PaymentStatus: "Confirmed", LocationCode: s.LocationID}
 		for _, line := range s.OrderItems {
-			o.Lines = append(o.Lines, ConnectorOrderLine{ChannelSKU: line.SellerSKU, Quantity: line.Quantity, UnitPrice: line.PriceComponents.SellingPrice})
+			o.Lines = append(o.Lines, ConnectorOrderLine{ChannelSKU: line.SellerSKU, Quantity: line.Quantity, UnitPrice: line.PriceComponents.SellingPrice, ChannelLineID: line.OrderItemID})
 		}
 		page.Orders = append(page.Orders, o)
 	}

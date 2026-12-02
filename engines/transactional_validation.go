@@ -67,6 +67,8 @@ func ValidateTransactionalRules(tenantID, doctype, docID, priorStatus string, pr
 	}
 
 	switch doctype {
+	case "Voucher": // 403.1: one code in any case; a used coupon keeps its terms
+		return validateVoucherSave(tenantID, docID, priorData, payload)
 	case "Assortment":
 		return ValidateAssortmentRecord(payload)
 	case "MarkdownPlan":
@@ -916,6 +918,17 @@ func validatePurchaseOrderEditRules(tenantID, docID, priorStatus string, priorDa
 	}
 	if fullyReceived {
 		return &ValidationError{Code: "PO-0252", Message: "purchase order cannot be amended after full receipt"}
+	}
+	// 399.1: a PO is edited like a new one only until its first goods receipt;
+	// from then on the receipt holds its lines and prices, so a change would
+	// leave the two out of step. A cancelled or recycled receipt does not count.
+	grns, err := PurchaseOrderReceipts(tenantID, docID)
+	if err != nil {
+		return err
+	}
+	if len(grns) > 0 {
+		return &ValidationError{Code: "PURCHA-9364", Message: fmt.Sprintf(
+			"PO %s has goods receipt %s against it, so its lines cannot change - short-close the balance or raise a new PO", docID, grns[0])}
 	}
 
 	if priorStatus == "Approved" {

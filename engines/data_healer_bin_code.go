@@ -19,6 +19,8 @@ import (
 // open warehouse tasks, open count lines and serial numbers at that store.
 // Closed tasks and posted counts keep the code they were done under. Home
 // bins and replenishment rules carry no store, so they stay on the kept code.
+// The heal waits while a physical inventory is open at an affected store, and
+// while a shared bin holds an item two of its stores have on hand (370.2).
 
 const (
 	healBinCode   = "bin-code-per-business"
@@ -54,6 +56,48 @@ SELECT b.code, b.store, MIN(b.id) AS rep
  GROUP BY b.code, b.store`
 
 type binCodeGroup struct{ code, store, rep string }
+
+// binCodeUnclearSQL lists the bin stock the heal cannot give to one store
+// (370.2): under a shared code, a row holding an item that two or more of the
+// stores sharing the code have on hand. Such a row may hold both stores'
+// pieces, and its store is only whichever wrote it last, so renaming by that
+// store would move the other store's pieces (and cartons) with it.
+const binCodeUnclearSQL = `WITH b AS (
+	SELECT DISTINCT data->>'bin_code' AS code, data->>'location' AS store
+	  FROM %[1]s.documents
+	 WHERE doctype = 'Bin' AND deleted_at IS NULL
+	   AND COALESCE(data->>'bin_code', '') <> '' AND COALESCE(data->>'location', '') <> ''
+), shared AS (
+	SELECT code FROM b GROUP BY code HAVING COUNT(*) > 1
+)
+SELECT s.bin_code, s.sku, string_agg(DISTINCT b.store, ', ' ORDER BY b.store)
+  FROM %[1]s.bin_stock s
+  JOIN shared sh ON sh.code = s.bin_code
+  JOIN b ON b.code = s.bin_code
+  JOIN %[1]s.inventory_availability a ON a.sku = s.sku AND a.location_code = b.store AND a.on_hand > 0
+ WHERE s.qty > 0
+ GROUP BY s.bin_code, s.sku
+HAVING COUNT(DISTINCT b.store) > 1
+ ORDER BY 1, 2`
+
+type binCodeUnclear struct{ code, sku, stores string }
+
+func binCodeUnclearRows(q healQuerier, schema string) ([]binCodeUnclear, error) {
+	rows, err := q.Query(fmt.Sprintf(binCodeUnclearSQL, schema))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []binCodeUnclear
+	for rows.Next() {
+		var u binCodeUnclear
+		if err := rows.Scan(&u.code, &u.sku, &u.stores); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
 
 func countBinCodeHeal(q healQuerier, schema string) (int, error) {
 	var n int
@@ -135,9 +179,24 @@ func binCodeHealRecords(q healQuerier, schema string, limit int) ([]HealRecord, 
 	if err != nil {
 		return nil, err
 	}
+	unclear, err := binCodeUnclearRows(q, schema)
+	if err != nil {
+		return nil, err
+	}
+	first := map[string]string{} // code -> the items to count first
+	for _, u := range unclear {
+		if first[u.code] != "" {
+			first[u.code] += ", "
+		}
+		first[u.code] += u.sku
+	}
 	out := make([]HealRecord, 0, len(groups))
 	for _, g := range groups {
-		out = append(out, HealRecord{Doctype: "Bin", ID: g.rep, Label: g.code + " at " + g.store,
+		label := g.code + " at " + g.store
+		if first[g.code] != "" {
+			label += " · count " + first[g.code] + " first"
+		}
+		out = append(out, HealRecord{Doctype: "Bin", ID: g.rep, Label: label,
 			Current: g.code, Proposed: proposeBinCode(g, used)})
 	}
 	return out, nil
@@ -162,6 +221,18 @@ func applyBinCodeHeal(q healQuerier, schema string, typed map[string]string) (fi
 	if len(counting) > 0 {
 		return 0, 0, &ValidationError{Code: "GLOBAL-0003", SubFor: "Physical Inventory",
 			Message: fmt.Sprintf("a physical inventory is in progress at %s; close or cancel it, then run this heal", strings.Join(counting, ", "))}
+	}
+	unclear, err := binCodeUnclearRows(q, schema)
+	if err != nil {
+		return 0, 0, err
+	}
+	if len(unclear) > 0 {
+		parts := make([]string, 0, len(unclear))
+		for _, u := range unclear {
+			parts = append(parts, fmt.Sprintf("%s in bin %s (stores %s)", u.sku, u.code, u.stores))
+		}
+		return 0, 0, &ValidationError{Code: "GLOBAL-0003", SubFor: "Bin Stock",
+			Message: fmt.Sprintf("bin stock cannot be split between stores for %s; count those bins at each store and move the item out of them, then run this heal", strings.Join(parts, "; "))}
 	}
 	used, err := binCodesInUse(q, schema)
 	if err != nil {

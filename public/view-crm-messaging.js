@@ -127,11 +127,13 @@ async function crmCampaignEdit(host, id) {
       ${crmField('cm-goal', 'Count a bill within (days)', crmInput('cm-goal', d.goal_days || 7, 'inputmode="numeric"'))}
       ${crmField('cm-hold', 'Hold-out group (% not sent, to measure lift)', crmInput('cm-hold', d.holdout_pct || 0, 'inputmode="numeric"'))}</div>
     <label class="crm-check"><input type="checkbox" id="cm-skip" ${d.skip_if_bought ? 'checked' : ''}> Don't send to someone who already bought after the campaign started</label>
-    <fieldset class="crm-fieldset"><legend>A voucher for each customer (optional)</legend><div class="crm-form-row">
-      ${crmField('cm-vt', 'Type', crmSelect('cm-vt', [['', 'No voucher'], ['Percentage', '% off'], ['Flat', 'Amount off']], v.discount_value ? v.discount_type : ''))}
+    <fieldset class="crm-fieldset"><legend>A coupon for each customer (optional)</legend><div class="crm-form-row">
+      ${crmField('cm-vt', 'Type', crmSelect('cm-vt', [['', 'No coupon'], ['Percentage', '% off'], ['Flat', 'Amount off']], v.discount_value ? v.discount_type : ''))}
       ${crmField('cm-vv', 'Value', crmInput('cm-vv', v.discount_value || '', 'inputmode="numeric"'))}
       ${crmField('cm-vd', 'Valid for (days)', crmInput('cm-vd', v.valid_days || 30, 'inputmode="numeric"'))}
       ${crmField('cm-vc', 'Use at', crmSelect('cm-vc', [['Any', 'Store and web shop'], ['POS', 'Store only'], ['Online', 'Web shop only']], v.channel || 'Any'))}</div>
+      <div class="crm-form-row">${crmField('cm-vm', 'Max off per bill Rs (% only)', crmInput('cm-vm', v.max_discount || '', 'inputmode="decimal"'))}
+      ${crmField('cm-vb', 'Coupon budget Rs (blank = none)', crmInput('cm-vb', v.discount_budget || '', 'inputmode="decimal"'))}</div>
       <p class="text-muted crm-small">Single-use code: {{voucher.code}}</p></fieldset>
     ${editable ? `<div class="crm-form-actions"><button class="btn btn-primary" type="submit">Save draft</button></div>` : ''}
     ${c.status === 'Pending Approval' || c.status === 'Approved' ? '<p class="text-muted crm-small">Any change sends it back to Draft.</p>' : ''}
@@ -162,7 +164,8 @@ async function crmCampaignEdit(host, id) {
     const payload = { name: crmVal(body, 'cm-name'), channel: crmVal(body, 'cm-ch'), segment_id: crmVal(body, 'cm-seg'), template_id: crmVal(body, 'cm-tpl'),
       schedule_at: crmVal(body, 'cm-at'), ends_at: crmVal(body, 'cm-end'), budget: Number(crmVal(body, 'cm-bud')) || 0, goal_days: Number(crmVal(body, 'cm-goal')) || 7,
       holdout_pct: Number(crmVal(body, 'cm-hold')) || 0, skip_if_bought: crmVal(body, 'cm-skip') };
-    if (crmVal(body, 'cm-vt')) payload.voucher = { discount_type: crmVal(body, 'cm-vt'), discount_value: Number(crmVal(body, 'cm-vv')) || 0, valid_days: Number(crmVal(body, 'cm-vd')) || 30, channel: crmVal(body, 'cm-vc') };
+    if (crmVal(body, 'cm-vt')) payload.voucher = { discount_type: crmVal(body, 'cm-vt'), discount_value: Number(crmVal(body, 'cm-vv')) || 0, valid_days: Number(crmVal(body, 'cm-vd')) || 30, channel: crmVal(body, 'cm-vc'),
+      max_discount: Number(crmVal(body, 'cm-vm')) || 0, discount_budget: Number(crmVal(body, 'cm-vb')) || 0 };
     const r = await crmApi(id ? 'campaigns/' + encodeURIComponent(id) : 'campaigns', { method: id ? 'PUT' : 'POST', body: payload });
     if (r) { showToast('Saved as a draft.', { variant: 'success' }); crmGo('campaigns', 'edit', { id: r.id }); }
   });
@@ -203,7 +206,7 @@ async function crmCampaignEdit(host, id) {
         <div class="crm-tile"><span class="crm-tile-value">${blank(r.delivered)}</span><span class="crm-tile-label">Delivered</span></div>
         <div class="crm-tile"><span class="crm-tile-value">${blank(r.read)}</span><span class="crm-tile-label">Read</span></div>
         <div class="crm-tile"><span class="crm-tile-value">${r.failed} / ${r.unknown}</span><span class="crm-tile-label">Failed / unknown</span></div>
-        <div class="crm-tile"><span class="crm-tile-value">${r.vouchers_used} of ${r.vouchers_issued}</span><span class="crm-tile-label">Vouchers used</span></div>
+        <div class="crm-tile"><span class="crm-tile-value">${r.vouchers_used} of ${r.vouchers_issued}</span><span class="crm-tile-label">Coupons used</span></div>
         <div class="crm-tile"><span class="crm-tile-value">${r.bills_credited} · ${crmMoney(r.sales_credited)}</span><span class="crm-tile-label">Bills credited (${r.attribution_days} days)</span></div>
         <div class="crm-tile"><span class="crm-tile-value">${r.cost_actual == null ? crmMoney(r.cost_estimate) + ' est.' : crmMoney(r.cost_actual)}</span><span class="crm-tile-label">Cost</span></div></div>
         ${supp ? `<p class="crm-small"><b>Not sent (${r.held_out} held out on purpose):</b><br>${supp}</p>` : ''}
@@ -229,7 +232,7 @@ async function crmJourneys(host, st) {
   const r = await crmApi('journeys');
   if (!r) return;
   body.innerHTML = crmTable([
-    { label: 'Journey', html: j => `<a href="#" data-jr="${crmEsc(j.id)}">${crmEsc(j.name)}</a>${j.unpublished ? ' ' + crmChip('Unpublished changes', 'warn') : ''}<small class="crm-sub">${crmEsc(j.description || '')}</small>` },
+    { label: 'Journey', html: j => `<a href="#" data-jr="${crmEsc(j.id)}">${crmEsc(j.name)}</a>${j.needs_fix ? ' ' + crmChip('Fix needed', 'warn') : ''}${j.unpublished_changes ? ' ' + crmChip('Unpublished changes', 'warn') : ''}<small class="crm-sub">${crmEsc(j.description || '')}</small>` },
     { label: 'On', html: j => j.enabled ? crmChip('On', 'ok') : crmChip('Off', 'muted') }, { label: 'Version', key: 'current_version', num: true },
     { label: 'In it now', key: 'live', num: true }, { label: 'Finished', key: 'completed', num: true }, { label: 'Reached the goal', key: 'exited_goal', num: true }, { label: 'Messages', key: 'sent', num: true }],
     r.journeys, { empty: 'No journeys yet. "Add the ready-made journeys" adds welcome, birthday, win-back and more - each off until you switch it on.' });
@@ -247,6 +250,9 @@ async function crmJourneyEdit(host, id) {
   const events = (crmMeta.events || []).map(e => [e.Key, e.Label]);
   const body = crmFrame(host, { title: id ? j.name : 'New journey', back: () => crmGo('journeys'), backLabel: 'Journeys', actions: id ? (j.enabled ? crmChip('On', 'ok') : crmChip('Off', 'muted')) : '' });
   const fieldsSel = (crmMeta.segment_fields || []).filter(f => !['in_list'].includes(f.Field)).map(f => [f.Field, f.Label]);
+  // 396.5: what would stop each message step, and where to fix it.
+  let chk = null;
+  const chkHTML = () => chk ? `<div class="crm-note">${(chk.checks || []).map(c => `${c.ok ? '✓' : '✗'} ${crmEsc(c.name)}: ${crmEsc(c.detail)}`).join('<br>')}</div>` : '';
   const stepHTML = (s, i) => {
     let p = '';
     if (s.type === 'wait') p = crmField(`st-h-${i}`, 'Hours', crmInput(`st-h-${i}`, s.hours || 1, `data-sk="hours" data-i="${i}" inputmode="numeric"`));
@@ -258,8 +264,9 @@ async function crmJourneyEdit(host, id) {
         crmField(`st-cv-${i}`, '', crmInput(`st-cv-${i}`, r.value ?? '', `data-rk="value" data-i="${i}"`)); }
     if (s.type === 'send') p = crmField(`st-ch-${i}`, 'By', crmSelect(`st-ch-${i}`, CH, s.channel || 'WhatsApp', `data-sk="channel" data-i="${i}"`)) +
       crmField(`st-t-${i}`, 'Message', crmSelect(`st-t-${i}`, [['', 'Choose']].concat(tpls.filter(t => t.channel === (s.channel || 'WhatsApp')).map(t => [t.id, `${t.name}${t.ready ? '' : ' (not ready)'}`])), s.template_id || '', `data-sk="template_id" data-i="${i}"`)) +
+      ((s.channel || 'WhatsApp') === 'WhatsApp' ? crmField(`st-fb-${i}`, 'SMS if WhatsApp fails', crmSelect(`st-fb-${i}`, [['', 'None']].concat(tpls.filter(t => t.channel === 'SMS').map(t => [t.id, `${t.name}${t.ready ? '' : ' (not ready)'}`])), s.fallback_template_id || '', `data-sk="fallback_template_id" data-i="${i}"`)) : '') +
       crmField(`st-p-${i}`, 'For', crmSelect(`st-p-${i}`, [['marketing', 'Offers'], ['service', 'Service']], s.purpose || 'marketing', `data-sk="purpose" data-i="${i}"`)) +
-      crmField(`st-vv-${i}`, 'Voucher % off (blank = none)', crmInput(`st-vv-${i}`, (s.voucher || {}).discount_value || '', `data-sk="voucher_pct" data-i="${i}" inputmode="numeric"`));
+      crmField(`st-vv-${i}`, 'Coupon % off (blank = none)', crmInput(`st-vv-${i}`, (s.voucher || {}).discount_value || '', `data-sk="voucher_pct" data-i="${i}" inputmode="numeric"`));
     if (s.type === 'task') p = crmField(`st-ti-${i}`, 'Task', crmInput(`st-ti-${i}`, s.title || '', `data-sk="title" data-i="${i}"`)) +
       crmField(`st-to-${i}`, 'For', crmSelect(`st-to-${i}`, [['store', 'Anyone at the store'], ['preferred_salesman', 'Their salesman']], s.owner || 'store', `data-sk="owner" data-i="${i}"`)) +
       crmField(`st-td-${i}`, 'Due in hours', crmInput(`st-td-${i}`, s.due_hours || 24, `data-sk="due_hours" data-i="${i}" inputmode="numeric"`));
@@ -293,8 +300,10 @@ async function crmJourneyEdit(host, id) {
       ${crmMeta.can_manage ? `<div class="crm-form-actions"><button class="btn btn-outline" type="submit">Save draft</button>
         ${id ? '<button class="btn btn-primary" type="button" id="jr-pub">Publish</button>' : ''}
         ${id && j.current_version ? `<button class="btn btn-outline" type="button" id="jr-onoff">${j.enabled ? 'Switch off' : 'Switch on'}</button>` : ''}</div>` : ''}
-      ${id ? `<p class="text-muted crm-small">Published version ${j.current_version || '-'}${j.unpublished ? '; the draft has unpublished changes' : ''}.</p>` : ''}
-    </form><div id="jr-runs"></div>`;
+      ${id ? `<p class="text-muted crm-small">Published version ${j.current_version || '-'}${j.unpublished_changes ? '; the draft has unpublished changes' : ''}.</p>` : ''}
+    </form>${id ? `<h3 class="crm-section">Check</h3><div id="jr-chk">${chkHTML()}</div>
+      ${crmMeta.can_manage ? `<div class="crm-actions-row"><span class="crm-test"><input class="form-input" id="jr-tc" placeholder="Test customer (on the test list)"><button class="btn btn-outline" type="button" id="jr-test">Test</button></span></div>` : ''}
+      <div id="jr-out"></div>` : ''}<div id="jr-runs"></div>`;
     wire();
   };
   const readTrigger = () => {
@@ -319,7 +328,7 @@ async function crmJourneyEdit(host, id) {
         if (k === 'type') { def.steps[i] = { type: el.value }; readTrigger(); paint(); return; }
         if (k === 'voucher_pct') { s.voucher = el.value ? { discount_type: 'Percentage', discount_value: Number(el.value), valid_days: 14, channel: 'Any' } : null; return; }
         s[k] = ['hours', 'due_hours', 'points', 'yes', 'no'].includes(k) ? Number(el.value) : el.value;
-        if (k === 'channel') { readTrigger(); paint(); }
+        if (k === 'channel') { delete s.fallback_template_id; readTrigger(); paint(); }
       }
       if (el.dataset.rk) { const r = def.steps[i].rule; r[el.dataset.rk] = el.dataset.rk === 'value' && /^-?\d+(\.\d+)?$/.test(el.value) ? Number(el.value) : el.value; }
     });
@@ -337,6 +346,15 @@ async function crmJourneyEdit(host, id) {
       const r = await crmApi(`journeys/${encodeURIComponent(id)}/publish`, { method: 'POST', body: {} });
       if (r) { showToast(`Published - version ${r.current_version}.`, { variant: 'success' }); crmGo('journeys', 'edit', { id }); }
     });
+    // 396.4: every message step to one test-list customer now, waits skipped.
+    const tc = body.querySelector('#jr-tc'), testPick = tc ? crmCustomerPicker(tc) : null;
+    body.querySelector('#jr-test')?.addEventListener('click', async () => {
+      if (!await save()) return;
+      const r = await crmApi(`journeys/${encodeURIComponent(id)}/test`, { method: 'POST', body: { customer_id: testPick() } });
+      if (!r) return;
+      chk = r.check; body.querySelector('#jr-chk').innerHTML = chkHTML();
+      body.querySelector('#jr-out').innerHTML = !r.check.ready ? '' : `<div class="crm-note">${r.sends.length ? r.sends.map(x => `<p>${crmEsc(x.name)}: ${crmStatus(x.send.status)} ${crmWhy(x.send)}</p>${x.send.body ? `<p class="crm-bubble">${crmEsc(x.send.body)}</p>` : ''}`).join('') : 'No message steps.'}</div>`;
+    });
     body.querySelector('#jr-onoff')?.addEventListener('click', async () => {
       let stopLive = false;
       if (j.enabled) stopLive = await showCustomConfirm('Also end it for the customers in it now? (Cancel keeps their runs going; only new customers stop entering.)', 'Switch off');
@@ -346,6 +364,8 @@ async function crmJourneyEdit(host, id) {
   };
   paint();
   if (id) {
+    chk = await crmApi(`journeys/${encodeURIComponent(id)}/check`, { quiet: true });
+    const ce = body.querySelector('#jr-chk'); if (ce) ce.innerHTML = chkHTML();
     const runs = await crmApi(`journeys/${encodeURIComponent(id)}/runs?limit=50`);
     if (runs) body.querySelector('#jr-runs').innerHTML = `<h3 class="crm-section">Customers in it (latest 50)</h3>` + crmTable([
       { label: 'Customer', html: r => `<a href="#" data-cust="${crmEsc(r.customer_id)}">${crmEsc(r.customer || r.customer_id)}</a>` }, { label: 'State', html: r => crmStatus(r.state) },

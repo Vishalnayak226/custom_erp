@@ -153,7 +153,16 @@ func deregisterShopifyWebhooks(ctx context.Context, tenantID, channel string) (d
 	}
 	ctx, cancel := context.WithTimeout(WithOutsideCallsTenant(ctx, tenantID), shopifyDeregisterTimeout)
 	defer cancel()
-	removed, err := shopifyConn().DeregisterWebhooks(ctx, cred, s.WebhookURL)
+	// 386.2: each app saved on the channel (the main one, a module's own)
+	// removes its own subscriptions; Shopify keeps them apart.
+	removed := 0
+	for _, login := range shopifyAllLogins(cred) {
+		n, lerr := shopifyConn().DeregisterWebhooks(ctx, login, s.WebhookURL)
+		removed += n
+		if lerr != nil && err == nil {
+			err = lerr
+		}
+	}
 	if err != nil {
 		if removed > 0 {
 			return fmt.Sprintf("%d Shopify webhook(s) removed", removed), notRemoved(err.Error())

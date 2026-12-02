@@ -74,7 +74,10 @@ type SynthShape struct {
 var synthShapes = []SynthShape{
 	{Name: "small", Items: 40, Stores: 2, Warehouses: 2, BinsPerWarehouse: 30, StockedBinPct: 20, Vendors: 8, Customers: 30,
 		Bills: 60, MaxLinesPerBill: 4, HotSKUPct: 40, LargeOrders: 2, LargeOrderLines: 25, ReturnPct: 10, CustomerBillPct: 30,
-		AuditTrail: 150, Owners: 2, Months: 3, MonthEndEntries: 6},
+		AuditTrail: 150, Owners: 2, Months: 3, MonthEndEntries: 6,
+		// 370.16: a few of each flow, so the developer sandbox has warehouse
+		// receipts, online orders and production to test against.
+		PurchaseOrders: 3, SalesOrders: 4, ProductionOrders: 1},
 	{Name: "10k", Items: 2000, Stores: 10, Warehouses: 3, BinsPerWarehouse: 2000, StockedBinPct: 15, Vendors: 200, Customers: 5000,
 		Bills: 10_000, MaxLinesPerBill: 5, HotSKUPct: 25, LargeOrders: 20, LargeOrderLines: 120, ReturnPct: 6, CustomerBillPct: 40,
 		AuditTrail: 5_000, Owners: 3, Months: 12, MonthEndEntries: 40,

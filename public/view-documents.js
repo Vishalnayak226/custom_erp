@@ -83,7 +83,9 @@ async function renderDocTableView(container) {
   // a PIM tab, instead of this view's own header replacing it outright -
   // otherwise clicking e.g. "Product Families" feels like it left PIM
   // entirely for an unrelated full-page master list.
-  if (PIM_DOCTYPES.has(currentDoctype)) {
+  // 386.3: Channel reached through OMS or CRM (no PIM held) keeps this view's own header.
+  const reachedVia = (state.activeDoctypes.find(d => d.name === currentDoctype) || {}).module_key;
+  if (PIM_DOCTYPES.has(currentDoctype) && (!reachedVia || reachedVia === 'pim')) {
     // Setup's direct Product Family/Attribute links can be the first PIM
     // route a user opens. Since BLD-041 split PIM into its own native module,
     // its shell header is not a global until that module has been imported.
@@ -663,7 +665,7 @@ function renderDocTable() {
           ${rowMenu([
             showHistory && { label: 'History', attrs: `data-doc-action="taxonomy-history" data-doc-id="${escapeHTMLText(row.id)}"` },
             currentDoctype !== 'PasswordResetRequest' && canCreateDoctype(currentDoctype) && { label: 'Copy', title: 'A new record with these details', attrs: `data-doc-action="copy" data-doc-id="${escapeHTMLText(row.id)}"` },
-            currentDoctype !== 'PasswordResetRequest' && !['TradeChargeEntry', 'VendorAdvance', 'VendorRebateClaim'].includes(currentDoctype) && canDeleteDoctype(currentDoctype) && { label: 'Delete', danger: true, attrs: `data-doc-action="delete" data-doc-id="${escapeHTMLText(row.id)}"` },
+            currentDoctype !== 'PasswordResetRequest' && !['TradeChargeEntry', 'VendorAdvance', 'VendorRebateClaim'].includes(currentDoctype) && canDeleteDoctype(currentDoctype) && { label: 'Delete', danger: true, effect: 'Hidden from every list', attrs: `data-doc-action="delete" data-doc-id="${escapeHTMLText(row.id)}"` },
           ])}
         </td>
       </tr>`;
@@ -873,6 +875,11 @@ async function runDocBulk(kind, button) {
   if (!ids.length) return;
   const label = getDoctypeLabel(currentDoctype);
   if (kind === 'export') {
+    // 403.6: a coupon export is logged with who made it, and the export freeze stops it.
+    if (currentDoctype === 'Voucher') {
+      const res = await apiFetch('/api/v1/loyalty/coupons/export', { method: 'POST', body: JSON.stringify({ count: ids.length }) });
+      if (!res || !res.ok) { await showApiError(res, 'The coupons were not exported.'); return; }
+    }
     const fields = state.activeDocFields;
     const cell = v => {
       let s = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
@@ -1907,10 +1914,12 @@ window.openDynamicModal = async function(existingRecord, createDefaults = {}) {
         genBtn.type = 'button';
         genBtn.className = 'btn btn-outline';
         genBtn.textContent = 'Generate';
-        genBtn.title = 'Generate a check-digit-correct EAN-13 barcode';
+        genBtn.title = "Generate a barcode at the category's length";
         genBtn.addEventListener('click', async () => {
           genBtn.disabled = true;
-          const res = await apiFetch('/api/v1/pim/barcode/generate', { method: 'POST' });
+          // 368.1: the category's barcode length, else the client's.
+          const category = input.closest('form, #dynamic-modal-body')?.querySelector('[name="category"]')?.value || '';
+          const res = await apiFetch('/api/v1/pim/barcode/generate', { method: 'POST', body: JSON.stringify({ category }) });
           genBtn.disabled = false;
           if (!res) return;
           if (!res.ok) { await showApiError(res, 'Failed to generate a barcode.'); return; }
@@ -1988,8 +1997,14 @@ window.openDynamicModal = async function(existingRecord, createDefaults = {}) {
 
   // Stage 57.10: an Offer's Scope Value follows its Scope.
   if (currentDoctype === 'Offer') { wireOfferScopeValue(body); wireOfferTypeFields(body); }
+  // 389.3: a list of stores is chosen in the shared store picker (all, by
+  // region, by state, or ticked); the box still saves the codes.
+  if (STORE_LIST_DOCTYPES.has(currentDoctype)) {
+    const storesEl = body.querySelector('input[name="stores"]');
+    if (storesEl) loadViewModule('/view-store.js?v=1').then(m => m.attachStorePicker(storesEl)).catch(() => {});
+  }
   // Stage 93.6: a location's cost center is suggested ("New: <name>"), never blank.
-  if (currentDoctype === 'Location') wireLocationCostCenter(body);
+  if (currentDoctype === 'Location') { wireLocationCostCenter(body); wireLocationRegion(body); }
   // Stage 108: a new location's boxes filled in (Short Code, Facility Code, Type-led Level / Sellable, HO parent).
   if (currentDoctype === 'Location' && !isEdit) wireNewLocationDefaults(body);
   // Stage 123.3: an admin types the store's own code here.
@@ -2022,6 +2037,8 @@ window.openDynamicModal = async function(existingRecord, createDefaults = {}) {
   if (isEdit && (currentDoctype === 'Item' || currentDoctype === 'ProductFamily')) {
     loadViewModule('/view-images.js').then(m => m.attachRecordImages(body, currentDoctype, existingRecord)).catch(() => {});
   }
+
+  if (currentDoctype === 'Vendor') markVendorURPInput(body.querySelector('input[name="gstin"]'), isEdit ? existingRecord : null); // 410.5
 
   // Stage 148.12 / 148.13: an item's rate history and a vendor's scorecard.
   const isItemDoc = currentDoctype === 'Item';
@@ -2058,16 +2075,79 @@ window.openDynamicModal = async function(existingRecord, createDefaults = {}) {
 // element each time, so no picker's listeners outlive the scope they were for
 // - and keeps its name/id, so the form's own save reads it unchanged.
 let offerCategoryList = null;
+
+// 389.3: the forms whose Stores box is a comma list of store codes, blank for
+// every store.
+const STORE_LIST_DOCTYPES = new Set(['Offer', 'LoyaltyScheme', 'MarkdownPlan', 'POSTender']);
+
+// 388.1 (user, 2026-12-01: "I need all product, group of desgin or
+// combination"): the Applies To menu names what each choice means. The saved
+// values stay the same, so stored offers, the Item lists import and the engine
+// read them unchanged.
+const OFFER_SCOPE_LABELS = {
+  'Bill': 'All products (whole bill)',
+  'Item': 'One item',
+  'Category': 'Category',
+  'Product Group': 'Product group',
+  'SKU List': 'Combination list',
+  'Design List': 'Design list',
+};
+
+// attachOfferListSearch (388.2): a search under an offer's code-list box. It
+// finds items the way the till does (name, Design No, Combination ID or
+// barcode) and a pick adds a code to the list, so nobody has to know codes by
+// heart. mode 'design' adds the item's design; 'combo' adds the Combination ID
+// to the last line (one combo list per line); anything else adds the
+// Combination ID on a line of its own. Returns the search box.
+function attachOfferListSearch(listEl, mode) {
+  const search = document.createElement('input');
+  search.type = 'text';
+  search.className = 'form-input';
+  search.autocomplete = 'off';
+  search.placeholder = mode === 'design' ? 'Search a design to add' : 'Search an item to add';
+  search.setAttribute('aria-label', search.placeholder);
+  search.style.marginTop = '4px';
+  listEl.insertAdjacentElement('afterend', search);
+  attachLinkTypeahead(search, 'Item', {
+    noSetupHint: true,
+    onPick: doc => {
+      const code = String((mode === 'design' ? (doc.parent_product_code || doc.family) : (doc.code || doc.id)) || '').trim();
+      search.value = '';
+      if (!code) return;
+      const lines = listEl.value.split(/\r?\n/);
+      const scopeText = mode === 'combo' ? lines[lines.length - 1] : listEl.value;
+      const have = scopeText.split(/[\n,|]+/).map(s => s.trim().toLowerCase()).filter(Boolean);
+      if (have.includes(code.toLowerCase())) return;
+      if (mode === 'combo') {
+        const last = lines[lines.length - 1].replace(/[\s,]+$/, '');
+        lines[lines.length - 1] = last ? `${last}, ${code}` : code;
+        listEl.value = lines.join('\n');
+      } else {
+        const kept = listEl.value.replace(/[\s,]+$/, '');
+        listEl.value = kept ? `${kept}\n${code}` : code;
+      }
+      listEl.dispatchEvent(new Event('input', { bubbles: true }));
+      listEl.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+  });
+  return search;
+}
+
 function wireOfferScopeValue(body) {
   const scopeEl = body.querySelector('[name="scope"]');
   let valueEl = body.querySelector('[name="scope_value"]');
   if (!scopeEl || !valueEl) return;
+  for (const o of scopeEl.options || []) {
+    if (OFFER_SCOPE_LABELS[o.value]) o.textContent = OFFER_SCOPE_LABELS[o.value];
+  }
   const hint = document.createElement('div');
   hint.style.cssText = 'font-size: 12px; color: var(--text-muted); margin-top: 4px;';
   valueEl.insertAdjacentElement('afterend', hint);
+  let adder = null;
 
   const rebuild = async (keepValue) => {
     const scope = scopeEl.value;
+    if (adder) { adder.remove(); adder = null; }
     const isList = scope === 'SKU List' || scope === 'Design List';
     const fresh = document.createElement(isList ? 'textarea' : 'input');
     if (!isList) fresh.type = 'text';
@@ -2101,11 +2181,13 @@ function wireOfferScopeValue(body) {
         Object.assign(hint.querySelector('a svg').style, { marginLeft: '3px', verticalAlign: '-1px' });
       }
     } else if (scope === 'SKU List') {
-      fresh.placeholder = 'SKU codes, separated by commas or one per line';
-      hint.textContent = 'Only these SKUs get the offer.';
+      fresh.placeholder = 'Combination IDs, commas or one per line';
+      hint.textContent = 'Only these combinations get the offer. Many at once: Bulk Import › Item lists.';
+      adder = attachOfferListSearch(fresh, 'code');
     } else if (scope === 'Design List') {
-      fresh.placeholder = 'Design numbers, commas or one per line';
-      hint.textContent = 'Every item of these designs.';
+      fresh.placeholder = 'Design IDs or numbers, commas or one per line';
+      hint.textContent = 'Every combination of these designs. Many at once: Bulk Import › Item lists.';
+      adder = attachOfferListSearch(fresh, 'design');
     } else if (scope === 'Category') {
       fresh.placeholder = 'Category, as set on the items';
       // The categories already in use, offered as suggestions. Item.category
@@ -2170,9 +2252,13 @@ function wireOfferTypeFields(body) {
     el.replaceWith(ta);
     return ta;
   };
-  asTextarea('get_list', 'SKUs or design numbers');
-  asTextarea('exclude_list', 'SKUs or design numbers');
-  asTextarea('combo_lists', 'One list per line');
+  // 388.2: each list box gets a search under it; a pick adds the code.
+  const getList = asTextarea('get_list', 'Combination IDs or design numbers');
+  const excludeList = asTextarea('exclude_list', 'Combination IDs or design numbers');
+  const comboLists = asTextarea('combo_lists', 'One list per line');
+  if (getList) attachOfferListSearch(getList, 'code');
+  if (excludeList) attachOfferListSearch(excludeList, 'code');
+  if (comboLists) attachOfferListSearch(comboLists, 'combo');
   const slabs = asTextarea('slabs', '2000=200; 5000=10%');
   const days = body.querySelector('[name="days"]');
   if (days) days.placeholder = 'Mon-Fri, Weekend';

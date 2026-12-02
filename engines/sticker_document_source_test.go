@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sort"
+	"strconv"
 	"testing"
 )
 
@@ -557,6 +558,56 @@ func TestStickerLinesCarryDesignNoAndCombinationID(t *testing.T) {
 		}
 		if got := StickerFieldText(StickerElement{Field: "design_no"}, label); got != wantNo {
 			t.Errorf("%s: printed design_no %q, want %q", sku, got, wantNo)
+		}
+	}
+}
+
+// Ask 393.1: each line of the Print Stickers table carries the MRP its sticker
+// prints - the lot's own MRP when the receipt set one, else the item's.
+func TestStickerLinesCarryMRP(t *testing.T) {
+	db.InitDB(testConnStr())
+	tenantID := "default"
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		t.Fatalf("schema: %v", err)
+	}
+	const (
+		lotItem = "TEST393-LOT-ID"
+		plain   = "TEST393-PLAIN"
+		batchID = "TEST393-BATCH-ID"
+		grnID   = "TEST393-GRN"
+	)
+	ids := []string{lotItem, plain, batchID, grnID}
+	stickerTestCleanup(schema, ids)
+	defer stickerTestCleanup(schema, ids)
+	stickerTestInsert(t, schema, lotItem, "Item", map[string]interface{}{"code": "TEST393-C1", "name": "Ring Red", "category": "Rings", "mrp": 1299})
+	stickerTestInsert(t, schema, plain, "Item", map[string]interface{}{"code": plain, "name": "Loose Bead", "category": "Rings", "mrp": "799"})
+	stickerTestInsert(t, schema, batchID, "Batch", map[string]interface{}{"item": "TEST393-C1", "batch_no": "TEST393-L1", "mrp": 1499})
+	received, _ := json.Marshal([]map[string]interface{}{
+		{"sku": "TEST393-C1", "qty": 1, "accepted_qty": 1, "batch_no": "TEST393-L1"},
+		{"sku": plain, "qty": 2, "accepted_qty": 2},
+	})
+	stickerTestInsert(t, schema, grnID, "GRN", map[string]interface{}{"code": grnID, "location": "TEST393-LOC", "received_items": string(received)})
+
+	preview, err := PreviewDocumentStickerLines(tenantID, "GRN", grnID)
+	if err != nil {
+		t.Fatalf("PreviewDocumentStickerLines: %v", err)
+	}
+	want := map[string]float64{"TEST393-C1": 1499, plain: 799}
+	if len(preview) != len(want) {
+		t.Fatalf("got %d lines, want %d: %+v", len(preview), len(want), preview)
+	}
+	for _, p := range preview {
+		if p.MRP != want[p.SKU] {
+			t.Errorf("%s: MRP %v, want %v", p.SKU, p.MRP, want[p.SKU])
+		}
+		// The screen shows what the sticker prints.
+		label, err := resolveStickerLabel(tenantID, schema, p.SKU, "", "GRN", grnID, p.BatchNo, "", "")
+		if err != nil {
+			t.Fatalf("resolveStickerLabel %s: %v", p.SKU, err)
+		}
+		if printed, _ := strconv.ParseFloat(label.Fields["mrp"], 64); printed != p.MRP {
+			t.Errorf("%s: screen MRP %v, sticker prints %q", p.SKU, p.MRP, label.Fields["mrp"])
 		}
 	}
 }

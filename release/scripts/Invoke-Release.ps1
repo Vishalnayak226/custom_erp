@@ -35,7 +35,9 @@ param(
     [switch]$LocalTests,
     [switch]$Wait,
     [string[]]$HoldExtra = @(),  # more hold files in hold.txt's format, for this run only (351.3)
-    [switch]$WholeTree           # with -DryRun only: ignore hold.txt and check the whole tree, as the final "0 pending" release ships it (351)
+    [switch]$WholeTree,          # with -DryRun only: ignore hold.txt and check the whole tree, as the final "0 pending" release ships it (351)
+    [switch]$SameSnapshot,       # ship the stopped run's snapshot again, not the tree: sessions keep building after G1 (428.2)
+    [string[]]$Refresh = @()     # with -SameSnapshot: paths taken from the tree instead (the fix that unblocks the rerun)
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\ReleaseCommon.ps1"
@@ -217,6 +219,7 @@ if (-not (Test-Held 'docs/ai_handover.md') -and (Test-Path -LiteralPath $handove
 # on 2026-11-30 the click stopped at 09:26 on two status lines written a minute before. The
 # wait runs before the snapshot stop, so nobody is held while it waits; it stops only if the
 # tree is never quiet within the cap.
+if ($SameSnapshot) { $QuietMinutes = 0; Note 'same snapshot as the stopped run: no quiet wait, sessions keep building' }
 if ($QuietMinutes -gt 0) {
     $quietCap = [Math]::Max(30, 3 * $QuietMinutes)
     $quietStart = Get-Date
@@ -252,20 +255,84 @@ if ($QuietMinutes -gt 0) {
 # a minute. G11/G12 already keep edits made after the snapshot. A stop someone else raised
 # stays as it is.
 . "$PSScriptRoot/BoardCommon.ps1"
+# G0c One heavy job at a time (423.5): the release waits for the Go job or ready check that
+# is running, then holds heavy.lock to its end so no check compiles alongside it. A real
+# release goes ahead of the checks queued in board\queue\; a dry run takes its turn like one.
+$heavyLock = Join-Path $script:BoardDir 'heavy.lock'
+$heavyHeld = $false
+$heavyWhy = $null
+Wait-BoardHeavyTurn -By $(if ($DryRun) { 'Release (dry run)' } else { 'Release' }) -Deadline (Get-Date).AddMinutes(180) -GaveUp ([ref]$heavyWhy) -Jump:(-not $DryRun) | ForEach-Object { Write-Host "   $_" }
+if ($heavyWhy) { Stop-Release "waited 180 min for the machine: $heavyWhy" }
+$heavyHeld = $true
+Note 'holding the heavy-job lock: ready checks wait for this release'
 $snapshotStop = $false
 $liveStop = Read-Freeze
 # A dry run commits nothing, so it never stops anyone (owner, 2026-11-29: "Do not ask anyone to stop building").
-if (-not $DryRun -and (-not $liveStop -or $liveStop.stale)) {
+if (-not $DryRun -and -not $SameSnapshot -and (-not $liveStop -or $liveStop.stale)) {
     Write-Freeze -by 'Release' -reason 'Release snapshot: copying the files to ship' -kind 'snapshot' -ownerPid $PID -sid (Get-BoardSessionId)
     $snapshotStop = $true
     Note 'session edits held while the snapshot is copied'
 }
 
 # What the tree holds: " M"/"??" add or change a file, " D" deletes one.
-$raw = (& git -C $repo status --porcelain=v1 -z -uall) -join ''
+# 428.2 (0.35.0, 2026-12-02): -SameSnapshot reads it from the stopped run's worktree
+# instead. 0.35.0's 18:41 run stopped in G7 on a script fault after the waiting
+# sessions had gone back to work, so the tree no longer held what was green at the
+# cut-off. The worktree still holds that snapshot (its gate edits - cache versions,
+# gofmt, regenerated registers - are made the same way again); it is copied aside
+# before G1 rebuilds the folder. -Refresh takes the named paths from the tree.
+$pinDir = $null; $pinAt = $null; $pinHash = @{}
+# Kept outside the worktree, because G1 rebuilds the folder on every run: when the
+# shipped snapshot was cut, and what each shipped file held in the tree then. A
+# second -SameSnapshot rerun once took the folder's own date (the first rerun's),
+# so tree work saved between the two would have counted as untouched at G12.
+$snapInfo = "$wt.snapshot.json"
+if ($SameSnapshot) {
+    if ($DryRun) { Stop-Release '-SameSnapshot is for a rerun of a stopped release, not a dry run' }
+    if (-not (Test-Path -LiteralPath (Join-Path $wt '.git'))) { Stop-Release "-SameSnapshot: no snapshot at $wt - run Release without it" }
+    $pinAt = (Get-Item -LiteralPath $wt).CreationTime
+    if (Test-Path -LiteralPath $snapInfo) {
+        try {
+            $si = Get-Content -LiteralPath $snapInfo -Raw | ConvertFrom-Json
+            $pinAt = [datetime]::new([long]$si.atTicks)
+            if ($si.hashes) { foreach ($p in $si.hashes.PSObject.Properties) { $pinHash[$p.Name] = [string]$p.Value } }
+        } catch { Stop-Release "-SameSnapshot: $snapInfo is unreadable ($($_.Exception.Message))" }
+    }
+    $raw = (& git -C $wt status --porcelain=v1 -z -uall --no-renames) -join ''
+} else {
+    $raw = (& git -C $repo status --porcelain=v1 -z -uall) -join ''
+}
 $entries = $raw -split "`0" | Where-Object { $_ }
 $changed = [System.Collections.Generic.List[object]]::new()
 foreach ($e in $entries) { $changed.Add([pscustomobject]@{ Code = $e.Substring(0, 2); Path = $e.Substring(3) }) }
+if ($SameSnapshot) {
+    # A run that reached G10 or G11 staged the worktree ('D ', 'A ', 'M '), so the
+    # codes are read again from the files, in the tree's own terms (0.35.0's 19:07 rerun).
+    foreach ($c in $changed) {
+        $c.Code = if (-not (Test-Path -LiteralPath (Join-Path $wt $c.Path))) { ' D' } elseif ($c.Code -in @('A ', '??', 'AM')) { '??' } else { ' M' }
+    }
+    $pinDir = Join-Path $env:TEMP "erp_release_pin_$ts"
+    foreach ($c in $changed) {
+        if ($c.Code -eq ' D') { continue }
+        $d = Join-Path $pinDir $c.Path
+        New-Item -ItemType Directory -Force -Path (Split-Path $d -Parent) | Out-Null
+        Copy-Item -LiteralPath (Join-Path $wt $c.Path) -Destination $d -Force
+    }
+    $treeCodes = @{}
+    foreach ($e in (((& git -C $repo status --porcelain=v1 -z -uall) -join '') -split "`0" | Where-Object { $_ })) { $treeCodes[$e.Substring(3)] = $e.Substring(0, 2) }
+    foreach ($r in $Refresh) {
+        $r = $r.Replace('\', '/')
+        if (-not $treeCodes.ContainsKey($r)) { Stop-Release "-Refresh $r : the tree has no change there" }
+        $null = $changed.Remove(@($changed | Where-Object { $_.Path -eq $r })[0])
+        $changed.Add([pscustomobject]@{ Code = $treeCodes[$r]; Path = $r })
+        if ($treeCodes[$r] -ne ' D') {
+            $d = Join-Path $pinDir $r
+            New-Item -ItemType Directory -Force -Path (Split-Path $d -Parent) | Out-Null
+            Copy-Item -LiteralPath (Join-Path $repo $r) -Destination $d -Force
+        }
+    }
+    Note "same snapshot as the run started $($pinAt.ToString('HH:mm')): $($changed.Count) file(s) from $wt$(if ($Refresh.Count) { "; from the tree: $($Refresh -join ', ')" })"
+}
 
 $ship = @($changed | Where-Object { -not (Test-Held $_.Path) })
 $held = @($changed | Where-Object { Test-Held $_.Path } | ForEach-Object Path)
@@ -299,9 +366,11 @@ if (Test-Path -LiteralPath $wt) {
 }
 Invoke-Native -Exe 'git' -Arguments @('-C', $repo, 'worktree', 'prune') -AllowFail | Out-Null
 Invoke-Native -Exe 'git' -Arguments @('-C', $repo, '-c', 'core.autocrlf=false', 'worktree', 'add', '--detach', $wt, 'HEAD') | Out-Null
+if (-not $SameSnapshot -and (Test-Path -LiteralPath $snapInfo)) { Remove-Item -LiteralPath $snapInfo -Force }
+$g1At = Get-Date
 $snapHash = @{}
 foreach ($c in $ship) {
-    $src = Join-Path $repo $c.Path
+    $src = if ($pinDir) { Join-Path $pinDir $c.Path } else { Join-Path $repo $c.Path }
     $dst = Join-Path $wt $c.Path
     if ($c.Code -eq ' D') {
         if (Test-Path -LiteralPath $dst) { Remove-Item -LiteralPath $dst -Force }
@@ -311,6 +380,37 @@ foreach ($c in $ship) {
     New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
     Copy-Item -LiteralPath $src -Destination $dst -Force
     $snapHash[$c.Path] = Get-ContentHash $src
+    if ($pinDir -and $c.Path -notin @($Refresh | ForEach-Object { $_.Replace('\', '/') })) {
+        # G12 syncs a file back only while the tree still holds what this snapshot was
+        # cut from: a tree file written after the stopped run's snapshot is someone's
+        # newer work and stays as it is.
+        $tf = Join-Path $repo $c.Path
+        $snapHash[$c.Path] = if ($pinHash.ContainsKey($c.Path)) { $pinHash[$c.Path] }
+            elseif ((Test-Path -LiteralPath $tf) -and (Get-Item -LiteralPath $tf).LastWriteTime -le $pinAt) { Get-ContentHash $tf } else { 'EDITED' }
+    }
+}
+if ($pinDir) { Remove-Item -LiteralPath $pinDir -Recurse -Force -ErrorAction SilentlyContinue }
+if (-not $DryRun) {
+    $cutAt = if ($pinAt) { $pinAt } else { $g1At }
+    [IO.File]::WriteAllText($snapInfo, (@{ at = $cutAt.ToString('yyyy-MM-dd HH:mm:ss'); atTicks = $cutAt.Ticks; hashes = $snapHash } | ConvertTo-Json -Depth 3), [Text.UTF8Encoding]::new($false))
+}
+# 428.1 (0.35.0, 2026-12-02): starting the manifests from HEAD (held work, above)
+# also undid a retirement the tree had made: 366.2 deleted release-notes-2/-3 and
+# took them out of the KB and guides manifests, the snapshot shipped the deletions,
+# HEAD's manifests still listed them, and G7 stopped on "orphaned; explicit
+# retirement required". An output is dropped from the snapshot's manifest only when
+# the tree's manifest no longer lists it and the snapshot no longer has the file.
+foreach ($m in @('docs/generated/guides-manifest.json', 'docs/generated/kb-manifest.json', 'docs/generated/manuals-manifest.json')) {
+    if (-not (Test-Held $m)) { continue }
+    $treeM = Join-Path $repo $m; $snapM = Join-Path $wt $m
+    if (-not (Test-Path -LiteralPath $treeM) -or -not (Test-Path -LiteralPath $snapM)) { continue }
+    try { $kept = @((Get-Content -LiteralPath $treeM -Raw | ConvertFrom-Json).outputs | ForEach-Object { $_.path }) } catch { continue }
+    $headJ = Get-Content -LiteralPath $snapM -Raw | ConvertFrom-Json
+    $retired = @($headJ.outputs | Where-Object { $_.path -notin $kept -and -not (Test-Path -LiteralPath (Join-Path $wt $_.path)) } | ForEach-Object { $_.path })
+    if (-not $retired.Count) { continue }
+    $headJ.outputs = @($headJ.outputs | Where-Object { $_.path -notin $retired })
+    [IO.File]::WriteAllText($snapM, ($headJ | ConvertTo-Json -Depth 8) + "`n", [Text.UTF8Encoding]::new($false))
+    Note "retired in the tree, so also out of the snapshot's $(Split-Path $m -Leaf): $($retired -join ', ')"
 }
 Note "worktree $wt"
 if ($snapshotStop) { Clear-Freeze; $snapshotStop = $false; Note 'session edits free again' }
@@ -795,8 +895,25 @@ if (-not $onGitHub) {
 $jsFiles = @(Get-ChildItem -LiteralPath (Join-Path $wt 'public') -Recurse -File -Include '*.js', '*.mjs' |
     ForEach-Object { $_.FullName.Substring($wt.Length).TrimStart('\', '/') })
 if ($jsFiles.Count -lt 100) { Stop-Release "node --check found only $($jsFiles.Count) scripts under public/" }
-foreach ($js in $jsFiles) { Invoke-Native -Exe 'node' -Arguments @('--check', (Join-Path $wt $js)) | Out-Null }
-Note "node --check: $($jsFiles.Count) file(s)"
+# 378.3: Node 26 passes `node --check` on a .js file that holds import/export however
+# broken it is (368.1's quote inside a '...' string got past this gate and the ready
+# check), so a module is checked again as a .mjs copy, which Node parses as a module.
+$esmCheck = Join-Path ([IO.Path]::GetTempPath()) "release-esm-check-$PID.mjs"
+$esmCount = 0
+foreach ($js in $jsFiles) {
+    $full = Join-Path $wt $js
+    Invoke-Native -Exe 'node' -Arguments @('--check', $full) | Out-Null
+    if ($js -notlike '*.js' -or -not (Select-String -LiteralPath $full -Pattern '^\s*(import|export)\b(?!\s*\()' -Quiet)) { continue }
+    $esmCount++
+    Copy-Item -LiteralPath $full -Destination $esmCheck -Force
+    $out = @(& node --check $esmCheck 2>&1 | ForEach-Object { "$_" })
+    if ($LASTEXITCODE -ne 0) {
+        Remove-Item -LiteralPath $esmCheck -Force -ErrorAction SilentlyContinue
+        Stop-Release "node --check (as a module) failed for $js`n$(($out | Select-Object -First 6) -join "`n")"
+    }
+}
+Remove-Item -LiteralPath $esmCheck -Force -ErrorAction SilentlyContinue
+Note "node --check: $($jsFiles.Count) file(s), $esmCount checked again as modules"
 # 251.1: a browser module with its own node tests (public/*.test.mjs, e.g. the
 # photo alignment reader in print-align.js) runs them here; go test never sees them.
 $jsTests = @(Get-ChildItem -LiteralPath (Join-Path $wt 'public') -Filter '*.test.mjs' -File | ForEach-Object FullName)
@@ -1408,5 +1525,6 @@ exit 0
 } finally {
     # exit inside the try still runs this, so every way out of a release frees the lock
     if ($lockHeld) { Remove-Item -LiteralPath $lockPath -Force -ErrorAction SilentlyContinue }
+    if ($heavyHeld) { Remove-Item -LiteralPath $heavyLock -Force -ErrorAction SilentlyContinue }
     if ($snapshotStop) { Clear-Freeze }
 }

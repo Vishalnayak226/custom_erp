@@ -143,19 +143,22 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | CRM | `PIPE` | Pipeline |
 | CRM | `RTS` | Ready to send |
 | CRM | `CRMS` | CRM Settings |
-| CRM | `VCH` | Vouchers |
+| CRM | `VCH` | Coupons |
+| CRM | `COP` | Coupon on purchase |
 | CRM | `SDK` | Service desk |
 | CRM | `SVT` | Service Tickets |
 | CRM | `LOY` | Loyalty |
 | CRM | `TIER` | Loyalty Tiers |
 | CRM | `PTS` | Points Movement |
-| CRM | `LOF` | Loyalty voucher use |
+| CRM | `LOF` | Loyalty coupon use |
+| CRM | `CPG` | Generate coupons |
 | CRM | `LCR` | Loyalty campaign results |
 | Buying | `PRQ` | Purchase Requisition |
 | Buying | `RFQ` | Request for Quotation |
 | Buying | `PO` | Purchase Order |
 | Buying | `PCON` | Purchase Contracts |
 | Buying | `SES` | Service Entry |
+| Buying | `PHO` | Product Photos |
 | Buying | `ASN` | Advance Shipment Notice |
 | Buying | `GE` | Gate Entry |
 | Buying | `GRN` | Goods Receipt |
@@ -253,6 +256,8 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Products | `PMW` | PIM My Work |
 | Products | `PWR` | PIM Workflow runs |
 | Products | `MED` | Media Library |
+| Products | `AID` | AI Drafts |
+| Products | `AIP` | AI Photos |
 | Products | `SUBM` | Supplier Submissions |
 | Products | `CTLG` | Catalogs |
 | Products | `PTPL` | PIM Templates |
@@ -302,6 +307,7 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Admin | `HOOK` | Extension Hooks |
 | Admin | `XTOK` | Extension tokens |
 | Admin | `API` | API access |
+| Admin | `ADON` | Add-ons |
 | Admin | `SUBS` | Subscription |
 | Admin | `LOG` | Activity Log |
 | Admin | `ERR` | System Errors |
@@ -323,6 +329,8 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Admin | `CPS` | Slow queries |
 | Admin | `CPQ` | Query plan |
 | Admin | `CPM` | Capability maturity |
+| Admin | `CPL` | Server load |
+| Admin | `CPD` | Storage |
 | Admin | `ENT` | Tenant Entitlements |
 | Admin | `USG` | Tenant Usage |
 | Admin | `DCON` | Data Console |

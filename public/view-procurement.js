@@ -13,7 +13,7 @@ const TRADE_DOCS_QUERY = new URL(import.meta.url).search;
 const tradeDocsReady = import('./trade-docs.js' + TRADE_DOCS_QUERY);
 // Stage 68: the transaction-screen bar's shared pieces, same version.
 const { txnContext, txnMoney, txnRestorePane, txnPageTitle, txnNewButton, txnDone, txnPageOf, txnOnPage, txnPagedSection,
-  txnStockFromTo, mountStockFromTo, readStockFromTo, sessionStore } = await import('./txn-screen.js' + TRADE_DOCS_QUERY);
+  txnStockFromTo, mountStockFromTo, readStockFromTo, sessionStore, txnPopGroups } = await import('./txn-screen.js' + TRADE_DOCS_QUERY);
 // 276.5: a row's main action plus a "⋯" menu for the rest.
 const { rowMenu } = await import('./row-actions.js' + TRADE_DOCS_QUERY);
 // 276.2: each user chooses the list's columns.
@@ -204,10 +204,10 @@ const PO_DELIVERY_TERMS = ['Door delivery', 'Ex-works (EXW)', 'Free carrier (FCA
 function poTermsHTML(d) {
   const e = (v) => escapeHTMLText(v || '');
   const opts = (list, v) => `<option value="">Choose</option>${list.map(x => `<option${x === v ? ' selected' : ''}>${e(x)}</option>`).join('')}`;
-  const filled = PO_TERM_KEYS.some(k => d[k]);
-  return `<details class="po-terms s-af1d23"${filled ? ' open' : ''}>
-      <summary class="s-160dd9">Commercial terms${d.payment_terms || d.delivery_terms ? ` <span class="text-muted s-7e3a94">${e([d.payment_terms, d.delivery_terms].filter(Boolean).join(' · '))}</span>` : ''}</summary>
-      <div class="txn-head s-8a77e5">
+  // 410.1: a button in the bar; the terms open in a popup (txnPopGroups).
+  return `<details class="txn-pop" id="po-terms-pop" data-pop-title="Commercial terms">
+      <summary>Terms</summary>
+      <div class="txn-head">
         <div class="form-group"><label class="form-label" for="po-payment-term">Payment term</label><input id="po-payment-term" class="form-input" autocomplete="off" value="${e(d.payment_term)}" placeholder="e.g. NET30"></div>
         <div class="form-group"><label class="form-label" for="po-delivery-terms">Delivery terms</label><select id="po-delivery-terms" class="form-input">${opts(PO_DELIVERY_TERMS, d.delivery_terms)}</select></div>
         <div class="form-group"><label class="form-label" for="po-freight-by">Freight paid by</label><select id="po-freight-by" class="form-input">${opts(['Vendor', 'Buyer'], d.freight_by)}</select></div>
@@ -226,7 +226,7 @@ const TRADE_CHARGE_COLUMNS = JSON.stringify([
 ]);
 
 function chargeRowsHTML(id, value) {
-  return `<details id="${id}" class="po-terms s-56cd61"${value && value !== '[]' ? ' open' : ' hidden'}><summary class="s-160dd9">Charges</summary></details>`;
+  return `<details id="${id}" class="txn-pop"${value && value !== '[]' ? '' : ' hidden'}><summary>Charges</summary></details>`;
 }
 
 // Nothing shows until this company has a charge code. A company without one is
@@ -250,6 +250,7 @@ function mountChargeRows(id, value, onChange) {
   renderJSONLineEditor(holder, { fieldname: 'charges', fieldtype: 'JSONTable', options: TRADE_CHARGE_COLUMNS }, value || '');
   const hidden = holder.querySelector('input[name="charges"]');
   ['input', 'change', 'click'].forEach(kind => holder.addEventListener(kind, () => onChange?.(hidden.value)));
+  txnPopGroups(holder.parentElement); // 410.1: the rows open in a popup
   whenChargeCodesExist(() => { holder.hidden = false; });
 }
 
@@ -331,6 +332,7 @@ async function startGRNFromGateEntry(id) {
   const set = (el, v) => { const e = document.getElementById(el); if (e && v) e.value = v; };
   set('grn-vendor', g.vendor); set('grn-location', g.location_code); set('grn-lr', g.lr_no);
   set('grn-vehicle', g.vehicle_number); set('grn-transporter', g.transporter); set('grn-packages', g.parcels);
+  txnPopGroups(document.getElementById('grn-screen')); // 410.1: recount the filled transport
   if (g.po_id) { set('grn-po', g.po_id); await loadGRNItemsFromPO(); }
 }
 
@@ -518,7 +520,7 @@ function drawPOList(screen, orders, ordersLoadFailed) {
             po.status !== 'Cancelled' && lineCount > 0 && { label: 'Images', act: ['openPOImages', [po.id]] },
             po.status !== 'Draft' && po.status !== 'Cancelled' && { label: 'Send to Vendor', act: ['sendPurchaseOrderToVendor', [po.id]] },
             po.status === 'Approved' && { label: 'Vendor link', act: ['openPOVendorLink', [po.id, poNumber]] },
-            canDeleteDoctype('PurchaseOrder') && { label: 'Delete', danger: true, act: ['deletePurchaseOrder', [po.id, poNumber]] },
+            canDeleteDoctype('PurchaseOrder') && { label: 'Delete', danger: true, effect: 'Hidden from every list', act: ['deletePurchaseOrder', [po.id, poNumber]] },
           ])}
         </td>
       </tr>
@@ -858,6 +860,15 @@ function renderPOComposer(panel) {
     <div class="txn-bar">
       ${poPageHead()}
       ${txnContext()}
+      <!-- 410.1/410.2: the supply type, a missing GSTIN, the terms and the
+           charges are chips in the bar; each opens a popup, so the lines
+           keep the room under the head. -->
+      <div class="txn-pops">
+        <details class="txn-pop" id="po-supply-pop" data-pop-title="Supply type" hidden><summary><span id="po-supply-chip"></span></summary><div id="po-supply-banner" class="po-supply-banner"></div></details>
+        <details class="txn-pop txn-pop-warn" id="po-taxid-pop" data-pop-title="Vendor GSTIN" hidden><summary><span id="po-taxid-chip">No GSTIN</span></summary><form id="po-vendor-taxid" class="po-supply-banner po-supply-idle hidden"></form></details>
+        ${poTermsHTML(d)}
+        ${chargeRowsHTML('po-charges', d.charges)}
+      </div>
       <div class="txn-actions po-actions">
         <div id="po-form-error" class="login-error hidden"></div>
         ${editing ? `<button class="btn btn-ghost btn-sm" id="po-cancel-edit">Cancel</button>` : ''}
@@ -911,20 +922,15 @@ function renderPOComposer(panel) {
           <option value="Inclusive"${d.gst_mode === 'Inclusive' ? ' selected' : ''}>Inclusive &mdash; price already has GST</option>
         </select>
       </div>
+      <!-- 410.2: the order discount, % and amount, in one cell. -->
       <div class="form-group">
-        <label class="form-label" for="po-disc-pct">Order discount %</label>
-        <input type="number" id="po-disc-pct" class="form-input num" min="0" max="100" step="0.01" value="${escapeHTMLText(d.order_discount_pct)}">
-      </div>
-      <div class="form-group">
-        <label class="form-label" for="po-disc-amt">Order discount</label>
-        <input type="number" id="po-disc-amt" class="form-input num" min="0" step="0.01" value="${escapeHTMLText(d.order_discount_amt)}">
+        <label class="form-label" for="po-disc-pct">Order discount % · amount</label>
+        <div class="txn-pair">
+          <input type="number" id="po-disc-pct" class="form-input num" min="0" max="100" step="0.01" placeholder="%" aria-label="Order discount %" value="${escapeHTMLText(d.order_discount_pct)}">
+          <input type="number" id="po-disc-amt" class="form-input num" min="0" step="0.01" placeholder="Amount" aria-label="Order discount amount" value="${escapeHTMLText(d.order_discount_amt)}">
+        </div>
       </div>
     </div>
-    ${poTermsHTML(d)}
-    ${chargeRowsHTML('po-charges', d.charges)}
-
-    <form id="po-vendor-taxid" class="po-supply-banner po-supply-idle hidden"></form>
-    <div id="po-supply-banner" class="po-supply-banner"></div>
 
     <div class="txn-entry" id="po-entry">
       <div class="form-group txn-entry-main">
@@ -1040,6 +1046,7 @@ function renderPOComposer(panel) {
   document.getElementById('po-expected')?.addEventListener('change', (e) => { d.expected_delivery_date = e.target.value; });
   bindPOTerms(d);
   mountChargeRows('po-charges', d.charges, (value) => { d.charges = value; });
+  txnPopGroups(panel); // 410.1: terms, supply type and GSTIN open in popups
 
   // Stage 65.1 (the user: "my screen will be the create zone always"): one
   // entry row at the top; Add (or Enter) appends it to the list below, which
@@ -1422,19 +1429,21 @@ function renderPOLines() {
     byDesign.get(k).rows.push(i);
   });
   let sr = 0;
-  const lineRow = (line, i) => {
+  const lineRow = (line, i, g) => {
     sr++;
     const p = previewLines[i] || {};
     const err = p.error ? `<div class="po-line-error">${escapeHTMLText(p.error)}</div>` : '';
     const derived = (v, suffix = '') => (v === undefined || v === null || v === '' ? '<span class="text-muted">&mdash;</span>' : escapeHTMLText(String(v)) + suffix);
+    const first = !!(g && g.design && g.rows[0] === i);
+    const cls = [p.error && 'po-line-flagged', first && 'po-design-first'].filter(Boolean).join(' ');
     return `
-      <tr data-po-line="${i}"${p.error ? ' class="po-line-flagged"' : ''}>
+      <tr data-po-line="${i}"${cls ? ` class="${cls}"` : ''}>
         <td class="po-derived num">${sr}</td>
         <td>
           <input type="text" class="form-input" data-po-field="sku" value="${escapeHTMLText(line.sku)}" placeholder="Search item..." title="${escapeHTMLText(p.item_name || '')}">
           ${err}${poLineNotes(p)}${poPackBox(line, p)}
         </td>
-        <td class="po-derived">${derived(p.design)}</td>
+        <td class="po-derived">${first ? designCell(g) : derived(p.design)}</td>
         <td class="po-derived">${derived(line.sku)}</td>
         ${attrCols.map(a => `<td class="po-derived">${derived((p.attributes || {})[a.code])}</td>`).join('')}
         <td><input type="number" class="form-input num" data-po-field="qty" min="1" step="1" value="${escapeHTMLText(line.qty)}"${line.pack_qty ? ' readonly' : ''}></td>
@@ -1453,16 +1462,19 @@ function renderPOLines() {
       </tr>
     `;
   };
-  const designHead = g => {
+  // 410.2 (the owner: "edit row can be pencil icon"): no heading row per
+  // design - its first line carries a pencil that opens the design in the
+  // entry row, and the design's count, qty and total are the pencil's tip.
+  const designCell = g => {
     const ps = g.rows.map(i => previewLines[i] || {});
     const qty = g.rows.reduce((s, i) => s + (Number(d.lines[i].qty) || 0), 0);
     const total = ps.reduce((s, p) => s + (Number(p.line_total) || 0), 0);
-    return `<tr class="po-design-head"><td colspan="${cols}"><b>Design ${escapeHTMLText(g.design)}</b> &middot; ${g.rows.length} combination${g.rows.length === 1 ? '' : 's'} &middot; Qty ${qty}${total ? ` &middot; ${formatMoney(total)}` : ''}
-      <button type="button" class="btn btn-outline btn-sm po-design-edit" data-po-edit-design="${escapeHTMLText(g.design)}" title="Open this design in the entry row to change its colours, sizes, qty or prices">Edit</button></td></tr>`;
+    const tip = `Edit design ${g.design}: ${g.rows.length} combination${g.rows.length === 1 ? '' : 's'} · Qty ${qty}${total ? ` · ${formatMoney(total)}` : ''}`;
+    return `<span class="po-design-cell">${escapeHTMLText(g.design)}<button type="button" class="po-design-edit" data-po-edit-design="${escapeHTMLText(g.design)}" title="${escapeHTMLText(tip)}" aria-label="${escapeHTMLText(`Edit design ${g.design}`)}">✎</button></span>`;
   };
   body.innerHTML = d.lines.length === 0
     ? `<tr><td colspan="${cols}" class="po-lines-empty">No items yet &mdash; type an item name or a SKU above.</td></tr>`
-    : groups.map(g => (g.design ? designHead(g) : '') + g.rows.map(i => lineRow(d.lines[i], i)).join('')).join('');
+    : groups.map(g => g.rows.map(i => lineRow(d.lines[i], i, g)).join('')).join('');
 
   body.querySelectorAll('[data-po-line]').forEach(tr => {
     const i = Number(tr.getAttribute('data-po-line'));
@@ -2307,6 +2319,7 @@ function renderPOSupplyBanner() {
   if (!pos || (!pos.derived && !d.vendor && !d.location)) {
     el.className = 'po-supply-banner po-supply-idle';
     el.innerHTML = `<span>Supply type: pick a vendor and billing address.</span>`;
+    poSupplyChip('');
     return;
   }
 
@@ -2318,6 +2331,20 @@ function renderPOSupplyBanner() {
   const tax = pos.interstate ? 'IGST' : 'CGST + SGST';
   el.className = 'po-supply-banner po-supply-ok';
   el.innerHTML = `<span><strong>${kind} (${tax})</strong> &mdash; vendor in ${escapeHTMLText(pos.vendor_state_label || '?')}, billing address in ${escapeHTMLText(pos.buyer_state_label || '?')}.</span>`;
+  poSupplyChip(`${kind} · ${tax}`, 'ok');
+}
+
+// poSupplyChip (410.2): the supply type is a chip in the bar, not a
+// full-width banner; it opens the full sentence, or the state asks, in a popup.
+function poSupplyChip(text, tone) {
+  const pop = document.getElementById('po-supply-pop');
+  const chip = document.getElementById('po-supply-chip');
+  if (!pop || !chip) return;
+  if (!text) pop.open = false;
+  pop.hidden = !text;
+  chip.textContent = text;
+  pop.classList.toggle('txn-pop-ok', tone === 'ok');
+  pop.classList.toggle('txn-pop-warn', tone === 'warn');
 }
 
 // renderPOStateAsks: the supply type could not be worked out. Stage 126.2
@@ -2346,6 +2373,8 @@ function renderPOStateAsks(el, pos) {
     : `<span class="po-state-ask"><span><strong>${escapeHTMLText(a.name)}</strong> has no state &mdash; ask an administrator to set it on the ${a.doctype === 'Location' ? 'store in Settings › Stores' : a.what}, so the PO knows IGST or CGST + SGST.</span></span>`).join('')
     + (pick ? `<span>Pick ${pick} &mdash; the supply type is worked out from their states.</span>` : '')
     + (!asks.length && !pick ? `<span><strong>Supply type could not be worked out</strong> &mdash; ${escapeHTMLText(pos.reason || 'a state is missing')}.</span>` : '');
+  if (asks.length) poSupplyChip(asks.some(a => a.doctype === 'Vendor') ? 'No vendor state' : 'No store state', 'warn');
+  else poSupplyChip(pick ? '' : 'Supply type?', 'warn');
 
   // Stage 148.48: a store with no Legal Entity cannot be saved (its own rule),
   // so the Legal Entity is chosen right here, beside the state.
@@ -2366,28 +2395,85 @@ function renderPOStateAsks(el, pos) {
       slot.before(pick);
     }).catch(() => {});
   });
+  // 410.5: likewise a vendor with no GSTIN cannot be saved, so its GSTIN (or
+  // URP) is asked beside the state.
+  asks.forEach((a, k) => {
+    if (a.doctype !== 'Vendor' || !canUpdateDoctype('Vendor') || !vendorGSTINRequired()) return;
+    lookupLinkDoc('Vendor', a.ref).then(doc => {
+      const slot = el.querySelector(`[data-po-state-save="${k}"]`);
+      if (!doc || String(doc.gstin || '').trim() || doc.gst_unregistered || !slot || el.querySelector(`[data-po-gstin="${k}"]`)) return;
+      const box = document.createElement('input');
+      box.type = 'text';
+      box.className = 'form-input po-state-pick';
+      box.name = 'gstin';
+      box.autocomplete = 'off';
+      box.setAttribute('data-po-gstin', k);
+      box.setAttribute('aria-label', 'GSTIN of ' + a.name);
+      markVendorURPInput(box);
+      slot.before(box);
+      decorateFieldFormats(el);
+    }).catch(() => {});
+  });
 
   el.querySelectorAll('[data-po-state-save]').forEach(btn => btn.addEventListener('click', () => {
     const k = btn.getAttribute('data-po-state-save');
     const a = asks[Number(k)];
     const box = el.querySelector(`[data-po-state="${k}"]`);
     const state = box ? box.value.trim() : '';
-    if (!state) { box?.focus(); return; }
+    const gBox = el.querySelector(`[data-po-gstin="${k}"]`);
+    const gstin = gBox ? gBox.value.trim().toUpperCase() : '';
+    // 410.5: a real GSTIN alone will do - the server reads the state from it.
+    if (!state && !(gstin && gstin !== 'URP')) { box?.focus(); return; }
     const leBox = el.querySelector(`[data-po-le="${k}"]`);
     const le = leBox ? leBox.value.trim() : '';
     if (leBox && !le) { leBox.focus(); return; }
+    if (gBox && !poVendorGSTINOK(gBox, gstin)) return;
     guardAgainstDoubleSubmit(btn, 'Saving...', async () => {
       const doc = await lookupLinkDoc(a.doctype, a.ref);
       if (!doc) { showToast(`${a.name} was not found.`, { variant: 'error' }); return; }
-      // An update keeps every field it does not send, so only the state (and a missing Legal Entity) goes.
-      const res = await apiFetch(`/api/v1/doc/${a.doctype}/${encodeURIComponent(doc.id || a.ref)}`, { method: 'POST', body: JSON.stringify(le ? { state, legal_entity: le } : { state }) });
+      // An update keeps every field it does not send, so only the state (and a missing Legal Entity or GSTIN) goes.
+      const body = state ? { state } : {};
+      if (le) body.legal_entity = le;
+      if (gstin) body.gstin = gstin;
+      const res = await apiFetch(`/api/v1/doc/${a.doctype}/${encodeURIComponent(doc.id || a.ref)}`, { method: 'POST', body: JSON.stringify(body) });
       if (!res) return;
       if (!res.ok) { await showApiError(res, `Could not save the state on ${a.name}.`); return; }
-      rememberLinkDoc(a.doctype, le ? { ...doc, state, legal_entity: le } : { ...doc, state });
-      showToast(`${a.name}: state saved as ${state}.`, { variant: 'success' });
+      const held = gstin && await poVendorGSTINHeld(res);
+      if (held) {
+        delete body.gstin; // the vendor keeps no GSTIN until it is approved
+        if (poDraft && poDraft.vendor === a.ref) poDraft.taxIdSkipped = a.ref; // asked once on this PO
+      }
+      rememberLinkDoc(a.doctype, { ...doc, ...body, ...(held ? {} : poVendorGSTINSaved(gstin)) });
+      if (held) showToast(`${a.name}: ${state ? `state saved as ${state}` : 'state saved'}; GSTIN sent for approval.`, { variant: 'warning' });
+      else showToast(`${a.name}: ${state ? `state saved as ${state}` : 'GSTIN saved'}.`, { variant: 'success' });
       runPOPreview();
     });
   }));
+}
+
+// poVendorGSTINOK (410.5): a vendor's GSTIN typed on a PO ask is required -
+// a valid GSTIN, or URP where the box takes it. Says what is wrong under the box.
+function poVendorGSTINOK(box, gstin) {
+  if (!gstin) { showFieldFormatMessage(box, 'GSTIN, or URP if not registered'); box.focus(); return false; }
+  if (box.dataset.urp === '1' && gstin === 'URP') return true;
+  const spec = fieldFormatFor(box);
+  if (spec && !fieldFormatValueIsValid(spec, gstin)) { showFieldFormatMessage(box, spec.hint); box.focus(); return false; }
+  return true;
+}
+
+// poVendorGSTINSaved is what the server stores for a typed GSTIN: URP is a
+// blank GSTIN marked not registered, kept in the link cache the same way.
+function poVendorGSTINSaved(gstin) {
+  if (!gstin) return {};
+  return gstin === 'URP' ? { gstin: '', gst_unregistered: true } : { gstin, gst_unregistered: false };
+}
+
+// poVendorGSTINHeld: a GSTIN change on a saved vendor can wait for a second
+// person's approval (148.10, Settings › Vendor fields that need approval); the
+// save's reply names it in held_fields, and the old value stays until then.
+async function poVendorGSTINHeld(res) {
+  const out = await res.clone().json().catch(() => null);
+  return !!out && String(out.held_fields || '').split(',').some(f => f.trim() === 'gstin');
 }
 
 // renderPOVendorTaxIdAsk: Stage 126.6 (the user: "while po we should ask gst
@@ -2401,37 +2487,55 @@ async function renderPOVendorTaxIdAsk() {
   if (!el) return;
   const d = poDraft;
   const vendor = d.vendor;
-  const hide = () => { el.classList.add('hidden'); el.innerHTML = ''; el.onsubmit = null; delete el.dataset.vendor; };
+  // 410.2: the ask is a "No GSTIN" chip in the bar that opens it in a popup.
+  const pop = document.getElementById('po-taxid-pop');
+  const hide = () => {
+    el.classList.add('hidden'); el.innerHTML = ''; el.onsubmit = null; delete el.dataset.vendor;
+    if (pop) { pop.open = false; pop.hidden = true; }
+  };
   if (!vendor || d.taxIdSkipped === vendor || !canUpdateDoctype('Vendor')) { hide(); return; }
   const [doc, p] = await Promise.all([lookupLinkDoc('Vendor', vendor), loadPickers().catch(() => null)]);
   if (poDraft !== d || d.vendor !== vendor) return; // the vendor changed while this looked it up
-  if (!doc || String(doc.gstin || '').trim()) { hide(); return; }
+  if (!doc || String(doc.gstin || '').trim() || doc.gst_unregistered) { hide(); return; }
+  // 410.5: a GSTIN is required and a vendor with no state is asked for both
+  // in the supply-type popup (renderPOStateAsks), so this one steps aside.
+  const required = vendorGSTINRequired();
+  if (required && !String(doc.state || '').trim()) { hide(); return; }
   // Already asking about this vendor: leaving the Vendor box for this one
   // fires its change again, and a re-draw would wipe what is being typed.
   if (!el.classList.contains('hidden') && el.dataset.vendor === vendor) return;
   el.dataset.vendor = vendor;
   const label = p && p.taxIdLabel ? p.taxIdLabel('gstin', 'GSTIN') : 'GSTIN';
   const name = linkDisplayName(doc) || vendor;
-  el.innerHTML = `<span class="po-state-ask"><span><strong>${escapeHTMLText(name)}</strong> has no ${escapeHTMLText(label)} &mdash; add it and it is saved on the vendor (optional):</span>
+  el.innerHTML = `<span class="po-state-ask"><span><strong>${escapeHTMLText(name)}</strong> has no ${escapeHTMLText(label)} &mdash; add it and it is saved on the vendor${required ? '' : ' (optional)'}:</span>
       <input type="text" name="gstin" class="form-input po-state-pick" autocomplete="off" aria-label="${escapeHTMLText(`${label} of ${name}`)}">
       <button type="submit" class="btn btn-primary btn-sm">Save to vendor</button>
       <button type="button" class="btn btn-ghost btn-sm" data-po-taxid-skip>Not now</button></span>`;
   el.classList.remove('hidden');
-  decorateFieldFormats(el);
+  if (pop) {
+    const chip = document.getElementById('po-taxid-chip');
+    if (chip) chip.textContent = `No ${label}`;
+    pop.hidden = false;
+  }
   const box = el.querySelector('input[name="gstin"]');
+  markVendorURPInput(box); // 410.5: India only
+  decorateFieldFormats(el);
   el.querySelector('[data-po-taxid-skip]').addEventListener('click', () => { d.taxIdSkipped = vendor; hide(); });
   el.onsubmit = (e) => {
     e.preventDefault();
     const gstin = box.value.trim().toUpperCase();
-    const spec = fieldFormatFor(box);
-    if (!gstin) { box.focus(); return; }
-    if (spec && !fieldFormatValueIsValid(spec, gstin)) { showFieldFormatMessage(box, spec.hint); box.focus(); return; }
+    if (!poVendorGSTINOK(box, gstin)) return;
     guardAgainstDoubleSubmit(el.querySelector('button[type="submit"]'), 'Saving...', async () => {
       const res = await apiFetch(`/api/v1/doc/Vendor/${encodeURIComponent(doc.id || vendor)}`, { method: 'POST', body: JSON.stringify({ gstin }) });
       if (!res) return;
       if (!res.ok) { await showApiError(res, `Could not save the ${label} on ${name}.`); return; }
-      rememberLinkDoc('Vendor', { ...doc, gstin });
-      showToast(`${name}: ${label} saved.`, { variant: 'success' });
+      if (await poVendorGSTINHeld(res)) {
+        d.taxIdSkipped = vendor; // asked once on this PO; it shows on the vendor once approved
+        showToast(`${name}: ${label} sent for approval.`, { variant: 'warning' });
+      } else {
+        rememberLinkDoc('Vendor', { ...doc, ...poVendorGSTINSaved(gstin) });
+        showToast(`${name}: ${label} saved.`, { variant: 'success' });
+      }
       hide();
       runPOPreview();
     });
@@ -2581,6 +2685,19 @@ async function savePurchaseOrderInner() {
 // chain could never have edited the lines, which is the thing an amendment is
 // usually about.
 window.amendPurchaseOrder = async function(poId, { copy = false } = {}) {
+  // 399.1: Edit is the New PO window only until the first goods receipt; the
+  // server refuses a line change after it (PURCHA-9364), so say so up front.
+  if (!copy) {
+    const rr = await apiFetch(`/api/v1/procurement/purchase-order/${encodeURIComponent(poId)}/reconciliation`);
+    const rec = rr && rr.ok ? await rr.json().catch(() => null) : null;
+    const grn = rec && (rec.grns || [])[0];
+    if (grn) {
+      if (await showCustomConfirm(`Goods received on GRN ${grn.number || grn.id}. This PO can no longer be edited. Open its balance?`, 'Edit Purchase Order')) {
+        window.showPOBalance(poId);
+      }
+      return;
+    }
+  }
   const res = await apiFetch(`/api/v1/doc/PurchaseOrder/${encodeURIComponent(poId)}`);
   if (!res) return;
   if (!res.ok) {
@@ -2831,6 +2948,23 @@ async function renderGRNWorkbenchView(container) {
       ${txnContext()}${txnStockFromTo('Goods Receipt', 'txn-main-only')}
       ${txnNewButton({ screen: 'grn-screen', label: 'New Goods Receipt' })}
       <div id="grn-totals" class="txn-sum txn-main-only"></div>
+      <!-- 410.1: the charges and the vendor's challan and transport open in
+           popups from the bar; the head keeps one shape. -->
+      <div class="txn-pops txn-main-only">
+        ${chargeRowsHTML('grn-charges', '')}
+        <!-- Stage 130.16 (74.3.2): the vendor's challan and the transport. -->
+        <details class="txn-pop" id="grn-logistics" data-pop-title="Supplier documents and transport">
+          <summary>Challan &amp; transport</summary>
+          <div class="txn-head">
+            <div class="form-group"><label class="form-label" for="grn-challan-no">Vendor challan no</label><input type="text" id="grn-challan-no" class="form-input" autocomplete="off"></div>
+            <div class="form-group"><label class="form-label" for="grn-challan-date">Challan date</label><input type="date" id="grn-challan-date" class="form-input"></div>
+            <div class="form-group"><label class="form-label" for="grn-lr">LR / AWB no</label><input type="text" id="grn-lr" class="form-input" autocomplete="off"></div>
+            <div class="form-group"><label class="form-label" for="grn-vehicle">Vehicle no</label><input type="text" id="grn-vehicle" class="form-input" autocomplete="off"></div>
+            <div class="form-group"><label class="form-label" for="grn-transporter">Transporter</label><input type="text" id="grn-transporter" class="form-input" autocomplete="off"></div>
+            <div class="form-group"><label class="form-label" for="grn-packages">Packages</label><input type="number" id="grn-packages" class="form-input num" min="0" step="1"></div>
+          </div>
+        </details>
+      </div>
       <div class="txn-actions txn-main-only">
         <div id="grn-form-error" class="login-error hidden"></div>
         <button class="btn btn-primary" id="grn-create-btn">Save receipt</button>
@@ -2876,19 +3010,6 @@ async function renderGRNWorkbenchView(container) {
         <label class="form-label" for="grn-memo">Memo stock</label>
         <select id="grn-memo" class="form-select"><option value="">No</option><option value="Yes">Yes</option></select>
       </div>
-      ${chargeRowsHTML('grn-charges', '')}
-      <!-- Stage 130.16 (74.3.2): the vendor's challan and the transport. -->
-      <details class="grn-logistics s-3717df">
-        <summary class="s-160dd9">Supplier documents and transport</summary>
-        <div class="txn-head s-8a77e5">
-          <div class="form-group"><label class="form-label" for="grn-challan-no">Vendor challan no</label><input type="text" id="grn-challan-no" class="form-input" autocomplete="off"></div>
-          <div class="form-group"><label class="form-label" for="grn-challan-date">Challan date</label><input type="date" id="grn-challan-date" class="form-input"></div>
-          <div class="form-group"><label class="form-label" for="grn-lr">LR / AWB no</label><input type="text" id="grn-lr" class="form-input" autocomplete="off"></div>
-          <div class="form-group"><label class="form-label" for="grn-vehicle">Vehicle no</label><input type="text" id="grn-vehicle" class="form-input" autocomplete="off"></div>
-          <div class="form-group"><label class="form-label" for="grn-transporter">Transporter</label><input type="text" id="grn-transporter" class="form-input" autocomplete="off"></div>
-          <div class="form-group"><label class="form-label" for="grn-packages">Packages</label><input type="number" id="grn-packages" class="form-input num" min="0" step="1"></div>
-        </div>
-      </details>
       <!-- Stage 26.5.1: ASN capture ahead of a GRN - an optional prefill
            source alongside the PO one, same "Load Items from X" pattern. -->
       <div class="form-group">
@@ -2899,7 +3020,6 @@ async function renderGRNWorkbenchView(container) {
         <button class="btn btn-outline" id="grn-load-asn-btn" type="button">Load Items from ASN</button>
       </div>
     </div>
-    <div id="grn-open-pos" class="grn-open-pos"></div>
     <div id="grn-po-chips" class="grn-po-chips"></div>
     <div id="grn-po-note" class="txn-hint"></div>
     <div id="grn-asn-note" class="txn-hint"></div>
@@ -3024,8 +3144,19 @@ async function renderGRNWorkbenchView(container) {
   // Stage 148.16: the server hides this field until the Memo stock module is on.
   docHasField('GRN', 'memo_stock').then(on => document.getElementById('grn-memo-box')?.classList.toggle('hidden', !on));
   mountChargeRows('grn-charges', '');
-  document.getElementById('grn-vendor').addEventListener('change', loadGRNOpenPOs);
-  attachLinkTypeahead(document.getElementById('grn-po'), 'PurchaseOrder', { valueFields: ['po_number', 'code', 'id'] });
+  txnPopGroups(screen); // 410.1: the challan and transport open in a popup
+  // 410.4: the PO box lists the picked vendor's pending POs only, and opens on
+  // that list as soon as the vendor is picked; picking one loads it.
+  document.getElementById('grn-vendor').addEventListener('change', () => {
+    const poBox = document.getElementById('grn-po');
+    if (document.getElementById('grn-vendor').value.trim() && !poBox.value.trim()) setTimeout(() => poBox.focus(), 0);
+  });
+  attachLinkTypeahead(document.getElementById('grn-po'), 'PurchaseOrder', {
+    source: grnPendingPOs, showAllOnFocus: true, noQuickCreate: true, noSetupHint: true, menuWidth: 420,
+    emptyText: () => grnPOEmpty,
+    labelFn: p => `${p.code} · ${p.date} · ${p.lines} item${p.lines === 1 ? '' : 's'} · ${p.open_qty} open · ${formatMoney(p.open_value)}`,
+    onPick: p => { showGRNPOInBox(p.id, p.code); loadGRNItemsFromPO(); },
+  });
   attachLinkTypeahead(document.getElementById('grn-location'), 'Location');
   // Stage 106.5: where the goods land, for the receiving store.
   document.getElementById('grn-location').addEventListener('change', syncGRNStockTo);
@@ -3090,7 +3221,7 @@ async function renderGRNWorkbenchView(container) {
         <td>${g.vendor_invoice_no ? copyableCell(g.vendor_invoice_no, g.vendor_invoice_no) : '<span class="text-muted">&mdash;</span>'}${(g.flow === 'steps' ? g.vendor_invoice_amount : g.invoice_total) ? `<div class="text-muted s-6cb285">${formatMoney(g.flow === 'steps' ? g.vendor_invoice_amount : g.invoice_total)}</div>` : ''}</td>
         <td>${grnNotesCell(g)}</td>
         <td><span class="badge ${statusBadge}">${escapeHTMLText(g.flow === 'steps' && g.grn_step !== 'Posted' ? (g.grn_step || g.status || '') : (g.status || ''))}</span><div>${g.flow === 'steps'
-          ? `<button class="action-btn" type="button" data-grn-steps-open="${escapeHTMLText(g.id)}">Open</button>`
+          ? `<button class="action-btn" type="button" data-grn-steps-open="${escapeHTMLText(g.id)}">${g.grn_step === 'Posted' ? 'Open' : 'Edit'}</button>`
           : `<button class="action-btn" ${actionAttrs('startVendorInvoiceFromGRN', [g.id, g.po_id])}>Record vendor invoice</button>`} <button class="action-btn" ${actionAttrs('printTransactionDocument', ['GRN', g.id])}>Print</button> <button class="action-btn" hidden data-grn-charges ${actionAttrs('showChargeLinesRow', [g.id])}>Charges</button></div></td>
       </tr>
     `;
@@ -3176,36 +3307,40 @@ async function loadGRNInbox() {
   m.renderGRNInbox(el, data.rows, id => openGRNStepsPage(id));
 }
 
-// loadGRNOpenPOs (94.2) lists the picked vendor's open POs to tick; Load adds
-// each ticked PO's open lines, exactly as adding it by number does.
-async function loadGRNOpenPOs() {
-  const el = document.getElementById('grn-open-pos');
-  const vendor = document.getElementById('grn-vendor').value.trim();
-  if (!el) return;
-  if (!vendor) { el.innerHTML = ''; return; }
+// grnPendingPOs (410.4, the owner: "show pending po to load" / "Only that
+// vendor po should show") is the PO box's list: the picked vendor's approved
+// POs with qty left to receive (94.2's server list), less those already on
+// this receipt. It replaced the tick-list under the head. grnPOEmpty says why
+// the list is empty.
+let grnPOEmpty = '';
+async function grnPendingPOs(q) {
+  const vendorEl = document.getElementById('grn-vendor');
+  const vendor = vendorEl.value.trim();
+  const name = typedTextOf(vendorEl).trim() || vendor;
+  if (!vendor) { grnPOEmpty = 'Pick the vendor first'; return []; }
   const res = await apiFetch(`/api/v1/grn-steps/open-pos?vendor=${encodeURIComponent(vendor)}`);
-  if (!res) return;
-  if (!res.ok) { el.innerHTML = `<span class="login-error">${escapeHTMLText(await getErrorMessage(res, "Could not load the vendor's open POs."))}</span>`; return; }
-  const pos = (await res.json()) || [];
+  if (!res) return null;
+  if (!res.ok) { grnPOEmpty = await getErrorMessage(res, "Could not load the vendor's open POs."); return []; }
+  const all = (await res.json()) || [];
   const onReceipt = new Set(grnPOs.map(p => p.id));
-  const open = pos.filter(p => !onReceipt.has(p.id));
-  if (!open.length) {
-    el.innerHTML = `<span class="text-muted">${pos.length ? 'Every open PO of this vendor is on the receipt.' : 'This vendor has no approved PO with anything left to receive.'}</span>`;
-    return;
-  }
-  el.innerHTML = `<b>Open POs of ${escapeHTMLText(typedTextOf(document.getElementById('grn-vendor')) || vendor)}</b>
-    ${open.map(p => `<label><input type="checkbox" data-open-po="${escapeHTMLText(p.id)}" data-open-po-label="${escapeHTMLText(p.code)}">
-      ${escapeHTMLText(p.code)} &middot; ${escapeHTMLText(p.date)} &middot; ${p.lines} item${p.lines === 1 ? '' : 's'} &middot; ${p.open_qty} open &middot; ${formatMoney(p.open_value)}</label>`).join('')}
-    <div><button type="button" class="btn btn-outline btn-sm" id="grn-load-ticked">Load ticked POs</button></div>`;
-  document.getElementById('grn-load-ticked').addEventListener('click', async () => {
-    const ticked = [...el.querySelectorAll('[data-open-po]:checked')];
-    if (!ticked.length) return;
-    for (const cb of ticked) {
-      showGRNPOInBox(cb.dataset.openPo, cb.dataset.openPoLabel);
-      await loadGRNItemsFromPO();
-    }
-    loadGRNOpenPOs();
-  });
+  const t = String(q || '').trim().toLowerCase();
+  const rows = all.filter(p => !onReceipt.has(p.id) && (!t || String(p.code).toLowerCase().includes(t)));
+  if (rows.length) { grnPOEmpty = ''; return rows; }
+  if (t) grnPOEmpty = `No pending PO of ${name} matches`;
+  else if (all.length) grnPOEmpty = `Every pending PO of ${name} is on this receipt`;
+  else grnPOEmpty = await grnNoPendingPO(vendor, name);
+  return rows;
+}
+
+// grnNoPendingPO says why a vendor has nothing to receive: POs still waiting
+// for approval, or POs received in full.
+async function grnNoPendingPO(vendor, name) {
+  const res = await apiFetch(`/api/v1/doc/PurchaseOrder?vendor=${encodeURIComponent(vendor)}&limit=100`);
+  const pos = res && res.ok ? ((await res.json()) || []) : [];
+  const waiting = pos.filter(p => p.status === 'Draft' || p.status === 'Pending Approval').length;
+  const received = pos.filter(p => p.status === 'Approved').length;
+  const closed = pos.filter(p => p.status === 'Closed').length;
+  return [`No pending PO of ${name}`, waiting && `${waiting} awaiting approval`, received && `${received} received in full`, closed && `${closed} closed`].filter(Boolean).join(' · ');
 }
 
 window.startVendorInvoiceFromGRN = function(grnId, poId) {
@@ -3996,6 +4131,7 @@ async function loadGRNItemsFromPOInner() {
   // less ACCEPTED (a rejected unit stays open for its replacement) less any
   // short-closed balance - so this screen and the receipt check agree.
   const openBySku = {};
+  let recGRNs = [];
   const recRes = await apiFetch(`/api/v1/procurement/purchase-order/${encodeURIComponent(poKey)}/reconciliation`);
   if (recRes && recRes.ok) {
     const rec = await recRes.json();
@@ -4004,6 +4140,7 @@ async function loadGRNItemsFromPOInner() {
       return;
     }
     (rec.lines || []).forEach(l => { openBySku[l.sku] = Number(l.open) || 0; });
+    recGRNs = rec.grns || [];
   }
 
   let added = 0, closed = 0;
@@ -4034,7 +4171,13 @@ async function loadGRNItemsFromPOInner() {
     added++;
   }
   if (added === 0) {
-    noteEl.textContent = `PO ${poLabel} has nothing left to receive${closed ? ' - every line is fully received' : ''}.`;
+    // 410.3 (the owner: "loading is not working in grn"): a PO received in
+    // full says on which receipt, in a popup, and offers its balance.
+    document.getElementById('grn-po').value = '';
+    if (!closed) { noteEl.textContent = `PO ${poLabel} has nothing left to receive.`; return; }
+    noteEl.textContent = '';
+    const on = recGRNs.map(g => g.number || g.id).filter(Boolean).join(', ');
+    if (await showCustomConfirm(`PO ${poLabel} is received in full${on ? ` on ${on}` : ''}. Open its balance?`, 'Nothing to receive')) window.showPOBalance(poKey);
     return;
   }
   grnPOs.push({ id: poKey, label: poLabel, vendor: poVendor });

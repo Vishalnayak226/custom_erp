@@ -66,6 +66,16 @@ var reviewedOverrides = func() map[string]overrideEntry {
 		"engines/pos_quote.go|json|override_price":   priceOverride,
 		"engines/sale_allocation.go|key|override_id": priceOverride,
 
+		// 358.2 (owner's decision D2): the till's Savings panel x. It lifts no check:
+		// it only leaves out automatic offers the business set up, never a coupon, and
+		// whatever still applies passes the same offer rules.
+		"engines/pos_offers.go|json|skip_offers":                       {NotAControl: "the cashier leaves an automatic offer off this bill (358 D2); a coupon is never skipped and every offer still applied passes the same rules; the sale keeps skipped_offers"},
+		"engines/pos_quote.go|json|skip_offers":                        {NotAControl: "passes the till's removed automatic offers to the offer engine (358.2); see engines/pos_offers.go"},
+		"internal/server/handlers_pim_pos_finance.go|json|skip_offers": {NotAControl: "the checkout carries the removed automatic offers to the quote and stores them on the sale as skipped_offers (358.2)"},
+
+		// 402.4: a channel's file layout names the report statuses an import leaves out.
+		"engines/channel_file.go|json|skip_values": {NotAControl: "a channel file layout's report statuses (pending, shipped ...) that the order import leaves out, shown as Left out in the preview (402.4); it lifts no check - every row imported passes the same import and duplicate guard as an API pull, and only an admin saves the layout"},
+
 		"engines/vendor_invoice.go|key|override_from_status":          payOverride,
 		"engines/vendor_invoice.go|key|payment_override_reason":       payOverride,
 		"internal/server/handlers_operations.go|json|override_reason": payOverride,
@@ -119,6 +129,9 @@ var reviewedOverrides = func() map[string]overrideEntry {
 		// 340.13: the hourly pass leaves a line a person unmatched; it lifts no check.
 		"engines/bank_reconciliation_workbench.go|bool|skipUnmatched": {NotAControl: "an internal flag set only by the hourly bank pass (340.13) so it does not re-match a line a person unmatched; it narrows matching and lifts no check, and no request can set it"},
 		"engines/planning_forecast_adjust.go|json|override_error":     {NotAControl: "output: the typed forecast's error, beside the model's (Forecast overrides vs the model report)"},
+		// 403.11: store credit without the customer's code, only when pos.store_credit_requires_otp is on.
+		"internal/server/handlers_pim_pos_finance.go|json|store_credit_override_reason": {Gate: "Store Manager or full-access role only (engines.StoreCreditAuthorized, POSOFF-1309); a cashier must switch the manager in",
+			Reason: "a typed reason is required; blank means the code is needed", Audit: "STORE_CREDIT_OTP_OVERRIDE row with customer, cart, user and reason"},
 	}
 }()
 

@@ -16,8 +16,11 @@
 //   ])
 //
 // An item is {label, act: [fn, args]} or {label, attrs: '<escaped data
-// attributes>'}, with optional danger and title. A falsy item is skipped; a
-// menu of one item is drawn as a plain button. Styles: shell-steady.css
+// attributes>'}, with optional danger, title and effect. effect is the
+// few words that say what a click that changes records does (370.8: Post,
+// Cancel, Refund, Delete): a second line in the menu, the tooltip on a plain
+// button. A falsy item is skipped; a menu of one item is drawn as a plain
+// button. Styles: shell-steady.css
 // (.row-menu) and styles.css (.account-popover-item, the user menu's rows).
 
 const esc = s => window.escapeHTMLText(String(s ?? ''));
@@ -33,7 +36,7 @@ function itemAttrs(item) {
 }
 
 function plainButton(item) {
-  return `<button type="button" class="action-btn${item.danger ? ' action-btn-danger' : ''}"${item.title ? ` title="${esc(item.title)}"` : ''} ${itemAttrs(item)}>${esc(item.label)}</button>`;
+  return `<button type="button" class="action-btn${item.danger ? ' action-btn-danger' : ''}"${item.title || item.effect ? ` title="${esc(item.title || item.effect)}"` : ''} ${itemAttrs(item)}>${esc(item.label)}</button>`;
 }
 
 export function rowMenu(items) {
@@ -43,7 +46,7 @@ export function rowMenu(items) {
   const id = `${prefix}-${++seq}`;
   return `<button type="button" class="action-btn row-menu-btn" popovertarget="${id}" aria-haspopup="menu" aria-label="More actions" title="More actions">⋯</button>`
     + `<div id="${id}" popover="auto" class="row-menu" role="menu">${list.map(item =>
-      `<button type="button" role="menuitem" class="account-popover-item row-menu-item${item.danger ? ' account-popover-item-danger' : ''}"${item.title ? ` title="${esc(item.title)}"` : ''} ${itemAttrs(item)}>${esc(item.label)}</button>`).join('')}</div>`;
+      `<button type="button" role="menuitem" class="account-popover-item row-menu-item${item.danger ? ' account-popover-item-danger' : ''}"${item.title ? ` title="${esc(item.title)}"` : ''} ${itemAttrs(item)}>${esc(item.label)}${item.effect ? `<span class="row-menu-effect">${esc(item.effect)}</span>` : ''}</button>`).join('')}</div>`;
 }
 
 // Place an open menu under its "⋯" button, right edges lined up; above it

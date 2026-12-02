@@ -176,7 +176,7 @@ func TestImportTemplateSpreadsheetRoundTrip(t *testing.T) {
 		{"code": prefix + "-1", "name": `Café, "Best" Supplies`, "gstin": synthGSTIN("29", 4242), "bank_account_number": "000123456789",
 			"bank_ifsc": "HDFC0001234", "contact_email": "buyer@example.com", "address": `=HYPERLINK("http://evil.example","click")`,
 			"address_line2": `+cmd|' /C calc'!A0`, "city": "@SUM(1)", "state": "Karnataka", "pincode": "560001"},
-		{"code": prefix + "-2", "name": "Ünïcödé Traders\nSecond line", "address": "-2+3", "city": "-12.50", "state": "Karnataka", "pincode": "560002"},
+		{"code": prefix + "-2", "name": "Ünïcödé Traders\nSecond line", "gstin": "URP", "address": "-2+3", "city": "-12.50", "state": "Karnataka", "pincode": "560002"},
 	}
 	var in bytes.Buffer
 	w := csv.NewWriter(&in) // a spreadsheet's own save: no escaping of formulas

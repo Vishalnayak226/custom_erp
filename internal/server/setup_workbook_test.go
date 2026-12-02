@@ -96,7 +96,7 @@ func TestSetupWorkbookCreatesThenChangesNothingThenUpdatesOneField(t *testing.T)
 	})
 	sheets := map[string][][]string{
 		"Departments": {{"Department Name"}, {dept}},
-		"Vendors":     {{"Vendor Name", "Contact Phone", "State"}, {vendor, "9876543210", "Karnataka"}},
+		"Vendors":     {{"Vendor Name", "Contact Phone", "State", "GSTIN"}, {vendor, "9876543210", "Karnataka", "URP"}}, // 410.5: URP, and the same file again is no change
 	}
 	file := swBook(t, "", sheets, "Departments", "Vendors")
 

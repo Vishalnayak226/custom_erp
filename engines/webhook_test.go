@@ -205,3 +205,49 @@ func TestStage384WebhookSubscriptions(t *testing.T) {
 		}
 	})
 }
+
+// TestWebhookEventContract (370.19): every delivery names its event so a
+// receiver can drop a retry or replay it already handled, says which envelope
+// version it is and which attempt, and never carries a mail body or a
+// doctype's sensitive fields.
+func TestWebhookEventContract(t *testing.T) {
+	var body map[string]interface{}
+	var hdr http.Header
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hdr = r.Header.Clone()
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	meta := webhookMeta{EventID: "EVT-370", SubscriptionID: "SUB-1", Attempt: 2}
+	if _, err := sendWebhookEnvelope(context.Background(), srv.URL, "s", "grn.posted", map[string]interface{}{"grn_id": "G1"}, "JOB-370", meta); err != nil {
+		t.Fatal(err)
+	}
+	if body["id"] != "EVT-370" || body["version"] != float64(WebhookContractVersion) || body["attempt"] != float64(2) || body["subscription_id"] != "SUB-1" || body["event"] != "grn.posted" {
+		t.Fatalf("envelope: %+v", body)
+	}
+	if hdr.Get("X-Webhook-Event-Id") != "EVT-370" || hdr.Get("X-Webhook-Attempt") != "2" || hdr.Get("X-Webhook-Version") == "" || hdr.Get("X-Webhook-Delivery") != "JOB-370" {
+		t.Fatalf("headers: %v", hdr)
+	}
+
+	mail := map[string]interface{}{"to": "a@example.com", "subject": "PO", "body": "open https://x/portal?t=secret-token"}
+	got := redactWebhookPayload("email.send", mail)
+	if got["body"] != redactedMarker || got["subject"] != "PO" {
+		t.Fatalf("a mail body must not leave by webhook: %+v", got)
+	}
+	if mail["body"] == redactedMarker {
+		t.Fatal("redaction must not change the event the mail worker reads")
+	}
+	names := SensitiveFieldNames("Payslip")
+	if len(names) == 0 {
+		t.Fatal("Payslip has sensitive fields")
+	}
+	doc := redactWebhookPayload("doc.updated", map[string]interface{}{"doctype": "Payslip", "id": "P1", "data": map[string]interface{}{names[0]: 5000, "employee": "E1"}})
+	data, _ := doc["data"].(map[string]interface{})
+	if data[names[0]] != redactedMarker || data["employee"] != "E1" || doc["id"] != "P1" {
+		t.Fatalf("a sensitive field must be masked, the rest kept: %+v", doc)
+	}
+	if other := redactWebhookPayload("grn.posted", map[string]interface{}{"body": "kept"}); other["body"] != "kept" {
+		t.Fatalf("only mail events lose a body: %+v", other)
+	}
+}

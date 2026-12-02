@@ -320,6 +320,55 @@ func TestStage14811AmendmentKeepsControl(t *testing.T) {
 	}
 }
 
+// 399.1: a PO is edited like a new one until its first goods receipt - an
+// unposted one included - and not after it. A cancelled or recycled receipt
+// gives the edit back; a save that leaves the lines alone still goes through.
+func TestPOEditStopsAtFirstGRN(t *testing.T) {
+	f := newPOLCFixture(t)
+	f.base()
+	f.po("LC-PO-7", map[string]interface{}{"sku": "LC-A", "qty": 10, "rate": 100.0})
+	amend := func(po string, qty int) string {
+		t.Helper()
+		prior, status, _ := fetchDocData(f.tenantID, "PurchaseOrder", po)
+		payload := map[string]interface{}{"items": fmt.Sprintf(`[{"sku":"LC-A","qty":%d,"rate":100}]`, qty), "amendment_reason": "vendor short", "vendor": "LC-V"}
+		return lcCode(validatePurchaseOrderEditRules(f.tenantID, po, status, prior, payload))
+	}
+	if got := amend("LC-PO-7", 12); got != "" {
+		t.Fatalf("no receipt yet: the PO is editable, got %q", got)
+	}
+	// A receipt still in its steps (nothing posted) already holds the lines.
+	f.insert("LC-GRN-7", "GRN", "Draft", f.grn("LC-GRN-7", "LC-PO-7", "LC-A", 4, 4))
+	if got := amend("LC-PO-7", 12); got != "PURCHA-9364" {
+		t.Fatalf("after a receipt: want PURCHA-9364, got %q", got)
+	}
+	prior, status, _ := fetchDocData(f.tenantID, "PurchaseOrder", "LC-PO-7")
+	same := map[string]interface{}{"items": strField(prior, "items"), "vendor": "LC-V", "freight_by": "Buyer", "amendment_reason": "terms"}
+	if got := lcCode(validatePurchaseOrderEditRules(f.tenantID, "LC-PO-7", status, prior, same)); got != "" {
+		t.Fatalf("a save that leaves the lines alone: got %q", got)
+	}
+	// A multi-PO receipt counts for each PO it lists.
+	f.po("LC-PO-8", map[string]interface{}{"sku": "LC-A", "qty": 5, "rate": 100.0})
+	multi := f.grn("LC-GRN-8", "LC-PO-X", "LC-A", 1, 1)
+	multi["po_ids"] = "LC-PO-X,LC-PO-8"
+	f.insert("LC-GRN-8", "GRN", "Draft", multi)
+	if got := amend("LC-PO-8", 6); got != "PURCHA-9364" {
+		t.Fatalf("multi-PO receipt: want PURCHA-9364, got %q", got)
+	}
+	// Cancelled or in the recycle bin, the receipt no longer holds the PO.
+	if _, err := db.DB.Exec("UPDATE " + f.schema + ".documents SET status = 'Cancelled' WHERE id = 'LC-GRN-7'"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.DB.Exec("UPDATE " + f.schema + ".documents SET deleted_at = CURRENT_TIMESTAMP WHERE id = 'LC-GRN-8'"); err != nil {
+		t.Fatal(err)
+	}
+	if got := amend("LC-PO-7", 12); got != "" {
+		t.Fatalf("receipt cancelled: the PO is editable again, got %q", got)
+	}
+	if got := amend("LC-PO-8", 6); got != "" {
+		t.Fatalf("receipt recycled: the PO is editable again, got %q", got)
+	}
+}
+
 func TestStage14811DuplicateChallanWarning(t *testing.T) {
 	f := newPOLCFixture(t)
 	f.base()

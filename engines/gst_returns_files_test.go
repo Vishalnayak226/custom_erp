@@ -242,6 +242,17 @@ func TestGSTR2BImportAndMatch(t *testing.T) {
 		t.Fatalf("unchanged line lost its decision: %q", dec)
 	}
 	d1b := `{"inum":"D-1","dt":"09-10-2026","val":2400,"txval":2040,"cgst":180,"sgst":180}`
+	// 370.11: the preview says the changed line's decision would go, and writes nothing.
+	pv, err := PreviewGSTR2B(tenantID, "2026-10", file(d1b))
+	if err != nil || !pv.Preview || pv.Kept != 0 || pv.Dropped != 1 || pv.Replaces < 4 {
+		t.Fatalf("preview of a changed line: %+v %v", pv, err)
+	}
+	if _, _, dec := status("D-1"); dec != "Query raised" {
+		t.Fatalf("a preview must leave the month alone, decision now %q", dec)
+	}
+	if pv, err := PreviewGSTR2B(tenantID, "2026-10", file(d1)); err != nil || pv.Kept != 1 || pv.Dropped != 0 {
+		t.Fatalf("preview of the same file keeps the decision: %+v %v", pv, err)
+	}
 	if _, err = ImportGSTR2B(tenantID, "2026-10", file(d1b), "tester"); err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +286,7 @@ func TestGSTR2BNotesAndUnregisteredVendor(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	note("DN-1", "DebitNote", 236, 36, "2026-10-10 11:00:00")        // answers the supplier's credit note
+	note("DN-1", "DebitNote", 236, 36, "2026-10-10 11:00:00")         // answers the supplier's credit note
 	note("VCN-1", "VendorCreditNote", 118, 18, "2026-10-12 11:00:00") // answers the supplier's debit note
 	note("DN-2", "DebitNote", 59, 9, "2026-10-20 11:00:00")           // the supplier has not reported it
 	note("DN-OLD", "DebitNote", 50, 0, "2026-09-20 11:00:00")         // another month

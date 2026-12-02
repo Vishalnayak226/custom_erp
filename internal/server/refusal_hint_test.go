@@ -42,6 +42,7 @@ func TestStage140144HintFollowsTheKindOfRefusal(t *testing.T) {
 		{"return routing", "return_location is required (no return location could be auto-routed for this request)", "return location"},
 		{"exchange not stocked", "exchange for R1: R2 is not stocked at HO, so it cannot be given in exchange", "give in exchange"},
 		{"exchange short", "exchange for R1: R2 has only 1 free to sell at HO; the exchange needs 2", "give in exchange"},
+		{"courier not connected", "GUIDE is not connected to this app - nothing was sent to it", "ship by hand"},
 	}
 	for _, k := range kinds {
 		for path, w := range map[string]func(http.ResponseWriter, *http.Request){"generic": generic(k.msg), "detail": detail(k.msg)} {

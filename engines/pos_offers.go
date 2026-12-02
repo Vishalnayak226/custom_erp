@@ -68,6 +68,10 @@ type OfferEvaluationInput struct {
 	// bill being priced, which never counts against an offer's use limit.
 	Location   string `json:"location,omitempty"`
 	CartNumber string `json:"cart_number,omitempty"`
+	// SkipOffers (item 358.2, D2): automatic offers the cashier took off
+	// this bill with the Savings panel's x. A coupon offer is not skipped
+	// here - the cashier takes its code out instead.
+	SkipOffers []string `json:"skip_offers,omitempty"`
 }
 
 // AppliedOffer is one offer that matched, and what it took off the bill.
@@ -179,6 +183,25 @@ type offerRule struct {
 // offer that applies ends evaluation - nothing after it is considered. This
 // keeps "one big offer OR several small ones" predictable for the cashier
 // rather than depending on row order.
+// offersNotSkipped drops the automatic offers the cashier removed (358.2).
+func offersNotSkipped(rules []offerRule, skip []string) []offerRule {
+	if len(skip) == 0 {
+		return rules
+	}
+	drop := map[string]bool{}
+	for _, id := range skip {
+		drop[strings.TrimSpace(id)] = true
+	}
+	kept := rules[:0:0]
+	for _, r := range rules {
+		if r.couponCode == "" && drop[r.id] {
+			continue
+		}
+		kept = append(kept, r)
+	}
+	return kept
+}
+
 func EvaluatePOSOffers(tenantID string, input OfferEvaluationInput) (*OfferEvaluation, error) {
 	gross := 0.0
 	totalQty := 0
@@ -236,6 +259,7 @@ func EvaluatePOSOffers(tenantID string, input OfferEvaluationInput) (*OfferEvalu
 
 	// 146.2.5: an offer for a customer tag is seen by customers carrying it only.
 	rules = offersForCustomerTags(rules, tenantID, input.CustomerID)
+	rules = offersNotSkipped(rules, input.SkipOffers)
 
 	sort.SliceStable(rules, func(i, j int) bool {
 		if rules[i].priority != rules[j].priority {

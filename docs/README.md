@@ -47,6 +47,7 @@ The same help topics open inside the app from **Help** on every screen.
 | Bring in a new customer and their data | [Onboarding workbook](implementation/onboarding-workbook.md), [data handbook](data/data-handbook.md) |
 | Plan cutover, training and support | [Delivery workbook](implementation/delivery-workbook.md) |
 | Run acceptance tests before go-live | [UAT checklist](guides/uat-checklist.md), [UAT run sheet](operations/uat-run-sheet.md) |
+| Set up and test WhatsApp and SMS journeys | [CRM journeys setup](operations/crm-journeys-setup.md) |
 
 ## I build or change the ERP
 
@@ -85,6 +86,12 @@ The same help topics open inside the app from **Help** on every screen.
 | Read the requirements | [Business requirements](requirements/business-requirements.md), [product requirements](requirements/product-requirements.md), [non-functional requirements](requirements/nonfunctional-requirements.md) |
 | Read market and competitor research | [Market](product/research/market-intelligence.md), [OMS benchmark](product/research/oms-benchmark.md), [WMS benchmark](product/research/wms-benchmark.md) |
 
+## I sell the ERP
+
+| I want to… | Read |
+|---|---|
+| Pitch Wholeops: the deck to present and the overview PDF to email | [Sales pitch files](product/sales-pitch/readme.md) |
+
 ## Security, privacy and legal
 
 | I want to… | Read |
@@ -108,7 +115,7 @@ Nothing there describes the system as it is today.
 | `user/` | Printable user and admin manuals, generated from `kb/` |
 | `sop-video/` | Video walk-throughs of common tasks |
 | `implementation/` | Workbooks for bringing a new customer live |
-| `product/` | Vision, roadmap, capability register, feature plans and `research/` |
+| `product/` | Vision, roadmap, capability register, feature plans, `research/` and the sales deck and overview in `sales-pitch/` |
 | `requirements/` | Business, product, control and non-functional requirements, one page per module in `modules/` |
 | `architecture/` | How the system is built, design specifications and `decisions/` |
 | `api/` | Public API guide, contract, message catalog and the OpenAPI file |

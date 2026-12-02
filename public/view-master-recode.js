@@ -29,9 +29,10 @@ async function loadPlan(doctype, prefix, length, opts = {}) {
   return res.json();
 }
 
-export async function renderMasterRecodePanel(host, doctype, label) {
+export async function renderMasterRecodePanel(host, doctype, label, after = () => renderView('doctype-table')) {
   // Opened on every master list for an admin: a list with nothing to clean
-  // (or a type the server does not clean) just shows nothing.
+  // (or a type the server does not clean) just shows nothing. 408.2: a master
+  // with its own page (Stores) passes `after`, its own list's redraw.
   let plan = await loadPlan(doctype, '', 0, { quiet: true });
   if (!plan || !Array.isArray(plan.rows) || plan.rows.length === 0) { host.remove(); return; }
 
@@ -117,7 +118,7 @@ export async function renderMasterRecodePanel(host, doctype, label) {
       if (!res.ok) { await showApiError(res, 'The codes were not changed.'); return; }
       const done = await res.json();
       showToast(`${(done.rows || []).length} ${label} code${(done.rows || []).length === 1 ? '' : 's'} renumbered.`, { variant: 'success' });
-      renderView('doctype-table');
+      after();
     }));
   };
   notice();

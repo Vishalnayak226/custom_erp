@@ -11,6 +11,7 @@
 //	DATABASE_URL=postgres://.../erp_synth go run ./cmd/synthtenant -shape 10k -seed 1 -measure
 //	DATABASE_URL=postgres://.../erp_synth go run ./cmd/synthtenant -shape small -seed 2 -slow-ms 25
 //	DATABASE_URL=postgres://.../erp_synth go run ./cmd/synthtenant -delete synth-small-1
+//	DATABASE_URL=postgres://.../postgres go run ./cmd/synthtenant -sandbox   # 370.16, see sandbox.go
 package main
 
 import (
@@ -36,6 +37,8 @@ func main() {
 	bills := flag.Int("bills", 0, "override the shape's bill count (masters and stock keep the shape's size)")
 	slowMs := flag.Int("slow-ms", 0, "sample statements running longer than this many ms during the build and print the top fingerprints (0 = off)")
 	workers := flag.Int("workers", 1, "parallel POS loaders, sharded by store (same checksum as 1; not with -measure)")
+	sandbox := flag.Bool("sandbox", false, "developer sandbox in one command: make or reuse -sandbox-db on DATABASE_URL's server, apply every migration, build a fresh small client "+sandboxTenant)
+	sandboxDB := flag.String("sandbox-db", "erp_synth_sandbox", "the scratch database -sandbox uses (must contain synth)")
 	flag.Parse()
 
 	// Before anything connects: nothing this run does may leave the machine.
@@ -44,6 +47,13 @@ func main() {
 	if raw == "" {
 		fmt.Fprintln(os.Stderr, "DATABASE_URL is not set")
 		os.Exit(2)
+	}
+	if *sandbox {
+		if err := runSandbox(raw, *sandboxDB, *seed); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
 	}
 	db.InitDB(raw)
 	if err := engines.CheckSyntheticTarget(); err != nil {

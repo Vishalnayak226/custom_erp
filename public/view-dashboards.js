@@ -190,7 +190,7 @@ function filterBar(cd, f, stores) {
   return `${dated ? `<div class="form-group"><label class="form-label" for="dash-range">Dates</label><select id="dash-range" class="form-select">${RANGES.map(([v, l]) => `<option value="${v}"${(f.range || 'mtd') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="form-group dash-custom${f.range === 'custom' ? '' : ' hidden'}"><label class="form-label" for="dash-from">From</label><input type="date" id="dash-from" class="form-input" value="${esc(f.from || '')}"></div>
     <div class="form-group dash-custom${f.range === 'custom' ? '' : ' hidden'}"><label class="form-label" for="dash-to">To</label><input type="date" id="dash-to" class="form-input" value="${esc(f.to || '')}"></div>` : ''}
-    ${stores.length > 1 ? `<div class="form-group"><label class="form-label" for="dash-store">Store</label><select id="dash-store" class="form-select"><option value="">All my stores</option>${stores.map(s => `<option value="${esc(s.code)}"${f.store === s.code ? ' selected' : ''}>${esc(s.name || s.code)}</option>`).join('')}</select></div>` : ''}
+    ${stores.length > 1 ? `<div class="form-group"><label class="form-label" for="dash-store">Stores</label><input id="dash-store" class="form-input" value="${esc(f.store || '')}"></div>` : ''}
     ${has('brand') ? `<div class="form-group"><label class="form-label" for="dash-brand">Brand</label><input id="dash-brand" class="form-input" value="${esc(f.brand || '')}" placeholder="Any"></div>` : ''}
     ${has('category') ? `<div class="form-group"><label class="form-label" for="dash-category">Category</label><input id="dash-category" class="form-input" value="${esc(f.category || '')}" placeholder="Any"></div>` : ''}
     ${has('channel') ? `<div class="form-group"><label class="form-label" for="dash-channel">Channel</label><input id="dash-channel" class="form-input" value="${esc(f.channel || '')}" placeholder="Any"></div>` : ''}`;
@@ -310,6 +310,9 @@ async function openDashboard(panel, id, { edit = false, draft = null } = {}) {
     grid.querySelectorAll('[data-dash-csv]').forEach(b => b.addEventListener('click', () => downloadCSV(cd.widgets[Number(b.dataset.dashCsv)], grid.querySelector(`[data-dash-body="${b.dataset.dashCsv}"]`)?._result)));
     grid.querySelectorAll('[data-dash-xlsx]').forEach(b => b.addEventListener('click', () => downloadXLSX(cd.widgets[Number(b.dataset.dashXlsx)], f)));
   };
+  // 389.5: the dashboard reads one store, several, or all of the viewer's.
+  const storeEl = root.querySelector('#dash-store');
+  if (storeEl) loadViewModule('/view-store.js?v=1').then(m => m.attachStorePicker(storeEl, { stores, allLabel: 'All my stores' })).catch(() => {});
   root.querySelector('#dash-filters').addEventListener('change', () => {
     f = readFilters(root, f);
     root.querySelectorAll('.dash-custom').forEach(el => el.classList.toggle('hidden', f.range !== 'custom'));
@@ -465,7 +468,7 @@ function openWidgetEditor(widget, f) {
         <div class="form-group"><label class="form-label" for="dwe-source">Data from</label><select id="dwe-source" class="form-select">${opt([['dataset', 'A dataset (choose fields)'], ['report', 'A report']], w.source)}</select></div>
         ${w.source === 'report' ? `
           <div class="form-group"><label class="form-label" for="dwe-report">Report</label><select id="dwe-report" class="form-select">${opt(catalog.map(d => [d.id, `${d.category} · ${d.label}`]), w.report_id, 'Choose a report…')}</select></div>
-          ${(rep?.params || []).map(p => `<div class="form-group"><label class="form-label" for="dwe-p-${esc(p.key)}">${esc(p.label)}</label><input id="dwe-p-${esc(p.key)}" data-dwe-param="${esc(p.key)}"${p.type === 'link' && p.options ? ` data-dwe-link="${esc(p.options)}" autocomplete="off"` : ''} class="form-input" type="${p.type === 'date' ? 'date' : 'text'}" value="${esc((w.report_params || {})[p.key] || '')}"></div>`).join('')}
+          ${(rep?.params || []).map(p => `<div class="form-group"><label class="form-label" for="dwe-p-${esc(p.key)}">${esc(p.label)}</label><input id="dwe-p-${esc(p.key)}" data-dwe-param="${esc(p.key)}"${p.multi ? ' data-dwe-stores' : p.type === 'link' && p.options ? ` data-dwe-link="${esc(p.options)}" autocomplete="off"` : ''} class="form-input" type="${p.type === 'date' ? 'date' : 'text'}" value="${esc((w.report_params || {})[p.key] || '')}"></div>`).join('')}
           <div class="form-group"><label class="form-label" for="dwe-kind">Show as</label><select id="dwe-kind" class="form-select">${opt([['table', 'Table'], ['bar', 'Bar'], ['number', 'Number']], w.kind)}</select></div>`
         : `
           <div class="form-group"><label class="form-label" for="dwe-dataset">Dataset</label><select id="dwe-dataset" class="form-select">${opt(meta.datasets.map(d => [d.key, d.label]), q.dataset)}</select><div class="dash-note">${esc(ds.about || '')}</div></div>
@@ -489,7 +492,7 @@ function openWidgetEditor(widget, f) {
           ${w.kind === 'number' ? `<label class="dash-editor-row"><input type="checkbox" id="dwe-compare"${q.compare ? ' checked' : ''}> Show the change on the period before</label>` : ''}
           <label class="dash-editor-row"><input type="checkbox" id="dwe-own"${w.own_filters ? ' checked' : ''}> Keep its own dates and store (ignore the dashboard's)</label>
           ${w.own_filters ? `<div class="dash-editor-row"><input type="date" id="dwe-from" class="form-input" value="${esc(q.date_from || '')}" aria-label="From"><input type="date" id="dwe-to" class="form-input" value="${esc(q.date_to || '')}" aria-label="To">
-            ${stores.length > 1 ? `<select id="dwe-store" class="form-select" aria-label="Store">${opt(stores.map(s => [s.code, s.name || s.code]), q.store || '', 'All my stores')}</select>` : ''}</div>` : ''}`}
+            ${stores.length > 1 ? `<input id="dwe-store" class="form-input" aria-label="Stores" value="${esc(q.store || '')}">` : ''}</div>` : ''}`}
         <div class="dash-editor-row"><label class="form-label s-116966" for="dwe-w">Width</label><select id="dwe-w" class="form-select">${opt([['3', 'Quarter'], ['4', 'Third'], ['6', 'Half'], ['8', 'Two thirds'], ['12', 'Full']], String(w.w || 6))}</select>
           <label class="form-label s-116966" for="dwe-h">Height</label><select id="dwe-h" class="form-select">${opt([['1', 'Short'], ['2', 'Medium'], ['3', 'Tall'], ['4', 'Taller']], String(w.h || 2))}</select></div>
       </div><div><div class="form-label">Preview</div><div class="dash-preview" id="dwe-preview"><p class="dash-empty">…</p></div></div></div>`;
@@ -575,6 +578,9 @@ function openWidgetEditor(widget, f) {
         window.attachLinkTypeahead?.(el, el.dataset.dweLink, { noSetupHint: true });
         if (code) el.value = code;
       });
+      body.querySelectorAll('[data-dwe-stores]').forEach(el => loadViewModule('/view-store.js?v=1').then(m => m.attachStorePicker(el)).catch(() => {}));
+      const storeEl = body.querySelector('#dwe-store');
+      if (storeEl) loadViewModule('/view-store.js?v=1').then(m => m.attachStorePicker(storeEl, { stores, allLabel: 'All my stores', title: 'Stores' })).catch(() => {});
       body.addEventListener('change', () => { read(box); if (!redrawing) redraw(box); });
       body.addEventListener('input', (e) => { if (e.target.id === 'dwe-title') return; clearTimeout(timer); timer = setTimeout(() => { read(box); preview(box); }, 600); });
       body.querySelector('#dwe-madd')?.addEventListener('click', () => { read(box); w.query.measures.push({ agg: 'sum', field: '' }); read(box); redraw(box); });
@@ -688,7 +694,7 @@ async function exportPDF(cd, f) {
     '--text-main:#111827;--text-muted:#6b7280;--border-color:#e5e7eb;--panel-bg:#ffffff;--surface-subtle:#f3f4f6;--success-color:#15803d;--danger-color:#b91c1c;' +
     '--chart-1:#4f6bed;--chart-2:#16a34a;--chart-3:#f59e0b;--chart-4:#dc2626;--chart-5:#0891b2;--chart-6:#9333ea;--chart-7:#db2777;--chart-8:#65a30d;';
   const [from, to] = rangeDates(f);
-  box.innerHTML = `<h2 class="s-58d955">${esc(cd.name)}</h2><p class="s-878369">${from ? `${esc(from)} to ${esc(to)}` : 'All dates'}${f.store ? ` · ${esc(f.store)}` : ''}</p>
+  box.innerHTML = `<h2 class="s-58d955">${esc(cd.name)}</h2><p class="s-878369">${from ? `${esc(from)} to ${esc(to)}` : 'All dates'}${f.store ? ` · ${esc(f.store.split(',').length > 2 ? `${f.store.split(',').length} stores` : f.store)}` : ''}</p>
     <div class="dash-grid">${cd.widgets.map((w, i) => `<div class="dash-widget" data-css="grid-column: span ${w.w || 6}; grid-row: span ${w.h || 2};"><div class="dash-widget-head"><span class="dash-widget-title">${esc(w.title)}</span></div><div class="dash-widget-body" data-p="${i}"></div></div>`).join('')}</div>`;
   document.body.appendChild(box);
   results.forEach((r, i) => {

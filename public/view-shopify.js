@@ -13,6 +13,8 @@
 const esc = (s) => window.escapeHTMLText(String(s ?? ''));
 // 49.8.5: a credential timestamp on one short line.
 const shpWhen = (v) => v ? String(v).slice(0, 16).replace('T', ' ') : '—';
+// 386.1/386.2: the modules the link serves, by their API short name.
+const SHP_MODULES = { pim: 'PIM', oms: 'OMS', crm: 'CRM' };
 let lastCheck = null;
 
 async function call(path, body) {
@@ -22,7 +24,7 @@ async function call(path, body) {
   return res.json().catch(() => ({}));
 }
 
-export async function renderShopifyPage(root, channel) {
+export async function renderShopifyPage(root, channel, from) {
   if (!root) return;
   const base = `/api/v1/shopify/${encodeURIComponent(channel)}`;
   const [ov, storesRes, linksRes] = await Promise.all([
@@ -34,35 +36,66 @@ export async function renderShopifyPage(root, channel) {
   const stores = (storesRes || []).filter(s => (s.status || 'Active') === 'Active');
   const links = linksRes.links || [];
   const s = ov.settings || {};
-  const locs = (lastCheck && lastCheck.channel === channel ? lastCheck.locations : null) || Object.keys(s.locations || {}).map(id => ({ id, name: id.split('/').pop() }));
+  const saved = [...new Set([...Object.keys(s.locations || {}), ...(s.one_location ? [s.one_location] : [])])];
+  const locs = (lastCheck && lastCheck.channel === channel ? lastCheck.locations : null) || saved.map(id => ({ id, name: id.split('/').pop() }));
   const storeOpts = (v) => `<option value="">— not used —</option>${stores.map(st => `<option value="${esc(st.id)}"${st.id === v ? ' selected' : ''}>${esc(st.name || st.id)}</option>`).join('')}`;
+  // 407.1: store to store (a location per store) or one location (the stores ticked, added up).
+  const oneLayout = s.stock_layout === 'one';
+  const oneStores = new Set(s.one_stores || []);
+  const locOpts = (v) => `<option value="">— choose —</option>${locs.map(l => `<option value="${esc(l.id)}"${l.id === v ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}`;
+  // 386.1: only the parts of the modules this client holds.
+  const held = ov.modules?.length ? ov.modules : Object.keys(SHP_MODULES);
+  const has = (...ms) => ms.some(m => held.includes(m));
+  const apps = ov.apps || {};
+  const hide = (on) => (on ? '' : ' hidden');
   const tick = (id, label, on) => `<label class="s-aad788"><input type="checkbox" id="${id}"${on ? ' checked' : ''}> ${label}</label>`;
   root.innerHTML = `
     <div class="page-header"><div class="page-title-section"><h1 class="page-title">Shopify — ${esc(ov.name || channel)}</h1></div>
-      <div><button type="button" class="btn btn-outline" id="shp-back">← Channels</button></div></div>
+      <div><button type="button" class="btn btn-outline" id="shp-back">← ${from === 'oms' ? 'OMS settings' : 'Channels'}</button></div></div>
     <div class="table-panel s-7effd2">
       <h2 class="card-title">1. Connect</h2>
       <div class="s-aad644">
         <div class="form-group"><label class="form-label" for="shp-domain">Shop address</label><input id="shp-domain" class="form-input s-a20ea0" placeholder="yourstore.myshopify.com" value="${esc(ov.shop_domain || '')}"></div>
-        <div class="form-group"><label class="form-label" for="shp-token">Admin API access token</label><input id="shp-token" type="password" class="form-input s-30196d" autocomplete="off" placeholder="${ov.credentials_set ? 'saved - type to replace' : 'shpat_...'}"></div>
-        <div class="form-group"><label class="form-label" for="shp-secret">Webhook secret (API secret key)</label><input id="shp-secret" type="password" class="form-input s-0fac91" autocomplete="off" placeholder="${ov.webhook_secret_set ? 'saved - type to replace' : 'required for orders'}"></div>
+        <div class="form-group"><label class="form-label" for="shp-client-id">Client ID</label><input id="shp-client-id" class="form-input s-30196d" autocomplete="off" value="${esc(ov.client_id || '')}"></div>
+        <div class="form-group"><label class="form-label" for="shp-client-secret">Client secret</label><input id="shp-client-secret" type="password" class="form-input s-0fac91" autocomplete="off" placeholder="${ov.client_secret_set ? 'saved - type to replace' : ''}"></div>
         <button type="button" class="btn btn-primary" id="shp-save-cred">Save</button>
         <button type="button" class="btn btn-outline" id="shp-check"${ov.credentials_set ? '' : ' disabled'}>Test connection</button>
         ${ov.credentials_set ? '<button type="button" class="btn btn-outline" id="shp-disconnect">Disconnect</button>' : ''}
       </div>
+      <details${ov.access_token_set ? ' open' : ''}><summary>Fixed token (older app)</summary><div class="s-aad644">
+        <div class="form-group"><label class="form-label" for="shp-token">Admin API access token</label><input id="shp-token" type="password" class="form-input s-30196d" autocomplete="off" placeholder="${ov.access_token_set ? 'saved - type to replace' : 'shpat_...'}"></div>
+        <div class="form-group"><label class="form-label" for="shp-secret">Webhook secret</label><input id="shp-secret" type="password" class="form-input s-0fac91" autocomplete="off" placeholder="${ov.webhook_secret_set ? 'saved - type to replace' : 'API secret key'}"></div>
+      </div></details>
+      ${held.length > 1 ? `<details${Object.keys(apps).length ? ' open' : ''}><summary>Own app per module</summary>${held.map(m => `<div class="s-aad644">
+        <div class="form-group"><label class="form-label" for="shp-app-id-${m}">${SHP_MODULES[m]} client ID</label><input id="shp-app-id-${m}" data-shp-app="${m}" class="form-input s-30196d" autocomplete="off" placeholder="blank = the main app" value="${esc((apps[m] || {}).client_id || '')}"></div>
+        <div class="form-group"><label class="form-label" for="shp-app-secret-${m}">${SHP_MODULES[m]} client secret</label><input id="shp-app-secret-${m}" type="password" class="form-input s-0fac91" autocomplete="off" placeholder="${(apps[m] || {}).client_secret_set ? 'saved - type to replace' : ''}"></div>
+        ${apps[m] ? `<button type="button" class="btn btn-outline" data-shp-app-remove="${m}">Remove</button>` : ''}</div>`).join('')}</details>` : ''}
       ${ov.credentials_set ? `<div class="text-muted s-8a77e5">Owner ${esc((ov.credential || {}).owner || '—')} · Last used ${esc(shpWhen((ov.credential || {}).last_used_at))} · Expires ${(ov.credential || {}).expired ? '<span class="badge badge-danger">Expired</span>' : esc(shpWhen((ov.credential || {}).expires_at))}</div>` : ''}
       <div id="shp-check-out" class="s-d2c171">${s.shop ? `<span class="badge badge-success">Connected to ${esc(s.shop)}</span>` : ''}</div>
     </div>
-    <div class="table-panel s-7effd2">
+    <div class="table-panel s-7effd2"${hide(has('pim', 'oms'))}>
       <h2 class="card-title">2. Stores, prices and what syncs</h2>
+      <div class="s-f4e719" role="radiogroup" aria-label="Stock layout">
+        <label class="s-aad788"><input type="radio" name="shp-layout" value="stores"${oneLayout ? '' : ' checked'}> Store to store</label>
+        <label class="s-aad788"><input type="radio" name="shp-layout" value="one"${oneLayout ? ' checked' : ''}> One location</label>
+      </div>
+      <div id="shp-layout-stores"${hide(!oneLayout)}>
       <table class="dash-table s-224989"><thead><tr><th>Shopify location</th><th>Store</th></tr></thead>
         <tbody>${locs.length ? locs.map(l => `<tr><td>${esc(l.name)}</td><td><select class="form-select" data-shp-loc="${esc(l.id)}">${storeOpts((s.locations || {})[l.id])}</select></td></tr>`).join('') : '<tr><td colspan="2" class="text-muted">Test the connection to list the shop\'s locations.</td></tr>'}</tbody></table>
+      </div>
+      <div id="shp-layout-one"${hide(oneLayout)}>
+        <div class="form-group"><label class="form-label" for="shp-one-loc">Shopify location</label><select id="shp-one-loc" class="form-select">${locOpts(s.one_location)}</select></div>
+        <div class="form-label">Stores added up</div>
+        <div class="s-f4e719">${stores.map(st => `<label class="s-aad788"><input type="checkbox" data-shp-one-store="${esc(st.id)}"${oneStores.has(st.id) ? ' checked' : ''}> ${esc(st.name || st.id)}</label>`).join('') || '<span class="text-muted">No active stores.</span>'}</div>
+      </div>
       <div class="s-1bd0c9">
         <div class="form-group"><label class="form-label" for="shp-buffer">Safety buffer (units kept back)</label><input id="shp-buffer" type="number" min="0" class="form-input s-465bfe" value="${esc(ov.inventory_buffer ?? 0)}"></div>
         <div class="form-group"><label class="form-label" for="shp-pricelist">Price list Shopify sells at</label><input id="shp-pricelist" class="form-input s-2acaf3" placeholder="blank = the item's sale price" value="${esc(s.price_list || '')}"></div>
       </div>
-      <div class="s-f4e719">${tick('shp-sync-prices', 'Send prices', s.sync_prices !== false)}${tick('shp-sync-stock', 'Send stock', s.sync_stock !== false)}${tick('shp-sync-orders', 'Take orders in', s.sync_orders !== false)}</div>
-      <div class="s-75816c"><button type="button" class="btn btn-primary" id="shp-save-settings">Save</button></div>
+      <div class="s-f4e719">${tick('shp-sync-prices', 'Send prices', s.sync_prices !== false)}${tick('shp-sync-stock', 'Send stock', s.sync_stock !== false)}${has('oms') ? tick('shp-sync-orders', 'Take orders in', s.sync_orders !== false) : ''}</div>
+      <div class="s-75816c"><button type="button" class="btn btn-primary" id="shp-save-settings">Save</button>
+        <button type="button" class="btn btn-outline" id="shp-make-locs"${ov.credentials_set ? '' : ' disabled'}>Make Shopify locations</button></div>
+      <div id="shp-loc-plan"></div>
     </div>
     <div class="table-panel s-7effd2">
       <h2 class="card-title">3. Webhooks</h2>
@@ -70,16 +103,16 @@ export async function renderShopifyPage(root, channel) {
       <div>${s.webhooks_registered_at ? `<span class="badge badge-success">Registered ${esc(s.webhooks_registered_at.slice(0, 16).replace('T', ' '))}</span> ` : ''}
         <button type="button" class="btn btn-outline" id="shp-webhooks"${ov.credentials_set ? '' : ' disabled'}>${s.webhooks_registered_at ? 'Register again' : 'Register'}</button></div>
     </div>
-    <div class="table-panel s-7effd2">
+    <div class="table-panel s-7effd2"${hide(has('pim', 'oms'))}>
       <h2 class="card-title">4. Products, prices and stock</h2>
       <p class="text-muted s-90fbed">${ov.links} item(s) in ${ov.products} Shopify product(s). Edits made in Shopify are overwritten.</p>
-      <div class="s-d3162f">
+      <div class="s-d3162f"${hide(has('pim'))}>
         <button type="button" class="btn btn-primary" id="shp-publish">Publish designs not on Shopify yet</button>
         <input id="shp-design" class="form-input s-2acaf3" placeholder="or a design / item code">
         <button type="button" class="btn btn-outline" id="shp-publish-one">Publish it</button>
-        <button type="button" class="btn btn-outline" id="shp-link">Link existing Shopify products (by SKU / barcode)</button>
       </div>
       <div class="s-b32917">
+        <button type="button" class="btn btn-outline" id="shp-link">Link existing Shopify products (by SKU / barcode)</button>
         <button type="button" class="btn btn-outline" id="shp-prices">Send changed prices</button>
         <button type="button" class="btn btn-outline" id="shp-prices-all">Send all prices</button>
         <button type="button" class="btn btn-outline" id="shp-stock">Send changed stock</button>
@@ -92,7 +125,7 @@ export async function renderShopifyPage(root, channel) {
           <tbody>${links.map(l => `<tr><td>${esc(l.sku)}</td><td>${esc(l.name)}</td><td>${esc(l.design)}</td><td class="num">${esc(l.last_price || '')}</td><td class="num">${esc(l.last_compare_at || '')}</td>
             <td>${esc(Object.values(l.last_stock || {}).join(' / '))}</td></tr>`).join('') || '<tr><td colspan="6" class="text-muted">Nothing linked yet.</td></tr>'}</tbody></table></div></details>
     </div>
-    <div class="table-panel s-7effd2">
+    <div class="table-panel s-7effd2"${hide(has('oms'))}>
       <h2 class="card-title">5. Orders and payouts</h2>
       ${ov.channel_changes ? `<p class="text-muted s-90fbed"><b>${ov.channel_changes}</b> waiting in OMS → <b>Channel changes</b>.</p>` : ''}
       <button type="button" class="btn btn-outline" id="shp-pull">Pull orders now</button>
@@ -107,13 +140,29 @@ export async function renderShopifyPage(root, channel) {
   const $ = (id) => root.querySelector(`#${id}`);
   const out = (html) => { $('shp-out').innerHTML = html; };
   const busy = async (btn, fn) => { btn.disabled = true; try { await fn(); } finally { btn.disabled = false; } };
-  const again = () => renderShopifyPage(root, channel);
+  const again = () => renderShopifyPage(root, channel, from);
 
-  $('shp-back').addEventListener('click', () => window.openSetupDoctype('Channel'));
+  $('shp-back').addEventListener('click', () => (from === 'oms' ? renderView('oms:settings') : window.openSetupDoctype('Channel')));
   $('shp-save-cred').addEventListener('click', (e) => busy(e.currentTarget, async () => {
-    const r = await call(`${base}/credentials`, { shop_domain: $('shp-domain').value, access_token: $('shp-token').value, webhook_secret: $('shp-secret').value });
+    // 381.2: the client ID is sent only when changed, so saving the shop
+    // address alone keeps a fixed-token login as it is.
+    const id = $('shp-client-id').value.trim();
+    // 386.2: a module's own app, sent only when something was typed.
+    const own = {};
+    root.querySelectorAll('[data-shp-app]').forEach(el => {
+      const m = el.dataset.shpApp, appID = el.value.trim(), secret = $(`shp-app-secret-${m}`).value;
+      const changedID = appID === ((apps[m] || {}).client_id || '') ? '' : appID;
+      if (changedID || secret) own[m] = { client_id: changedID, client_secret: secret };
+    });
+    const r = await call(`${base}/credentials`, { shop_domain: $('shp-domain').value, client_id: id === (ov.client_id || '') ? '' : id, client_secret: $('shp-client-secret').value, access_token: $('shp-token').value, webhook_secret: $('shp-secret').value, apps: own });
     if (r) { showToast('Saved. Test the connection next.', { variant: 'success' }); again(); }
   }));
+  root.querySelectorAll('[data-shp-app-remove]').forEach(btn => btn.addEventListener('click', (e) => busy(e.currentTarget, async () => {
+    const m = btn.dataset.shpAppRemove;
+    if (!await showCustomConfirm(`Remove the ${SHP_MODULES[m]} app? ${SHP_MODULES[m]} then uses the main app. Register the webhooks again after.`, 'Remove')) return;
+    const r = await call(`${base}/credentials`, { apps: { [m]: { remove: true } } });
+    if (r) { showToast('Removed.', { variant: 'success' }); again(); }
+  })));
   // 49.8.5: Disconnect removes the token and cancels queued syncs; links and settings stay.
   $('shp-disconnect')?.addEventListener('click', (e) => busy(e.currentTarget, async () => {
     if (!await showCustomConfirm('Disconnect this shop? Its webhooks are removed at Shopify, the saved token is removed and queued syncs are cancelled; product links and settings stay.', 'Disconnect')) return;
@@ -124,18 +173,64 @@ export async function renderShopifyPage(root, channel) {
     const r = await call(`${base}/do/check`, {});
     if (!r) return;
     lastCheck = { channel, locations: r.locations || [] };
-    showToast(r.missing_scopes?.length ? 'Connected, but the app is missing some access.' : `Connected to ${r.shop}.`, { variant: r.missing_scopes?.length ? 'warning' : 'success' });
+    const appErrors = (r.apps || []).filter(a => a.error);
+    // 385.1: ERP prices are rupees; a shop in another currency would show them as its own. Warn, never block.
+    const notINR = r.currency && r.currency !== 'INR';
+    const warn = r.missing_scopes?.length || appErrors.length || notINR;
+    showToast(warn ? 'Connected, but check the notes below.' : `Connected to ${r.shop}.`, { variant: warn ? 'warning' : 'success' });
     await again();
-    $('shp-check-out').innerHTML = `<span class="badge badge-success">Connected to ${esc(r.shop)} (${esc(r.domain)})</span> ${(r.locations || []).length} location(s).
-      ${r.missing_scopes?.length ? `<div class="login-error s-8a77e5">The app is missing: <b>${esc(r.missing_scopes.join(', '))}</b>. Add them under the app's Configuration → Admin API access scopes, save, reinstall, and test again.</div>` : ''}
-      ${r.payouts ? '' : '<div class="text-muted s-fe7b49">Payouts: give the app read_shopify_payments_payouts to bring Shopify Payments payouts in.</div>'}`;
+    // 386.2: one line per app when the modules use more than one.
+    const appLines = (r.apps || []).length > 1 ? (r.apps || []).map(a => `<div class="${a.error ? 'login-error' : 'text-muted'} s-fe7b49">${esc((a.modules || []).map(m => SHP_MODULES[m] || m).join(' + '))}: ${esc(a.error || (a.missing_scopes?.length ? 'missing ' + a.missing_scopes.join(', ') : 'OK'))}</div>`).join('') : '';
+    $('shp-check-out').innerHTML = `<span class="badge badge-success">Connected to ${esc(r.shop)} (${esc(r.domain)})</span> ${(r.locations || []).length} location(s)${r.currency ? ` · ${esc(r.currency)}` : ''}.
+      ${notINR ? `<div class="login-error s-8a77e5" id="shp-currency-warn">Shop currency is <b>${esc(r.currency)}</b>, not INR: ERP prices would show as ${esc(r.currency)}. Change it in Shopify: Settings › General › Store defaults.</div>` : ''}
+      ${appLines}
+      ${r.missing_scopes?.length ? `<div class="login-error s-8a77e5">Missing access: <b>${esc(r.missing_scopes.join(', '))}</b>. In the Dev Dashboard: the app's Versions › Create a version with them, Release, then test again.</div>` : ''}
+      ${r.payouts || !has('oms') ? '' : '<div class="text-muted s-fe7b49">Payouts: give the app read_shopify_payments_payouts to bring Shopify Payments payouts in.</div>'}`;
+  }));
+  root.querySelectorAll('input[name="shp-layout"]').forEach(r => r.addEventListener('change', () => {
+    const one = r.value === 'one' && r.checked;
+    $('shp-layout-stores').hidden = one;
+    $('shp-layout-one').hidden = !one;
   }));
   $('shp-save-settings').addEventListener('click', (e) => busy(e.currentTarget, async () => {
     const locations = {};
     root.querySelectorAll('[data-shp-loc]').forEach(sel => { if (sel.value) locations[sel.dataset.shpLoc] = sel.value; });
-    const r = await call(`${base}/settings`, { locations, price_list: $('shp-pricelist').value, inventory_buffer: Number($('shp-buffer').value) || 0,
-      sync_products: true, sync_prices: $('shp-sync-prices').checked, sync_stock: $('shp-sync-stock').checked, sync_orders: $('shp-sync-orders').checked });
+    const layout = root.querySelector('input[name="shp-layout"]:checked')?.value || 'stores';
+    const oneStoresPicked = [...root.querySelectorAll('[data-shp-one-store]:checked')].map(c => c.dataset.shpOneStore);
+    const r = await call(`${base}/settings`, { locations, stock_layout: layout, one_location: $('shp-one-loc').value, one_stores: oneStoresPicked,
+      price_list: $('shp-pricelist').value, inventory_buffer: Number($('shp-buffer').value) || 0,
+      sync_products: true, sync_prices: $('shp-sync-prices').checked, sync_stock: $('shp-sync-stock').checked, sync_orders: $('shp-sync-orders') ? $('shp-sync-orders').checked : s.sync_orders !== false });
     if (r) { showToast('Saved.', { variant: 'success' }); again(); }
+  }));
+  // 407.2: the ERP makes and links the Shopify locations - the plan first
+  // (the shop's room, what each store gets), then Make and link.
+  $('shp-make-locs').addEventListener('click', (e) => busy(e.currentTarget, async () => {
+    const layout = root.querySelector('input[name="shp-layout"]:checked')?.value || 'stores';
+    const codes = layout === 'one' ? [...root.querySelectorAll('[data-shp-one-store]:checked')].map(c => c.dataset.shpOneStore) : [];
+    const p = await call(`${base}/do/locations`, { layout, codes });
+    if (!p) return;
+    const rows = p.rows || [];
+    const what = (r) => r.problem ? `<span class="badge badge-warning">Skipped</span> <span class="text-muted">${esc(r.problem)}</span>` : (r.reuse ? 'Link' : 'Make');
+    const tickBox = (r) => (layout === 'one' || r.problem ? '' : `<input type="checkbox" data-shp-mk="${esc(r.stores[0])}" checked aria-label="${esc(r.stores[0])}">`);
+    $('shp-loc-plan').innerHTML = `<p class="text-muted">Shopify plan: ${p.active} of ${p.limit} locations used · ${p.room} free</p>
+      ${p.can_write || !p.to_make ? '' : '<div class="login-error">The Shopify app needs write_locations.</div>'}
+      ${rows.length ? `<table class="dash-table s-224989"><thead><tr><th></th><th>Store</th><th>Shopify location</th><th></th></tr></thead>
+        <tbody>${rows.map(r => `<tr><td>${tickBox(r)}</td><td>${esc(r.stores.join(', '))}</td><td>${esc(r.name)}</td><td>${what(r)}</td></tr>`).join('')}</tbody></table>
+        <button type="button" class="btn btn-primary" id="shp-make-go">Make and link</button>`
+        : `<p class="text-muted">${layout === 'one' ? 'The one location is linked.' : 'Every store has its Shopify location.'}</p>`}`;
+    const go = $('shp-make-go');
+    if (go) go.addEventListener('click', (ev) => busy(ev.currentTarget, async () => {
+      const picked = layout === 'one' ? codes : [...root.querySelectorAll('[data-shp-mk]:checked')].map(c => c.dataset.shpMk);
+      const r = await call(`${base}/do/locations`, { layout, codes: picked, make: true });
+      if (!r) return;
+      const done = (r.rows || []).filter(x => x.location);
+      if (lastCheck && lastCheck.channel === channel) {
+        done.forEach(x => { if (!(lastCheck.locations || []).some(l => l.id === x.location)) (lastCheck.locations = lastCheck.locations || []).push({ id: x.location, name: x.name }); });
+      }
+      showToast(`${done.length} Shopify location(s) linked${r.sent ? ` · ${r.sent} stock line(s) sent` : ''}.`, { variant: 'success' });
+      if (r.stock_error) showToast(`Stock not sent: ${r.stock_error}`, { variant: 'warning' });
+      again();
+    }));
   }));
   $('shp-webhooks').addEventListener('click', (e) => busy(e.currentTarget, async () => {
     const r = await call(`${base}/do/webhooks`, {});
@@ -156,7 +251,7 @@ export async function renderShopifyPage(root, channel) {
   }));
   const send = (path, body, label) => (e) => busy(e.currentTarget, async () => {
     const r = await call(`${base}/do/${path}`, body);
-    if (r) out(`<p>${label}: ${r.sent ?? r.processed ?? r.lines ?? 0}${r.failed ? ` (${r.failed} failed)` : ''}.</p>`);
+    if (r) out(`<p>${label}: ${r.sent ?? r.processed ?? r.lines ?? 0}${r.failed ? ` (${r.failed} failed)` : ''}.</p>${r.job ? `<p>Shopify is applying ${r.job.variants} prices in one job.</p>` : ''}`);
   });
   $('shp-prices').addEventListener('click', send('prices', {}, 'Prices sent'));
   $('shp-prices-all').addEventListener('click', send('prices', { full: true }, 'Prices sent'));

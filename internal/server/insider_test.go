@@ -354,9 +354,16 @@ export PATH="$shim:$PATH"; exec "$BASH" "$@"`
 	}
 
 	// media_sync itself refuses without the key, whoever calls it.
-	fn := regexp.MustCompile(`(?ms)^media_sync\(\) \{\n.*?^\}\n`).FindString(readLF(t, filepath.Join(root, "deploy", "backup.sh")))
+	// media_sync hands its folder to folder_sync (406.5), so both are taken.
+	backupSh := readLF(t, filepath.Join(root, "deploy", "backup.sh"))
+	fn := regexp.MustCompile(`(?ms)^media_sync\(\) \{\n.*?^\}\n`).FindString(backupSh)
 	if fn == "" {
 		t.Fatal("media_sync() not found in deploy/backup.sh")
+	}
+	if folder := regexp.MustCompile(`(?ms)^folder_sync\(\) \{\n.*?^\}\n`).FindString(backupSh); folder != "" {
+		fn = folder + fn
+	} else if strings.Contains(fn, "folder_sync") {
+		t.Fatal("media_sync() calls folder_sync(), which is not found in deploy/backup.sh")
 	}
 	calls := filepath.Join(t.TempDir(), "calls.log")
 	stubbed := `offsite_put() { echo "PUT $*" >> "$CALLS"; }

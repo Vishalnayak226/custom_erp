@@ -191,6 +191,18 @@ func handleGetReportExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if status == "Completed" && r.URL.Query().Get("download") == "1" {
+		// 424.2: format=xlsx serves the same stored rows as an Excel workbook.
+		if r.URL.Query().Get("format") == "xlsx" {
+			book, xerr := engines.ReportExportCSVToXLSX(csvBytes, "Report")
+			if xerr != nil {
+				writeEngineError(w, r, xerr, http.StatusInternalServerError)
+				return
+			}
+			w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+			w.Header().Set("Content-Disposition", attachmentDisposition(jobID+".xlsx"))
+			_, _ = w.Write(book)
+			return
+		}
 		w.Header().Set("Content-Type", "text/csv")
 		w.Header().Set("Content-Disposition", attachmentDisposition(jobID+".csv"))
 		_, _ = w.Write(csvBytes)

@@ -34,6 +34,7 @@ var reportQuestions = map[string]reportQuestion{
 	"cash-flow-forecast":      {"What cash is expected in and out?", "Expected receipts and payments by due date."},
 	"budget-variance":         {"Are we within budget?", "Budget against actual by account for the period."},
 	"pos-sale-reconciliation": {"Did every till sale post correctly?", "Each POS sale against the tender, revenue, tax and stock it posted."},
+	"upi-bills-not-confirmed": {"Which UPI bills has no provider statement confirmed?", "Till UPI payments on days a loaded BharatPe, PhonePe or Paytm statement covers for the store, with no UTR keyed, a UTR no statement has, a different statement amount, or a UTR on two bills."},
 	"stored-value-liability":  {"What do we owe on gift cards?", "Outstanding gift card balances against the liability account."},
 	"payroll-reconciliation":  {"Does payroll agree from gross pay to the bank and the ledger?", "Payslip gross, deductions and net against the GL, salary paid, and payments confirmed on the bank statement."},
 	// Stage 49.10.6b: the insider check on approval limits.

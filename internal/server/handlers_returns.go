@@ -159,6 +159,25 @@ func handleReturnEligibility(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(out)
 }
 
+// Item 370.21: every return and refund step runs only at one of the signed-in
+// user's stores (engines.CheckReturnStoreAccess). False means the refusal has
+// been written.
+func returnStepAllowed(w http.ResponseWriter, r *http.Request, returnID, what string) bool {
+	if err := engines.CheckReturnStoreAccess(r.Header.Get("Resolved-Tenant-ID"), r.Header.Get("Resolved-User-ID"), returnID, what); err != nil {
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+		return false
+	}
+	return true
+}
+
+func refundStepAllowed(w http.ResponseWriter, r *http.Request, refundID, what string) bool {
+	if err := engines.CheckRefundStoreAccess(r.Header.Get("Resolved-Tenant-ID"), r.Header.Get("Resolved-User-ID"), refundID, what); err != nil {
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+		return false
+	}
+	return true
+}
+
 func handleApproveReturnRequest(w http.ResponseWriter, r *http.Request) {
 	tenantID := r.Header.Get("Resolved-Tenant-ID")
 	if r.Method != http.MethodPost {
@@ -166,6 +185,9 @@ func handleApproveReturnRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	returnID := r.PathValue("id")
+	if !returnStepAllowed(w, r, returnID, "approve") {
+		return
+	}
 
 	var req struct {
 		ApprovedBy string `json:"approved_by"`
@@ -193,6 +215,9 @@ func handleRejectReturnRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	returnID := r.PathValue("id")
+	if !returnStepAllowed(w, r, returnID, "reject") {
+		return
+	}
 
 	var req struct {
 		ReasonCode string `json:"reason_code"`
@@ -217,6 +242,9 @@ func handleReceiveReturnRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	returnID := r.PathValue("id")
+	if !returnStepAllowed(w, r, returnID, "receive") {
+		return
+	}
 
 	var req struct {
 		ReceivedBy string `json:"received_by"`
@@ -240,6 +268,9 @@ func handleApplyReturnQC(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	returnID := r.PathValue("id")
+	if !returnStepAllowed(w, r, returnID, "inspect") {
+		return
+	}
 
 	var req struct {
 		Dispositions map[string]string `json:"dispositions"`
@@ -286,6 +317,9 @@ func handleScheduleReturnReversePickup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	returnID := r.PathValue("id")
+	if !returnStepAllowed(w, r, returnID, "book a pickup for") {
+		return
+	}
 
 	var req struct {
 		Provider      string `json:"provider"`
@@ -325,6 +359,9 @@ func handleApproveRefundRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	refundID := r.PathValue("id")
+	if !refundStepAllowed(w, r, refundID, "approve") {
+		return
+	}
 
 	var req struct {
 		ApprovedBy string `json:"approved_by"`
@@ -349,6 +386,9 @@ func handleRejectRefundRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	refundID := r.PathValue("id")
+	if !refundStepAllowed(w, r, refundID, "reject") {
+		return
+	}
 
 	var req struct {
 		ReasonCode string `json:"reason_code"`
@@ -376,6 +416,9 @@ func handleProcessRefundRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	refundID := r.PathValue("id")
+	if !refundStepAllowed(w, r, refundID, "process") {
+		return
+	}
 
 	var req struct {
 		ProcessedBy  string `json:"processed_by"`

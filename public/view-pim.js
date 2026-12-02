@@ -56,6 +56,10 @@ async function renderPIMView(container) {
     await renderPIMWorkflowRunsTab(container);
   } else if (currentPIMTab === 'media-library') {
     await renderPIMMediaLibraryTab(container);
+  } else if (currentPIMTab === 'ai-photos' || currentPIMTab === 'ai-drafts') {
+    // ask 413: AI product photos - setup (admin) and the drafts queue
+    const ai = await loadViewModule('/view-pim-ai-photos.js' + new URL(import.meta.url).search);
+    await (currentPIMTab === 'ai-photos' ? ai.renderAIPhotosSetup(container) : ai.renderAIDrafts(container));
   } else if (currentPIMTab === 'category-rules') {
     await (await loadViewModule('/view-pim-category-rules.js' + new URL(import.meta.url).search)).renderCategoryRules(container);
   } else if (currentPIMTab === 'stewardship') {
@@ -319,6 +323,8 @@ async function renderPIMDashboardTab(container) {
   panel.innerHTML = `<div class="s-34d8d3">${cards.map(([key, label, target]) => `<button class="table-panel pim-dashboard-card s-d5a21b" data-pim-dashboard-target="${target}"><div class="text-muted s-6cb285">${label}</div><div class="s-de7088">${stats[key] ?? 0}</div></button>`).join('')}</div>`;
   container.appendChild(panel);
   await renderPIMDashboardTaskCards(panel.firstElementChild);
+  // ask 413: AI photos waiting and the portal balance, only when AI photos are on; not awaited, the balance may be slow
+  loadViewModule('/view-pim-ai-photos.js' + new URL(import.meta.url).search).then(ai => ai.aiHomeTiles(panel.firstElementChild)).catch(() => {});
   panel.querySelectorAll('[data-pim-dashboard-target]').forEach(card => card.addEventListener('click', () => {
     const target = card.getAttribute('data-pim-dashboard-target');
     if (target === 'content') { currentDoctype = 'ProductContent'; currentSearchQuery = ''; currentTablePage = 1; renderView('doctype-table'); return; }

@@ -64,7 +64,8 @@ func TestStage14848ScreenOffersLegalEntityPicker(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(src)
-	for _, want := range []string{"data-po-le=", "legal_entity: le", "Legal entity"} {
+	// 410.5: the save sends only what the user picked, so the entity is set as body.legal_entity.
+	for _, want := range []string{"data-po-le=", "body.legal_entity = le", "Legal entity"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("view-procurement.js lacks %q", want)
 		}

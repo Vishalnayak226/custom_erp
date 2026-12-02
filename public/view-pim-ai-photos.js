@@ -1,0 +1,465 @@
+// Ask 413: AI product photos (PIM), on the client's own AI portal account.
+//  - renderAIPhotosSetup: PIM › AI Photos (admin) - keys, model, size, the
+//    standard instructions with their bucket folders, the balance with
+//    Recharge, and this month's usage.
+//  - renderAIDrafts: PIM › AI Drafts - photos waiting for approval, and Make
+//    photos for many designs or items at once.
+//  - attachAIPhotos: the Design / Item form's Images section - make photos
+//    for that record, approve or reject its drafts.
+//  - aiHomeTiles: PIM Home - photos waiting and the balance.
+// Server side: engines/pim_ai_photos.go, internal/server/handlers_pim_ai_photos.go.
+
+const QUERY = new URL(import.meta.url).search;
+for (const [id, href] of [['view-images-css', '/view-images.css'], ['view-pim-ai-photos-css', '/view-pim-ai-photos.css']]) {
+  if (document.getElementById(id)) continue;
+  const link = document.createElement('link');
+  link.id = id;
+  link.rel = 'stylesheet';
+  link.href = href + QUERY;
+  document.head.appendChild(link);
+}
+
+const esc = v => escapeHTMLText(v == null ? '' : String(v));
+const usd = n => '$' + (Number(n) || 0).toFixed(2);
+const API = '/api/v1/pim/ai-photos';
+const MAIN = 'Main Image';
+
+async function getJSON(url) {
+  const res = await apiFetch(url);
+  if (!res || !res.ok) return null;
+  return res.json().catch(() => null);
+}
+
+async function postJSON(url, body, failText, opts = {}) {
+  const res = await apiFetch(url, { method: 'POST', body: JSON.stringify(body || {}), ...opts });
+  if (!res) return null;
+  if (!res.ok) { await showApiError(res, failText, 'AI photos'); return null; }
+  return res.json().catch(() => ({}));
+}
+
+function goPIM(tab) {
+  setActiveMenu('menu-pim-' + tab);
+  renderView('pim:' + tab);
+}
+
+// --- draft tiles ------------------------------------------------------------------
+
+const thumbURLs = new Map();
+
+async function loadDraftThumbs(root) {
+  const imgs = [...root.querySelectorAll('img[data-ai-thumb]')];
+  const worker = async () => {
+    for (let img = imgs.shift(); img; img = imgs.shift()) {
+      if (!img.isConnected) continue;
+      const id = img.dataset.aiThumb;
+      let url = thumbURLs.get(id);
+      if (!url) {
+        const res = await apiFetch(`${API}/drafts/${encodeURIComponent(id)}/thumbnail`);
+        if (!res || !res.ok) { img.alt = 'Not loaded'; continue; }
+        url = URL.createObjectURL(await res.blob());
+        thumbURLs.set(id, url);
+      }
+      img.src = url;
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+}
+
+async function openDraft(id, label) {
+  const res = await apiFetch(`${API}/drafts/${encodeURIComponent(id)}/file`);
+  if (!res) return;
+  if (!res.ok) { await showApiError(res, 'This photo could not be opened.', 'AI photos'); return; }
+  const url = URL.createObjectURL(await res.blob());
+  const box = document.createElement('div');
+  box.className = 'img-lightbox';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-label', label || 'Photo');
+  box.tabIndex = -1;
+  box.innerHTML = `<img src="${url}" alt="${esc(label)}">`;
+  const close = () => { box.remove(); URL.revokeObjectURL(url); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  box.addEventListener('click', close);
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(box);
+  box.focus();
+}
+
+function draftTile(d, pickable) {
+  const kind = d.instruction_name || d.instruction;
+  const label = `${d.item} · ${kind}`;
+  return `<figure class="img-tile${d.media_role === MAIN ? ' is-main' : ''}">
+      <button type="button" class="img-tile-view" data-ai-view="${esc(d.id)}" data-ai-label="${esc(label)}" aria-label="Open ${esc(label)}"><img data-ai-thumb="${esc(d.id)}" alt="${esc(label)}"></button>
+      <span class="img-tile-badge">AI</span>
+      <figcaption class="ai-cap">${pickable ? `<label><input type="checkbox" data-ai-pick="${esc(d.id)}"> ${esc(d.item)}</label>` : ''}<span>${esc(kind)}</span></figcaption>
+      <div class="img-tile-actions"><button type="button" class="btn btn-outline btn-sm" data-ai-approve="${esc(d.id)}">Approve</button><button type="button" class="btn btn-outline btn-sm" data-ai-reject="${esc(d.id)}">Reject</button></div>
+    </figure>`;
+}
+
+async function decide(kind, id) {
+  return !!(await postJSON(`${API}/drafts/${encodeURIComponent(id)}/${kind}`, {},
+    kind === 'approve' ? 'The photo could not be approved.' : 'The photo could not be rejected.'));
+}
+
+// instructionChecks: one tick per instruction that is on; the auto ones start ticked.
+function instructionChecks(list) {
+  return (list || []).filter(x => x.on).map(x =>
+    `<label class="img-drive-check"><input type="checkbox" data-ai-ins="${esc(x.key)}" ${x.auto ? 'checked' : ''}> ${esc(x.name)}</label>`).join('');
+}
+
+function pickedInstructions(root) {
+  return [...root.querySelectorAll('[data-ai-ins]:checked')].map(el => el.dataset.aiIns);
+}
+
+async function startRun(owners, instructions) {
+  const out = await postJSON(`${API}/runs`, { owners, instructions }, 'The photos could not be started.', { commandKey: 'pim.ai_photos.run' });
+  if (!out) return '';
+  if (out.job_id) trackTask(`job:${out.job_id}`, 'AI photos'); // 297.3: the Tasks bar
+  showToast('Making photos.', { variant: 'success' });
+  return out.job_id || '';
+}
+
+// whenRunEnds calls done once the run stops, while root is still on screen.
+function whenRunEnds(jobID, root, done) {
+  if (!jobID) return;
+  const tick = async () => {
+    if (!root.isConnected) return;
+    const r = await getJSON(`${API}/runs/${encodeURIComponent(jobID)}`);
+    if (!root.isConnected) return;
+    if (r && !r.running) { done(r); return; }
+    setTimeout(tick, 4000);
+  };
+  setTimeout(tick, 4000);
+}
+
+// --- PIM › AI Photos (setup, admin) ------------------------------------------------
+
+function balanceHtml(b, rechargeURL) {
+  const recharge = rechargeURL ? `<a class="btn btn-secondary btn-sm" href="${esc(rechargeURL)}" target="_blank" rel="noopener noreferrer">Recharge</a>` : '';
+  const line = !b ? 'Balance not read'
+    : b.known ? `<b>${usd(b.balance_usd)}</b> left${b.images_left ? ` · about ${esc(b.images_left)} photos` : ''} · ${usd(b.used_usd)} used`
+    : esc(b.error || 'Balance not known');
+  return `<div class="ai-row"><span class="ai-balance">${line}</span><button type="button" class="btn btn-outline btn-sm" data-ai-refresh>Refresh</button>${recharge}</div>`;
+}
+
+function usageHtml(u) {
+  if (!u) return '';
+  const cells = [['Photos', u.images], ['Approved', u.approved], ['Rejected', u.rejected], ['Waiting', u.drafts],
+    ['Tokens', Number(u.tokens || 0).toLocaleString()], ['Cost', usd(u.cost_usd)]];
+  return `<div class="ai-usage">${cells.map(([k, n]) => `<div><span class="text-muted">${k}</span><b>${esc(n)}</b></div>`).join('')}</div>`;
+}
+
+function stateHtml(v) {
+  const drive = v.drive_on ? '' : '<div class="img-drive-state">Image drive is off (Configuration › Integrations).</div>';
+  const on = v.enabled ? '<div class="img-drive-state is-on">On</div>'
+    : `<div class="img-drive-state">${v.configured ? 'Off' : 'Not set up'}</div>`;
+  return on + drive;
+}
+
+function field(id, label, input, wide) {
+  return `<div class="form-group${wide ? ' is-wide' : ''}"><label class="form-label" for="ai-${id}">${esc(label)}</label>${input}</div>`;
+}
+
+function setupFormHtml(v, models) {
+  const stored = set => set ? 'Stored - leave blank to keep it' : '';
+  const options = (list, cur) => list.map(x => `<option${x === cur ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  // 427.1: "cutout" is Cloudflare's background removal, which takes no model or prompt.
+  const rows = (v.instructions || []).map(x => {
+    const cut = x.maker === 'cutout';
+    return `<tr data-key="${esc(x.key)}">
+      <td><input type="checkbox" data-ins="on" aria-label="${esc(x.name)} on" ${x.on ? 'checked' : ''}></td>
+      <td><input class="form-input" data-ins="name" value="${esc(x.name)}" aria-label="Name"></td>
+      <td><select class="form-input" data-ins="maker" aria-label="Made by"><option value="">OpenRouter</option><option value="cutout"${cut ? ' selected' : ''}>Cloudflare cut-out</option></select></td>
+      <td><input type="checkbox" data-ins="auto" aria-label="${esc(x.name)} on first upload" ${x.auto ? 'checked' : ''}></td>
+      <td><select class="form-input" data-ins="role" aria-label="Role">${options(v.roles || [], x.role)}</select></td>
+      <td><input class="form-input" data-ins="folder" value="${esc(x.folder)}" aria-label="Folder"></td>
+      <td><input class="form-input" data-ins="model" list="ai-models" value="${esc(x.model || '')}" placeholder="Default" aria-label="Model"${cut ? ' disabled' : ''}></td>
+      <td><textarea class="form-input" data-ins="prompt" rows="3" aria-label="Prompt"${cut ? ' disabled' : ''}>${esc(x.prompt)}</textarea></td>
+    </tr>`;
+  }).join('');
+  return `
+    <datalist id="ai-models">${models.map(m => `<option value="${esc(m.id)}">${esc(m.name || m.id)}</option>`).join('')}</datalist>
+    <label class="img-drive-check"><input type="checkbox" id="ai-enabled" ${v.enabled ? 'checked' : ''}> AI photos on</label>
+    <div class="img-drive-grid">
+      ${field('api_key', 'API key', `<input type="password" class="form-input" id="ai-api_key" autocomplete="off" placeholder="${esc(stored(v.api_key_set))}">`)}
+      ${field('management_key', 'Management key', `<input type="password" class="form-input" id="ai-management_key" autocomplete="off" placeholder="${esc(stored(v.management_key_set))}">`)}
+      ${field('model', 'Model', `<input class="form-input" id="ai-model" list="ai-models" value="${esc(v.model)}" placeholder="google/gemini-2.5-flash-image">`)}
+      ${field('resolution', 'Size', `<select class="form-input" id="ai-resolution">${options(v.resolutions || [], v.resolution)}</select>`)}
+      ${field('bucket', 'Bucket', `<input class="form-input" id="ai-bucket" value="${esc(v.bucket)}" placeholder="${esc(v.drive_bucket || '')}">`)}
+      ${field('rule', 'Rule for every photo', `<textarea class="form-input" id="ai-rule" rows="2">${esc(v.rule)}</textarea>`, true)}
+      ${field('cutout_account_id', 'Cloudflare account ID', `<input class="form-input" id="ai-cutout_account_id" autocomplete="off" value="${esc(v.cutout_account_id || '')}">`)}
+      ${field('cutout_token', 'Cloudflare token', `<input type="password" class="form-input" id="ai-cutout_token" autocomplete="off" placeholder="${esc(stored(v.cutout_token_set))}">`)}
+    </div>
+    ${v.management_key_set ? '<label class="img-drive-check"><input type="checkbox" id="ai-clear-mk"> Remove management key</label>' : ''}
+    ${v.cutout_token_set ? '<label class="img-drive-check"><input type="checkbox" id="ai-clear-cf"> Remove Cloudflare token</label>' : ''}
+    ${v.api_key_set || v.cutout_token_set ? '<label class="img-drive-check"><input type="checkbox" id="ai-clear-keys"> Remove keys</label>' : ''}
+    <label class="img-drive-check"><input type="checkbox" id="ai-auto" ${v.auto_on_upload ? 'checked' : ''}> Make on first upload</label>
+    <div class="ai-table-wrap"><table class="ai-ins">
+      <thead><tr><th>On</th><th>Name</th><th>Made by</th><th>First upload</th><th>Role</th><th>Folder</th><th>Model</th><th>Prompt</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+    <div class="img-drive-actions">
+      <button type="button" class="btn btn-secondary" id="ai-test">Test keys</button>
+      <button type="button" class="btn btn-primary" id="ai-save">Save</button>
+      <span class="img-none" id="ai-result" aria-live="polite"></span>
+    </div>`;
+}
+
+function readSetup(panel) {
+  const q = sel => panel.querySelector(sel);
+  const val = sel => (q(sel) ? q(sel).value.trim() : '');
+  return {
+    enabled: q('#ai-enabled').checked,
+    api_key: val('#ai-api_key'),
+    management_key: val('#ai-management_key'),
+    clear_management_key: !!(q('#ai-clear-mk') && q('#ai-clear-mk').checked),
+    clear_keys: !!(q('#ai-clear-keys') && q('#ai-clear-keys').checked),
+    cutout_account_id: val('#ai-cutout_account_id'),
+    cutout_token: val('#ai-cutout_token'),
+    clear_cutout_token: !!(q('#ai-clear-cf') && q('#ai-clear-cf').checked),
+    bucket: val('#ai-bucket'),
+    model: val('#ai-model'),
+    resolution: val('#ai-resolution'),
+    auto_on_upload: q('#ai-auto').checked,
+    rule: val('#ai-rule'),
+    instructions: [...panel.querySelectorAll('tr[data-key]')].map(tr => {
+      const get = name => tr.querySelector(`[data-ins="${name}"]`);
+      return {
+        key: tr.dataset.key,
+        name: get('name').value.trim(),
+        prompt: get('prompt').value.trim(),
+        role: get('role').value,
+        folder: get('folder').value.trim(),
+        model: get('model').value.trim(),
+        maker: get('maker').value,
+        on: get('on').checked,
+        auto: get('auto').checked
+      };
+    })
+  };
+}
+
+export async function renderAIPhotosSetup(container) {
+  const panel = document.createElement('section');
+  panel.className = 'table-panel ai-page';
+  panel.innerHTML = '<h2 class="ai-h">AI Photos</h2><span class="img-none">Loading…</span>';
+  container.appendChild(panel);
+  const res = await apiFetch('/api/v1/admin/ai-photos');
+  if (!res || !res.ok) {
+    panel.innerHTML = '<h2 class="ai-h">AI Photos</h2><div class="img-drive-state">Only an administrator can set AI photos.</div>';
+    return;
+  }
+  const v = await res.json();
+  const [models, status] = await Promise.all([
+    v.api_key_set ? getJSON('/api/v1/admin/ai-photos/models') : null,
+    getJSON(`${API}/status?balance=1`)
+  ]);
+  const st = status || {};
+  const recharge = st.recharge_url || v.recharge_url;
+  panel.innerHTML = `
+    <h2 class="ai-h">AI Photos</h2>
+    ${stateHtml(v)}
+    <div class="ai-block" data-ai-balance>${st.enabled ? balanceHtml(st.balance, recharge) : ''}</div>
+    ${st.enabled ? `<h3 class="ai-h3">This month</h3>${usageHtml(st.usage)}` : ''}
+    <h3 class="ai-h3">Setup</h3>
+    ${setupFormHtml(v, Array.isArray(models) ? models : [])}`;
+
+  const balanceBox = panel.querySelector('[data-ai-balance]');
+  balanceBox.addEventListener('click', async e => {
+    const btn = e.target.closest('[data-ai-refresh]');
+    if (!btn) return;
+    btn.disabled = true;
+    const fresh = await getJSON(`${API}/status?refresh=1`);
+    if (!balanceBox.isConnected) return;
+    if (fresh) balanceBox.innerHTML = balanceHtml(fresh.balance, fresh.recharge_url || recharge);
+    else btn.disabled = false;
+  });
+
+  panel.querySelector('.ai-ins').addEventListener('change', e => {
+    const maker = e.target.closest('[data-ins="maker"]');
+    if (!maker) return;
+    const tr = maker.closest('tr');
+    for (const name of ['model', 'prompt']) tr.querySelector(`[data-ins="${name}"]`).disabled = maker.value === 'cutout';
+  });
+
+  const result = panel.querySelector('#ai-result');
+  const send = async (btn, url, busy) => {
+    btn.disabled = true;
+    result.textContent = busy;
+    const out = await postJSON(url, readSetup(panel), 'AI photos did not accept the setup.');
+    btn.disabled = false;
+    result.textContent = '';
+    return out;
+  };
+  panel.querySelector('#ai-test').addEventListener('click', async e => {
+    const b = await send(e.currentTarget, '/api/v1/admin/ai-photos/test', 'Testing…');
+    if (b) showToast(b.known ? `Keys work · ${usd(b.balance_usd)} left` : 'Keys work', { variant: 'success' });
+  });
+  panel.querySelector('#ai-save').addEventListener('click', async e => {
+    if (await send(e.currentTarget, '/api/v1/admin/ai-photos', 'Saving…')) {
+      showToast('AI photos saved.', { variant: 'success' });
+      panel.remove();
+      renderAIPhotosSetup(container);
+    }
+  });
+}
+
+// --- PIM › AI Drafts -----------------------------------------------------------------
+
+function lastRunHtml(r) {
+  if (!r) return '';
+  if (r.running) return `<div class="img-drive-state is-on">Making… ${esc(r.percent)}%</div>`;
+  const parts = [`made ${r.made}`, r.skipped ? `skipped ${r.skipped}` : '', r.failed ? `failed ${r.failed}` : ''].filter(Boolean).join(' · ');
+  const fails = (r.failures || []).map(f => `<li>${esc(f.code)} · ${esc(f.instruction)}: ${esc(f.reason)}</li>`).join('');
+  return `<div class="img-drive-state">Last run: ${esc(parts)}${r.stopped ? ' · ' + esc(r.stopped) : ''}</div>
+    ${fails ? `<details class="img-copy-fails"><summary>Not made</summary><ul>${fails}</ul></details>` : ''}`;
+}
+
+function makeFormHtml(instructions) {
+  return `<div class="img-drive-grid">
+      ${field('make-kind', 'Kind', '<select class="form-input" id="ai-make-kind"><option value="ProductFamily">Design</option><option value="Item">Item</option></select>')}
+      ${field('make-codes', 'Codes', '<textarea class="form-input" id="ai-make-codes" rows="4" placeholder="One per line"></textarea>', true)}
+    </div>
+    <div class="ai-row">${instructionChecks(instructions)}</div>
+    <div class="img-drive-actions"><button type="button" class="btn btn-primary" data-ai-make-go>Start</button></div>`;
+}
+
+export async function renderAIDrafts(container) {
+  const panel = document.createElement('section');
+  panel.className = 'table-panel ai-page';
+  panel.innerHTML = '<h2 class="ai-h">AI Drafts</h2><span class="img-none">Loading…</span>';
+  container.appendChild(panel);
+  const status = await getJSON(`${API}/status`);
+  if (!status) { panel.remove(); renderErrorPanel(container, 'Unable to load AI drafts.', () => renderView('pim:ai-drafts')); return; }
+  // Off, drafts already made can still be approved or rejected; only Make is gone.
+  panel.innerHTML = `
+    <h2 class="ai-h">AI Drafts</h2>
+    ${status.enabled ? '' : '<div class="img-drive-state">AI photos are off.</div>'}
+    <div class="ai-row">
+      ${status.enabled ? '<button type="button" class="btn btn-primary" data-ai-make-open>Make photos</button>' : ''}
+      <label class="img-drive-check"><input type="checkbox" data-ai-all> All</label>
+      <button type="button" class="btn btn-secondary" data-ai-bulk="approve" disabled>Approve</button>
+      <button type="button" class="btn btn-secondary" data-ai-bulk="reject" disabled>Reject</button>
+    </div>
+    ${status.enabled ? `<div class="ai-make" hidden>${makeFormHtml(status.instructions)}</div>` : ''}
+    <div class="ai-last">${lastRunHtml(status.last_run)}</div>
+    <div class="img-strip ai-list"><span class="img-none">Loading…</span></div>`;
+  const list = panel.querySelector('.ai-list');
+  const bulkButtons = [...panel.querySelectorAll('[data-ai-bulk]')];
+  const picked = () => [...list.querySelectorAll('[data-ai-pick]:checked')].map(el => el.dataset.aiPick);
+  const syncBulk = () => { const n = picked().length; bulkButtons.forEach(b => { b.disabled = !n; }); };
+
+  const load = async () => {
+    const drafts = await getJSON(`${API}/drafts?limit=200`);
+    if (!list.isConnected) return;
+    if (!drafts) { list.innerHTML = '<span class="img-none">Drafts could not be loaded.</span>'; return; }
+    list.innerHTML = drafts.length ? drafts.map(d => draftTile(d, true)).join('') : '<span class="img-none">No photos waiting.</span>';
+    panel.querySelector('[data-ai-all]').checked = false;
+    syncBulk();
+    loadDraftThumbs(list);
+  };
+  const follow = jobID => {
+    panel.querySelector('.ai-last').innerHTML = lastRunHtml({ running: true, percent: 0 });
+    whenRunEnds(jobID, panel, r => { panel.querySelector('.ai-last').innerHTML = lastRunHtml(r); load(); });
+  };
+  if (status.last_run && status.last_run.running) follow(status.last_run.job_id);
+
+  panel.addEventListener('change', e => {
+    if (e.target.matches('[data-ai-all]')) list.querySelectorAll('[data-ai-pick]').forEach(el => { el.checked = e.target.checked; });
+    if (e.target.matches('[data-ai-all],[data-ai-pick]')) syncBulk();
+  });
+  panel.addEventListener('click', async e => {
+    const el = e.target.closest('[data-ai-make-open],[data-ai-make-go],[data-ai-bulk],[data-ai-view],[data-ai-approve],[data-ai-reject]');
+    if (!el) return;
+    if (el.dataset.aiMakeOpen !== undefined) {
+      const form = panel.querySelector('.ai-make');
+      form.hidden = !form.hidden;
+      if (!form.hidden) panel.querySelector('#ai-make-codes').focus();
+    } else if (el.dataset.aiMakeGo !== undefined) {
+      const codes = [...new Set(panel.querySelector('#ai-make-codes').value.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean))];
+      const kinds = pickedInstructions(panel.querySelector('.ai-make'));
+      if (!codes.length || !kinds.length) { showToast(codes.length ? 'Tick a kind of photo.' : 'Enter a code.', { variant: 'warning' }); return; }
+      const doctype = panel.querySelector('#ai-make-kind').value;
+      el.disabled = true;
+      const jobID = await startRun(codes.map(code => ({ doctype, code })), kinds);
+      el.disabled = false;
+      if (jobID) { panel.querySelector('.ai-make').hidden = true; panel.querySelector('#ai-make-codes').value = ''; follow(jobID); }
+    } else if (el.dataset.aiBulk) {
+      const kind = el.dataset.aiBulk;
+      const ids = picked();
+      if (!ids.length) return;
+      if (kind === 'reject' && !await showCustomConfirm(`Reject ${ids.length} photo${ids.length === 1 ? '' : 's'}? Their files are deleted.`, 'Reject photos')) return;
+      bulkButtons.forEach(b => { b.disabled = true; });
+      let done = 0;
+      for (const id of ids) { if (!await decide(kind, id)) break; done++; }
+      if (done) showToast(`${done} ${kind === 'approve' ? 'approved' : 'rejected'}.`, { variant: 'success' });
+      await load();
+    } else if (el.dataset.aiView) {
+      openDraft(el.dataset.aiView, el.dataset.aiLabel);
+    } else if (el.dataset.aiApprove) {
+      el.disabled = true;
+      if (await decide('approve', el.dataset.aiApprove)) showToast('Approved.', { variant: 'success' });
+      await load();
+    } else if (el.dataset.aiReject) {
+      if (!await showCustomConfirm('Reject this photo? Its file is deleted.', 'Reject photo')) return;
+      el.disabled = true;
+      await decide('reject', el.dataset.aiReject);
+      await load();
+    }
+  });
+  await load();
+}
+
+// --- the Design / Item form ------------------------------------------------------------
+
+export async function attachAIPhotos(section, doctype, code, onApproved) {
+  const status = await getJSON(`${API}/status`);
+  if (!section || !section.isConnected || !status || !status.enabled) return;
+  const box = document.createElement('div');
+  box.className = 'ai-record';
+  section.appendChild(box);
+  const paint = async () => {
+    const drafts = (await getJSON(`${API}/drafts?code=${encodeURIComponent(code)}&limit=50`)) || [];
+    if (!box.isConnected) return;
+    box.innerHTML = `<div class="ai-row"><span class="img-kind">AI photos</span>${instructionChecks(status.instructions)}
+        <button type="button" class="btn btn-outline btn-sm" data-ai-make>Make</button></div>
+      ${drafts.length ? `<div class="img-strip">${drafts.map(d => draftTile(d, false)).join('')}</div>` : ''}`;
+    loadDraftThumbs(box);
+  };
+  box.addEventListener('click', async e => {
+    const el = e.target.closest('[data-ai-make],[data-ai-view],[data-ai-approve],[data-ai-reject]');
+    if (!el) return;
+    if (el.dataset.aiMake !== undefined) {
+      const kinds = pickedInstructions(box);
+      if (!kinds.length) { showToast('Tick a kind of photo.', { variant: 'warning' }); return; }
+      el.disabled = true;
+      const jobID = await startRun([{ doctype, code }], kinds);
+      el.disabled = false;
+      whenRunEnds(jobID, box, paint);
+    } else if (el.dataset.aiView) {
+      openDraft(el.dataset.aiView, el.dataset.aiLabel);
+    } else if (el.dataset.aiApprove) {
+      el.disabled = true;
+      if (await decide('approve', el.dataset.aiApprove) && onApproved) await onApproved();
+      await paint();
+    } else if (el.dataset.aiReject) {
+      if (!await showCustomConfirm('Reject this photo? Its file is deleted.', 'Reject photo')) return;
+      el.disabled = true;
+      await decide('reject', el.dataset.aiReject);
+      await paint();
+    }
+  });
+  await paint();
+}
+
+// --- PIM Home ------------------------------------------------------------------------
+
+export async function aiHomeTiles(grid) {
+  const st = await getJSON(`${API}/status?balance=1`);
+  if (!grid || !grid.isConnected || !st || !st.enabled) return;
+  const isAdmin = !!(state.permissions && state.permissions.isAdmin);
+  const tiles = [['ai-drafts', 'AI photos waiting', esc(st.waiting || 0)]];
+  if (st.balance && st.balance.known) tiles.push([isAdmin ? 'ai-photos' : 'ai-drafts', 'AI balance', usd(st.balance.balance_usd)]);
+  grid.insertAdjacentHTML('beforeend', tiles.map(([tab, label, value]) =>
+    `<button class="table-panel pim-dashboard-card s-d5a21b" data-ai-tile="${tab}"><div class="text-muted s-6cb285">${label}</div><div class="s-de7088">${value}</div></button>`).join(''));
+  grid.querySelectorAll('[data-ai-tile]').forEach(tile => tile.addEventListener('click', () => goPIM(tile.dataset.aiTile)));
+}

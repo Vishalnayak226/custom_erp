@@ -346,6 +346,7 @@ async function planningRunDetail(id) {
       ${row('As of', r.as_of)}${row('Finished', r.finished_at || '')}${row('Policy version', r.policy_version)}${row('Model', r.model_version)}
       ${row('Locations', c.locations || 0)}${row('Held', c.held || 0)}${row('Items checked', c.positions || 0)}
       ${row('Needing stock', c.needing || 0)}${row('Transfers', `${c.transfers || 0} · ${qty(c.transfer_units)} units`)}
+      ${c.allocator_gap != null ? row('Allocator gap', `${qty(c.allocator_gap)} units`) : ''}
       ${row('Purchases', `${c.purchases || 0} · ${qty(c.purchase_units)} units`)}${row('Urgent', c.urgent || 0)}
       ${row('Kept from last run', c.kept || 0)}${row('Withdrawn', c.withdrawn || 0)}
     </tbody></table>

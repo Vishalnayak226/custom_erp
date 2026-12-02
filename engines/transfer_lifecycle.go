@@ -656,12 +656,14 @@ func ReceiveTransferOrderLines(tenantID, transferOrderID, userID string, req Tra
 		}
 	}
 
+	// Item 340.17: a transfer whose value went to Stock in Transit clears it below.
+	transitCosts, transitPosted := transferTransit(data)
 	// Stage 130.14 (74.2.3b): units lost in transit are written off as a stock
 	// loss, through the posting profile a stock adjustment's loss uses (at the
 	// moving-average cost; an item with no cost books nothing, as a sale does).
 	// Damaged units are still owned and arrive in Damaged - nothing to write off.
 	for sku, p := range postings {
-		if p.lost <= 0 {
+		if p.lost <= 0 || transitPosted {
 			continue
 		}
 		costPaise, ok := ResolveQuoteUnitCostPaise(tenantID, sku)
@@ -688,6 +690,16 @@ func ReceiveTransferOrderLines(tenantID, transferOrderID, userID string, req Tra
 		fromWarehouse, toWarehouse, crossed, userID)
 	if err != nil {
 		return nil, err
+	}
+
+	if transitPosted {
+		arrived, lostUnits, reasons := map[string]int{}, map[string]int{}, map[string]string{}
+		for sku, p := range postings {
+			arrived[sku], lostUnits[sku], reasons[sku] = p.accounted-p.lost, p.lost, reasonForSku[sku][0]
+		}
+		if err := postTransitReceiptTx(tx, tenantID, schema, transferOrderID, transitCosts, fromWarehouse, toWarehouse, len(events)+1, arrived, lostUnits, reasons); err != nil {
+			return nil, err
+		}
 	}
 
 	// Stage 148.8: inter-store freight goes on the units this receipt brought in.
@@ -934,6 +946,15 @@ func ReturnTransferToSource(tenantID, transferOrderID, userID, reasonCode, note,
 				"reserved_for": "", "current_bin": "", "location_code": fromWarehouse}); err != nil {
 				return nil, err
 			}
+		}
+	}
+	{ // Item 340.17: returned units come back from Stock in Transit.
+		returned := map[string]int{}
+		for sku, p := range postings {
+			returned[sku] = p.qty
+		}
+		if err := postTransitReturnTx(tx, tenantID, schema, transferOrderID, data, fromWarehouse, len(events)+1, returned); err != nil {
+			return nil, err
 		}
 	}
 	ev := transferEvent{No: len(events) + 1, Kind: "Return to source", Key: strings.TrimSpace(returnKey),

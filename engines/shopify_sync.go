@@ -47,24 +47,50 @@ func init() {
 // ShopifySettings are a Shopify channel's own settings.
 type ShopifySettings struct {
 	// Locations maps each Shopify location gid to the ERP store it is (D3).
-	Locations    map[string]string `json:"locations"`
-	PriceList    string            `json:"price_list"`
-	SyncProducts bool              `json:"sync_products"`
-	SyncPrices   bool              `json:"sync_prices"`
-	SyncStock    bool              `json:"sync_stock"`
-	SyncOrders   bool              `json:"sync_orders"`
-	Shop         string            `json:"shop,omitempty"`
-	WebhookURL   string            `json:"webhook_url,omitempty"`
-	WebhooksAt   string            `json:"webhooks_registered_at,omitempty"`
-	LastFull     string            `json:"last_full_stock_at,omitempty"`
-	LastPayouts  string            `json:"last_payouts_at,omitempty"`
-	LastPull     string            `json:"last_pull_at,omitempty"`
+	Locations map[string]string `json:"locations"`
+	// StockLayout (407.1) is how stock goes to Shopify: "stores" (blank)
+	// sends each store's stock to its own location (Locations); "one" adds
+	// up OneStores' stock and sends it to OneLocation, and only those stores
+	// ship the channel's orders.
+	StockLayout  string   `json:"stock_layout,omitempty"`
+	OneLocation  string   `json:"one_location,omitempty"`
+	OneStores    []string `json:"one_stores,omitempty"`
+	PriceList    string   `json:"price_list"`
+	SyncProducts bool     `json:"sync_products"`
+	SyncPrices   bool     `json:"sync_prices"`
+	SyncStock    bool     `json:"sync_stock"`
+	SyncOrders   bool     `json:"sync_orders"`
+	Shop         string   `json:"shop,omitempty"`
+	WebhookURL   string   `json:"webhook_url,omitempty"`
+	WebhooksAt   string   `json:"webhooks_registered_at,omitempty"`
+	LastFull     string   `json:"last_full_stock_at,omitempty"`
+	LastPayouts  string   `json:"last_payouts_at,omitempty"`
+	LastPull     string   `json:"last_pull_at,omitempty"`
 	// MetafieldDefs (Stage 146.5.1) are the custom.<key> definitions already
 	// created in the shop, "PRODUCT:key" / "PRODUCTVARIANT:key".
 	MetafieldDefs []string `json:"metafield_defs,omitempty"`
 	// Buffer (D3) is saved on the Channel record's inventory_buffer; nil
 	// leaves it as it is.
 	Buffer *int `json:"inventory_buffer,omitempty"`
+}
+
+// The two stock layouts (407.1).
+const (
+	ShopifyLayoutStores = "stores" // store to store: one Shopify location per store
+	ShopifyLayoutOne    = "one"    // one location: the stores ticked, added up
+)
+
+// stockLocations is where stock goes, Shopify location gid to what the page
+// names it by: each mapped location's store, or the one location and the
+// stores it adds up (407.1).
+func (s ShopifySettings) stockLocations() map[string]string {
+	if s.StockLayout != ShopifyLayoutOne {
+		return s.Locations
+	}
+	if s.OneLocation == "" || len(s.OneStores) == 0 {
+		return map[string]string{}
+	}
+	return map[string]string{s.OneLocation: strings.Join(s.OneStores, " + ")}
 }
 
 func shopifyError(msg string) error { return &ValidationError{Code: "CONN-0994", Message: msg} }
@@ -113,17 +139,49 @@ func SaveShopifySettings(tenantID, channel string, in ShopifySettings, actor str
 	if err != nil {
 		return err
 	}
-	for loc, store := range in.Locations {
-		store = strings.TrimSpace(store)
-		if strings.TrimSpace(loc) == "" || store == "" {
-			continue
-		}
+	storeExists := func(store string) error {
 		var ok bool
 		_ = db.DB.QueryRow(fmt.Sprintf(`SELECT EXISTS(SELECT 1 FROM %s.documents WHERE doctype = 'Location' AND id = $1 AND deleted_at IS NULL)`, schema), store).Scan(&ok)
 		if !ok {
 			return shopifyError(fmt.Sprintf("store %s does not exist", store))
 		}
+		return nil
+	}
+	for loc, store := range in.Locations {
+		store = strings.TrimSpace(store)
+		if strings.TrimSpace(loc) == "" || store == "" {
+			continue
+		}
+		if err := storeExists(store); err != nil {
+			return err
+		}
 		cur.Locations[loc] = store
+	}
+	// 407.1: the layout. The store-to-store map is kept under One location,
+	// so switching back restores it.
+	switch in.StockLayout {
+	case "", ShopifyLayoutStores:
+		cur.StockLayout = ShopifyLayoutStores
+	case ShopifyLayoutOne:
+		cur.StockLayout = ShopifyLayoutOne
+	default:
+		return shopifyError(fmt.Sprintf("stock layout %q is not one of %s or %s", in.StockLayout, ShopifyLayoutStores, ShopifyLayoutOne))
+	}
+	cur.OneLocation, cur.OneStores = strings.TrimSpace(in.OneLocation), nil
+	seen := map[string]bool{}
+	for _, store := range in.OneStores {
+		if store = strings.TrimSpace(store); store == "" || seen[store] {
+			continue
+		}
+		if err := storeExists(store); err != nil {
+			return err
+		}
+		seen[store] = true
+		cur.OneStores = append(cur.OneStores, store)
+	}
+	sort.Strings(cur.OneStores)
+	if cur.StockLayout == ShopifyLayoutOne && (cur.OneLocation == "" || len(cur.OneStores) == 0) {
+		return shopifyError("One location needs the Shopify location and at least one store ticked")
 	}
 	if in.Buffer != nil {
 		if *in.Buffer < 0 || *in.Buffer > 100000 {
@@ -137,7 +195,11 @@ func SaveShopifySettings(tenantID, channel string, in ShopifySettings, actor str
 	if err := saveShopifySettings(tenantID, channel, cur); err != nil {
 		return err
 	}
-	LogAuditEvent(tenantID, actor, "INTEGRATION", "SHOPIFY_SETTINGS_SAVED", fmt.Sprintf("channel %s: %d location(s), price list %q", channel, len(cur.Locations), cur.PriceList))
+	layout := fmt.Sprintf("%d location(s)", len(cur.Locations))
+	if cur.StockLayout == ShopifyLayoutOne {
+		layout = fmt.Sprintf("one location for %s", strings.Join(cur.OneStores, ", "))
+	}
+	LogAuditEvent(tenantID, actor, "INTEGRATION", "SHOPIFY_SETTINGS_SAVED", fmt.Sprintf("channel %s: %s, price list %q", channel, layout, cur.PriceList))
 	return nil
 }
 
@@ -157,9 +219,16 @@ func shopifyConn() shopifySDKConnector { return shopifySDKConnector{} }
 func shopifyCred(tenantID, channel string) (map[string]string, error) {
 	cred, err := LoadConnectorCredential(tenantID, channel, "Shopify")
 	if err != nil {
-		return nil, shopifyError("the Shopify shop address and token are not saved yet: " + err.Error())
+		// Nothing saved, half saved or unreadable: saving it again is the fix (381.2).
+		return nil, shopifyError("save the shop address and the app's client ID and client secret first")
 	}
 	return cred, nil
+}
+
+// LoadShopifyCredential is the channel's saved Shopify login, or CONN-0994
+// saying what to save (the page's Test connection).
+func LoadShopifyCredential(tenantID, channel string) (map[string]string, error) {
+	return shopifyCred(tenantID, channel)
 }
 
 // ShopifyChannels are the client's active Shopify channels.
@@ -381,7 +450,7 @@ func PublishToShopify(ctx context.Context, tenantID, channel string, codes []str
 	if err != nil {
 		return res, err
 	}
-	cred, err := shopifyCred(tenantID, channel)
+	cred, err := shopifyCredFor(tenantID, channel, "publish")
 	if err != nil {
 		return res, err
 	}
@@ -443,6 +512,48 @@ func PublishToShopify(ctx context.Context, tenantID, channel string, codes []str
 	return res, nil
 }
 
+// shopifyMissingOptions stops a design whose active item has no value for an
+// option another of its items has (394.1). Shopify needs one value per option
+// on every variant and refuses the whole product without naming the item, so
+// this names it first. No value is made up for it.
+func shopifyMissingOptions(order []string, variants []ShopifyVariantInput) error {
+	var names []string
+	for _, n := range order {
+		for _, v := range variants {
+			if v.Options[n] != "" {
+				names = append(names, n)
+				break
+			}
+		}
+	}
+	var gaps []string
+	more := 0
+	for _, v := range variants {
+		var miss []string
+		for _, n := range names {
+			if v.Options[n] == "" {
+				miss = append(miss, n)
+			}
+		}
+		if len(miss) == 0 {
+			continue
+		}
+		if len(gaps) == 5 {
+			more++
+			continue
+		}
+		gaps = append(gaps, fmt.Sprintf("item %s has no %s", v.SKU, strings.Join(miss, ", ")))
+	}
+	if len(gaps) == 0 {
+		return nil
+	}
+	msg := strings.Join(gaps, "; ")
+	if more > 0 {
+		msg += fmt.Sprintf("; %d more item(s) the same", more)
+	}
+	return shopifyError(msg + ". Set it on the item (Design and variant) or make the item inactive")
+}
+
 // publishShopifyOne sends one design (or one single item) and stores its
 // links.
 func publishShopifyOne(ctx context.Context, tenantID, schema, channel string, s ShopifySettings, cred map[string]string, code string) (int, bool, error) {
@@ -497,6 +608,9 @@ func publishShopifyOne(ctx context.Context, tenantID, schema, channel string, s 
 		if in.Vendor == "" {
 			in.Vendor = strField(item, "brand")
 		}
+	}
+	if err := shopifyMissingOptions(in.OptionOrder, in.Variants); err != nil {
+		return 0, false, err
 	}
 	if len(in.Variants) == 0 {
 		if in.ProductGID == "" {
@@ -562,6 +676,13 @@ func publishShopifyOne(ctx context.Context, tenantID, schema, channel string, s 
 			return 0, false, err
 		}
 		_ = UpsertChannelSKUMapping(tenantID, ChannelSKUMapping{SKU: l.SKU, Channel: channel, ChannelSKU: l.SKU, ExternalProductID: l.VariantGID})
+	}
+	// 400.3: a new product goes on the Online Store, or the web shop never
+	// shows it. Later sends leave its sales channels to the shop.
+	if firstPublish {
+		if err := conn.ShowOnOnlineStore(ctx, cred, productGID); err != nil {
+			LogSystemError(tenantID, "", "WARN", "shopify.publish", fmt.Sprintf("product %s: not put on the Online Store, add it there in Shopify admin: %v", productGID, err), "")
+		}
 	}
 	if len(clearRelations) > 0 {
 		if err := conn.DeleteProductMetafields(ctx, cred, productGID, clearRelations); err != nil {
@@ -629,7 +750,7 @@ func LinkShopifyBySKU(ctx context.Context, tenantID, channel, actor string) (lin
 	if _, _, err = LoadShopifyChannel(tenantID, channel); err != nil {
 		return 0, 0, err
 	}
-	cred, err := shopifyCred(tenantID, channel)
+	cred, err := shopifyCredFor(tenantID, channel, "link")
 	if err != nil {
 		return 0, 0, err
 	}
@@ -661,23 +782,42 @@ func LinkShopifyBySKU(ctx context.Context, tenantID, channel, actor string) (lin
 }
 
 // PushShopifyPrices sends the prices that changed since the last send (all
-// of them with force), grouped by product, each send logged (99.3.3).
+// of them with force), grouped by product, each send logged (99.3.3). Above
+// shopifyBulkPriceMin changed variants they go as one Shopify job (405.3);
+// while a job runs nothing else is sent, so an older price never lands
+// after a newer one.
 func PushShopifyPrices(ctx context.Context, tenantID, channel string, force bool) (sent int, err error) {
 	started := time.Now()
+	var running *ShopifyPriceJob
 	defer func() {
-		st := "Success"
-		if err != nil {
+		st, note := "Success", err
+		switch {
+		case err != nil:
 			st = "Failed"
+		case running != nil:
+			st, note = "Running", fmt.Errorf("Shopify is applying %d prices as one job (%s)", running.Variants, running.ID)
 		}
-		recordChannelSyncRun(tenantID, channel, "Price Push", st, sent, 0, started, err)
+		recordChannelSyncRun(tenantID, channel, "Price Push", st, sent, 0, started, note)
 	}()
 	_, s, err := LoadShopifyChannel(tenantID, channel)
 	if err != nil {
 		return 0, err
 	}
-	cred, err := shopifyCred(tenantID, channel)
+	cred, err := shopifyCredFor(tenantID, channel, "prices")
 	if err != nil {
 		return 0, err
+	}
+	defer shopifyPriceLock(tenantID, channel)()
+	if job, _ := loadShopifyPriceJob(tenantID, channel); job != nil {
+		n, still, jerr := finishShopifyPriceJob(ctx, tenantID, channel, cred, job)
+		sent += n
+		if jerr != nil {
+			return sent, jerr
+		}
+		if still {
+			running = job
+			return sent, nil
+		}
 	}
 	links, err := ListShopifyLinks(tenantID, channel)
 	if err != nil {
@@ -695,6 +835,15 @@ func PushShopifyPrices(ctx context.Context, tenantID, channel string, force bool
 			continue
 		}
 		byProduct[l.ProductGID] = append(byProduct[l.ProductGID], ShopifyVariantLink{SKU: l.SKU, VariantGID: l.VariantGID, Price: price, CompareAt: compare})
+	}
+	changed := 0
+	for _, vs := range byProduct {
+		changed += len(vs)
+	}
+	if changed > shopifyBulkPriceMin {
+		n, job, jerr := startShopifyPriceJob(ctx, tenantID, channel, cred, byProduct)
+		running = job
+		return sent + n, jerr
 	}
 	conn := shopifyConn()
 	for product, vs := range byProduct {
@@ -716,9 +865,33 @@ func PushShopifyPrices(ctx context.Context, tenantID, channel string, force bool
 // --- 99.4 stock ------------------------------------------------------------------------
 
 // shopifyStockFor is what Shopify should show at each mapped location: the
-// store's sellable stock less the channel buffer, never below 0.
+// store's sellable stock less the channel buffer, never below 0. Under One
+// location (407.1) it is the ticked stores' stock added up (a store short of
+// stock counts as 0, never against the others) less the buffer once; when a
+// store cannot be read nothing is sent for the item, rather than a total
+// that leaves that store out.
 func shopifyStockFor(tenantID, sku string, s ShopifySettings, buffer int) map[string]int {
 	out := map[string]int{}
+	if s.StockLayout == ShopifyLayoutOne {
+		if len(s.stockLocations()) == 0 {
+			return out
+		}
+		total := 0
+		for _, store := range s.OneStores {
+			q, err := ComputeSellableSKUATS(tenantID, sku, store)
+			if err != nil {
+				return out
+			}
+			if q > 0 {
+				total += q
+			}
+		}
+		if total -= buffer; total < 0 {
+			total = 0
+		}
+		out[s.OneLocation] = total
+		return out
+	}
 	for loc, store := range s.Locations {
 		q, err := ComputeSellableSKUATS(tenantID, sku, store)
 		if err != nil {
@@ -749,10 +922,18 @@ func PushShopifyStock(ctx context.Context, tenantID, channel string, full bool, 
 	if err != nil {
 		return 0, err
 	}
-	if len(s.Locations) == 0 {
+	if len(s.stockLocations()) == 0 {
+		if s.StockLayout == ShopifyLayoutOne {
+			return 0, shopifyError("choose the Shopify location and tick at least one store under One location first")
+		}
 		return 0, shopifyError("map at least one Shopify location to a store first")
 	}
-	cred, err := shopifyCred(tenantID, channel)
+	if len(skus) == 0 { // 405.1: the whole-shop send clears the old shared buffer
+		if err = RefreshChannelBufferGuard(tenantID); err != nil {
+			return 0, err
+		}
+	}
+	cred, err := shopifyCredFor(tenantID, channel, "stock")
 	if err != nil {
 		return 0, err
 	}
@@ -760,6 +941,13 @@ func PushShopifyStock(ctx context.Context, tenantID, channel string, full bool, 
 	if err != nil {
 		return 0, err
 	}
+	// 400.4: a mapped location Shopify has deactivated takes no stock (Shopify
+	// refuses it); the others still get theirs, and the run fails naming it.
+	locs, err := shopifyConn().ListLocations(ctx, cred)
+	if err != nil {
+		return 0, err
+	}
+	dead := shopifyDeadLocations(s.stockLocations(), locs)
 	only := map[string]bool{}
 	for _, k := range skus {
 		only[k] = true
@@ -773,6 +961,9 @@ func PushShopifyStock(ctx context.Context, tenantID, channel string, full bool, 
 			continue
 		}
 		want := shopifyStockFor(tenantID, l.SKU, s, cfg.InventoryBuffer)
+		for loc := range dead {
+			delete(want, loc)
+		}
 		changed := false
 		for loc, q := range want {
 			if last, ok := l.LastStock[loc]; full || len(only) > 0 || !ok || last != q {
@@ -784,19 +975,27 @@ func PushShopifyStock(ctx context.Context, tenantID, channel string, full bool, 
 			newStock[l.SKU] = want
 		}
 	}
-	if len(updates) == 0 {
-		return 0, nil
-	}
-	if err := shopifyConn().PushInventory(ctx, cred, updates); err != nil {
-		return 0, err
+	if len(updates) > 0 {
+		if err := shopifyConn().PushInventory(ctx, cred, updates); err != nil {
+			return 0, err
+		}
 	}
 	for sku, st := range newStock {
 		raw, _ := json.Marshal(st)
 		_, _ = db.DB.Exec(fmt.Sprintf(`UPDATE %s.shopify_links SET last_stock = $3::jsonb, updated_at = CURRENT_TIMESTAMP WHERE channel = $1 AND sku = $2`, schema), channel, sku, string(raw))
 	}
-	if full {
+	if full && len(updates) > 0 {
 		s.LastFull = time.Now().UTC().Format(time.RFC3339)
 		_ = saveShopifySettings(tenantID, channel, s)
+	}
+	if len(dead) > 0 {
+		names := []string{}
+		for _, n := range dead {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		return len(updates), shopifyError(fmt.Sprintf("%d quantities sent; none to %s: Shopify has deactivated it. Test connection, map the store to an active location under Stores, and Save",
+			len(updates), strings.Join(names, ", ")))
 	}
 	return len(updates), nil
 }
@@ -819,7 +1018,7 @@ func ShopifyStockMismatch(ctx context.Context, tenantID, channel string) ([]Shop
 	if err != nil {
 		return nil, err
 	}
-	cred, err := shopifyCred(tenantID, channel)
+	cred, err := shopifyCredFor(tenantID, channel, "stock")
 	if err != nil {
 		return nil, err
 	}
@@ -846,10 +1045,11 @@ func ShopifyStockMismatch(ctx context.Context, tenantID, channel string) ([]Shop
 		shown[itemSKU[lv.InventoryItemID]+"\x00"+lv.LocationID] = lv.Available
 	}
 	out := []ShopifyMismatch{}
+	where := s.stockLocations() // 407.1: the one location names the stores it adds up
 	for sku, l := range bySKU {
 		for loc, q := range shopifyStockFor(tenantID, sku, s, cfg.InventoryBuffer) {
 			if sh := shown[sku+"\x00"+loc]; sh != q {
-				out = append(out, ShopifyMismatch{SKU: sku, Name: l.Name, Location: loc, Store: s.Locations[loc], ERP: q, Shopify: sh})
+				out = append(out, ShopifyMismatch{SKU: sku, Name: l.Name, Location: loc, Store: where[loc], ERP: q, Shopify: sh})
 			}
 		}
 	}
@@ -945,18 +1145,27 @@ func ImportShopifyOrder(ctx context.Context, tenantID, channel string, o Shopify
 	if o.CancelledAt != nil {
 		return "", "skipped (cancelled before it reached the ERP)", nil
 	}
-	// D5: the store mapped to the location Shopify chose ships it.
-	store := cfg.LocationCode
-	if cred, err := shopifyCred(tenantID, channel); err == nil {
-		if loc, err := shopifyConn().AssignedLocation(ctx, cred, o.ID); err == nil && s.Locations[loc] != "" {
-			store = s.Locations[loc]
+	// D5: the store mapped to the location Shopify chose ships it. Under One
+	// location (407.1) the OMS rules choose among the ticked stores
+	// (channelShipOnly), and the channel's own store is the customer's.
+	store, route := cfg.LocationCode, ""
+	if s.StockLayout == ShopifyLayoutOne {
+		if store == "" && len(s.OneStores) > 0 {
+			store = s.OneStores[0]
 		}
-	}
-	if store == "" {
-		for _, st := range s.Locations {
-			store = st
-			break
+	} else {
+		if cred, err := shopifyCredFor(tenantID, channel, "orders"); err == nil {
+			if loc, err := shopifyConn().AssignedLocation(ctx, cred, o.ID); err == nil && s.Locations[loc] != "" {
+				store = s.Locations[loc]
+			}
 		}
+		if store == "" {
+			for _, st := range s.Locations {
+				store = st
+				break
+			}
+		}
+		route = store
 	}
 	lines := make([]SalesOrderLineInput, 0, len(o.Lines))
 	allVouchers := shopifyCodesAreVouchers(schema, o.DiscountCodes)
@@ -975,7 +1184,7 @@ func ImportShopifyOrder(ctx context.Context, tenantID, channel string, o Shopify
 	name := strings.TrimSpace(o.FirstName + " " + o.LastName)
 	orderID, err = ImportChannelSalesOrder(tenantID, ChannelOrderInput{Channel: channel, ChannelOrderID: o.ID, CustomerName: firstNonEmpty(name, o.Ship.Name),
 		CustomerPhone: firstNonEmpty(o.Phone, o.Ship.Phone), ShippingAddress: o.Ship.Line(), ShippingState: o.Ship.Province, PaymentStatus: shopifyPaymentStatus(o),
-		PreferredLocation: store, NoSplit: cfg.NoSplit, Lines: lines})
+		PreferredLocation: route, NoSplit: cfg.NoSplit, Lines: lines})
 	if err != nil {
 		return "", "", err
 	}
@@ -1162,7 +1371,7 @@ func PullShopifyOrders(ctx context.Context, tenantID, channel string) (processed
 	if err != nil {
 		return 0, 0, err
 	}
-	cred, err := shopifyCred(tenantID, channel)
+	cred, err := shopifyCredFor(tenantID, channel, "orders")
 	if err != nil {
 		return 0, 0, err
 	}
@@ -1200,6 +1409,9 @@ func PullShopifyOrders(ctx context.Context, tenantID, channel string) (processed
 // HandleShopifyWebhook takes one verified webhook (99.2.2). The caller has
 // checked the HMAC with the channel's webhook secret.
 func HandleShopifyWebhook(ctx context.Context, tenantID, channel, topic string, body []byte) (string, error) {
+	if w := shopifyTopicWork(topic); w != "" && !shopifyDoes(tenantID, w) {
+		return "ignored (the module for it is off)", nil // 386.1: answered, so Shopify does not retry
+	}
 	switch strings.ToLower(strings.ReplaceAll(topic, "_", "/")) {
 	case "orders/create", "orders/updated", "orders/cancelled", "orders/paid", "orders/edited":
 		o, err := ParseShopifyOrderWebhook(body)
@@ -1450,7 +1662,7 @@ func SyncShopifyPayouts(ctx context.Context, tenantID, channel, actor string) (l
 	if err != nil {
 		return 0, err
 	}
-	cred, err := shopifyCred(tenantID, channel)
+	cred, err := shopifyCredFor(tenantID, channel, "payouts")
 	if err != nil {
 		return 0, err
 	}
@@ -1512,17 +1724,18 @@ func RunShopifyScheduled(ctx context.Context, tenantID, channel string) {
 	if ok, _ := HasChannelCredential(tenantID, channel); !ok {
 		return
 	}
-	if s.SyncOrders {
+	// 386.1: only the parts of the modules the client holds.
+	if s.SyncOrders && shopifyDoes(tenantID, "orders") {
 		_, _, _ = PullShopifyOrders(ctx, tenantID, channel)
 	}
-	if s.SyncPrices {
+	if s.SyncPrices && shopifyDoes(tenantID, "prices") {
 		_, _ = PushShopifyPrices(ctx, tenantID, channel, false)
 	}
-	if s.SyncStock && len(s.Locations) > 0 {
+	if s.SyncStock && len(s.stockLocations()) > 0 && shopifyDoes(tenantID, "stock") {
 		last, _ := time.Parse(time.RFC3339, s.LastFull)
 		_, _ = PushShopifyStock(ctx, tenantID, channel, time.Since(last) > 20*time.Hour, nil)
 	}
-	if last, _ := time.Parse(time.RFC3339, s.LastPayouts); time.Since(last) > 20*time.Hour {
+	if last, _ := time.Parse(time.RFC3339, s.LastPayouts); time.Since(last) > 20*time.Hour && shopifyDoes(tenantID, "payouts") {
 		_, _ = SyncShopifyPayouts(ctx, tenantID, channel, shopifyActor)
 	}
 }
@@ -1538,10 +1751,16 @@ type ShopifyOverview struct {
 	Credential     CredentialInfo  `json:"credential"` // 49.8.5: owner, last use, expiry
 	ShopDomain     string          `json:"shop_domain"`
 	WebhookSecret  bool            `json:"webhook_secret_set"`
+	ClientID       string          `json:"client_id"`         // 381.2: not a secret; the secret never leaves
+	ClientSecret   bool            `json:"client_secret_set"` // 381.2
+	FixedToken     bool            `json:"access_token_set"`  // an older custom app's token
 	Links          int             `json:"links"`
 	Products       int             `json:"products"`
 	Runs           []ShopifyRun    `json:"runs"`
 	Pending        int             `json:"channel_changes"`
+
+	Modules []string                  `json:"modules"` // 386.1: pim, oms, crm held
+	Apps    map[string]ShopifyAppInfo `json:"apps"`    // 386.2: a module's own app
 }
 
 // ShopifyRun is one recent sync run.
@@ -1565,7 +1784,8 @@ func GetShopifyOverview(tenantID, channel string) (ShopifyOverview, error) {
 	if err != nil {
 		return ShopifyOverview{}, err
 	}
-	ov := ShopifyOverview{Channel: channel, Settings: s, Buffer: cfg.InventoryBuffer, Store: cfg.LocationCode, Runs: []ShopifyRun{}}
+	ov := ShopifyOverview{Channel: channel, Settings: s, Buffer: cfg.InventoryBuffer, Store: cfg.LocationCode, Runs: []ShopifyRun{},
+		Modules: ShopifyModulesOn(tenantID), Apps: map[string]ShopifyAppInfo{}}
 	_ = db.DB.QueryRow(fmt.Sprintf(`SELECT COALESCE(data->>'name', id) FROM %s.documents WHERE doctype = 'Channel' AND id = $1`, schema), channel).Scan(&ov.Name)
 	ov.CredentialsSet, _ = HasChannelCredential(tenantID, channel)
 	ov.Credential, _ = GetChannelCredentialInfo(tenantID, channel)
@@ -1573,6 +1793,9 @@ func GetShopifyOverview(tenantID, channel string) (ShopifyOverview, error) {
 		if cred, err := getChannelCredentialRaw(tenantID, channel); err == nil { // a screen read is not a use
 			ov.ShopDomain = cred["shop_domain"]
 			ov.WebhookSecret = cred["webhook_secret"] != ""
+			ov.ClientID, ov.ClientSecret = cred["client_id"], cred["client_secret"] != ""
+			ov.FixedToken = cred["access_token"] != ""
+			ov.Apps = shopifyApps(cred)
 		}
 	}
 	_ = db.DB.QueryRow(fmt.Sprintf(`SELECT COUNT(*), COUNT(DISTINCT product_gid) FROM %s.shopify_links WHERE channel = $1`, schema), channel).Scan(&ov.Links, &ov.Products)
@@ -1599,9 +1822,10 @@ func ChannelCredentialFields(tenantID, channel string) (map[string]string, error
 	return getChannelCredential(tenantID, channel)
 }
 
-// CheckShopifyChannel tests the connection and remembers the shop's name.
+// CheckShopifyChannel tests every app the client's modules use (386.2) and
+// remembers the shop's name.
 func CheckShopifyChannel(ctx context.Context, tenantID, channel string, cred map[string]string) (ShopifyCheck, error) {
-	chk, err := shopifyConn().CheckShopify(ctx, cred)
+	chk, err := checkShopifyLogins(ctx, tenantID, cred)
 	if err != nil {
 		return chk, err
 	}
@@ -1623,12 +1847,33 @@ func RegisterShopifyWebhooks(ctx context.Context, tenantID, channel, callback, a
 	if err != nil {
 		return nil, err
 	}
-	if cred["webhook_secret"] == "" {
-		return nil, shopifyError("save the webhook secret (the app's API secret key) first - without it every webhook is refused")
+	on := shopifyModulesOn(tenantID)
+	if len(on) == 0 {
+		return nil, shopifyError("this account has none of PIM, OMS and CRM")
 	}
-	topics, err := shopifyConn().RegisterWebhooks(ctx, cred, callback)
-	if err != nil {
-		return topics, err
+	// 386.2: each app registers the topics of the parts it does; Shopify
+	// keeps each app's subscriptions apart and signs with that app's secret.
+	groups := shopifyLoginGroups(cred, on)
+	for _, g := range groups {
+		if g.login["webhook_secret"] == "" {
+			return nil, shopifyError("save " + g.appName() + "'s client secret (or webhook secret) first - without it every webhook is refused")
+		}
+	}
+	topics := []string{}
+	for _, g := range groups {
+		done, err := shopifyConn().RegisterWebhookTopics(ctx, g.login, callback, shopifyGroupTopics(g))
+		if g.module != "" {
+			for i, t := range done {
+				done[i] = shopifyModuleName[g.module] + " app: " + t
+			}
+		}
+		topics = append(topics, done...)
+		if err != nil {
+			if g.module != "" {
+				err = shopifyAppError(g, err)
+			}
+			return topics, err
+		}
 	}
 	s.WebhookURL, s.WebhooksAt = callback, time.Now().UTC().Format(time.RFC3339)
 	_ = saveShopifySettings(tenantID, channel, s)

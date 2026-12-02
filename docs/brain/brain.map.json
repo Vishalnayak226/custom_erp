@@ -241,6 +241,7 @@
         "engines/hsn_master.json",
         "internal/server/handlers_hsn.go",
         "engines/transactional_validation.go",
+        "engines/txn_state*.go",
         "engines/status_transition.go",
         "engines/field_formats.go",
         "engines/phone.go",
@@ -504,6 +505,7 @@
         "internal/server/handlers_project_billing.go",
         "engines/finance_cash_position.go",
         "engines/acquirer_upi_statements.go",
+        "engines/acquirer_upi_unconfirmed_bills.go",
         "engines/finance_payment_links.go",
         "internal/server/handlers_finance_payment_links.go"
       ]
@@ -666,6 +668,7 @@
         "engines/inventory_stock_health*.go",
         "engines/inventory_entity_guard.go",
         "engines/inventory_intercompany_stock.go",
+        "engines/inventory_transit_posting.go",
         "engines/inventory_transfer_lanes.go",
         "engines/procurement_vendor_lead_time.go",
         "engines/procurement_open_to_buy.go",
@@ -740,6 +743,7 @@
         "engines/fulfillment_pickpack.go",
         "engines/return_routing.go",
         "engines/returns.go",
+        "engines/returns_store_scope.go",
         "engines/returns_ledger_backfill.go",
         "engines/oms_reports.go",
         "engines/shipping_package.go",
@@ -794,6 +798,7 @@
         "engines/pos_item_policy.go",
         "engines/stored_value.go",
         "engines/stored_value_crypto.go",
+        "engines/stored_value_breakage.go",
         "engines/pos_payment.go",
         "engines/pos_sale_reconciliation.go",
         "engines/command_idempotency.go",
@@ -837,7 +842,7 @@
       "id": "pim",
       "lobe": "business",
       "name": "Product Information (PIM)",
-      "role": "Family/attribute framework, taxonomy, approval-gated content with versions and rollback, completeness scoring, media library, bulk edit and CSV round-trip, channel publish queue, and barcode/label printing. Stage 36.2 adds the task & workflow engine: assignable tasks with a terminal-state machine and an append-only comment thread, reusable task templates instantiated against a product group, and declarative table-driven workflow definitions whose runs advance on task completion against a closed condition vocabulary. Stage 36.5 adds declarative value-transform rules (a closed function vocabulary, applied by both the channel-publish and import paths); Stage 36.3 adds import depth on top of it: column-mapping templates, a scheduled directory scan, an inbound webhook, and variant-parent-aware preview. Stage 95 adds Design and Combination ID images (the PO's Images page, file-name matching) and each client's own S3-compatible image drive (hand-written SigV4) that every product image is read from and written to. Ask 168 adds category attribute rules, item merge, store range, markdowns, listing drift and the Myntra price harvester.",
+      "role": "Family/attribute framework, taxonomy, approval-gated content with versions and rollback, completeness scoring, media library, bulk edit and CSV round-trip, channel publish queue, and barcode/label printing. Stage 36.2 adds the task & workflow engine: assignable tasks with a terminal-state machine and an append-only comment thread, reusable task templates instantiated against a product group, and declarative table-driven workflow definitions whose runs advance on task completion against a closed condition vocabulary. Stage 36.5 adds declarative value-transform rules (a closed function vocabulary, applied by both the channel-publish and import paths); Stage 36.3 adds import depth on top of it: column-mapping templates, a scheduled directory scan, an inbound webhook, and variant-parent-aware preview. Stage 95 adds Design and Combination ID images (the PO's Images page, file-name matching) and each client's own S3-compatible image drive (hand-written SigV4) that every product image is read from and written to. Ask 168 adds category attribute rules, item merge, store range, markdowns, listing drift and the Myntra price harvester. Ask 413 adds AI product photos on the client's own OpenRouter account: drafts on the image drive, approved into the Main Image or Lifestyle role.",
       "match": [
         "engines/pim*.go",
         "engines/pim_declaration_packs.json",
@@ -871,7 +876,9 @@
         "internal/server/handlers_pim_item_merge.go",
         "internal/server/handlers_pim_range.go",
         "internal/server/handlers_pim_market_harvest.go",
-        "public/view-market-harvest.css"
+        "public/view-market-harvest.css",
+        "internal/server/handlers_pim_ai_photos.go",
+        "public/view-pim-ai-photos.css"
       ]
     },
     {
@@ -884,6 +891,7 @@
         "engines/loyalty*.go",
         "engines/campaign.go",
         "engines/crm_*.go",
+        "engines/voucher_rules.go",
         "internal/server/handlers_crm_platform.go",
         "public/crm.css",
         "public/p/*",
@@ -1078,10 +1086,14 @@
         "internal/server/handlers_integrations_admin.go",
         "internal/server/handlers_channel_connectors.go",
         "internal/server/handlers_channel_listings.go",
+        "internal/server/handlers_channel_files.go",
         "engines/shopify_sync.go",
         "engines/shopify_pim_content.go",
         "internal/server/handlers_shopify.go",
-        "engines/shopify_relations.go"
+        "engines/shopify_relations.go",
+        "engines/shopify_modules.go",
+        "engines/shopify_locations.go",
+        "engines/shopify_price_job.go"
       ]
     },
     {
@@ -1108,6 +1120,7 @@
         "public/print-align.js",
         "public/print-align.test.mjs",
         "public/print-routing.test.mjs",
+        "public/print-agent.test.mjs",
         "public/print-check.js",
         "engines/print_documents.go",
         "engines/print_generic.go",
@@ -1149,6 +1162,9 @@
         "internal/server/openapi_public_v1.go",
         "internal/server/routes_public_api_v1.go",
         "engines/api_access_*.go",
+        "engines/addons*.go",
+        "internal/server/handlers_addons*.go",
+        "public/addon-notes-panel.js",
         "internal/server/handlers_api_access*.go",
         "internal/server/handlers_public_actions.go",
         "internal/server/handlers_public_records.go",
@@ -1189,9 +1205,14 @@
       "match": [
         "engines/logs.go",
         "engines/platform_system_faults.go",
+        "engines/ops_health_findings*.go",
+        "engines/platform_server_load*.go",
+        "engines/platform_storage.go",
         "engines/audit_evidence.go",
         "engines/document_edit_audit.go",
         "engines/audit_archive.go",
+        "engines/audit_actor.go",
+        "engines/audit_trail_report.go",
         "engines/alerting.go",
         "engines/correlation.go",
         "engines/notifications.go",
@@ -1331,6 +1352,7 @@
       "match": [
         "*_test.go",
         "*_test",
+        "engines/testdata/**",
         "internal/testfault/*.go"
       ]
     }

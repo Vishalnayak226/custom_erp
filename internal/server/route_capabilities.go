@@ -130,6 +130,17 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/api-access/keys/{id}/webhooks/deliveries/{d}/resend": {LevelAdmin, "api.share"},
 	"GET /api/v1/api-access/attention":                                 {LevelAdmin, "api.share"},
 	"POST /api/v1/api-access/keys/{id}/fix":                            {LevelAdmin, "api.share"},
+	"GET /api/v1/addons":                                               {LevelAdmin, "admin.api-credentials"},
+	"POST /api/v1/addons":                                              {LevelAdmin, "admin.api-credentials"},
+	"POST /api/v1/addons/check":                                        {LevelAdmin, "admin.api-credentials"},
+	"GET /api/v1/addons/{id}":                                          {LevelAdmin, "admin.api-credentials"},
+	"POST /api/v1/addons/{id}/pause":                                   {LevelAdmin, "admin.api-credentials"},
+	"POST /api/v1/addons/{id}/resume":                                  {LevelAdmin, "admin.api-credentials"},
+	"POST /api/v1/addons/{id}/revoke":                                  {LevelAdmin, "admin.api-credentials"},
+	"POST /api/v1/addons/{id}/rollback":                                {LevelAdmin, "admin.api-credentials"},
+	"POST /api/v1/addons/{id}/handover":                                {LevelAdmin, "admin.api-credentials"},
+	"GET /api/v1/addons/{id}/export":                                   {LevelAdmin, "admin.api-credentials"},
+	"GET /api/v1/addon-notes/{doctype}/{id}":                           {LevelAuthenticated, "addons.notes"}, // 370.20: the record's own read rule applies
 	"DELETE /api/v1/admin/api-credentials/{id}":                        {LevelAdmin, "admin.api-credentials"},
 	"DELETE /api/v1/admin/extension/hooks/{id}":                        {LevelAdmin, "admin.extension"},
 	"DELETE /api/v1/admin/sandbox-tenants/{id}":                        {LevelAdmin, "admin.sandbox-tenants"},
@@ -317,6 +328,9 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/loyalty/transfers/{id}/confirm":                      {LevelAuthenticated, "crm_loyalty.default"}, // Stage 146.2.6
 	"GET /api/v1/loyalty/vouchers":                                     {LevelAuthenticated, "crm_loyalty.default"}, // Stage 55.17
 	"GET /api/v1/loyalty/campaigns":                                    {LevelAuthenticated, "crm_loyalty.default"}, // Stage 55.17
+	"POST /api/v1/loyalty/coupons/generate":                            {LevelAuthenticated, "crm_loyalty.default"}, // 397.3, Voucher create + sees codes
+	"GET /api/v1/loyalty/coupons/{id}/slip":                            {LevelAuthenticated, "crm_loyalty.default"}, // 397.3, sees codes
+	"POST /api/v1/loyalty/coupons/export":                              {LevelAuthenticated, "crm_loyalty.default"}, // 403.6, logs a coupon list export
 	"GET /api/v1/manufacturing/active-bom":                             {LevelAuthenticated, "manufacturing.default"},
 	"GET /api/v1/manufacturing/confirmations":                          {LevelAuthenticated, "manufacturing.default"}, // 170.10
 	"GET /api/v1/manufacturing/material-plan":                          {LevelAuthenticated, "manufacturing.default"}, // Stage 55.12
@@ -481,11 +495,26 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/images":                                        {LevelAuthenticated, "images.default"},
 	"POST /api/v1/images/main":                                   {LevelAuthenticated, "images.default"},
 	"POST /api/v1/images/remove":                                 {LevelAuthenticated, "images.default"},
+	"GET /api/v1/images/drop":                                    {LevelAuthenticated, "images.default"},
+	"POST /api/v1/images/drop":                                   {LevelAuthenticated, "images.default"},
 	"GET /api/v1/images/{id}/thumbnail":                          {LevelAuthenticated, "images.default"},
 	"GET /api/v1/images/{id}/file":                               {LevelAuthenticated, "images.default"},
 	"GET /api/v1/admin/image-drive":                              {LevelAdmin, "admin.image_drive"},
 	"POST /api/v1/admin/image-drive":                             {LevelAdmin, "admin.image_drive"},
 	"POST /api/v1/admin/image-drive/test":                        {LevelAdmin, "admin.image_drive"},
+	"GET /api/v1/admin/ai-photos":                                {LevelAdmin, "admin.ai_photos"},        // ask 413
+	"POST /api/v1/admin/ai-photos":                               {LevelAdmin, "admin.ai_photos"},        // ask 413
+	"POST /api/v1/admin/ai-photos/test":                          {LevelAdmin, "admin.ai_photos"},        // ask 413
+	"GET /api/v1/admin/ai-photos/models":                         {LevelAdmin, "admin.ai_photos"},        // ask 413
+	"GET /api/v1/pim/ai-photos/status":                           {LevelAuthenticated, "pim.default"},    // ask 413
+	"GET /api/v1/pim/ai-photos/usage":                            {LevelAuthenticated, "pim.default"},    // ask 413
+	"POST /api/v1/pim/ai-photos/runs":                            {LevelAuthenticated, "images.default"}, // ask 413: the owner's update permission
+	"GET /api/v1/pim/ai-photos/runs/{id}":                        {LevelAuthenticated, "pim.default"},    // ask 413
+	"GET /api/v1/pim/ai-photos/drafts":                           {LevelAuthenticated, "images.default"}, // ask 413
+	"GET /api/v1/pim/ai-photos/drafts/{id}/thumbnail":            {LevelAuthenticated, "images.default"}, // ask 413
+	"GET /api/v1/pim/ai-photos/drafts/{id}/file":                 {LevelAuthenticated, "images.default"}, // ask 413
+	"POST /api/v1/pim/ai-photos/drafts/{id}/approve":             {LevelAuthenticated, "images.default"}, // ask 413
+	"POST /api/v1/pim/ai-photos/drafts/{id}/reject":              {LevelAuthenticated, "images.default"}, // ask 413
 	"GET /api/v1/admin/image-drive/copy":                         {LevelAdmin, "admin.image_drive"},
 	"POST /api/v1/admin/image-drive/copy":                        {LevelAdmin, "admin.image_drive"},
 	"POST /api/v1/finance/vendor-credit-note/{id}/post":          {LevelAuthenticated, "finance.post"},
@@ -918,6 +947,8 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/pos/walk-in-customer":                             {LevelAuthenticated, "pos.default"},
 	"POST /api/v1/pos/advances":                                     {LevelAuthenticated, "pos.default"},
 	"POST /api/v1/pos/advances/refund":                              {LevelAuthenticated, "pos.default"},
+	"POST /api/v1/pos/store-credit/otp/start":                       {LevelAuthenticated, "pos.default"}, // 403.11
+	"POST /api/v1/pos/store-credit/otp/verify":                      {LevelAuthenticated, "pos.default"}, // 403.11
 	"POST /api/v1/pos/lost-sales":                                   {LevelAuthenticated, "pos.default"}, // 323.17
 	"POST /api/v1/stock-locations/stores":                           {LevelAdmin, "admin.stock_locations"},
 	"POST /api/v1/meta/doctypes":                                    {LevelAuthenticated, "meta.default"},
@@ -1290,8 +1321,15 @@ var routeCapabilities = map[string]RouteClassification{
 	"GET /api/v1/marketplace/channels/{channel}/listings/link-preview": {LevelAuthenticated, "oms.default"},
 	"POST /api/v1/marketplace/channels/{channel}/listings/link":        {LevelAuthenticated, "oms.default"},
 	"POST /api/v1/marketplace/channels/{channel}/listings/stock-sync":  {LevelAuthenticated, "oms.default"},
-	"POST /api/v1/pim/product-sheet/preview":                           {LevelAuthenticated, "pim.default"},
-	"POST /api/v1/pim/product-sheet/import":                            {LevelAuthenticated, "pim.default"},
+	// 402.4: file channels; the layout change checks for an administrator in its handler.
+	"GET /api/v1/marketplace/channels/{channel}/file-profile":         {LevelAuthenticated, "oms.default"},
+	"POST /api/v1/marketplace/channels/{channel}/file-profile":        {LevelAuthenticated, "oms.default"},
+	"POST /api/v1/marketplace/channels/{channel}/file-profile/sample": {LevelAuthenticated, "oms.default"},
+	"POST /api/v1/marketplace/channels/{channel}/order-file":          {LevelAuthenticated, "oms.default"},
+	"GET /api/v1/marketplace/channels/{channel}/stock-sheet":          {LevelAuthenticated, "oms.default"},
+	"GET /api/v1/marketplace/channels/{channel}/dispatch-sheet":       {LevelAuthenticated, "oms.default"},
+	"POST /api/v1/pim/product-sheet/preview":                          {LevelAuthenticated, "pim.default"},
+	"POST /api/v1/pim/product-sheet/import":                           {LevelAuthenticated, "pim.default"},
 }
 
 // capabilityLookupMux exists only to recover the registered pattern string

@@ -2,6 +2,8 @@ package engines
 
 import (
 	"encoding/json"
+	"fmt"
+	"math"
 	"testing"
 
 	"custom_erp/db"
@@ -154,5 +156,204 @@ func TestPOSBillCancelNeedsApproval(t *testing.T) {
 	}
 	if r3, _, _ := fetchDocData(tenantID, POSBillCancelDoctype, reqID); !truthy(r3["applied"]) || strField(r3, "cancel_error") != "" {
 		t.Errorf("finished request: %v", r3)
+	}
+}
+
+// 370.1: a cancel that stopped part-way is finished by the next try, whoever
+// makes it: the same return, one refund, one audit row, and stock and money
+// as a clean cancel. A return of the cancel rejected on the Returns screen is
+// replaced by a fresh one.
+func TestPOSBillCancelResumes(t *testing.T) {
+	db.InitDB(testConnStr())
+	tenantID, schemaName := uniqueLifecycleTenant(t)
+	defer dropLifecycleTenant(tenantID, schemaName)
+	if _, err := ProvisionTenantSchema(tenantID, schemaName, "0.1.0-test"); err != nil {
+		t.Fatalf("ProvisionTenantSchema: %v", err)
+	}
+	exec := func(q string, args ...interface{}) {
+		t.Helper()
+		if _, err := db.DB.Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insert := func(id, doctype, status string, data map[string]interface{}) {
+		t.Helper()
+		raw, _ := json.Marshal(data)
+		exec("INSERT INTO "+schemaName+".documents (id, doctype, data, status, created_by) VALUES ($1, $2, $3, $4, 'u-a1')", id, doctype, raw, status)
+	}
+	const loc, cust = "STORE-RS", "CUST-RS"
+	insert(loc, "Location", "Active", map[string]interface{}{"code": loc, "name": "Store RS", "type": "Store", "sellable": "Yes"})
+	insert("SHIRT", "Item", "Active", map[string]interface{}{"code": "SHIRT", "name": "SHIRT", "sale_price": 1000.0, "hsn_code": "6109", "tax_treatment": "Taxable", "gst_rate": 5.0})
+	if _, err := PostInventoryLedger(tenantID, loc, []interface{}{map[string]interface{}{"sku": "SHIRT", "qty": 20.0}}, false); err != nil {
+		t.Fatal(err)
+	}
+	sell := func(cart string) {
+		t.Helper()
+		q, err := ResolvePOSQuote(tenantID, QuoteRequest{Location: loc, CustomerID: cust, Lines: []QuoteLineRequest{{Sku: "SHIRT", Qty: 1}}})
+		if err != nil {
+			t.Fatalf("quote %s: %v", cart, err)
+		}
+		insert(cart, "POSCart", "Processing", map[string]interface{}{"location": loc, "payment_mode": "Cash", "customer_id": cust,
+			"items": POSCartItemsFromQuote(q), "gst_breakdown": q.GSTBreakdown})
+		if _, _, err := FinalizePOSCheckout(tenantID, cart, ""); err != nil {
+			t.Fatalf("finalize %s: %v", cart, err)
+		}
+	}
+	stock := func() float64 {
+		var v float64
+		_ = db.DB.QueryRow(`SELECT COALESCE(SUM(on_hand), 0) FROM `+schemaName+`.inventory_availability WHERE sku = 'SHIRT' AND location_code = $1`, loc).Scan(&v)
+		return v
+	}
+	count := func(q string, args ...interface{}) int {
+		t.Helper()
+		var n int
+		if err := db.DB.QueryRow(fmt.Sprintf(q, schemaName), args...).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	ledger := func(returnID, refundID string) map[string]float64 {
+		t.Helper()
+		rows, err := db.DB.Query(`SELECT account_code, COALESCE(SUM(debit - credit), 0) FROM `+schemaName+`.gl_postings
+			WHERE document_id = $1 OR document_id = $2 GROUP BY account_code`, returnID, refundID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		out := map[string]float64{}
+		for rows.Next() {
+			var acct string
+			var v float64
+			if err := rows.Scan(&acct, &v); err != nil {
+				t.Fatal(err)
+			}
+			if v = math.Round(v*100) / 100; v != 0 {
+				out[acct] = v
+			}
+		}
+		return out
+	}
+	cancel := func(cart string) (*BillCancelResult, error) {
+		return CancelPOSBillBy(tenantID, RoleAdmin, "u-a2", "admin2", cart, loc, "wrong size")
+	}
+
+	// A clean cancel of the same bill is what every resumed one must equal.
+	sell("CART-RS-REF")
+	before := stock()
+	if _, err := CancelPOSBillBy(tenantID, RoleAdmin, "u-a2", "admin2", "CART-RS-REF", loc, ""); err == nil {
+		t.Fatalf("a cancel with nothing stopped went through without a reason")
+	}
+	clean, err := cancel("CART-RS-REF")
+	if err != nil || clean.Status != BillCancelStatusCancelled || clean.Refund <= 0 || stock() != before+1 {
+		t.Fatalf("clean cancel: %v %+v, stock %v want %v", err, clean, stock(), before+1)
+	}
+	if bill, _, _ := fetchDocData(tenantID, "POSCart", "CART-RS-REF"); strField(bill, "cancel_reason") != "wrong size" {
+		t.Errorf("clean cancel reason %q", strField(bill, "cancel_reason"))
+	}
+	want := ledger(clean.ReturnRequestID, clean.RefundRequestID)
+	if len(want) == 0 {
+		t.Fatalf("a clean cancel posted nothing")
+	}
+
+	// Stopped after each step of the return by admin1; admin2's try finishes it.
+	steps := []string{"raised", "approved", "received", "inspected", "refund approved", "refunded"}
+	for n, step := range steps {
+		cart := fmt.Sprintf("CART-RS-%d", n)
+		sell(cart)
+		before := stock()
+		cmd, err := CreateReturnRequestCommand(tenantID, "Customer Return", loc, cart, "", "admin1", billCancelKey(cart, 1), "", []ReturnItemInput{{SKU: "SHIRT", Qty: 1}}, nil)
+		if err != nil {
+			t.Fatalf("%s: raise: %v", step, err)
+		}
+		rid, refundID := cmd.ReturnRequestID, ""
+		do := func(k int, f func() error) {
+			t.Helper()
+			if n >= k {
+				if err := f(); err != nil {
+					t.Fatalf("%s: step %d: %v", step, k, err)
+				}
+			}
+		}
+		do(1, func() error { return approveReturnRequest(tenantID, rid, "admin1", false) })
+		do(2, func() error { return ReceiveReturnRequest(tenantID, rid, "admin1") })
+		do(3, func() error {
+			_, id, err := ApplyReturnQC(tenantID, rid, map[string]string{"SHIRT": "Sellable"}, "admin1")
+			refundID = id
+			return err
+		})
+		do(4, func() error { return approveRefundRequest(tenantID, refundID, "admin1", false) })
+		do(5, func() error { return ProcessRefundRequest(tenantID, refundID, "admin1", RefundMethodOriginalPayment) })
+
+		// The till offers Finish, which sends no reason (370.1).
+		if st := BillCancelStateFor(tenantID, RoleStoreManager, cart); st == nil || !st.Approved || st.ResumeReturnID != rid {
+			t.Fatalf("%s: state: %+v", step, st)
+		}
+		out, err := CancelPOSBillBy(tenantID, RoleAdmin, "u-a2", "admin2", cart, loc, "")
+		if err != nil || out.Status != BillCancelStatusCancelled || out.ReturnRequestID != rid {
+			t.Fatalf("%s: resume: %v %+v (return %s)", step, err, out, rid)
+		}
+		if bill, _, _ := fetchDocData(tenantID, "POSCart", cart); strField(bill, "cancel_reason") != "finishing the cancel started with return "+rid {
+			t.Errorf("%s: reason %q", step, strField(bill, "cancel_reason"))
+		}
+		if st := BillCancelStateFor(tenantID, RoleStoreManager, cart); st != nil {
+			t.Errorf("%s: a cancelled bill still has a cancel state: %+v", step, st)
+		}
+		if out.Refund != clean.Refund || stock() != before+1 {
+			t.Errorf("%s: refund %v want %v, stock %v want %v", step, out.Refund, clean.Refund, stock(), before+1)
+		}
+		if c := count(`SELECT count(*) FROM %s.documents WHERE doctype = 'ReturnRequest' AND data->>'original_order_id' = $1`, cart); c != 1 {
+			t.Errorf("%s: %d returns, want 1", step, c)
+		}
+		if c := count(`SELECT count(*) FROM %s.documents WHERE doctype = 'RefundRequest' AND data->>'return_request_id' = $1`, rid); c != 1 {
+			t.Errorf("%s: %d refunds, want 1", step, c)
+		}
+		if c := count(`SELECT count(*) FROM %s.documents WHERE doctype = 'RefundRequest' AND id = $1 AND data->>'status' = 'Processed'`, out.RefundRequestID); c != 1 {
+			t.Errorf("%s: refund %s not processed", step, out.RefundRequestID)
+		}
+		if c := count(`SELECT count(*) FROM %s.audit_logs WHERE action = 'POS_BILL_CANCELLED' AND details LIKE $1`, "Bill "+cart+" cancelled%"); c != 1 {
+			t.Errorf("%s: %d cancel audit rows, want 1", step, c)
+		}
+		if got := ledger(rid, out.RefundRequestID); fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("%s: ledger %v, want %v as a clean cancel", step, got, want)
+		}
+		if again, err := cancel(cart); err != nil || !again.Replayed || again.ReturnRequestID != rid {
+			t.Errorf("%s: repeat: %v %+v", step, err, again)
+		}
+	}
+
+	// The cancel's return was rejected on the Returns screen: a fresh one.
+	sell("CART-RS-REJ")
+	before = stock()
+	cmd, err := CreateReturnRequestCommand(tenantID, "Customer Return", loc, "CART-RS-REJ", "", "admin1", billCancelKey("CART-RS-REJ", 1), "", []ReturnItemInput{{SKU: "SHIRT", Qty: 1}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(`UPDATE `+schemaName+`.documents SET status = 'Rejected', data = data || '{"status":"Rejected"}' WHERE id = $1`, cmd.ReturnRequestID)
+	out, err := cancel("CART-RS-REJ")
+	if err != nil || out.Status != BillCancelStatusCancelled || out.ReturnRequestID == cmd.ReturnRequestID || stock() != before+1 {
+		t.Fatalf("after a rejected return: %v %+v, stock %v want %v", err, out, stock(), before+1)
+	}
+	if c := count(`SELECT count(*) FROM %s.documents WHERE doctype = 'ReturnRequest' AND id = $1 AND data->>'idempotency_key' LIKE $2`,
+		out.ReturnRequestID, "%:bill-cancel:CART-RS-REJ#2"); c != 1 {
+		t.Errorf("the fresh return is not the cancel's second")
+	}
+}
+
+func TestBillCancelKeyMatch(t *testing.T) {
+	for _, c := range []struct {
+		key  string
+		want bool
+	}{
+		{"returns.create:admin1:" + billCancelKey("CART-1", 1), true},
+		{"returns.create:admin1:" + billCancelKey("CART-1", 3), true},
+		{"returns.create:admin1:bill-cancel:CART-10", false},
+		{"returns.create:admin1:bill-cancel:CART-1#", false},
+		{"returns.create:admin1:bill-cancel:CART-1#2x", false},
+		{"returns.create:admin1:refund-CART-1", false},
+		{"", false},
+	} {
+		if got := isBillCancelKey(c.key, "CART-1"); got != c.want {
+			t.Errorf("isBillCancelKey(%q) = %v, want %v", c.key, got, c.want)
+		}
 	}
 }

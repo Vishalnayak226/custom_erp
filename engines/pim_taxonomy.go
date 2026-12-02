@@ -49,7 +49,7 @@ type TaxonomyHistoryEntry struct {
 // avoids one document's id ever matching another's audit rows as a
 // false-positive substring. Since Stage 47.16.4a an UPDATE row (one per save,
 // on every client) also names its record in entity_type / entity_id, which is
-// matched exactly.
+// matched exactly; since 406.2 so do its create, delete and restore rows.
 func GetTaxonomyHistory(tenantID, doctype, docID string) ([]TaxonomyHistoryEntry, error) {
 	if !IsTaxonomyHistoryDoctype(doctype) {
 		return nil, fmt.Errorf("taxonomy history is not available for doctype %q", doctype)
@@ -65,8 +65,8 @@ func GetTaxonomyHistory(tenantID, doctype, docID string) ([]TaxonomyHistoryEntry
 		SELECT user_id, action, details, created_at::text FROM %s.audit_logs
 		WHERE (action = $1 AND details LIKE 'Created Document ID: ' || $2 || ' with data:%%')
 		   OR (action = $3 AND details LIKE '%%for Document ID: ' || $2)
-		   OR (action = $3 AND entity_type = $4 AND entity_id = $2)
-		ORDER BY created_at ASC`, schema), createAction, docID, updateAction, doctype)
+		   OR (entity_type = $4 AND entity_id = $2)
+		ORDER BY created_at ASC, seq ASC`, schema), createAction, docID, updateAction, doctype)
 	if err != nil {
 		return nil, err
 	}

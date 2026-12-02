@@ -21,7 +21,7 @@ var fieldHelp = map[string]map[string]string{
 		"shelf_life_days":     "Days the goods stay sellable after they are made",
 	},
 	"Vendor": {
-		"gstin":     "15-character GST number; leave blank for an unregistered supplier",
+		"gstin":     "15-character GST number; URP for a supplier not registered for GST",
 		"bank_ifsc": "11-character bank branch code, used when paying the supplier",
 		"status":    "Inactive suppliers cannot be chosen on new orders",
 	},

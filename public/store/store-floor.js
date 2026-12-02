@@ -16,7 +16,7 @@ function loadBasket(ls) {
 
 async function barcodeSVG(text) {
   try {
-    const { encodeCode128 } = await import('/sticker-engine.js?v=4');
+    const { encodeCode128 } = await import('/sticker-engine.js?v=5');
     const modules = encodeCode128(text);
     if (!modules) return '';
     const w = modules.length + 20;
@@ -61,7 +61,7 @@ async function renderBasket(ctx, params) {
   const draw = () => {
     const cur = (basket.lines[0] || {}).currency;
     $$(main, '#bk-lines').innerHTML = basket.lines.length ? basket.lines.map((l, i) => `<li class="count-row" data-i="${i}">
-      <span>${esc(l.name)}<small>${esc(l.sku)}${l.price ? ` · ${esc(money(l.price, l.currency))}` : ''}</small></span>
+      <span>${esc(l.name)}<small data-item-detail="${esc(l.sku)}">${esc(l.sku)}</small>${l.price ? `<small>${esc(money(l.price, l.currency))}</small>` : ''}</span>
       <span class="stepper"><button type="button" class="btn btn-small" data-step="-1" aria-label="One less">−</button>
         <input class="input qty-input" type="number" inputmode="numeric" min="0" value="${l.qty}" aria-label="Quantity">
         <button type="button" class="btn btn-small" data-step="1" aria-label="One more">+</button></span></li>`).join('')
@@ -77,6 +77,7 @@ async function renderBasket(ctx, params) {
       row.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => set(l.qty + Number(b.dataset.step))));
       row.querySelector('input').addEventListener('change', (e) => set(Math.max(0, Math.round(Number(e.target.value) || 0))));
     });
+    ctx.itemDetail($$(main, '#bk-lines')); // 375.4
   };
   ctx.scanBox($$(main, '#bk-scan'), add);
   $$(main, '#bk-customer').addEventListener('input', (e) => { basket.customer = e.target.value; save(); });

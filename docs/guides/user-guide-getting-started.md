@@ -103,7 +103,9 @@ The sidebar has **fifteen top-level entries**. Most are module groups: hover one
 - **A table wider than the window** scrolls sideways, usually inside its own panel and otherwise with the whole page. Nothing is cut off.
 - **A transaction screen in a short window** keeps its bar, header and at least a few item rows. The page scrolls to reach the rest, so the items are never squeezed out of sight.
 
-**In a phone's browser** (Safari on an iPhone, Chrome on Android), open the same address and sign in as usual. The menu is the **☰** drawer, and each screen fits between the browser's top and bottom bars, so its last rows and buttons are never hidden under them. Swiping to the end of a list stops there; it does not drag the whole screen or reload the page. On an iPhone, tapping a box no longer zooms the page in. Pinch with two fingers to zoom when you want to. The search box has no keyboard-shortcut hint on a phone (item 353).
+**In a phone's browser** (Safari on an iPhone, Chrome on Android), open the same address and sign in as usual. The menu is the **☰** drawer, and each screen fits between the browser's top and bottom bars, so its last rows and buttons are never hidden under them. Swiping to the end of a list stops there; it does not drag the whole screen or reload the page. On an iPhone, tapping a box no longer zooms the page in. Pinch with two fingers to zoom when you want to. The search box has no keyboard-shortcut hint on a phone (item 353). Tap a module in the menu and its screens open and stay open until you tap a screen or anywhere else. A list's copy button shows beside each code or number all the time, so one tap opens the record and a tap on the button copies it (377). A computer with a mouse keeps the hover menus. On a touch screen the till, Goods Receipt, the handheld receiving and loading screens and the order pick and pack steps get finger-size buttons and a larger scan box; with a mouse, a keyboard or a scanner they stay compact (370.8).
+
+**A button that changes records for good says what it does (370.8).** Under **Post**, **Cancel order**, **Close period**, **Refund** and **Delete**, a short grey line says what the click will do: *Adds 12 units to stock*, *Frees its reserved stock*, *Postings dated in it are refused*, *Records it; sends no money*, *Hidden from every list*. In a row's **⋯** menu it is the item's second line.
 
 **Long tasks run while you work.** A large export, an import or a photo copy runs on the server, not in your browser. When you start one, a **Tasks** button (three lines, with a count) appears in the top bar. Click it to see each task with its bar, how many of how many are done (*1,200 of 5,000*) and the time left. Go to any other screen, or close the tab and sign in again later: the bar is still there. When a task ends, a message pops up (**Done** or **Failed**); click it to open the list. **Cancel** stops a task that is still running, **Download** gets an export's file and **Error file** gets the rows that did not go in. Finished tasks stay in the list for a day. The button shows only while you have a task.
 
@@ -122,19 +124,19 @@ The POS till is the exception: it opens ready to sell, and its **Sale** / **Retu
 | **Home** | Opens directly. This is where you land when you first sign in — see "Home, your landing screen" below. |
 | **POS** | POS / Billing (§4) · POS Profiles · Offline Sync Review · Offline Queue Gaps · Offline Sales (§4.12) |
 | **Financial Accounting** | Home, Approvals (§10), then **General ledger** (Trial Balance · Chart of Accounts · Accounting Periods · Journal Vouchers) · **Payables** (Vendor Invoice · Payment Proposals · Debit Notes · Vendor Credit Notes) · **Receivables** (Sales Invoice · Customer Credit Notes · E-Invoice (IRN) · E-Invoice Settings) · **Bank** (Bank Reconciliation) |
-| **OMS** | Home (§9A) · Orders (§9A) · Pending Orders · On hold · Unsent answers (§9A.8) · Pick (§9A.9) · Pack (§9A.10) · Ship · Make manifest · Manifests · On the way (§9A.11) · Returns · Settlements · Settlement reconciliation (§9A.12) · Carrier claims · Freight invoices (§9A.12a). OMS's own configuration — channel connectors, SKU mapping, bundles and its lists — is **Setup → OMS → OMS settings** (§9A.13). |
-| **CRM** | Home · Customers · Segments · Templates · Campaigns · Journeys · Messages · Inbox · Tickets · Feedback · Referrals · Worklist · Pipeline · Settings · Vouchers · Service desk · Service Tickets, then **Loyalty** (Customer Points · Tiers · Points Movement · Voucher use · Campaign results) |
+| **OMS** | Home (§9A) · Orders (§9A) · Pending Orders · On hold · Unsent answers (§9A.8) · Returns, then two groups that each open beside it: **Fulfilment** (Pick (§9A.9) · Pack (§9A.10) · Ship · Make manifest · Manifests · On the way (§9A.11) · Store pickup (§9A.11a)) · **Settlements & freight** (Settlements · Settlement reconciliation (§9A.12) · Carrier claims · Freight invoices (§9A.12a)). OMS's own configuration — channel connectors, SKU mapping, bundles and its lists — is **Setup → OMS → OMS settings** (§9A.13). |
+| **CRM** | Home · Customers · Worklist · Pipeline · Inbox, then three groups: **Marketing** (Segments · Templates · Campaigns · Journeys · Messages · Ready to send) · **Service** (Tickets · Feedback · Service desk · Service Tickets) · **Loyalty** (Customer Points · Tiers · Points Movement · Coupon use · Campaign results · Generate coupons · Coupons · Referrals), then Settings |
 | **Reports** | **Home** (live figures), then one entry per area — Sales, Procurement, Inventory, WMS, OMS, CRM, Finance, Manufacturing, PIM, HR and the rest. Point at an area and its reports open beside it (§9). **Schedules** is last. |
 | **Procurement** | Purchase Requisitions · Purchase Order (§6) · ASN · **Goods Receipt** · Gate Entry · **Purchase Return** (§6.5) · Vendors · RFQ / Quotes |
-| **Inventory** | Home (§5.3) · Stock on Hand (§5) · Inventory Ledger (§5.4) · Stock Movement (§7) · Allocation · Stock Adjustment (§5.5) · MRP Change (§5.6) · Material Issue · Delivery Challans · Move Stock · Stock Locations · Locations by Store · Locations by Transaction · Sticker Printing (§7A) |
+| **Inventory** | Home (§5.3) · Stock on Hand (§5) · Inventory Ledger (§5.4) · Stock Movement (§7) · Allocation · Stock Requests · Requests to Fulfil, then three groups: **Planning** (Planning · Planning Proposals · Planning Runs · Planning Readiness · Planning Policies · Planning Events · Forecast Overrides) · **Adjust & issue** (Stock Adjustment (§5.5) · MRP Change (§5.6) · Material Issue · Delivery Challans) · **Locations** (Move Stock · Stock Locations · Locations by Store · Locations by Transaction), then Sticker Printing (§7A) |
 | **WMS** | Home · Labour plan · Labour standards · Warehouse Billing, then three groups that each open beside it: **Inbound** (Appointment Calendar · Dock Doors · Yard Board · Trailers · RF Receiving · Putaway · Cross-Dock Plans) · **Storage & Control** (Bin · Bin Conditions · Bin Generator · LPN / Cartons / Pallets · Look up an LPN · Bin Replenishment · Location Movement · Cycle Count · ABC count plan · Count lines · RF Lot & Serial · Holds · Place Hold · Hold Release Requests) · **Outbound** (Waves · Wave / Batch Picking · Mobile Picking · Sortation / Put-Wall · Loading) |
-| **HRM** | Home (expense claim counts) · My Requests · Attendance · Leave · Shift Roster · Payroll · Payroll Export · Tax & Benefits · PF ECR · Form 24Q · Salary arrears · Loans/Advances · Onboarding/Offboarding · Appraisals · Calibration · Rating spread · Training · Grievances · People analytics · Certificates expiring · Accept offer · Login from onboarding · Fixed Assets (§6.7) · Leases · Expenses |
+| **HRM** | Home (expense claim counts) · My Requests · Attendance · Leave · Shift Roster, then three groups: **Payroll** (Payroll · Payroll Export · Tax & Benefits · PF ECR · Form 24Q · Salary arrears · Loans/Advances) · **Onboarding** (Onboarding/Offboarding · Accept offer · Login from onboarding) · **Performance** (Appraisals · Calibration · Rating spread · Training), then Grievances · People analytics · Certificates expiring · Fixed Assets (§6.7) · Leases · Expenses |
 | **Manufacturing** | Production: Production Orders · Production Schedule · Job Work — Planning: MRP Suggestions · Supply Proposals — Quality: Quality Inspections · Certificates · Non-conformance — Maintenance: Maintenance Orders |
-| **PIM** | Home · Workbench · My Work · Workflow runs · Media Library · Supplier Submissions · Catalogs · Templates · Feeds · Design Values · Stewardship · Checklists · PIM Reports. PIM's setup lists (families, attributes, workflows, channel maps, import and export templates) are under **Setup → PIM**. |
+| **PIM** | Home · Workbench · My Work · Workflow runs · Media Library · Supplier Submissions · Design Values, then two groups: **Channels** (Catalogs · Templates · Feeds · Listing Drift) · **Data quality** (Stewardship · Category Rules · Checklists), then Range · Markdowns · PIM Reports. PIM's setup lists (families, attributes, workflows, channel maps, import and export templates) are under **Setup → PIM**. |
 | **Setup** | The module names; point at one and its reference lists open beside it (§8) |
 | **Settings** | Admin-only: Configuration · Credentials, then four groups that each open beside it: **Users & Access** (Users · Roles · Approval Rules) · **Customize** (Prefix Configs · Dynamic Labels · Database Schema Design · Extension Hooks · Extension tokens) · **Monitoring** (Activity Log · System Errors · Integration Payloads · Async Jobs · Security Events · Access Review · Trace & Evidence · Breach Notifications · Emergency Controls · System Status · Deployment history · Backup history) · **Platform** (Control Panel · Clients · Releases · Certificates · Slow queries · Query plan · Capability maturity · Tenant Entitlements · Tenant Usage · Data Console — platform operator) |
 
-On a phone, a group such as **Inbound** opens under its own row instead of beside it.
+A group (**Planning**, **Fulfilment**, **Marketing**, ...) opens beside its row when you point at it (373). On a phone, a group such as **Inbound** opens under its own row instead of beside it.
 
 
 ![The sidebar, showing its top-level entries](img/sidebar.png)
@@ -147,7 +149,7 @@ On a phone, a group such as **Inbound** opens under its own row instead of besid
 
 **Names, not codes.** Wherever you pick or see a record — a department, a warehouse, a vendor — the screen shows its **name**. The system's own reference (for example `Department/HQ/2026/000001`) is still what gets stored; hover over the box or cell to see it, and the copy button next to a list value still copies it.
 
-**Items show their Design No and Combination ID (363.1).** Wherever a table has an **Item**, **SKU** or **Product** column — the sticker print history, a transfer's lines, a document's item list — the item's **Design No · Combination ID** shows in small grey text under its name, so you can match it to the tag. Entry lines that list the item's code in grey under its name (stock adjustment, MRP change, material issue and return, delivery challan, job work, sales invoice, a stock request's Send list, late PO lines) show **Design No · Combination ID** there instead (363.5). A table that already has its own Design No or Combination ID columns does not repeat them.
+**Items show their full detail (363.1, 375.1).** Wherever a table has an **Item**, **SKU** or **Product** column, in every module — the sticker print history, a transfer's lines, a document's item list, an OMS task's items — two small lines under the item's name say exactly what it is: **Design No** D86 · **Combination ID** D86-RED-7 · **Barcode** 8901234567890, then every attribute, **Colour** Red · **Polish** Gold · **Size** 7, in your business's attribute order. Entry lines that list the item's code in grey under its name (stock adjustment, MRP change, material issue and return, delivery challan, job work, sales invoice, a stock request's Send list, late PO lines) show the same lines there instead (363.5). A table that already has its own column for a value (Design No, Barcode, Colour, ...) does not repeat it. A field your role may not see is not shown. Items that are not in a table show the same lines too (375.4): a line in the till's cart, the till's search rows (their attributes, beside the Design No, Combination ID and Barcode columns), the **Mobile Picking** card (the item's name in large type, then its detail), the item **RF Receiving** asks a quantity for, and every item in the **Store app** (§10A.5).
 
 **Copy a document number.** Every document number in a list - a bill, an order, a GRN, a transfer, a return - has a small **Copy** button beside it (ask 339). Click it to copy the number, then paste it into a search box, a message or another screen. Where the number is a link, the link still opens the document.
 
@@ -160,6 +162,7 @@ Home is where you land right after signing in (and the "Home" link at the top of
 - **Finish setting up** (administrators only) — how many setup steps are left and which one is next.
 - **Your role's dashboard** — the custom dashboard set as your role's Home (see **9.2 Custom dashboards** in the [reports and orders guide](user-guide-reports-and-orders.md)), with **Open in Dashboards** to work with it in full. If none is set, this part is simply absent.
 - **What's waiting on you** — when Approvals is something you use: a card reading *Waiting · due soon · overdue* (click it to open Approvals) and, under the cards, the documents waiting on you, overdue first. Each row has **Approve** and **Reject** (a reason is required to reject); **Approve all** approves every row that may be decided together, in one go (340.2). A document is *Due soon* and *Overdue* after the hours your administrator set for approval reminders and escalation, or after 24 and 48 hours when those are off.
+- **My work** (370.6) — under the approvals, the first five other things waiting for you: stuck order-desk queues, catalog tasks, CRM follow-ups, failed or unanswered transactions, data-quality problems. Each row says **Why** it is yours, how long it has been **Waiting** (*40 min*, *5 h*, *3 d*; point at it for the date and time) and the **Next step**, such as *Fix the cause and retry*. **Open** takes you to the screen where you do it; **All** opens the whole **My work** list. When nothing else is waiting, this part is absent.
 - **Today's numbers**, beside it, for the screens your role uses. Click a tile to open its list.
   - **Sales today**, with the number of bills, for all your stores. Administrators and Store Managers only.
   - **POs to receive**: approved and part-received purchase orders.
@@ -169,7 +172,7 @@ Home is where you land right after signing in (and the "Home" link at the top of
 
 Home has no shortcut tiles and no list of recent records. To reach a screen, use the sidebar, or press **Ctrl+K** and pick from **Favourites** or type its name. To get back to a record you opened, press **Ctrl+K**: its **Recent** list holds the last screens, reports and documents you opened.
 
-From your second visit onward you land back on whichever screen you were last using instead of Home, so you can pick up where you left off — click **Home** in the sidebar any time you want to return to it on purpose. Refreshing the browser (F5) works the same way: you stay on the same screen, the menu stays scrolled where it was, and the page comes back at the same scroll position — also after you have read a Help article and moved on. A link to a list that you paste into an open ERP tab opens that list. If your role cannot open it, a short note says **No access to** *list* (or **No such list**) and the screen you were on stays (item 319.2).
+From your second visit onward you land back on whichever screen you were last using instead of Home, so you can pick up where you left off — click **Home** in the sidebar any time you want to return to it on purpose. Refreshing the browser (F5) works the same way: you stay on the same screen, the menu stays scrolled where it was, and the page comes back at the same scroll position — also after you have read a Help article and moved on. The browser's **Back** button works the same way between screens (370.6): the screen you go back to comes back scrolled where you left it, with its search and page, and the row you last clicked on it is tinted so you can see where you were. A link to a list that you paste into an open ERP tab opens that list. If your role cannot open it, a short note says **No access to** *list* (or **No such list**) and the screen you were on stays (item 319.2).
 
 **A new version reaches you by itself.** You never need a hard refresh. After an update, the ERP reloads at your next sidebar click, or while the tab sits unused. It waits while you are typing, saving, have a dialog open, or have lines on the till, a purchase order, an RFQ or a return. Offline sales, your sign-in, saved filters and drafts stay.
 
@@ -188,7 +191,7 @@ From your second visit onward you land back on whichever screen you were last us
 
 At the top right of most list screens there are **New** and **Bulk Import** buttons. Each row has a tick box (§3A.6), an **Edit** icon and, at the right end, a **⋯** button. Click **⋯** for the row's other actions, such as **Copy**, **History** and **Delete**. On Purchase Orders and Users, the one or two actions that suit the row's status (**Submit for Approval**, **Receive goods**, **Stores**) stay as buttons beside it. Any action your role can't use simply won't be shown.
 
-**Choosing a list's columns.** Most lists, including Purchase Orders, Users and the Chart of Accounts, have a **Columns** button above the table. Click it, tick the columns you want to see, and use the arrows to change their order. The list changes as you tick. Your choice is saved for you when you close the chooser (click **Done**, click elsewhere or press **Esc**). It does not change what anyone else sees. **Reset** puts the list back to the standard columns. Administrators and Store Managers also see **Save for everyone**: it sets the columns everyone sees until they choose their own.
+**Choosing a list's columns.** Most lists, including Purchase Orders, Users and the Chart of Accounts, have a **Columns** button above the table. Click it, tick the columns you want to see, and use the arrows to change their order. The list changes as you tick. Your choice is saved for you when you close the chooser (click **Done**, click elsewhere or press **Esc**). It does not change what anyone else sees. **Reset** drops your own choice, so the list shows your role's view, everyone's, or the standard columns. Tick **Compact rows** to fit more rows on a small screen; it is saved with your columns. Administrators and Store Managers also see **Save for**: pick **Everyone** or a role (for example **Cashier**) and click **Save for**. That view, with its columns, their order and **Compact rows**, is what that role, or everyone, sees until they choose their own. A person's own choice comes first, then their role's view, then everyone's.
 
 **Updating records with Bulk Import.** A row with an existing ID (or, for a master, its code) changes that record. Fill only the cells you want to change: a **blank cell keeps** what is saved. To empty a field, type `<clear>` in its cell. An ID that belongs to a deleted record, or to a record of another kind, is refused on its row: give that row another code.
 
@@ -321,19 +324,22 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | CRM | `PIPE` | Pipeline |
 | CRM | `RTS` | Ready to send |
 | CRM | `CRMS` | CRM Settings |
-| CRM | `VCH` | Vouchers |
+| CRM | `VCH` | Coupons |
+| CRM | `COP` | Coupon on purchase |
 | CRM | `SDK` | Service desk |
 | CRM | `SVT` | Service Tickets |
 | CRM | `LOY` | Loyalty |
 | CRM | `TIER` | Loyalty Tiers |
 | CRM | `PTS` | Points Movement |
-| CRM | `LOF` | Loyalty voucher use |
+| CRM | `LOF` | Loyalty coupon use |
+| CRM | `CPG` | Generate coupons |
 | CRM | `LCR` | Loyalty campaign results |
 | Buying | `PRQ` | Purchase Requisition |
 | Buying | `RFQ` | Request for Quotation |
 | Buying | `PO` | Purchase Order |
 | Buying | `PCON` | Purchase Contracts |
 | Buying | `SES` | Service Entry |
+| Buying | `PHO` | Product Photos |
 | Buying | `ASN` | Advance Shipment Notice |
 | Buying | `GE` | Gate Entry |
 | Buying | `GRN` | Goods Receipt |
@@ -431,6 +437,8 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Products | `PMW` | PIM My Work |
 | Products | `PWR` | PIM Workflow runs |
 | Products | `MED` | Media Library |
+| Products | `AID` | AI Drafts |
+| Products | `AIP` | AI Photos |
 | Products | `SUBM` | Supplier Submissions |
 | Products | `CTLG` | Catalogs |
 | Products | `PTPL` | PIM Templates |
@@ -480,6 +488,7 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Admin | `HOOK` | Extension Hooks |
 | Admin | `XTOK` | Extension tokens |
 | Admin | `API` | API access |
+| Admin | `ADON` | Add-ons |
 | Admin | `SUBS` | Subscription |
 | Admin | `LOG` | Activity Log |
 | Admin | `ERR` | System Errors |
@@ -501,6 +510,8 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Admin | `CPS` | Slow queries |
 | Admin | `CPQ` | Query plan |
 | Admin | `CPM` | Capability maturity |
+| Admin | `CPL` | Server load |
+| Admin | `CPD` | Storage |
 | Admin | `ENT` | Tenant Entitlements |
 | Admin | `USG` | Tenant Usage |
 | Admin | `DCON` | Data Console |
@@ -548,9 +559,10 @@ The bar closes by itself after 15 seconds, or with **×**.
 - **Your last choice comes back:** a drop-down for store, location, warehouse, counter, salesman, cost centre or payment mode starts on what you last picked on that screen, in this browser. It is highlighted so you can see it was filled for you; change it if needed.
 - **Boxes suggest the list:** on a record form or a quick-create dialog, a box that names another record (an item or SKU, customer, vendor, store or location, bin, zone, unit, brand, employee, project, reason, cost centre, currency and the like) lists the matches as you type. Pick one with the mouse, or with the arrow keys and **Enter**. The box shows the record's name and saves its code. A **Report** box (Scheduled Report, a report filter preset or column profile) lists the reports by name. An owner, assigned-to or user box lists the users, if you may open **Users**. A GL account box lists the accounts. You can still type something that is not on the list; where the record must exist (a store, a department), saving still checks it.
 - **Report filters and other screens suggest too:** a report or dashboard filter that takes an item, store or vendor lists the matches as you type, and so do the item, store, bin, unit, employee, project and owner boxes on the CRM, OMS, PIM, stock, receipt, warehouse, quality, RFQ and finance screens. Scan boxes and the POS screens work as before.
+- **Item boxes search like the till (371.2):** every item box (Stock Request, purchase order, returns, RFQ, a report filter and the rest) matches every word you type, in any order, across Design No, Design ID, Combination ID, barcode, name and attribute values. `D00008 red 7` finds design D00008's red size-7 combination.
 - **Unsaved work is kept:** if the tab closes (or the computer restarts) while a New form has details in it, the form offers **Restore** or **Discard** next time. Only the form's own boxes are kept, not the rows of a line table.
 - **The columns of a record list:** a list shows up to eight of the record's main columns - its code, name and status first, then the required fields - so it opens quickly. Line tables and long notes stay off the list. Open the record to see every field; the search box above the table still searches every field you may see (on a very long item, customer or vendor list, the identifying ones - next point).
 - **Very long lists:** a record whose code, ID or barcode is exactly what you typed comes first. Over 10,000 matches the count is an estimate (*1-50 of about 250,000*) and **Next** works until the last page. On an item, customer or vendor list of over 100,000 records the box searches the identifying fields - code, name, barcode, phone, e-mail, GSTIN and the like - so it stays fast. On any other list of over 100,000 records (bills, stock ledger, orders) the box finds a record by its full number, such as *PF-B1234565*; capitals and spaces around it do not matter. Nothing found reads *No bills numbered "…"*. To find a bill by customer, mobile or date, use **Sales History** (POS) or the list's filters.
-- **Saved views:** on a record list, type a search in the box above the table, then pick **Save this search as a view…** in the views drop-down beside it. Pick the view later to run the same search; **Delete this view** removes it. Views are yours and follow you to any computer.
+- **Saved views:** on a record list, type a search in the box above the table, then pick **Save this search as a view…** in the views drop-down beside it. Pick the view later to run the same search; **Delete this view** removes it. Views are yours and follow you to any computer. The drop-down also lists the searches saved for your role or for everyone. Administrators and Store Managers save one under **Save this search for** (pick **Everyone** or a role, then give it a name); they see every role's, with the role after its name, and only they can delete one.
 - **Ticked rows on a record list:** tick rows (or the box in the heading for the whole page; **Space** ticks the row you are on). A bar at the bottom right of the window shows how many are ticked (it floats there, so the list never moves), with **Export** (a CSV of the ticked rows), **Submit for approval** (where the list has that action) and **Delete**. Submit and Delete do up to 40 rows a run; anything that cannot be done is named in the message.
 - **Approvals:** on **My work → Approvals**, tick rows and click **Approve ticked** or **Reject ticked** (one reason for all, and a reason is required). The ticked rows go as one batch (340.1): each is checked again and decided exactly as if you had clicked its own button, and the message lists any not done - *changed* (edited after you opened the list: open it again), *decide alone*, or *already decided*. A retried click never decides anything twice. Some documents are never decided in a batch and have no tick box: manual journals, period reopens, write-offs, chart-of-accounts changes, credit releases, client removals, password resets and payment runs. Nor is one you raised, changed or sent for approval.

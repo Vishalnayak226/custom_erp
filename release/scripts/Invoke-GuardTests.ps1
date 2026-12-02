@@ -75,9 +75,33 @@ foreach ($pkg in @(@($guards.Keys) + @($Also.Keys) | Select-Object -Unique)) {
     if ($pkgBad.Count) {
         # The failing tests' own lines, so the reason is in the log without a rerun (365.2:
         # the last 60 lines of a package once showed only a worker list, not the failure).
-        $why = @($out | Where-Object { $_ -match '^\s*--- FAIL|^\s+\S+_test\.go:\d+:|^panic:|^\s+\S+\.go:\d+ \+0x|cannot|undefined|\[build failed\]' } | Select-Object -First 60)
-        if (-not $why.Count) { $why = @($out | Select-Object -Last 60) }
-        $why | ForEach-Object { Write-Host "   $_" }
+        # 428.9: each failing test's block, from its === RUN to its --- FAIL, keeping the
+        # file:line messages and their indented lines; and the whole output in a file.
+        # A filter on words ("cannot") filled its 60 lines with passing tests' names and
+        # log lines, so 0.35.0's G10 showed no reason for two of its five failures.
+        $log = Join-Path ([IO.Path]::GetTempPath()) ('guard_{0}_{1}.log' -f ($pkg -replace '[\\/]', '_'), (Get-Date -Format 'yyyyMMdd_HHmmss'))
+        try { [IO.File]::WriteAllLines($log, [string[]]$out) } catch { $log = $null }
+        $failed = @($result.Keys | Where-Object { $result[$_] -eq 'FAIL' -and $pkgBad -contains "$pkg $_ failed" } | Sort-Object)
+        foreach ($n in $failed) {
+            $esc = [regex]::Escape($n)
+            $end = -1; for ($i = $out.Count - 1; $i -ge 0; $i--) { if ($out[$i] -match "^--- FAIL: $esc \(") { $end = $i; break } }
+            if ($end -lt 0) { continue }
+            $start = 0; for ($i = $end - 1; $i -ge 0; $i--) { if ($out[$i] -match "^=== (RUN|CONT)\s+$esc$") { $start = $i; break } }
+            $own = [System.Collections.Generic.List[string]]::new(); $keep = $false
+            for ($i = $start; $i -le $end; $i++) {
+                $l = $out[$i]
+                if ($l -match '^\s+\S+\.go:\d+: ' -or $l -match '^\s*--- FAIL') { $keep = $true; $own.Add($l) }
+                elseif ($keep -and $l -match '^\s{8}' -and $l -notmatch '^\s*(=== |--- (PASS|SKIP))') { $own.Add($l) }
+                else { $keep = $false }
+            }
+            if (-not $own.Count) { $own.AddRange([string[]]@($out[$start..$end] | Select-Object -Last 25)) }
+            Write-Host "   ${n}:"
+            $own | Select-Object -Last 25 | ForEach-Object { Write-Host "     $_" }
+        }
+        $pi = -1; for ($i = 0; $i -lt $out.Count; $i++) { if ($out[$i] -match '^panic:') { $pi = $i; break } }
+        if ($pi -ge 0) { $out[$pi..([Math]::Min($pi + 20, $out.Count - 1))] | ForEach-Object { Write-Host "   $_" } }
+        elseif (-not $failed.Count) { $out | Select-Object -Last 60 | ForEach-Object { Write-Host "   $_" } }
+        if ($log) { Write-Host "   whole output: $log" }
         foreach ($b in $pkgBad) { $bad.Add($b); Write-Host "::error::guard: $b" }
     } else {
         Write-Host ("guard {0}: {1} test(s) passed{2}" -f $pkg, $names.Count, $(if ($extra.Count) { " + $($extra.Count) more" }))

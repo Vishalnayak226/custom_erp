@@ -495,7 +495,7 @@ export async function checkPOSLoyaltyBalance() {
       <div>Offers: ${c.consent_sms || c.consent_whatsapp ? `agreed by ${[c.consent_sms ? 'SMS' : '', c.consent_whatsapp ? 'WhatsApp' : ''].filter(Boolean).join(' and ')}` : 'not agreed - no SMS or WhatsApp offers are sent'}</div>
       <div>${c.next_tier ? `${money(c.to_next_tier)} more to ${cfgEsc(c.next_tier)}` : 'At the top tier'} (spend counted: ${money(c.spend)})${c.below_tier_since ? ` &middot; below this tier since ${cfgEsc(c.below_tier_since)}` : ''}</div>
     </div>`
-    + section('Vouchers they can use now', (c.vouchers || []).map(v => `<strong>${cfgEsc(v.code)}</strong> - ${cfgEsc(v.offer)}${v.expires ? `, until ${cfgEsc(v.expires)}` : ''}${v.uses_left ? `, ${v.uses_left} use(s) left` : ''}`), 'None issued to this customer.')
+    + section('Coupons they can use now', (c.vouchers || []).map(v => `<strong>${cfgEsc(v.code)}</strong> - ${cfgEsc(v.offer)}${v.expires ? `, until ${cfgEsc(v.expires)}` : ''}${v.uses_left ? `, ${v.uses_left} use(s) left` : ''}`), 'None issued to this customer.')
     + section('Recent bills', (c.recent_bills || []).map(b => `${cfgEsc(b.date)} &middot; ${copyableCell(b.cart_number, b.cart_number)} &middot; ${money(b.amount)} (${b.lines} line${b.lines === 1 ? '' : 's'})`), 'No bills yet.')
     + section('Recent returns', (c.recent_returns || []).map(r => `${cfgEsc(r.date)} &middot; ${copyableCell(r.id, r.id)} against ${copyableCell(r.bill, r.bill)} &middot; ${cfgEsc(r.status)}${r.refund ? ` &middot; ${money(r.refund)}` : ''}`), 'No returns.');
   await posFormDialog('Customer', '', html, () => true);
@@ -841,19 +841,22 @@ export async function openPOSPackaging(t) {
 //
 // The till's occasional actions sit behind one More... button so the first
 // screen stays inside the cold-core budget. Each entry is a function here.
+// 358.1: a panel of buttons in groups; can() greys one that cannot run now
+// (395.1: why says so on the tile), and manager hides one from everyone but a
+// store manager. 395.1: three groups, each its own colour on the pad.
 const POS_MORE_ACTIONS = [
-  ['split', 'Split payment', () => openPOSSplitPayment()],
-  ['cash', 'Cash in / out (paid in, paid out, safe drop)', () => openPOSCashMovement()],
-  ['takeover', 'Take over this till (shift handover)', () => openPOSTakeover()],
-  ['hold', 'Hold this bill', () => holdPOSBill()],
-  ['resume', 'Resume a held bill', () => resumePOSBill()],
-  ['exchange', 'Exchange (take items back against this bill)', () => openPOSExchange()],
+  { key: 'hold', group: 'Bill', label: 'Hold', run: () => holdPOSBill(), can: () => posCart.length > 0, why: 'No lines' },
+  { key: 'resume', group: 'Bill', label: 'Resume', run: () => resumePOSBill(), can: () => !posCart.length, why: 'Till has lines' },
+  { key: 'exchange', group: 'Bill', label: 'Exchange', run: () => openPOSExchange(), can: () => !till.exchangeActive, why: 'In progress' },
   // Stage 85.E8: a bill's lines from a CSV (Barcode, Qty).
-  ['upload', 'Upload lines (CSV)', () => uploadPOSLines()],
+  { key: 'upload', group: 'Bill', label: 'Upload lines', run: () => uploadPOSLines() },
+  { key: 'split', group: 'Money', label: 'Split payment', run: () => openPOSSplitPayment(), can: () => posCart.length > 0, why: 'No lines' },
+  { key: 'cash', group: 'Money', label: 'Cash in / out', run: () => openPOSCashMovement() },
+  { key: 'takeover', group: 'Staff', label: 'Take over till', run: () => openPOSTakeover() },
   // Stage 130.11 (49.14.3): a shared till - each person by their own PIN.
-  ['switch', 'Switch staff (PIN) - the bill on screen is kept', () => switchPOSStaff(false)],
-  ['pin', 'Set my PIN for this till', () => setMyPOSPin()],
-  ['tillpins', 'Register this till for staff PINs (store manager)', () => registerPOSTillForPINs()]
+  { key: 'switch', group: 'Staff', label: 'Switch staff', run: () => switchPOSStaff(false), can: () => !!tillDeviceToken(), why: 'Till not set up' },
+  { key: 'pin', group: 'Staff', label: 'Set my PIN', run: () => setMyPOSPin() },
+  { key: 'tillpins', group: 'Staff', label: 'Register till', run: () => registerPOSTillForPINs(), manager: true }
 ];
 
 // --- Stage 130.11 (49.14.3, user decision 2026-10-22): fast staff switch ----
@@ -895,7 +898,7 @@ async function setMyPOSPin() {
 
 async function switchPOSStaff(locked) {
   const device = tillDeviceToken();
-  if (!device) { await showCustomAlert('A store manager first registers this till for staff PINs (More… → Register this till for staff PINs).', 'Switch staff'); return false; }
+  if (!device) { await showCustomAlert('A store manager first registers this till for staff PINs (More… → Register till).', 'Switch staff'); return false; }
   const title = locked ? 'Till locked' : 'Switch staff';
   const picked = await posFormDialog(title, 'The bill on screen is kept.',
     `<input class="form-input s-d2c171" data-sw="user" placeholder="Username" autocomplete="off">
@@ -1089,7 +1092,7 @@ async function holdPOSBill() {
   const bill = await res.json();
   till.clear();
   till.renderCart();
-  document.getElementById('pos-loyalty-info').textContent = `Bill ${bill.cart_number} held (${bill.line_count} item line${bill.line_count === 1 ? '' : 's'}). Resume it from More... -> Resume a held bill.`;
+  document.getElementById('pos-loyalty-info').textContent = `Bill ${bill.cart_number} held (${bill.line_count} item line${bill.line_count === 1 ? '' : 's'}). Resume it from More… → Resume.`;
 }
 
 async function resumePOSBill() {
@@ -1214,14 +1217,102 @@ async function recordPOSAsked(sku, name, addToCart) {
   if (substitute && addToCart) await addToCart(substitute, offer.substitute_name || '');
 }
 
+// 395.1: one line-icon per More action (24-unit box, drawn with currentColor
+// so each group's colour carries through).
+const POS_PAD_ICONS = {
+  hold: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
+  resume: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M10 9l5 3-5 3z"/>',
+  exchange: '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+  upload: '<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+  split: '<path d="M12 21v-7"/><path d="M12 14 5 7"/><path d="m12 14 7-7"/><path d="M5 12V7h5"/><path d="M19 12V7h-5"/>',
+  cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
+  takeover: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/>',
+  switch: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18.5 14.5a6.5 6.5 0 0 1 3 5.5"/>',
+  pin: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M12 15v2"/>',
+  tillpins: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="m9 10 2 2 4-4"/>'
+};
+
+// 358.1: one tap, or the number key beside the button, runs the action - no
+// radio list and no OK. The dialog's OK button is hidden and pressed for it.
+// 395.1: drawn as a POS function pad - a tile per action with its icon and
+// key, coloured by group; a greyed tile says in a few words why.
 export async function openPOSMore(t) {
   till = t;
-  const html = POS_MORE_ACTIONS.map(([key, label], i) =>
-    `<label class="s-0baad5"><input type="radio" name="pos-more" value="${key}" ${i === 0 ? 'checked' : ''}> ${cfgEsc(label)}</label>`).join('');
-  const picked = await posFormDialog('More', '', html,
-    extra => (extra.querySelector('input[name="pos-more"]:checked') || {}).value || null);
-  const action = POS_MORE_ACTIONS.find(([key]) => key === picked);
-  if (action) await action[2]();
+  const shown = POS_MORE_ACTIONS.filter(a => !a.manager || posIsManager());
+  const groups = [...new Set(shown.map(a => a.group))];
+  const tile = (a) => {
+    const n = shown.indexOf(a);
+    const key = n < 9 ? String(n + 1) : n === 9 ? '0' : '';
+    const off = a.can && !a.can();
+    return `<button type="button" class="pos-pad-tile" data-more="${a.key}" data-more-key="${key}"${off ? ' disabled' : ''}>`
+      + (key ? `<kbd class="pos-pad-key">${key}</kbd>` : '')
+      + `<svg class="pos-pad-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${POS_PAD_ICONS[a.key] || ''}</svg>`
+      + `<span class="pos-pad-label">${cfgEsc(a.label)}</span>`
+      + (off && a.why ? `<span class="pos-pad-why">${cfgEsc(a.why)}</span>` : '')
+      + '</button>';
+  };
+  const html = `<div class="pos-pad">${groups.map(g => `<section class="pos-pad-group" data-tone="${g.toLowerCase()}"><h4 class="pos-pad-head">${g}</h4><div class="pos-pad-grid">${
+    shown.filter(a => a.group === g).map(tile).join('')}</div></section>`).join('')}</div>`;
+  let picked = null;
+  const ok = document.getElementById('custom-dialog-ok-btn');
+  const pick = (btn) => { if (btn && !btn.disabled) { picked = btn.dataset.more; document.getElementById('custom-dialog-ok-btn').click(); } };
+  const onKey = (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey || !/^[0-9]$/.test(e.key)) return;
+    const btn = document.querySelector(`#custom-dialog-extra [data-more-key="${e.key}"]`);
+    if (btn) { e.preventDefault(); e.stopPropagation(); pick(btn); }
+  };
+  document.addEventListener('keydown', onKey, true);
+  await posFormDialog('More', '', html, () => picked, extra => {
+    ok.classList.add('hidden');
+    extra.addEventListener('click', e => pick(e.target.closest('[data-more]')));
+    extra.querySelector('[data-more]:not([disabled])')?.focus();
+  });
+  document.removeEventListener('keydown', onKey, true);
+  document.getElementById('custom-dialog-ok-btn').classList.remove('hidden');
+  const action = POS_MORE_ACTIONS.find(a => a.key === picked);
+  if (action) await action.run();
+}
+
+// renderPOSSavings (358.2): every discount on the quote, one row each, with x
+// to take off a coupon, the bill discount, points or (D2) an automatic offer.
+// The till computes no amount here; each comes from the quote.
+export function renderPOSSavings(t, f) {
+  till = t;
+  const row = document.getElementById('pos-offers-row');
+  if (!row) return;
+  const money = (v) => Number(v || 0).toFixed(2);
+  const x = (kind, arg, what) => `<button type="button" class="action-btn" data-savings-x="${kind}" data-arg="${cfgEsc(arg)}" data-name="${cfgEsc(what)}" aria-label="Remove ${cfgEsc(what)}" title="Remove">&times;</button>`;
+  const rows = [];
+  f.offers.forEach(o => {
+    if (o.offer_type === 'Manual') rows.push([`Bill discount`, `-${money(o.discount)}`, x('bill', '', 'bill discount')]);
+    else if (o.coupon_code) rows.push([`${cfgEsc(o.name)} <span class="pos-chip">${cfgEsc(o.coupon_code)}</span>`, `-${money(o.discount)}`, x('coupon', o.coupon_code, o.coupon_code)]);
+    else rows.push([`${cfgEsc(o.name)} <span class="pos-chip">Auto</span>`, `-${money(o.discount)}`, x('auto', o.offer_id, o.name || 'offer')]);
+  });
+  f.unmatched.forEach(([code, why]) => rows.push([`<span class="pos-chip">${cfgEsc(code)}</span> <span class="pos-savings-warn">${cfgEsc(why || 'Did not apply')}</span>`, '', x('coupon', code, code)]));
+  t.skipped.forEach((name, id) => rows.push([`<s>${cfgEsc(name || id)}</s> <span class="pos-chip">Removed</span>`, '', `<button type="button" class="action-btn" data-savings-x="undo" data-arg="${cfgEsc(id)}">Undo</button>`]));
+  if (f.itemDisc > 0.004) rows.push(['Item discounts', `-${money(f.itemDisc)}`, '']);
+  if (f.pointsValue > 0.004) rows.push(['Points', `-${money(f.pointsValue)}`, x('points', '', 'points')]);
+  const saved = f.offers.reduce((s, o) => s + (Number(o.discount) || 0), 0) + (f.itemDisc > 0.004 ? f.itemDisc : 0) + (f.pointsValue || 0);
+  const paid = [];
+  if (f.giftPaid > 0.004) paid.push(['Gift card', `-${money(f.giftPaid)}`, '']);
+  if (f.advanceUsed > 0.004) paid.push(['Advance / credit', `-${money(f.advanceUsed)}`, '']);
+  const li = ([a, b, c]) => `<li><span>${a}</span><span class="pos-savings-amt">${b}</span><span>${c}</span></li>`;
+  row.innerHTML = rows.length || paid.length ? `<div class="s-2c237e">Savings</div><ul>${rows.map(li).join('')}${
+    saved > 0.004 ? `<li class="pos-savings-total"><span>Saved</span><span class="pos-savings-amt">-${money(saved)}</span><span></span></li>` : ''}${paid.map(li).join('')}</ul>` : '';
+  row.onclick = (e) => {
+    const b = e.target.closest('[data-savings-x]');
+    if (!b) return;
+    const arg = b.dataset.arg || '';
+    const fire = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('change')); };
+    if (b.dataset.savingsX === 'bill') fire('pos-discount-pct', '0');
+    else if (b.dataset.savingsX === 'coupon') {
+      const el = document.getElementById('pos-coupon-code');
+      fire('pos-coupon-code', el.value.split(/[\s,]+/).filter(c => c && c.toUpperCase() !== arg.toUpperCase()).join(', '));
+    } else if (b.dataset.savingsX === 'auto') {
+      if (arg) { t.skipped.set(arg, b.dataset.name || ''); t.quote(); }
+    } else if (b.dataset.savingsX === 'undo') { t.skipped.delete(arg); t.quote(); }
+    else if (b.dataset.savingsX === 'points') { t.redeemPoints = 0; t.auth = {}; t.quote(); }
+  };
 }
 
 // Stage 73.1.6: split payment. The cashier enters the fixed parts (say Card
@@ -1332,17 +1423,18 @@ export async function openPOSGiftCard(t) {
   const manager = posIsManager();
   const actions = [['pay', 'Pay this bill with a gift card'], ['issue', 'Issue / add value (customer pays now)'], ['balance', 'Check balance']];
   if (till.tenders.length) actions.push(['remove', 'Remove the gift cards from this bill']);
-  if (manager) actions.push(['block', 'Block a card'], ['unblock', 'Release a blocked card'], ['cancel', 'Cancel an unused issue (refund)'], ['register', 'Register new cards']);
+  if (manager) actions.push(['block', 'Block a card'], ['unblock', 'Release a blocked card'], ['cancel', 'Cancel an unused issue (refund)'], ['reinstate', 'Reinstate an expired card'], ['register', 'Register new cards']);
   // Stage 130.8: a lost card's number, shown again to an administrator only.
   if (typeof isAdminRoleName === 'function' && isAdminRoleName(localStorage.getItem('erp_role') || '')) actions.push(['reveal', "Show a lost card's full number"]);
   const mode = (document.getElementById('pos-payment-mode') || {}).value || 'Cash';
   const html = `
     <div class="s-de7015">
       <select class="form-input" data-gc="action">${actions.map(([v, l]) => `<option value="${v}">${cfgEsc(l)}</option>`).join('')}</select>
-      <input class="form-input" data-gc="card" data-show="pay issue balance block unblock cancel" placeholder="Scan or type the card number" autocomplete="off">
+      <input class="form-input" data-gc="card" data-show="pay issue balance block unblock cancel reinstate" placeholder="Scan or type the card number" autocomplete="off">
       <input class="form-input" data-gc="amount" data-show="pay issue" type="number" min="0" step="0.01" placeholder="Amount (pay: blank = as much as the card covers)">
       <select class="form-input" data-gc="mode" data-show="issue">${['Cash', 'Card', 'UPI'].map(m => `<option ${m === mode ? 'selected' : ''}>${m}</option>`).join('')}</select>
-      <input class="form-input" data-gc="reason" data-show="block unblock cancel" placeholder="Reason">
+      <input class="form-input" data-gc="reason" data-show="block unblock cancel reinstate" placeholder="Reason">
+      <input class="form-input" data-gc="expires" data-show="reinstate" type="date" title="New expiry date">
       <input class="form-input" data-gc="cardid" data-show="reveal" placeholder="Card ID (Reports > Gift Card Liability)" autocomplete="off">
       <input class="form-input" data-gc="profile" data-show="register" value="Standard Gift Card" placeholder="Gift card profile">
       <input class="form-input" data-gc="generate" data-show="register" type="number" min="0" step="1" placeholder="How many new numbers to generate (or list printed numbers below)">
@@ -1355,7 +1447,7 @@ export async function openPOSGiftCard(t) {
   const picked = await posFormDialog('Gift Card', '', html,
     extra => {
       const v = k => (extra.querySelector(`[data-gc="${k}"]`) || {}).value || '';
-      return { action: v('action'), card: v('card').trim(), amount: parseFloat(v('amount')) || 0, mode: v('mode'), reason: v('reason').trim(), profile: v('profile').trim(), generate: parseInt(v('generate'), 10) || 0, numbers: v('numbers'), cardId: v('cardid').trim() };
+      return { action: v('action'), card: v('card').trim(), amount: parseFloat(v('amount')) || 0, mode: v('mode'), reason: v('reason').trim(), profile: v('profile').trim(), generate: parseInt(v('generate'), 10) || 0, numbers: v('numbers'), cardId: v('cardid').trim(), expires: v('expires') };
     },
     extra => {
       syncFields(extra);
@@ -1463,7 +1555,7 @@ async function posPrintGiftCardReceipt(r) {
 
 async function posGiftCardAction(p) {
   if (!p.card && !(p.action === 'reveal' && p.cardId)) return;
-  const res = await apiFetch('/api/v1/stored-value/cards/action', { method: 'POST', body: JSON.stringify({ card_number: p.card, action: p.action, reason: p.reason, location: posLocation, instrument_id: p.cardId }) });
+  const res = await apiFetch('/api/v1/stored-value/cards/action', { method: 'POST', body: JSON.stringify({ card_number: p.card, action: p.action, reason: p.reason, location: posLocation, instrument_id: p.cardId, expires_on: p.expires || '' }) });
   if (!res) return;
   if (!res.ok) { await showApiError(res, 'That did not go through.', 'Gift Card'); return; }
   const r = await res.json();
@@ -1497,7 +1589,7 @@ async function posRegisterGiftCards(p) {
 
 // 346.4: the receipt's offer-type lines, in BuildReceiptPayload's order and words.
 const RECEIPT_DISCOUNTS = [['manual_bill', 'Manual bill discount'], ['offer_bill', 'Offer bill discount'],
-  ['offer_item', 'Offer item discount'], ['coupon', 'Coupon discount'], ['voucher', 'Voucher discount']];
+  ['offer_item', 'Offer item discount'], ['coupon', 'Coupon discount'], ['voucher', 'Issued coupon discount']];
 
 // Stage 20.14: reuses the sticker-print-area's hidden-until-printing @media
 // print pattern (styles.css) rather than a new PDF/print dependency. This is
@@ -1509,7 +1601,7 @@ const RECEIPT_DISCOUNTS = [['manual_bill', 'Manual bill discount'], ['offer_bill
 // offer applied printed a receipt whose total was higher than the cash
 // actually collected. Kept as a defaulted parameter so the shape of the call
 // is unchanged for anything that does not pass it.
-export function printPOSReceipt(t, cartNumber, location, paymentMode, items, saleTotal, loyaltyDiscount = 0, offerDiscount = 0, remarks = '', discountTypes = null) {
+export function printPOSReceipt(t, cartNumber, location, paymentMode, items, saleTotal, loyaltyDiscount = 0, offerDiscount = 0, remarks = '', discountTypes = null, nextCoupon = '') {
   till = t;
   const posStoreProfile = till.storeProfile;
   const area = document.getElementById('receipt-print-area');
@@ -1570,6 +1662,7 @@ export function printPOSReceipt(t, cartNumber, location, paymentMode, items, sal
       <div class="receipt-line receipt-total"><span>Total (${cfgEsc(paymentMode)})</span><span>${amountDue.toFixed(2)}</span></div>
       ${returnLine}
       ${remarks ? `<div>Remarks: ${cfgEsc(remarks)}</div>` : ''}
+      ${nextCoupon ? `<div><b>${cfgEsc(nextCoupon)}</b></div>` : ''}
     </div>
   `;
   applyDataCss(area); // 49.4.3: before print(), which runs in this task
@@ -1725,7 +1818,7 @@ export async function printCompletedPOSSale(t) {
   await routing.printNoDialog('Receipt', posLocation,
     (why) => agentTryPrint('Receipt', { documentRef: sale.cartNumber, quiet: true, why }),
     () => printPOSReceipt(t, sale.billNumber || sale.cartNumber, posLocation, sale.paymentMode, sale.items,
-      sale.saleTotal, sale.loyaltyDiscount || 0, sale.offerDiscount || 0, sale.remarks || '', sale.discountTypes || null));
+      sale.saleTotal, sale.loyaltyDiscount || 0, sale.offerDiscount || 0, sale.remarks || '', sale.discountTypes || null, sale.nextCoupon || ''));
 }
 
 // 338.1/338.2: each cart line's picture - the item's main image, or its

@@ -92,14 +92,23 @@ async function ordersByID() {
   return out;
 }
 
-// A picker knows an order by who it is for; its number (and the task's id,
-// when given) stay small, to quote.
+// 375.2: the order number leads, then who it is for, where it came from and
+// the task - each on its own line, nothing left to guess.
 function orderCell(orderID, o, task = '') {
-  const small = (s, copy) => s ? `<div class="oms-channel-ref oms-mono">${copy ? copyableCell(s, s) : esc(s)}</div>` : '';
-  if (!orderID) return small(task) || '—';
-  if (!o) return `<span class="oms-mono">${copyableCell(orderID, orderID)}</span>${small(task)}`;
-  const ref = o.channel_order_id ? ` · ${o.channel_order_id}` : '';
-  return `${esc(o.customer_name || orderID)}<div class="oms-channel-ref">${esc((o.channel || 'Manual') + ref)}</div>${small(o.code || orderID, true)}${small(task)}`;
+  const taskLine = task ? `<div class="oms-channel-ref">Task <span class="oms-mono">${esc(task)}</span></div>` : '';
+  if (!orderID) return taskLine || '—';
+  const number = (o && o.code) || orderID;
+  const head = `<div class="oms-order-no oms-mono">${copyableCell(number, number)}</div>`;
+  if (!o) return head + taskLine;
+  return head + (o.customer_name ? `<div>${esc(o.customer_name)}</div>` : '')
+    + `<div class="oms-channel-ref">${esc(o.channel || 'Manual')}${o.channel_order_id ? ` · ${esc(o.channel_order_id)}` : ''}</div>` + taskLine;
+}
+
+// 375.3: what a task holds - each line's quantity and item. The shared item
+// sweep (app.js) puts the item's name and full detail in place of its code.
+function taskItemsCell(t, qtyOf) {
+  const lines = taskItems(t);
+  return lines.length ? lines.map(it => `<div class="oms-task-item"><span class="oms-task-qty">${qtyOf(it)} ×</span> <span data-link-ref="${esc(it.sku)}" data-link-doctype="Item">${esc(it.sku)}</span></div>`).join('') : '—';
 }
 
 function ageText(when) {
@@ -429,8 +438,8 @@ async function renderPick(container) {
   host.innerHTML = `
     <div class="oms-facets">${locationFilter(open, stepLocation)}</div>
     <div class="table-wrapper"><table>
-      <thead><tr><th>Order</th><th>Location</th><th class="num">To pick</th><th>Status</th><th>Waiting</th><th>Actions</th></tr></thead>
-      <tbody>${shown.length === 0 ? emptyRow(6, 'Nothing to pick.') : shown.map(t => {
+      <thead><tr><th>Order</th><th>Items</th><th>Location</th><th class="num">To pick</th><th>Status</th><th>Waiting</th><th>Actions</th></tr></thead>
+      <tbody>${shown.length === 0 ? emptyRow(7, 'Nothing to pick.') : shown.map(t => {
         const left = taskItems(t).reduce((n, it) => n + lineLeft(it), 0);
         const total = taskItems(t).reduce((n, it) => n + num(it.qty), 0);
         const actions = t.wave_id
@@ -438,7 +447,7 @@ async function renderPick(container) {
           : `<button type="button" class="btn btn-primary btn-sm" data-pick-act="scan" data-id="${esc(t.code)}">Pick</button>
              <button type="button" class="action-btn" data-pick-act="print" data-id="${esc(t.code)}">Pick list</button>
              <button type="button" class="action-btn action-btn-danger" data-pick-act="reject" data-id="${esc(t.code)}">Reject</button>`;
-        return `<tr><td>${t.priority === 'Expedite' ? '<div class="badge badge-warning">Expedite</div>' : ''}${num(t.hop_no) > 0 ? `<div class="badge badge-secondary">Hop ${num(t.hop_no)}</div>` : ''}${t.routed_by === 'move' ? '<div class="badge badge-secondary">Moved</div>' : ''}${orderCell(t.order_id, orders[t.order_id], t.code)}</td><td>${esc(t.location_code || '—')}</td>
+        return `<tr><td>${t.priority === 'Expedite' ? '<div class="badge badge-warning">Expedite</div>' : ''}${num(t.hop_no) > 0 ? `<div class="badge badge-secondary">Hop ${num(t.hop_no)}</div>` : ''}${t.routed_by === 'move' ? '<div class="badge badge-secondary">Moved</div>' : ''}${orderCell(t.order_id, orders[t.order_id], t.code)}</td><td>${taskItemsCell(t, it => num(it.qty))}</td><td>${esc(t.location_code || '—')}</td>
           <td class="num">${left} / ${total}</td><td><span class="badge ${t.status === 'Picking' ? 'badge-warning' : 'badge-secondary'}">${esc(t.status)}</span></td>
           <td>${esc(ageText(t.created_at))}</td><td class="oms-step-actions">${actions}</td></tr>`;
       }).join('')}</tbody>
@@ -575,20 +584,67 @@ async function showScanPanel(step, host, id, orders) {
   input.focus();
 }
 
+// 374.2: the lines wait for their items' detail (kept a minute, app.js
+// itemIdentities), so the matrix columns draw with the table.
 function drawScanLines(step, host, task, orders, say, bins = {}) {
+  const skus = taskItems(task).map(it => it.sku).filter(Boolean);
+  const ready = skus.length && canReadDoctype('Item') ? itemIdentities(skus) : Promise.resolve(new Map());
+  ready.catch(() => new Map()).then(ids => paintScanLines(step, host, task, orders, say, bins, ids));
+}
+
+// 374.2: each line's item as a matrix - Item, Design No, Combination ID,
+// Barcode and one column per attribute (Colour, Polish, Size, ...). A column
+// no line has a value for is left out.
+function itemMatrix(items, ids) {
+  const of = it => ids.get(it.sku) || {};
+  const attrs = [];
+  items.forEach(it => (of(it).attrs || []).forEach(a => { if (!attrs.some(x => x.code.toLowerCase() === a.code.toLowerCase())) attrs.push({ code: a.code, label: a.label || a.code }); }));
+  const valueOf = (it, code) => ((of(it).attrs || []).find(a => a.code.toLowerCase() === code.toLowerCase()) || {}).value || '';
+  const cols = [
+    { head: 'Item', cell: it => esc(of(it).name || it.sku) },
+    { head: 'Design No', cell: it => esc(of(it).design_no || ''), mono: true },
+    { head: 'Combination ID', cell: it => esc(of(it).code || it.sku), mono: true },
+    { head: 'Barcode', cell: it => esc(of(it).barcode && of(it).barcode !== of(it).code ? of(it).barcode : ''), mono: true },
+    ...attrs.map(a => ({ head: a.label, cell: it => esc(valueOf(it, a.code)) }))
+  ].filter(c => c.head === 'Item' || c.head === 'Combination ID' || items.some(it => c.cell(it)));
+  return {
+    head: cols.map(c => `<th>${esc(c.head)}</th>`).join(''),
+    // data-link-swept: the cells are drawn whole here; the shared sweep leaves them.
+    row: it => cols.map(c => `<td data-link-swept="1"${c.mono ? ' class="oms-mono"' : ''}>${c.cell(it) || '-'}</td>`).join('')
+  };
+}
+
+function paintScanLines(step, host, task, orders, say, bins, ids) {
   const id = taskID(task);
   const isPick = step === 'pick';
   const items = taskItems(task);
+  const linesHost = host.querySelector('[data-scan-lines]');
+  if (!linesHost) return; // the panel closed while the detail was on its way
+  const matrix = itemMatrix(items, ids);
   const showBins = isPick && Object.keys(bins).length > 0;
   const where = (sku) => (bins[sku] || []).map(b => `${esc(b.bin_code)}${[b.zone, b.aisle, b.rack].filter(Boolean).length ? ` <span class="text-muted">${esc([b.zone, b.aisle, b.rack].filter(Boolean).join('/'))}</span>` : ''}`).join('<br>');
-  host.querySelector('[data-scan-lines]').innerHTML = `<div class="table-wrapper"><table>
-    <thead><tr><th>SKU</th>${showBins ? '<th>Bin</th>' : ''}<th class="num">Ordered</th><th class="num">Picked</th>${isPick ? '<th class="num">Short</th>' : '<th class="num">Packed</th>'}<th class="num">Left</th>${isPick ? '<th></th>' : ''}</tr></thead>
+  const leftOf = it => isPick ? lineLeft(it) : Math.max(0, num(it.picked_qty) - num(it.packed_qty));
+  const verb = isPick ? 'Pick' : 'Pack';
+  linesHost.innerHTML = `<div class="table-wrapper"><table>
+    <thead><tr>${matrix.head}${showBins ? '<th>Bin</th>' : ''}<th class="num">Ordered</th><th class="num">Picked</th>${isPick ? '<th class="num">Short</th>' : '<th class="num">Packed</th>'}<th class="num">Left</th><th></th></tr></thead>
     <tbody>${items.map(it => {
-      const left = isPick ? lineLeft(it) : Math.max(0, num(it.picked_qty) - num(it.packed_qty));
-      return `<tr class="${left === 0 ? 'oms-line-done' : ''}"><td class="oms-mono">${esc(it.sku)}</td>${showBins ? `<td>${where(it.sku) || '-'}</td>` : ''}<td class="num">${num(it.qty)}</td><td class="num">${num(it.picked_qty)}</td>
+      const left = leftOf(it);
+      // 374.1: the line's own Pick / Pack button takes all it has left - no scan, nothing to type.
+      return `<tr class="${left === 0 ? 'oms-line-done' : ''}">${matrix.row(it)}${showBins ? `<td>${where(it.sku) || '-'}</td>` : ''}<td class="num">${num(it.qty)}</td><td class="num">${num(it.picked_qty)}</td>
         <td class="num">${isPick ? num(it.short_qty) : num(it.packed_qty)}</td><td class="num">${left}</td>
-        ${isPick ? `<td>${left > 0 ? `<button type="button" class="action-btn" data-short="${esc(it.sku)}" title="The rest of this line cannot be found">Short-pick</button>` : ''}</td>` : ''}</tr>`;
+        <td>${left > 0 ? `<button type="button" class="action-btn" data-take="${esc(it.sku)}" title="${verb} all ${left} left">${verb}</button>${isPick ? ` <button type="button" class="action-btn" data-short="${esc(it.sku)}" title="The rest of this line cannot be found">Short-pick</button>` : ''}` : ''}</td></tr>`;
     }).join('')}</tbody></table></div>`;
+  host.querySelectorAll('[data-take]').forEach(btn => btn.addEventListener('click', () => guardAgainstDoubleSubmit(btn, isPick ? 'Picking...' : 'Packing...', async () => {
+    const t = await loadTask(id);
+    const it = t && taskItems(t).find(x => x.sku === btn.dataset.take);
+    const left = it ? leftOf(it) : 0;
+    if (!left) { say(`${btn.dataset.take}: nothing left to ${verb.toLowerCase()}.`, true); if (t) drawScanLines(step, host, t, orders, say, bins); return; }
+    const r = await post(`/api/v1/wms/${isPick ? 'pick' : 'pack'}-scan`, { task_id: id, scan: it.sku, qty: left });
+    if (r.error) { say(r.error, true); return; }
+    say(`${r.sku}: ${isPick ? `picked ${r.picked_qty}` : `packed ${r.packed_qty}`}.`);
+    const fresh = await loadTask(id);
+    if (fresh) drawScanLines(step, host, fresh, orders, say, bins);
+  })));
   host.querySelectorAll('[data-short]').forEach(btn => btn.addEventListener('click', async () => {
     const { chooseReason } = await import('./reason-picker.js' + Q);
     const reason = await chooseReason({ category: 'Short Pick', title: `Short-pick ${btn.dataset.short}`, question: 'Why can the rest of this line not be picked? Its reserved stock is released.' });
@@ -653,11 +709,11 @@ async function renderPack(container) {
   host.innerHTML = `
     <div class="oms-facets">${locationFilter(work, stepLocation)}</div>
     <div class="table-wrapper"><table>
-      <thead><tr><th>Order</th><th>Location</th><th class="num">Units</th><th>Status</th><th>Actions</th></tr></thead>
-      <tbody>${shown.length === 0 ? emptyRow(5, 'Nothing to pack.') : shown.map(t => {
+      <thead><tr><th>Order</th><th>Items</th><th>Location</th><th class="num">Units</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>${shown.length === 0 ? emptyRow(6, 'Nothing to pack.') : shown.map(t => {
         const units = taskItems(t).reduce((n, it) => n + num(it.picked_qty), 0);
         const packed = t.status === 'Packed';
-        return `<tr><td>${orderCell(t.order_id, orders[t.order_id], taskID(t))}</td><td>${esc(t.location_code || '—')}</td>
+        return `<tr><td>${orderCell(t.order_id, orders[t.order_id], taskID(t))}</td><td>${taskItemsCell(t, it => num(it.picked_qty))}</td><td>${esc(t.location_code || '—')}</td>
           <td class="num">${units}</td><td><span class="badge ${packed ? 'badge-warning' : 'badge-secondary'}">${packed ? 'Packed - not booked' : 'Picked'}</span></td>
           <td class="oms-step-actions"><button type="button" class="btn btn-primary btn-sm" data-pack-open="${esc(taskID(t))}">${packed ? 'Finish' : 'Pack'}</button></td></tr>`;
       }).join('')}</tbody>
@@ -753,7 +809,9 @@ async function finishPack(task, orders, opts, out, say) {
 // 88.2.5 Ship - book the courier, manifest, gate pass, hand over, track.
 // ---------------------------------------------------------------------------
 
-const liveBooking = (b) => !['Cancelled', 'RTO'].includes(b.status);
+// 376.1: a booking cancelled at the courier or by hand keeps its status; its
+// courier_cancelled_at frees the parcel to be booked again, as on the server.
+const liveBooking = (b) => !['Cancelled', 'RTO'].includes(b.status) && !b.courier_cancelled_at;
 // 246.4: every booking route finds the booking by its record id. Book makes
 // the code the id, but a booking saved on its record form has its own code,
 // so sending the code made Print label, Pickup, Cancel, Resolve, tracking and
@@ -786,6 +844,9 @@ export async function resolveCourierBooking(b) {
 const pickupHeld = (b) => b.pickup_state === 'uncertain' && !b.pickup_reference;
 const cancelHeld = (b) => b.cancel_state === 'uncertain' && !b.courier_cancelled_at;
 const stepProvider = (b) => encodeURIComponent(b.awb_booking_provider || b.carrier || '');
+// 376.1: a booking never sent to a courier (Book on Ship, or a courier with no
+// connection here) has its pickup and cancel recorded here, by hand.
+const byHand = (b) => !b.provider_awb;
 
 export async function courierPickupBooking(b) {
   const { posFormDialog } = await import('./view-pos-extras.js' + Q);
@@ -797,15 +858,15 @@ export async function courierPickupBooking(b) {
   if (!picked.at) { await showCustomAlert('Pick the date and time.', 'Pickup'); return false; }
   const r = await post('/api/v1/marketplace/couriers/' + stepProvider(b) + '/pickup', { booking_id: bookingID(b), pickup_name: picked.name, pickup_at: new Date(picked.at).toISOString() });
   if (r.error) { await showCustomAlert(r.error, 'Pickup'); return false; }
-  showToast('Pickup scheduled.', { variant: 'success' });
+  showToast(byHand(b) ? 'Pickup saved.' : 'Pickup scheduled.', { variant: 'success' });
   return true;
 }
 
 export async function courierCancelBooking(b) {
-  if (!await showCustomConfirm('Cancel this booking at the courier?', 'Cancel booking')) return false;
+  if (!await showCustomConfirm(byHand(b) ? 'Cancel this booking?' : 'Cancel this booking at the courier?', 'Cancel booking')) return false;
   const r = await post('/api/v1/marketplace/couriers/' + stepProvider(b) + '/cancel', { booking_id: bookingID(b) });
   if (r.error) { await showCustomAlert(r.error, 'Cancel booking'); return false; }
-  showToast('Cancelled at the courier.', { variant: 'success' });
+  showToast(byHand(b) ? 'Cancelled. Book it again on Ship.' : 'Cancelled at the courier.', { variant: 'success' });
   return true;
 }
 
@@ -827,8 +888,8 @@ export async function resolveCourierStep(b, step) {
 
 function courierStepCells(b) {
   const id = esc(bookingID(b));
-  const badges = (b.pickup_reference ? ' <span class="badge badge-success">Pickup ' + esc(b.pickup_reference) + '</span>' : '')
-    + (b.courier_cancelled_at ? ' <span class="badge badge-danger">Cancelled at courier</span>' : '')
+  const badges = (b.pickup_reference ? ' <span class="badge badge-success">Pickup ' + (b.pickup_by_hand ? 'by hand' : esc(b.pickup_reference)) + '</span>' : '')
+    + (b.courier_cancelled_at ? ' <span class="badge badge-danger">' + (b.cancelled_by_hand ? 'Cancelled' : 'Cancelled at courier') + '</span>' : '')
     + (pickupHeld(b) ? ' <span class="badge badge-warning">Unconfirmed pickup</span>' : '')
     + (cancelHeld(b) ? ' <span class="badge badge-warning">Unconfirmed cancel</span>' : '');
   if (b.courier_cancelled_at) return { badges, buttons: '' };
@@ -907,7 +968,7 @@ async function renderShip(container, part = 'ship') {
 
   if (part === 'manifest') {
     // Booked parcels, grouped as a manifest groups them: one courier at one location.
-    const awaiting = bookings.filter(b => b.status === 'AWB Assigned' && !b.manifest_id);
+    const awaiting = bookings.filter(b => b.status === 'AWB Assigned' && !b.manifest_id && !b.courier_cancelled_at);
     const groups = {};
     awaiting.forEach(b => {
       const loc = (taskByID[b.fulfillment_task_id] || {}).location_code || '';
@@ -969,7 +1030,8 @@ async function renderShip(container, part = 'ship') {
     const head = '<thead><tr><th>Manifest</th><th>Courier</th><th>Location</th><th class="num">Parcels</th><th>Gate pass</th><th>Status</th><th></th></tr></thead>';
     const man = panel(container, `<h2 class="oms-step-heading">Manifests <span class="text-muted">(${openManifests.length} open)</span></h2>
       <div class="table-wrapper"><table>${head}<tbody>${openManifests.length === 0 ? emptyRow(7, 'No open manifest.') : openManifests.map(manifestRow).join('')}</tbody></table></div>
-      ${handed.length ? `<details class="oms-related-docs"><summary>Handed over (last ${handed.length})</summary><div class="table-wrapper"><table>${head}<tbody>${handed.map(manifestRow).join('')}</tbody></table></div></details>` : ''}`);
+      ${handed.length ? `<details class="txn-pop oms-related-docs" data-pop-title="Handed over"><summary>Handed over (last ${handed.length})</summary><div class="table-wrapper"><table>${head}<tbody>${handed.map(manifestRow).join('')}</tbody></table></div></details>` : ''}`);
+    (await import('./txn-screen.js' + Q)).txnPopGroups(man);
     man.querySelectorAll('[data-gp-new]').forEach(btn => btn.addEventListener('click', () => newGatePass(btn.dataset.gpNew, btn.dataset.gpLoc)));
     man.querySelectorAll('[data-gp-issue]').forEach(btn => btn.addEventListener('click', async () => {
       const r = await post(`/api/v1/oms/gate-passes/${encodeURIComponent(btn.dataset.gpIssue)}/issue`, {});
@@ -991,7 +1053,8 @@ async function renderShip(container, part = 'ship') {
         `${b.status === 'Handed Over' ? `<button type="button" class="action-btn" data-track="In-Transit" data-id="${esc(bookingID(b))}">In transit</button>` : ''}
          <button type="button" class="action-btn" data-track="Delivered" data-id="${esc(bookingID(b))}">Delivered</button>
          <button type="button" class="action-btn action-btn-danger" data-rto="${esc(bookingID(b))}" data-ref="${esc(b.code || b.id)}">RTO</button>`)).join('')}</tbody></table></div>
-      ${closed.length ? `<details class="oms-related-docs"><summary>Delivered and returned (last ${closed.length})</summary><div class="table-wrapper"><table>${thead}<tbody>${closed.map(b => trackRow(b, '')).join('')}</tbody></table></div></details>` : ''}`);
+      ${closed.length ? `<details class="txn-pop oms-related-docs" data-pop-title="Delivered and returned"><summary>Delivered and returned (last ${closed.length})</summary><div class="table-wrapper"><table>${thead}<tbody>${closed.map(b => trackRow(b, '')).join('')}</tbody></table></div></details>` : ''}`);
+    (await import('./txn-screen.js' + Q)).txnPopGroups(track);
     track.querySelectorAll('[data-track]').forEach(btn => btn.addEventListener('click', async () => {
       const r = await post('/api/v1/marketplace/logistics/tracking', { booking_id: btn.dataset.id, status: btn.dataset.track });
       if (r.error) { await showCustomAlert(r.error, 'Tracking'); return; }

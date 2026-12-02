@@ -3,6 +3,7 @@ package server
 import (
 	"custom_erp/db"
 	"custom_erp/engines"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"testing"
@@ -96,6 +97,15 @@ func TestStage4921SignInStampsOnlyAFullSession(t *testing.T) {
 // user working, so it stamps the dormant-account clock like a sign-in does.
 func TestStage4921aStoreSwitchCountsAsActivity(t *testing.T) {
 	db.InitDB(testConnStr())
+	// The switch saves admin's list view as one store; put it back, or every
+	// later admin list in the shared test DB follows HO (370.21 found
+	// TestReturnsQueueStatusGroupFilter failing on a second run).
+	var view sql.NullString
+	db.DB.QueryRow(`SELECT store_view FROM tenant_default.users WHERE id = 'admin'`).Scan(&view)
+	t.Cleanup(func() {
+		db.DB.Exec(`UPDATE tenant_default.users SET store_view = $1 WHERE id = 'admin'`, view)
+		engines.ResetLiveUserStateCache()
+	})
 	if _, err := db.DB.Exec(`UPDATE tenant_default.users SET last_sign_in_at = NULL WHERE id = 'admin'`); err != nil {
 		t.Fatalf("clear admin: %v", err)
 	}

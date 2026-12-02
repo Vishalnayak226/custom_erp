@@ -17,7 +17,6 @@ const STEPS = [
   { key: 'pay', label: 'Pay' }
 ];
 const GROUP_LABEL = { new: 'New item', same: 'Same price', changed: 'Price changed' };
-const CHILD_GROUP = { A: 'new', B: 'same', C: 'changed' };
 
 let gs = null; // { id, view, page, edit, mrp, moves, names, root, onChanged }
 
@@ -38,6 +37,8 @@ const shownPrice = (l, ex) => {
   return Math.round(num(ex) * gstK(l) * 100) / 100;
 };
 const inclTag = (l) => (l.gst_inclusive ? '<div class="text-muted">incl. GST</div>' : '');
+// 399.2: a line whose child has posted stays as posted until Correct.
+const postedTag = (v, l) => `<div><span class="badge badge-success">Posted &middot; ${esc(v.code)}/${esc(l.child)}</span></div>`;
 
 // The page a receipt opens on: the step it is waiting for.
 function pageFor(view) {
@@ -118,25 +119,34 @@ function render() {
       <div id="gs-error" class="login-error hidden"></div>
       <div class="gs-body">${bodyHTML(v)}</div>
       <div id="gs-files"></div>
+      <div id="gs-addons"></div>
       ${changesHTML(v)}
     </div>`;
+  // 410.1: the challan and transport open in a popup, never inline.
+  import('./txn-screen.js' + new URL(import.meta.url).search)
+    .then(m => m.txnPopGroups(gs.root))
+    .catch(() => {});
   // Stage 74.1.6: the vendor's invoice copy, attached while the receipt is
   // worked (the server allows it until posting) and shown afterwards.
   import('./attachments-panel.js' + new URL(import.meta.url).search)
     .then(m => m.renderAttachmentsPanel(document.getElementById('gs-files'), 'GRN', gs.id, { title: "Vendor's invoice copy", empty: 'No copy of the invoice attached.' }))
+    .catch(() => {});
+  // 370.20: an installed add-on's note on this receipt, such as a packaging check.
+  import('./addon-notes-panel.js' + new URL(import.meta.url).search)
+    .then(m => m.renderAddonNotesPanel(document.getElementById('gs-addons'), 'GRN', gs.id))
     .catch(() => {});
 }
 
 function stepperHTML(v) {
   const current = STEPS.findIndex(s => s.key === gs.page);
   const done = STEPS.findIndex(s => s.key === pageFor(v));
-  const started = (v.children || []).some(c => c.status === 'Posted');
   return `<ol class="gs-stepper" aria-label="Goods receipt steps">${STEPS.map((s, i) => {
     const state = i < done ? 'done' : (i === done ? 'now' : 'next');
-    // Before posting every step can be gone back to; once a child has
-    // posted, only Correct changes the receipt. A posted receipt still opens
-    // MRP and post, read-only, for its Print stickers / Put away (134.1d).
-    const reachable = i >= 1 && i <= done && !(started && i < 3);
+    // 399.2: until the last child posts every step can be gone back to (a
+    // posted child's lines stay as posted); after that only Correct changes
+    // the receipt. A posted receipt still opens MRP and post, read-only, for
+    // its Print stickers / Put away (134.1d).
+    const reachable = i <= done && (v.step !== 'Posted' || i >= 3);
     return `<li class="gs-step gs-${state}${i === current ? ' gs-viewing' : ''}">${reachable && i !== current
       ? `<button type="button" class="link-btn" data-gs="goto" data-page="${s.key}">${i + 1}. ${s.label}</button>`
       : `<span>${i + 1}. ${s.label}</span>`}${i < done ? ' <span aria-label="done">&#10003;</span>' : ''}</li>`;
@@ -208,17 +218,18 @@ const canDo = (k) => !!(gs.view.allowed && gs.view.allowed[k]);
 const notAllowed = (k) => canDo(k) ? '' : `<span class="text-muted">Your role does not do this step.</span>`;
 
 // logisticsHTML (Stage 130.16, 74.3.2): the vendor's challan and the
-// transport, editable until the receipt posts.
+// transport, editable until the receipt posts. 410.1: a button beside the
+// invoice fields that opens them in a popup (txnPopGroups).
 function logisticsHTML(g) {
   const f = (key, label, type = 'text') => `<div class="form-group"><label class="form-label" for="gs-log-${key}">${label}</label><input id="gs-log-${key}" data-gs-log="${key}" type="${type}" class="form-input" value="${esc(type === 'number' && !g[key] ? '' : g[key])}"></div>`;
-  return `<details class="grn-logistics"${Object.values(g).some(Boolean) ? ' open' : ''}><summary class="s-3afd6c">Supplier documents and transport</summary>
+  return `<details class="txn-pop" data-pop-title="Supplier documents and transport"><summary>Challan &amp; transport</summary>
     <div class="gs-form-row">${f('vendor_challan_no', 'Vendor challan no')}${f('vendor_challan_date', 'Challan date', 'date')}${f('lr_awb_no', 'LR / AWB no')}
       ${f('vehicle_no', 'Vehicle no')}${f('transporter', 'Transporter')}${f('package_count', 'Packages', 'number')}</div></details>`;
 }
 
 // ① Receive, edited after saving (Back).
 function receiveHTML(v) {
-  const posted = (v.children || []).some(c => c.status === 'Posted');
+  const posted = v.step === 'Posted';
   const c = v.invoice_check;
   const fix = (lineNo, field) => c && c.line_no === lineNo && c.field === field ? 'data-fix="1"' : '';
   return `
@@ -227,11 +238,15 @@ function receiveHTML(v) {
       <div class="form-group"><label class="form-label" for="gs-inv-no">Vendor invoice no</label><input id="gs-inv-no" class="form-input" value="${esc(v.vendor_invoice_no)}"></div>
       <div class="form-group"><label class="form-label" for="gs-inv-date">Invoice date</label><input id="gs-inv-date" type="date" class="form-input" value="${esc(v.vendor_invoice_date)}"></div>
       <div class="form-group"><label class="form-label" for="gs-inv-total">Invoice total (incl. GST)</label><input id="gs-inv-total" type="number" step="0.01" min="0" class="form-input num${c ? ' gs-fix' : ''}" value="${esc(v.vendor_invoice_amount)}"></div>
+      ${logisticsHTML(v.logistics || {})}
     </div>
-    ${logisticsHTML(v.logistics || {})}
     <div class="txn-grid"><table>
       <thead><tr><th>#</th><th>Item</th><th class="num">Received</th><th class="num">Invoice qty</th><th class="num" title="Price per unit from the vendor's invoice - before GST, or incl. GST where the line says so">Invoice price</th><th class="num">GST %</th></tr></thead>
-      <tbody>${v.lines.map(l => `<tr>
+      <tbody>${v.lines.map(l => l.posted ? `<tr>
+        <td>${l.line_no}</td><td>${itemCell(l)}${postedTag(v, l)}</td>
+        <td class="num">${esc(l.received_qty)}</td><td class="num">${esc(l.invoice_qty)}</td>
+        <td class="num">${money(shownPrice(l, l.invoice_price))}${inclTag(l)}</td>
+        <td class="num">${esc(l.gst_rate)}</td></tr>` : `<tr>
         <td>${l.line_no}</td><td>${itemCell(l)}</td>
         <td class="num">${numInput(l.line_no, 'received_qty', gs.edit[l.line_no].received_qty)}</td>
         <td class="num">${numInput(l.line_no, 'invoice_qty', gs.edit[l.line_no].invoice_qty, 'any', fix(l.line_no, 'invoice_qty'))}</td>
@@ -239,7 +254,7 @@ function receiveHTML(v) {
         <td class="num">${esc(l.gst_rate)}</td></tr>`).join('')}</tbody>
     </table></div>
     ${actionsHTML(`<button type="button" class="btn btn-outline" data-gs="goto" data-page="${pageFor(v)}">Cancel</button>`,
-      posted ? '<span class="text-muted">Posting has started - use Correct on step 5.</span>' : `<button type="button" class="btn btn-primary" data-gs="save-receive">Save and verify again</button>`)}`;
+      posted ? '<span class="text-muted">Posted - use Correct on step 5.</span>' : `<button type="button" class="btn btn-primary" data-gs="save-receive">Save and verify again</button>`)}`;
 }
 
 // Stage 110.3: why the bill's total and its items do not add up, in plain
@@ -298,6 +313,15 @@ function textInput(lineNo, field, value, placeholder) {
 function verifyHTML(v) {
   const rows = v.lines.map(l => {
     const e = gs.edit[l.line_no];
+    if (l.posted) {
+      return `<tr>
+      <td>${l.line_no}</td><td>${itemCell(l)}${postedTag(v, l)}</td>
+      <td class="num">${l.before_po ? 'Before PO' : esc(l.po_open_qty ?? '')}</td><td class="num">${esc(l.received_qty)}</td>
+      <td class="num">${esc(l.invoice_qty)}<div class="text-muted">${money(shownPrice(l, l.invoice_price))}${l.gst_inclusive ? ' incl. GST' : ''}</div></td>
+      <td class="num">${esc(l.grn_qty)}</td><td class="num">${money(shownPrice(l, l.grn_price))}${inclTag(l)}</td>
+      <td class="num">${esc(l.rejected_qty || 0)}</td><td class="num">${esc(l.damaged_qty || 0)}</td><td><span class="text-muted">&mdash;</span></td>
+    </tr>`;
+    }
     const open = l.po_open_qty;
     const beyond = beyondPO(l, e);
     const dq = (num(e.grn_qty) ?? 0) - l.invoice_qty;
@@ -339,16 +363,18 @@ function verifyHTML(v) {
 function priceHTML(v) {
   const priced = v.step === 'Priced';
   const children = v.children || [];
-  const nameInputs = priced ? `<div class="gs-form-row">${children.map(c => `
+  const groupOf = Object.fromEntries(children.map(c => [c.key, c.group]));
+  const nameInputs = priced ? `<div class="gs-form-row">${children.filter(c => c.status !== 'Posted').map(c => `
       <div class="form-group"><label class="form-label" for="gs-name-${c.key}">${esc(v.code)}/${c.key}</label>
       <input id="gs-name-${c.key}" class="form-input gs-name" data-group="${c.group}" value="${esc(gs.names[c.group] ?? c.name)}"></div>`).join('')}</div>` : '';
   const rows = v.lines.map(l => {
     const prev = l.prev_price == null ? '<span class="gs-amber">never bought</span>'
       : `${money(l.prev_price)}<div class="text-muted">${esc(l.prev_vendor_name || l.prev_vendor || '')}${l.prev_date ? ' &middot; ' + esc(l.prev_date) : ''}</div>`;
     const pct = l.price_change_pct == null ? '' : `<span class="${l.price_change_pct > 0 ? 'gs-red' : (l.price_change_pct < 0 ? 'gs-ok' : '')}">${l.price_change_pct > 0 ? '&#9650; +' : (l.price_change_pct < 0 ? '&#9660; ' : '')}${l.price_change_pct}%</span>`;
-    const group = priced
+    const group = l.posted ? postedTag(v, l)
+      : priced
       ? `<select class="form-select gs-move" data-sku="${esc(l.sku)}" aria-label="Child for ${esc(l.sku)}">${Object.entries(GROUP_LABEL).map(([g, label]) =>
-        `<option value="${g}"${(gs.moves[l.sku] || CHILD_GROUP[l.child]) === g ? ' selected' : ''}>${label}</option>`).join('')}</select>`
+        `<option value="${g}"${(gs.moves[l.sku] || groupOf[l.child]) === g ? ' selected' : ''}>${label}</option>`).join('')}</select>`
       : `<span class="badge badge-secondary">${l.prev_price == null ? GROUP_LABEL.new : (Math.abs((l.price_change_pct || 0)) > 0 ? GROUP_LABEL.changed : GROUP_LABEL.same)}</span>`;
     return `<tr><td>${l.line_no}</td><td>${itemCell(l)}</td><td class="num">${money(l.grn_price)}</td><td class="num">${prev}</td><td class="num">${pct}</td><td>${group}</td></tr>`;
   }).join('');
@@ -377,7 +403,6 @@ function mrpCheck(l) {
 // ④ MRP and posting, one child at a time.
 function postHTML(v) {
   const children = v.children || [];
-  const anyPosted = children.some(c => c.status === 'Posted');
   const cards = children.map(c => {
     const lines = v.lines.filter(l => l.child === c.key);
     const posted = c.status === 'Posted';
@@ -403,7 +428,7 @@ function postHTML(v) {
   }).join('');
   return `${v.excess_pending ? '<div class="txn-hint gs-amber">Keeping goods beyond the PO is waiting for approval (My work &rsaquo; Approvals); that child posts once it is approved.</div>' : ''}
     ${cards}
-    ${anyPosted ? '' : actionsHTML(`<button type="button" class="btn btn-outline" data-gs="goto" data-page="price">&lsaquo; Back to Price check</button>`, '')}`;
+    ${v.step === 'Posted' ? '' : actionsHTML(`<button type="button" class="btn btn-outline" data-gs="goto" data-page="price">&lsaquo; Back to Price check</button>`, '')}`;
 }
 
 // ⑤ Pay (optional), and Correct after posting.
@@ -467,7 +492,7 @@ function correctHTML(v) {
 function changesHTML(v) {
   const rows = v.changes || [];
   if (!rows.length) return '';
-  return `<details class="gs-log"><summary>Changes (${rows.length})</summary><div class="txn-grid"><table>
+  return `<details class="txn-pop gs-log" data-pop-title="Changes"><summary>Changes (${rows.length})</summary><div class="txn-grid"><table>
     <thead><tr><th>When</th><th>Step</th><th>Line</th><th>Field</th><th>Was</th><th>Now</th><th>Why</th><th>By</th></tr></thead>
     <tbody>${rows.map(c => `<tr><td>${esc(formatDateTime(c.changed_at))}</td><td>${esc(c.step)}</td><td>${c.line_no || ''} ${esc(c.sku || '')}</td>
       <td>${esc(c.field.replace(/_/g, ' '))}</td><td>${esc(c.old)}</td><td>${esc(c.new)}</td><td>${esc(c.reason || '')}</td><td>${esc(c.by || '')}</td></tr>`).join('')}</tbody>

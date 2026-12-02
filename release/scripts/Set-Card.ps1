@@ -6,6 +6,7 @@
 #   pwsh release/scripts/Set-Card.ps1 -Files engines/foo.go,engines/foo_test.go
 #   pwsh release/scripts/Set-Card.ps1 -State idle        (nothing open)
 #   pwsh release/scripts/Set-Card.ps1 -Remove            (session ending; drop the card)
+#   pwsh release/scripts/Set-Card.ps1 -Show              (print this session's card, change nothing; 392.1)
 param(
     [string]$Name = '',       # the session's name as ListAgents shows it (erp-93); kept once given
     [string]$Ask = '',
@@ -17,12 +18,26 @@ param(
     [string]$Next = '',       # the next step, in words another session could act on
     [string]$Note = '',
     [switch]$Remove,
+    [switch]$Show,
     [switch]$Quiet
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/BoardCommon.ps1"
 
 $sid = Get-BoardSessionId
+if ($Show) {
+    # /resume-all and /unfreeze send every live session one message; each reads its
+    # own card here, because names in ListAgents change when a session restarts.
+    $card = Read-BoardCard $sid
+    if (-not $card) { Write-Output "no card for this session ($sid): write one with -Name -Ask -State -Next"; exit 0 }
+    Write-Output ("card {0}: ask {1} | items {2} | {3} | eta {4}" -f $(if ($card.name) { $card.name } else { $sid.Substring(0, 8) }), $card.ask, (@($card.items) -join ' '), $card.state, $card.eta)
+    Write-Output "next:  $($card.next)"
+    if ($card.note) { Write-Output "note:  $($card.note)" }
+    if (@($card.files).Count) { Write-Output "files: $(@($card.files) -join ', ')" }
+    if ($card.state -in @('building', 'built', 'stopped')) { Write-Output 'Work is open: carry on with the next step.' }
+    else { Write-Output "State $($card.state): nothing to resume." }
+    exit 0
+}
 if ($Remove) {
     Remove-Item -LiteralPath (Join-Path $script:BoardDir "$sid.json") -Force -ErrorAction SilentlyContinue
     if (-not $Quiet) { Write-Output "card removed ($sid)" }

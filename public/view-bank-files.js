@@ -42,6 +42,7 @@ async function renderBankFilesView(container) {
       <select class="form-select" data-st-account aria-label="Bank account">${opts}</select>
       <select class="form-select" data-st-format aria-label="Format"><option value="csv">CSV</option><option value="mt940">MT940</option></select>
       <input type="file" data-st-file accept=".csv,.txt,.sta,.mt940" aria-label="Statement file">
+      <button type="button" class="btn btn-secondary" data-st-preview>Preview</button>
       <button type="button" class="btn btn-primary" data-st-go>Load</button>
     </div>
     <div data-st-out></div>
@@ -58,16 +59,23 @@ async function renderBankFilesView(container) {
   const table = (head, rows) => rows.length === 0 ? '' : `<table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${
     rows.map(r => `<tr>${r.map(c => `<td>${escapeHTMLText(String(c ?? ''))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 
-  panel.querySelector('[data-st-go]').addEventListener('click', async () => {
+  // 370.11: Preview reads the file the same way and writes nothing; Load writes.
+  // A load that stopped part-way is finished by loading the same file again.
+  const statement = async preview => {
     const f = await readFile(panel.querySelector('[data-st-file]'));
     if (!f) { showToast('Choose a file.', { variant: 'error' }); return; }
     const out = await postFile('/api/v1/finance/bank-statement/import', {
-      bank_account: panel.querySelector('[data-st-account]').value, format: panel.querySelector('[data-st-format]').value, content: f.text });
+      bank_account: panel.querySelector('[data-st-account]').value, format: panel.querySelector('[data-st-format]').value, content: f.text, preview });
     if (!out) return;
-        panel.querySelector('[data-st-out]').innerHTML = `<p>Loaded <b>${out.loaded ?? 0}</b> &middot; Skipped (already loaded) <b>${out.skipped ?? 0}</b> &middot; Errors <b>${(out.errors || []).length}</b></p>${
+    const counts = preview
+      ? `New <b>${out.loaded ?? 0}</b> &middot; Already loaded <b>${out.skipped ?? 0}</b> &middot; Errors <b>${(out.errors || []).length}</b>`
+      : `Loaded <b>${out.loaded ?? 0}</b> &middot; Skipped (already loaded) <b>${out.skipped ?? 0}</b> &middot; Errors <b>${(out.errors || []).length}</b>`;
+    panel.querySelector('[data-st-out]').innerHTML = `<p>${preview ? 'Preview · ' : ''}${counts}</p>${
       table(['Row', 'Date', 'Reference', 'Amount', 'Dr/Cr', 'Result'], (out.lines || []).map(l => [l.row, l.txn_date, l.reference_number, l.amount, l.dr_cr, l.result]))}${table(['Problem'], (out.errors || []).map(e => [e]))}`;
-    showToast('Statement processed.', { variant: 'success' });
-  });
+    if (!preview) showToast('Statement processed.', { variant: 'success' });
+  };
+  panel.querySelector('[data-st-preview]').addEventListener('click', () => statement(true));
+  panel.querySelector('[data-st-go]').addEventListener('click', () => statement(false));
 
   panel.querySelector('[data-pr-go]').addEventListener('click', async () => {
     const id = panel.querySelector('[data-pr-proposal]').value.trim();

@@ -391,9 +391,10 @@ func appendSVEvent(tx *sql.Tx, schema string, c *svCard, event string, amount in
 		return 0, err
 	}
 	c.Balance = newBalance
-	if amount > 0 && event != SVEventReversal {
+	if amount > 0 && event != SVEventReversal && event != SVEventReinstate {
 		// A REVERSAL (Stage 73.1.6, a returned item paid by card) gives back
-		// value already funded; it is not new funding.
+		// value already funded; it is not new funding. Nor is a REINSTATE
+		// (403.7), which gives back what expired to income.
 		c.Funded += amount
 	}
 	if status == "" {
@@ -753,7 +754,9 @@ func SetStoredValueBlocked(tenantID, user, number, reason string, block bool) (*
 	}
 	src := svSource{Doctype: "GiftCard", ID: c.ID, User: user, Reason: strings.TrimSpace(reason)}
 	if block {
-		if c.Status == SVStatusBlocked || c.Status == SVStatusCancelled {
+		// 403.7: an Expired card (its balance went to income) is not blocked -
+		// releasing it would lose the Expired status a reinstate needs.
+		if c.Status == SVStatusBlocked || c.Status == SVStatusCancelled || c.Status == SVStatusExpired {
 			return nil, &ValidationError{Code: "POSOFF-0434", SubFor: MaskCardNumber(number), Message: fmt.Sprintf("card %s is already %s", MaskCardNumber(number), strings.ToLower(c.Status))}
 		}
 		if _, err := appendSVEvent(tx, schema, &c, SVEventBlock, 0, SVStatusBlocked, src, ""); err != nil {
@@ -831,7 +834,7 @@ func init() {
 			{Key: "loaded", Label: "Loaded"}, {Key: "redeemed", Label: "Used / cancelled"}, {Key: "balance", Label: "Outstanding"},
 			{Key: "expires_on", Label: "Expires"}, {Key: "issued_at", Label: "Store issued"},
 		},
-		Params: []ReportParam{{Key: "status", Label: "Status", Type: "select", Options: ",Inactive,Active,Partially redeemed,Fully redeemed,Blocked,Cancelled"}},
+		Params: []ReportParam{{Key: "status", Label: "Status", Type: "select", Options: ",Inactive,Active,Partially redeemed,Fully redeemed,Blocked,Expired,Cancelled"}},
 		Run:    storedValueLiabilityReport,
 	})
 	RegisterReport(ReportDefinition{
@@ -843,6 +846,41 @@ func init() {
 		},
 		Params: []ReportParam{{Key: "card", Label: "Last 4 digits", Type: "text"}, {Key: "from", Label: "From", Type: "date"}, {Key: "to", Label: "To", Type: "date"}},
 		Run:    storedValueLedgerReport,
+	})
+	// 403.8: the outstanding balances tie to 2610, as advances and store
+	// credit tie to theirs (transaction_controls.go). A status filter shows
+	// part of the register, so it carries no totals. Only cards whose profile
+	// posts to 2610 are counted: store credit is listed here too but posts to
+	// 2650 (it ties on Store Credit Liability), and a profile may name its own
+	// account.
+	RegisterReportControlTotals("stored-value-liability", func(tenantID string, params map[string]string, rows []map[string]interface{}) (*ReportControlTotals, error) {
+		if strings.TrimSpace(params["status"]) != "" {
+			return nil, nil
+		}
+		accounts := map[string]string{}
+		tied := make([]map[string]interface{}, 0, len(rows))
+		other := 0
+		for _, r := range rows {
+			prof := fmt.Sprint(r["profile"])
+			acc, ok := accounts[prof]
+			if !ok {
+				acc = AccountStoredValueLiab
+				if p, err := LoadStoredValueProfile(tenantID, prof); err == nil && p.LiabilityAccount != "" {
+					acc = p.LiabilityAccount
+				}
+				accounts[prof] = acc
+			}
+			if acc == AccountStoredValueLiab {
+				tied = append(tied, r)
+			} else {
+				other++
+			}
+		}
+		c, err := liabilityControlTotals(tenantID, tied, "balance", AccountStoredValueLiab, "2610 Gift Card / Stored Value Liability", "Outstanding balance of every gift card on 2610")
+		if err == nil && c != nil && other > 0 {
+			c.Notes = append(c.Notes, fmt.Sprintf("%d card(s) on another liability account not counted", other))
+		}
+		return c, err
 	})
 }
 

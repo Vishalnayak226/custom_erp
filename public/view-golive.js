@@ -44,28 +44,41 @@ export async function renderGoLiveScope(host) {
   host.innerHTML = gTitle('Go-live scope') + '<p class="text-muted">Loading…</p>';
   const s = await gGet('/scope');
   if (!s) { host.innerHTML = gTitle('Go-live scope') + '<p class="text-muted">Not available.</p>'; return; }
+  // 395.2: each question is a card of tap choices - a round mark for one
+  // answer, a square one for many (config.css). The inputs stay real radios
+  // and checkboxes inside, so keys, Save and the server are unchanged.
   const draw = scope => {
     const answers = scope.answers || {};
     const qs = scope.questions.map(q => `
-      <fieldset class="s-9c1de5">
-        <legend class="s-3d63a5">${gEsc(q.label)}</legend>
-        <div class="s-ed526d">${q.options.map(o => `
-          <label class="s-5ef167">
+      <fieldset class="gl-q">
+        <legend class="gl-q-head">${gEsc(q.label)}</legend>
+        <div class="gl-opts${q.multi ? ' gl-opts-many' : ''}">${q.options.map(o => `
+          <label class="gl-opt">
             <input type="${q.multi ? 'checkbox' : 'radio'}" name="gl-${gEsc(q.id)}" value="${gEsc(o.value)}" data-gl-q="${gEsc(q.id)}"${(answers[q.id] || []).includes(o.value) ? ' checked' : ''}>
-            ${gEsc(o.label)}</label>`).join('')}
+            <span>${gEsc(o.label)}</span></label>`).join('')}
         </div>
       </fieldset>`).join('');
     const choices = (scope.choices || []).map(c => `<tr><td>${gEsc(c.label)}</td><td>${badge(c.support)}</td><td>${gEsc(c.level || '')}</td><td class="text-muted">${gEsc(c.detail || '')}</td></tr>`).join('');
     const modules = (scope.modules || []).map(m => `<tr><td>${gEsc(m.module)}</td><td>${badge(m.level)}</td><td class="text-muted">${gEsc(m.titles)}</td></tr>`).join('');
     host.innerHTML = gTitle('Go-live scope') + `
-      <div class="s-0d3d73">${qs}
+      <div class="s-0d3d73"><div class="gl-qs">${qs}</div>
         <div class="s-b480d0">
           <button type="button" class="btn btn-primary" data-gl="save">Save</button>
+          <span class="gl-count" data-gl="count"></span>
           <span class="text-muted" data-gl="saved">${scope.saved ? `Version ${gEsc(scope.version)} · ${gEsc(scope.saved_by)} · ${gEsc(scope.saved_at)}` : 'Not saved'}</span>
         </div>
         ${scope.saved ? `<div class="table-panel s-2b583d"><table class="data-table"><thead><tr><th>Choice</th><th>Support</th><th>Level</th><th></th></tr></thead><tbody>${choices}</tbody></table></div>
         ${modules ? `<div class="table-panel"><table class="data-table"><thead><tr><th>Module</th><th>Level</th><th>Needs</th></tr></thead><tbody>${modules}</tbody></table></div>` : ''}` : ''}
       </div>`;
+    // 395.2: how many questions have an answer, beside Save.
+    const count = () => {
+      const done = scope.questions.filter(q => host.querySelector(`[data-gl-q="${CSS.escape(q.id)}"]:checked`)).length;
+      const el = host.querySelector('[data-gl="count"]');
+      el.textContent = `${done}/${scope.questions.length} answered`;
+      el.classList.toggle('gl-count-done', done === scope.questions.length);
+    };
+    host.querySelector('.gl-qs').addEventListener('change', count);
+    count();
     host.querySelector('[data-gl="save"]').addEventListener('click', async e => {
       const btn = e.currentTarget;
       const out = {};

@@ -61,7 +61,7 @@ func TestBulkPurchaseSendsToStore(t *testing.T) {
 
 	file := swBook(t, "", map[string][][]string{
 		"Vendors": {{"Check", "Vendor Name *", "State *", "City", "GSTIN", "Phone", "Email"},
-			{"", vendor, "Maharashtra", "Mumbai", "", "", ""}},
+			{"", vendor, "Maharashtra", "Mumbai", "URP", "", ""}},
 		"Purchase": {bpTestPurchaseHead,
 			{"", "BPS-" + sfx, vendor, "HO", "", "Earring", category, "7117", "3", "Red", "", "2", "90", "349", "", "s-1", "", "", ""},
 			{"", "BPS-" + sfx, vendor, "HO", "", "Earring", category, "7117", "3", "Blue", "", "3", "90", "349", "", "s-1", "", "", ""},

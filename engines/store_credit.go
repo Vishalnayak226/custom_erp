@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"custom_erp/db"
 )
@@ -27,6 +28,7 @@ const (
 	RefundMethodStoreCredit         = "Store Credit"
 	SettingStoreCreditApprovalAbove = "pos.store_credit_approval_above"
 	SettingStoreCreditDailyUses     = "pos.store_credit_daily_uses"
+	SettingStoreCreditRequiresOTP   = "pos.store_credit_requires_otp"
 	// StoreCreditTenderRef is how the till names store credit among a bill's
 	// advances (the customer panel offers both behind one Use button).
 	StoreCreditTenderRef = "STORE-CREDIT"
@@ -39,6 +41,9 @@ func init() {
 	RegisterSetting(SettingDefinition{Key: SettingStoreCreditDailyUses, Module: "Point of Sale", Label: "Store credit uses a day",
 		Type: SettingTypeInt, Default: "0", Unit: "bills", Min: settingBound(0), Max: settingBound(100),
 		Description: "How many bills one customer's store credit may pay in a day. 0 = no limit."})
+	RegisterSetting(SettingDefinition{Key: SettingStoreCreditRequiresOTP, Module: "Point of Sale", Label: "Store credit needs the customer's code",
+		Type: SettingTypeBool, Default: "false",
+		Description: "Using store credit at the till needs a one-time code sent to the customer, or a store manager's reason. The code goes out through an Active notification template for the event Store Credit OTP."})
 	RegisterReport(ReportDefinition{ID: "store-credit-liability", Label: "Store credit by customer", Category: "Finance",
 		Columns: []ReportColumn{{Key: "customer", Label: "Customer"}, {Key: "issued", Label: "Credited"}, {Key: "used", Label: "Used"}, {Key: "balance", Label: "Balance"}, {Key: "gl_2650", Label: "Store Credit Liability (GL)"}},
 		Run:     storeCreditLiabilityReport, EachRow: eachStoreCreditLiabilityRow})
@@ -246,6 +251,96 @@ func PrepareStoreCreditTender(tenantID, role, customerID string, amountRupees fl
 		}
 	}
 	return []GiftCardTender{{InstrumentID: c.ID, Masked: "Store credit", AmountPaise: amount}}, nil
+}
+
+// 403.11: with the setting on, store credit pays a bill only with the one-time
+// code sent to the customer, or a store manager's reason. The code reuses the
+// loyalty code table (points 0), bound to the customer and the bill's cart
+// number; the cart is claimed once, so the code pays one bill.
+
+const storeCreditOTPRefPrefix = "SC:"
+
+// StoreCreditNeedsCode says whether the till must ask for the customer's code.
+func StoreCreditNeedsCode(tenantID string) bool {
+	return GetSettingBool(tenantID, SettingStoreCreditRequiresOTP)
+}
+
+// StartStoreCreditOTP sends the customer a code for this cart.
+func StartStoreCreditOTP(tenantID, customerID, cartNumber, cashier string) (string, error) {
+	customerID, cartNumber = strings.TrimSpace(customerID), strings.TrimSpace(cartNumber)
+	if customerID == "" || cartNumber == "" {
+		return "", &ValidationError{Code: "POSOFF-1309", Message: "store credit belongs to a customer - take their mobile number first"}
+	}
+	bal, err := StoreCreditBalance(tenantID, customerID)
+	if err != nil {
+		return "", err
+	}
+	if bal <= 0 {
+		return "", &ValidationError{Code: "POSOFF-1309", Message: "this customer has no store credit"}
+	}
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return "", err
+	}
+	code, err := generateNumericOTP(6)
+	if err != nil {
+		return "", err
+	}
+	id := NewDocID("SCOTP")
+	expiresAt := time.Now().Add(time.Duration(GetSettingInt(tenantID, "security.loyalty_otp_validity_minutes")) * time.Minute)
+	if _, err := db.DB.Exec(fmt.Sprintf(`
+		INSERT INTO %s.loyalty_redemption_otp_challenges (id, customer_id, points, reference_id, initiated_by, otp_hash, expires_at)
+		VALUES ($1, $2, 0, $3, $4, $5, $6)`, schema),
+		id, customerID, storeCreditOTPRefPrefix+cartNumber, cashier, hashOTP(code), expiresAt); err != nil {
+		return "", err
+	}
+	DispatchNotification(tenantID, "Store Credit OTP", customerID, map[string]string{
+		"otp_code": code, "balance": fmt.Sprintf("%.2f", bal),
+	})
+	return id, nil
+}
+
+// VerifyStoreCreditOTP checks the code the customer read back. Only a store
+// credit code is checked here.
+func VerifyStoreCreditOTP(tenantID, challengeID, otpCode string) error {
+	if !strings.HasPrefix(challengeID, "SCOTP") {
+		return &ValidationError{Code: "POSOFF-1309", Message: "that is not a store credit code"}
+	}
+	if _, _, _, _, err := verifyLoyaltyOTPChallenge(tenantID, challengeID, otpCode); err != nil {
+		return &ValidationError{Code: "POSOFF-1309", Message: err.Error()}
+	}
+	return nil
+}
+
+// StoreCreditAuthorized is the checkout's check, before anything is claimed:
+// a verified code for this customer and cart, or a store manager's reason.
+func StoreCreditAuthorized(tenantID, role, userID, username, customerID, cartNumber, challengeID, overrideReason string) error {
+	if !StoreCreditNeedsCode(tenantID) {
+		return nil
+	}
+	if challengeID = strings.TrimSpace(challengeID); challengeID != "" {
+		schema, err := db.GetTenantSchema(tenantID)
+		if err != nil {
+			return err
+		}
+		var ok bool
+		if err := db.DB.QueryRow(fmt.Sprintf(`SELECT EXISTS (SELECT 1 FROM %s.loyalty_redemption_otp_challenges
+			WHERE id = $1 AND customer_id = $2 AND reference_id = $3 AND points = 0 AND verified)`, schema),
+			challengeID, strings.TrimSpace(customerID), storeCreditOTPRefPrefix+strings.TrimSpace(cartNumber)).Scan(&ok); err != nil {
+			return err
+		}
+		if ok {
+			return nil
+		}
+	}
+	if reason := strings.TrimSpace(overrideReason); reason != "" {
+		if role != RoleStoreManager && !HasFullAccess(role) {
+			return &ValidationError{Code: "POSOFF-1309", Message: "only a store manager uses store credit without the customer's code - switch them in (More… → Switch staff)"}
+		}
+		LogAuditEvent(tenantID, userID, "STORE_CREDIT_OTP_OVERRIDE", "SUCCESS", fmt.Sprintf("customer %s, cart %s, by %s: %s", customerID, cartNumber, username, reason))
+		return nil
+	}
+	return &ValidationError{Code: "POSOFF-1309", Message: "store credit needs the code sent to the customer - send it, or a store manager gives a reason"}
 }
 
 // storeCreditRefundCustomer is the customer a refund's store credit goes to:

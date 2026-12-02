@@ -212,11 +212,11 @@ func processDashboardDigests(ctx context.Context, schema string) {
 		log.Printf("[DASHBOARD_DIGEST] could not resolve tenant for schema %s: %v", schema, err)
 		return
 	}
-	today := BusinessToday()
+	now := scheduleNow() // 424.6: scheduleDueSQL takes the date and time
 	rows, err := db.DB.Query(fmt.Sprintf(
 		`SELECT id, data FROM %s.documents WHERE doctype = 'DashboardDigest' AND `+scheduleDueSQL+`
 		 LIMIT $2`, schema),
-		today, asyncReportWorkerBatchSize)
+		now, asyncReportWorkerBatchSize)
 	if err != nil {
 		LogBackgroundJobError("DASHBOARD_DIGEST", "query", schema, err)
 		return
@@ -242,7 +242,7 @@ func processDashboardDigests(ctx context.Context, schema string) {
 
 	for _, d := range due {
 		// 73.D.18: claimed first, as a scheduled report is.
-		if data, ok := claimDueSchedule(schema, "DashboardDigest", d.id, today); ok {
+		if data, ok := claimDueSchedule(schema, "DashboardDigest", d.id, now); ok {
 			runDashboardDigest(ctx, schema, tenantID, d.id, "", data)
 		}
 	}

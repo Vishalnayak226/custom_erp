@@ -162,7 +162,8 @@ func dispatchWebhooksForEvent(schema, eventID, eventName string, payload map[str
 		// job rows are listed, retried and dead-lettered, and a secret has
 		// no business in that history. deliverWebhook reads it at send time.
 		jobPayload := map[string]interface{}{
-			"url": s.url, "subscription_id": s.id, "event_name": eventName, "event_payload": payload,
+			"url": s.url, "subscription_id": s.id, "event_name": eventName, "event_payload": redactWebhookPayload(eventName, payload),
+			"event_id": eventID, // 370.19: the receiver de-duplicates on it
 		}
 		if _, err := enqueueJobInSchema(SystemJobContext("outbox"), schema, webhookDeliveryJobType, jobPayload, eventID+"-"+s.id, correlationID); err != nil {
 			log.Printf("[WEBHOOK] failed to enqueue delivery for subscription %s: %v", s.id, err)
@@ -225,7 +226,70 @@ func deliverWebhook(ctx context.Context, schema string, job Job) (map[string]int
 	if err := validateWebhookURL(rawURL); err != nil {
 		return nil, err
 	}
-	return sendWebhookHTTPContext(ctx, rawURL, secret, eventName, eventPayload, job.ID)
+	meta := webhookMeta{Attempt: job.Attempts + 1}
+	meta.EventID, _ = job.Payload["event_id"].(string)
+	meta.SubscriptionID, _ = job.Payload["subscription_id"].(string)
+	return sendWebhookEnvelope(ctx, rawURL, secret, eventName, eventPayload, job.ID, meta)
+}
+
+// WebhookContractVersion (370.19) is the version of the delivery envelope an
+// add-on is built against. It changes only when a field is removed or changes
+// meaning; adding a field does not change it.
+const WebhookContractVersion = 1
+
+// webhookMeta is what a delivery says about itself beyond the event (370.19).
+type webhookMeta struct {
+	EventID        string // the outbox event: the same on every retry and replay
+	SubscriptionID string
+	Attempt        int // 1 on the first try
+}
+
+// webhookRedactKeys are payload fields an event of that family never sends to
+// a subscription (370.19): a mail body can hold a sign-in or vendor-portal
+// link, which is a credential. The mail worker still reads the full event.
+var webhookRedactKeys = map[string][]string{"email.": {"body", "html", "text"}}
+
+// redactWebhookPayload is the payload a subscription receives: secret-named
+// keys were already masked when the job was queued (redactJobSecrets); this
+// also masks the sensitive fields of a named doctype (SensitiveFieldNames, the
+// same list the screens deny by default) and the fields above.
+func redactWebhookPayload(eventName string, payload map[string]interface{}) map[string]interface{} {
+	if payload == nil {
+		return nil
+	}
+	out := make(map[string]interface{}, len(payload))
+	for k, v := range payload {
+		out[k] = v
+	}
+	for prefix, keys := range webhookRedactKeys {
+		if strings.HasPrefix(eventName, prefix) {
+			for _, k := range keys {
+				if _, ok := out[k]; ok {
+					out[k] = redactedMarker
+				}
+			}
+		}
+	}
+	if dt, _ := out["doctype"].(string); dt != "" {
+		names := SensitiveFieldNames(dt)
+		mask := func(m map[string]interface{}) map[string]interface{} {
+			c := make(map[string]interface{}, len(m))
+			for k, v := range m {
+				c[k] = v
+			}
+			for _, f := range names {
+				if _, ok := c[f]; ok {
+					c[f] = redactedMarker
+				}
+			}
+			return c
+		}
+		out = mask(out)
+		if data, ok := out["data"].(map[string]interface{}); ok {
+			out["data"] = mask(data)
+		}
+	}
+	return out
 }
 
 // sendWebhookHTTP is the actual HMAC-sign-and-POST mechanism, kept separate
@@ -238,7 +302,25 @@ func sendWebhookHTTP(rawURL, secret, eventName string, eventPayload map[string]i
 }
 
 func sendWebhookHTTPContext(ctx context.Context, rawURL, secret, eventName string, eventPayload map[string]interface{}, jobID string) (map[string]interface{}, error) {
-	bodyBytes, err := json.Marshal(map[string]interface{}{"event": eventName, "payload": eventPayload})
+	return sendWebhookEnvelope(ctx, rawURL, secret, eventName, eventPayload, jobID, webhookMeta{})
+}
+
+// sendWebhookEnvelope signs and posts one delivery. The body keeps "event" and
+// "payload" as before; 370.19 adds "id" (the event, stable across retries and
+// replays), "version" (WebhookContractVersion), "attempt" and
+// "subscription_id", and the same three as headers.
+func sendWebhookEnvelope(ctx context.Context, rawURL, secret, eventName string, eventPayload map[string]interface{}, jobID string, meta webhookMeta) (map[string]interface{}, error) {
+	envelope := map[string]interface{}{"event": eventName, "payload": eventPayload, "version": WebhookContractVersion}
+	if meta.EventID != "" {
+		envelope["id"] = meta.EventID
+	}
+	if meta.Attempt > 0 {
+		envelope["attempt"] = meta.Attempt
+	}
+	if meta.SubscriptionID != "" {
+		envelope["subscription_id"] = meta.SubscriptionID
+	}
+	bodyBytes, err := json.Marshal(envelope)
 	if err != nil {
 		return nil, err
 	}
@@ -263,6 +345,13 @@ func sendWebhookHTTPContext(ctx context.Context, rawURL, secret, eventName strin
 	req.Header.Set("X-Webhook-Signature-256", "t="+ts+",v1="+hex.EncodeToString(tmac.Sum(nil)))
 	req.Header.Set("X-Webhook-Event", eventName)
 	req.Header.Set("X-Webhook-Delivery", jobID)
+	req.Header.Set("X-Webhook-Version", fmt.Sprint(WebhookContractVersion))
+	if meta.EventID != "" {
+		req.Header.Set("X-Webhook-Event-Id", meta.EventID)
+	}
+	if meta.Attempt > 0 {
+		req.Header.Set("X-Webhook-Attempt", fmt.Sprint(meta.Attempt))
+	}
 
 	resp, err := webhookHTTPClient.Do(req)
 	if err != nil {

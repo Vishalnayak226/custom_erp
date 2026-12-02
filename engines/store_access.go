@@ -129,6 +129,9 @@ type StoreOption struct {
 	Name     string `json:"name"`
 	Type     string `json:"type"`
 	Sellable bool   `json:"sellable"`
+	// 389.1: the store picker's "Add a state" and "Add a region" read these.
+	State  string `json:"state,omitempty"`
+	Region string `json:"region,omitempty"`
 }
 
 // ListStores is every active Location, by name. It is what "All stores"
@@ -139,7 +142,8 @@ func ListStores(tenantID string) ([]StoreOption, error) {
 		return nil, err
 	}
 	rows, err := db.DB.Query(fmt.Sprintf(`
-		SELECT id, COALESCE(NULLIF(data->>'name', ''), id), COALESCE(data->>'type', ''), COALESCE(data->>'sellable', '')
+		SELECT id, COALESCE(NULLIF(data->>'name', ''), id), COALESCE(data->>'type', ''), COALESCE(data->>'sellable', ''),
+		       COALESCE(TRIM(data->>'state'), ''), COALESCE(TRIM(data->>'region'), '')
 		  FROM %s.documents
 		 WHERE doctype = 'Location' AND deleted_at IS NULL
 		   AND COALESCE(data->>'status', 'Active') <> 'Inactive'
@@ -152,7 +156,7 @@ func ListStores(tenantID string) ([]StoreOption, error) {
 	for rows.Next() {
 		var o StoreOption
 		var sellable string
-		if err := rows.Scan(&o.Code, &o.Name, &o.Type, &sellable); err != nil {
+		if err := rows.Scan(&o.Code, &o.Name, &o.Type, &sellable, &o.State, &o.Region); err != nil {
 			return nil, err
 		}
 		o.Sellable = sellable == "Yes" || (sellable == "" && o.Type == "Store")

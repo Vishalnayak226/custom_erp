@@ -36,6 +36,10 @@ type ConnectorOrderLine struct {
 	Discount     float64 `json:"discount,omitempty"`
 	DiscountType string  `json:"discount_type,omitempty"`
 	OfferName    string  `json:"offer_name,omitempty"`
+	// ChannelLineID is the marketplace's own id for the line (Amazon's
+	// orderItemId). It is kept on the OMS order line and sent back with the
+	// shipment, which Amazon refuses without it (402.1).
+	ChannelLineID string `json:"channel_line_id,omitempty"`
 }
 
 type ConnectorOrder struct {
@@ -55,7 +59,17 @@ type ConnectorOrder struct {
 	CouponCode    string               `json:"coupon_code,omitempty"`
 	OrderDiscount float64              `json:"order_discount,omitempty"`
 	Lines         []ConnectorOrderLine `json:"lines"`
+	// Status is empty for an order to fulfil, or ChannelOrderCancelled when
+	// the marketplace cancelled it: never imported, and an order already in
+	// is cancelled (402.1).
+	Status string `json:"status,omitempty"`
+	// FulfilledByChannel marks an order the marketplace ships from its own
+	// warehouse (Amazon FBA). It never reaches picking (402.1, 402.9).
+	FulfilledByChannel bool `json:"fulfilled_by_channel,omitempty"`
 }
+
+// ChannelOrderCancelled is ConnectorOrder.Status for a cancelled order.
+const ChannelOrderCancelled = "Cancelled"
 
 type ConnectorPullRequest struct {
 	UpdatedAfter time.Time `json:"updated_after"`
@@ -81,6 +95,9 @@ type ConnectorStatusUpdate struct {
 	TrackingNumber string                `json:"tracking_number,omitempty"`
 	Carrier        string                `json:"carrier,omitempty"`
 	Items          []ConnectorStatusLine `json:"items,omitempty"`
+	// PackageNumber is this package's place among the order's packages,
+	// from 1; Amazon needs it unique within the order (402.1).
+	PackageNumber int `json:"package_number,omitempty"`
 }
 
 type ConnectorStatusLine struct {

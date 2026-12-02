@@ -162,6 +162,9 @@ var tenantResetClear = map[string]string{
 	"unicommerce_order_mapping":         "Unicommerce orders",
 	"extension_hooks":                   "extension hooks",
 	"extension_hook_log":                "extension hook history",
+	"addons":                            "installed add-ons",                // 370.18
+	"addon_versions":                    "add-on version history",           // 370.18
+	"addon_notes":                       "notes add-ons wrote on documents", // 370.20
 	"api_credentials":                   "API keys",
 	"api_oauth_tokens":                  "API tokens",
 	"ai_access_clients":                 "AI assistant links (their API keys go too)", // Stage 148.37
@@ -212,6 +215,7 @@ var tenantResetClear = map[string]string{
 	"crm_templates":                "CRM message templates",
 	"crm_ticket_notes":             "CRM ticket notes",
 	"crm_voucher_reservations":     "CRM voucher holds",
+	"voucher_redemptions":          "coupon uses (403.2)",
 	"crm_wishlist":                 "CRM wish lists",
 	// Stage 102 store app.
 	"store_app_devices":      "store app devices (the stores are removed)",

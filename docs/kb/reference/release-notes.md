@@ -19,14 +19,77 @@ applies_to: source registries; not release acceptance
 
 # Release notes
 
-Generated from `docs/project_ledger.md`'s own Stage sections - **385** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. For the full detail behind any entry, including what was verified and how, read the ledger itself.
+Generated from `docs/project_ledger.md`'s own Stage sections - the newest **195** of **417** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
 
-Newest first. Earlier entries continue on:
+## 2026-12-02
 
-- [Part 2](release-notes-2.md) - 2026-09-16 to 2026-10-27
-- [Part 3](release-notes-3.md) - 2026-07-27 to 2026-09-16
+**"All recommended approved, build 370.8, 370.12, 370.13" - touch targets and effect lines, a closing tie-out in Guide `connected`, and per-journey bytes and time in the perf gate** *(public/styles.css, row-actions.js, view-consumption.js, view-finance.js, view-inventory-erp.js, view-oms.js, view-warehouse.js, view-documents.js, view-procurement.js, docs/qa/perf-budget.cjs and its test, docs/qa/perf-budgets.json, docs/operations/browser-performance-budgets.md, two guides; ask 370, erp-85, formerly erp-e7; 370.8, 370.12, 370.13 Done; 370.26 Needs decision; not committed)*
+
+**"One I need for start for sales man to ppt pitch, 2nd one I need a detail pdf to share via mail." / "didn't like ppt. Make more better clear." / "Product overview is same as ppt. I need more detailed. ppt is good. overview more detailed" - a pitch PPTX for the salesperson and a 12-page overview PDF to email, both from one click** *(docs/product/sales-pitch/, ask 418, erp-c4; 418.1-418.5; not committed)*
+
+**"yes build 396.3" - a journey's WhatsApp message that fails goes once as SMS** *(engines/crm_journeys.go, crm_send_gate.go, crm_journey_check.go, crm_timeline.go, crm_test.go, public/view-crm-messaging.js, docs/operations/crm-journeys-setup.md, user guide §9D.6, ask 396, erp-d5; 396.3; not committed)*
+
+## 2026-12-01
+
+**"Make one small pdf/ppt to pitch to client and for sales man to pitch to client" / "Give one bat or something to convert in 1 click in that folder and overwrites" - a sales pitch deck with a one-click PDF and PPTX** *(docs/product/sales-pitch/, ask 414, erp-c4; 414.1-414.2; not committed)*
+
+**"I need bigger space for product list" / "no scrren changes UI with any colun or dropdown, show in pop up" / "loading is not working in grn" / "show pending po to load" / "Only that vendor po should show" - transaction screens keep their secondary groups in popups; the GRN lists only the vendor's pending POs** *(public/txn-screen.js/.css, view-procurement.js, grn-steps.js, view-transfers.js, app.js, view-stock-requests.js, view-oms-steps.js, view-einvoice.js, ask 410, erp-a4; 410.1-410.5; not committed)*
+
+**"why am i getting this error on minn" / "why this changed template completely" - a refused read no longer blanks Sticker Printing or swaps in the built-in label** *(public/sticker-engine.js, public/view-printing.js, ask 411, erp-6d; 411.1-411.3; not committed)*
+
+**"Make the minn sticker asthetic. it looks robotic" / "txt style" / "guide do it" / "Nothing will be italic, Make std sticker text style ... Design will be D: Comb will be C:" / "this style is not looking good" - minn's jewellery tag in a plain upright type, with D: and C: labels** *(minn data through Guide, ask 409; 409.1-409.3; no code)*
+
+**"Change the warehose to current series of 2. & all data point in minn ... I need this exercise with out token in future" / "New one should be next, it is showing 2 still after edit" / "yes" - a store's code changed by the owner in the app, New Store's preview now skips a used number, and the Stores list shows the Renumber line** *(engines/master_codes.go, engines/regions_codes_test.go, public/view-stores.js, public/view-master-recode.js, the numbering admin guide, ask 408, erp-a8; not committed)*
+
+**"how to crack amazon catalog and myntra catalog & inventoy and order push & pull & sync in pims & oms" / "build this." / "i need each markerplace cracked" / "this should be go to oms & pims for client" / "I want code ready only connector should br pluged to sync" - OMS takes marketplace orders shippable, and any marketplace runs by file until its API keys arrive** *(engines/channel_order_status.go, channel_file.go, channel_sync.go, connector_sdk.go, connector_amazon_flipkart.go, orders.go, marketplace.go, oms_discount_types.go, internal/server/handlers_channel_files.go, routes.go, route_capabilities.go, public/view-channel-files.js, view-oms.js, two guides, ask 402, erp-fb; not committed)*
+
+**"image upload is done?" / "set up for r2" / "I need a folder to drop it to aut associate" - Procurement › Product Photos: drop a folder and each photo links itself by name to its design or combination** *(engines/owner_images.go, internal/server/handlers_images.go, routes.go, route_capabilities.go, public/view-images.js, view-images.css, app.js, index.html, shortcut-codes.json, four guides and the KB Procurement handbook, ask 401, erp-76; not committed)*
+
+**"po edit is not workinf fix it. it will be like new po window before grn. GRN edit required before all stage done. before full grn completion edit required." (client-reported) - PO Edit works until the first goods receipt; a steps goods receipt stays editable until its last child posts** *(engines/transactional_validation.go, grn_steps.go, error_catalog_extensions.go, public/view-procurement.js, grn-steps.js, three guides, ask 399, erp-93; not committed)*
+
+**"need best ui for this. its bad. think out of box show me best solution. make it look lik pos" / "Need better UI" - the till's More menu is a POS function pad and the go-live scope answers are tap choices** *(public/view-pos-extras.js, txn-screen.css, view-golive.js, config.css, two guides, ask 395, erp-37; 395.1, 395.2 Done; not committed)*
+
+**"what to do now. explai step by step lik 15 year old" / "how to go to test mode" / "read any and confuired & test" - Razorpay test keys saved on app and the connection tested, nothing booked** *(no code; Guide `act` on app, ask 398, erp-9d; 398.1 Done, 398.2 the owner's step)*
+
+**"how to edit tier" / "yes, build the tier rename" / "Voucher should be targeted ..." - a saved loyalty tier can be renamed, and the voucher ideas judged** *(engines/loyalty_tiering.go, internal/server/handlers_crm.go, public/view-loyalty.js, two guides, ask 397, erp-23; 397.1 Done and archived, 397.2-397.5 Needs decision; not committed)*
+
+**"Mobile browser is not responding correctly" / "if I clicking in the left menu it is not staying to show the flying menu" - a phone's tap opens and keeps a menu, desktop untouched** *(public/app.js, public/styles.css, two user guides, Guide suite `touch`, ask 377, erp-b6; 377.1, 377.3, 377.4 Built, not verified until the owner's iPhone; 377.2 by the ready check; not committed)*
+
+**"read the issue from shopify sync" / "yes build fix 2" - a Shopify publish names the item that has no value for one of its design's options, before anything is sent** *(engines/shopify_sync.go and its test, admin guide B.3.20, user guide master data, KB Shopify handbook, ask 394, erp-0d; 394.1 Done; not committed)*
+
+**"Only summary will show discount clearly" / "all product, group of desgin or combination. bulk upload for that" / "multi store selection, region wise, statewise, all store" - the till shows discounts only in the Savings box; Applies To names its choices and the lists get a search; one store picker with All, Region, State or ticked stores wherever several stores are chosen, reports and dashboards included** *(public/view-pos.js, view-documents.js, view-store.js, view-pickers.js, view-stores.js, view-reports.js, view-dashboards.js, view-api-access.js, store.css, engines/report_store_scope.go and its test, report_registry.go, dashboard_datasets.go, dashboard_kpi_contract.go, kpi_live_confidence.go, store_access.go, migration 389_2, admin and user guides, asks 387-389, erp-8c; 387.1, 388.1-388.2, 389.1-389.5 Done; not committed)*
+
+**"build all" - roadmap phases 2 and 3: role Home actions, saved views, one exception queue, first-sale setup, import preview, metering, health page, sandbox, and an add-on platform whose first add-on writes a packaging note on a GRN** *(ask 370, erp-e7; not committed)*
+
+**"add price in sticker screen" - Print Stickers shows each line's MRP** *(engines/sticker_document_source.go and its test, public/view-printing.js, user guide §7A.1, ask 393, erp-db; 393.1 Done; not committed)*
+
+**"ERP screen is fluctuating a little" - a refresh no longer blinks the left menu** *(public/app.js, ask 391, erp-14; 391.1 Done; not committed)*
+
+**"Need bharatpay integration" - BharatPe was already integrated; the missing check now lists till UPI bills no statement confirms, and BharatPe's own API waits on the owner** *(engines + guides, ask 384, erp-62; 384.1 Done, 384.2 Blocked; not committed)*
+
+**"guide create one item offer and bill offer and show me to apply" - Guide's offer demo, run live while the owner recorded** *(Guide suite + release gate, ask 378, erp-8c; Done, not committed)*
+
+**"Build this" - the runs waiting on the owner: restore drill passed, D00008 found, GUIDE area off, the Nov 3 file stopped by a duplicate category** *(live runs + deploy script + operations docs, ask 380, erp-b5; three Done, the rest back with the owner; not committed)*
+
+**"Suggestion is not coming, Is it not correct practice? if yess, need this" - the till's Mobile box says when no customer matches** *(public + guides, ask 382, erp-8b; Done, not committed)*
+
+**"Build this" - the four small items nobody held: allocator gap, Ask's own model, PrintBridge beside QZ Tray, the LD0801 line** *(engines + public + PrintBridge agent + guides, ask 379, erp-f0; all four Blocked on the owner or real runs; not committed)*
+
+**"Where is the doc for this. I think what is required from me a simple doc required step by step" - the owner checklist as numbered steps** *(docs only, ask 381, erp-c3)*
+
+**"Build this" - the four items called decisions: 276.20 look preview, 51.1a one-paste runner** *(preview page + local script, no app code, ask 383, erp-0a; 276.20 Needs decision, 51.1a Blocked on the owner)*
 
 ## 2026-11-30
+
+**"Design search is not working" / "I can order by anything" / "planning should be a group" / "Pick can be without anything" / "everything in all screen all detail, order# matrix ... like 11 year old" / "how to fix this" (Pickup: unsupported courier provider "GUIDE") - item search, menu groups, item detail everywhere and by-hand courier steps** *(engines + server + public + store app + guides, asks 371, 373-376, erp-32; all Built, not verified; 371.3 waits on the owner's read-only script, 376.3 on the owner's OK for a write on app; not committed)*
+
+**"Build all" - the items left open after 0.34.0: stock in transit in the books, the order-dependent finance test, the till's Savings and More… panels, sticker lines to their roll's printer, the last long number series on app, and a live trial of the stop and resume commands** *(engines + server + public + guides, ask 367; 340.17, 365.8, 358.1-358.4, 362.2, 337.6, 352.5 Done; 352.3, 352.4 Built, not verified)*
+
+**"All approved recommened one" / "Continue" - the five open points after 0.34.0: GitHub's browser budgets as one job per run, the report catalog split, the heals checked on both clients, alerts to Telegram** *(release scripts + KB + ops docs, ask 366; 365.5 and 366.1 Done, 365.7 Built, not verified, 366.2 Needs decision, 26.2.2 Blocked; not committed)*
+
+**"Reduce the barcode length to 6 in app and minn guide" / "Earring will be 6 and other will be 8" / "If not build it" - barcode length per client and per category, and a heal that shortens existing barcodes** *(engines + server + public + guides, ask 368; 368.1, 368.3 Done; 368.2 waits on release, deploy and the owner's OK per site)*
+
+**"Once all release and push done, Clean up c drive ... All approved ... but wait untill release" - C: from 35 GB to 112.8 GB free** *(outside the repo, ask 364; 364.1 Done)*
 
 **"Add design number and combination id in all erp's screen ... POS search should work with design and combination color polish size barcode everything" - Design No and Combination ID on every item table and the sticker page; the till's universal search and Search by** *(engines + server + screens + guides, ask 363; 363.1-363.5 Done and archived; not committed, held)*
 
@@ -445,124 +508,4 @@ The user found 120+ stage sections too many to read. `docs/micro_checklist.md` a
 **"WHich are built from checklist archive it" - built work moved out of micro_checklist** *(docs only)*
 
 Same split as §174, by a checkbox-and-status script: 35 closed stages moved whole, and from stages still open 10 closed sub-groups and 475 `[x]` items, into `docs/archive/micro_checklist_closed_stages.md` (724 `[x]` lines). A block moved only with no `[ ]` and no unfinished status or open decision; 12 stages flagged only by stale notes were checked by hand and moved. Stages 49, 146, 148, 155 left alone (other sessions' uncommitted edits). Relative links rewritten for the archive folder, all resolve; open-line count unchanged. Tracker 1,571 KB → 920 KB. Not committed. Detail: the 2026-11-10 entry at the top of micro_checklist.
-
-## 2026-11-05
-
-**"Build next 20 items" - Stage 148 Quality and optional modules, seven open bugs, the rest of Stage 146 with no blocker** *(code + tests + guides, session erp-22; NOT COMMITTED)*
-
-What changes for existing clients with no setting: an OMS bill now carries the order's shipping charge with its GST; a returned free gift credits the gift account the sale charged, not cost of goods sold; Ready to pay leaves out bills still waiting for their PO, which sit on a Waiting for PO tab; a PO routing rule must name roles that exist; download file names are cleaned; a product sheet saves whole or not at all. Everything else here stays off until a module or setting is turned on.
-
-**"Start building next 20 items" - Stage 148 Finance, Selling, Memo stock and Vendor link, five half-built Stage 49 items** *(code + tests + guides, session erp-4e; NOT COMMITTED)*
-
-The ask, the 20 items and the result are on the "Start building next 20 items" (erp-4e) header in `micro_checklist.md`; each item's line carries what was built, how it was verified and what is left. This section is the summary and what the run taught.
-
-## 2026-11-04
-
-**"I told to take next piece of point not already being build 20 point to build. Once this is fixed, Take next 20 to build" - Stage 140.14 screen fixes, what was left of 148.1 / .2 / .3 / .4 / .6, buying W2 and W3** *(code + tests + guides, session erp-60; NOT COMMITTED)*
-
-The ask, the 20 items and the result are on the "Next 20" header in micro_checklist.md; each item's line carries what was built under **erp-60 (2026-11-04, second run)**.
-
-**"start next 20 item ro build" - Stage 148 W1 and W2, the PIM phase of Stage 146, half-built 49 parts** *(code + tests + guides, session erp-60; NOT COMMITTED)*
-
-The user's ask, the items and the result are on the erp-60 claim header in micro_checklist.md; each item's line carries what was built under **erp-60 (2026-11-04)**. Peers were asked first; erp-48 keeps Stage 143. The user then added "take next piece of point not already being build" and "Once this is fixed, Take next 20", so the next run's header sits below this one.
-
-**"Once deployed, Start building next20 items" - the rest of Stage 146 plus half-built 47 / 49 / 157 parts** *(code + tests + guides, session erp-3f; in release 0.23.0 `cbf2799`)*
-
-The user's ask, the 20 items and the result are on the erp-3f claim header in micro_checklist.md; each item's line carries what was built under **erp-3f (2026-11-04)**. erp-79, erp-d8, erp-34, erp-48 and erp-f8 were asked first and claimed nothing.
-
-**"Push and deploy. All approved" - 0.22.0, every session's work, deployed to app and minn** *(release, session erp-d8)*
-
-User, 2026-11-04: *"Push and deploy. All approved"*, then *"Deploy"*.
-
-## 2026-11-03
-
-**Stage 157 — The UI fits any window size or browser zoom** *(CSS + guide, session erp-79; NOT COMMITTED)*
-
-The user's POS screenshot showed the top bar's second row (store, Refresh, Reset, ?) drawn over the page in a narrow window, and they asked for a UI that adapts at any zoom. Items 157.1-157.4 in micro_checklist.md carry the detail.
-
-**Stage 146 - 20 of the vendor-recording gaps built** *(code + tests + guides, session erp-e9; NOT COMMITTED)*
-
-The user's ask (the next 20 items, half-built first, skip items in flight) and the result are on the erp-e9 claim header in micro_checklist.md; each item's line carries what was built under **erp-e9 (2026-11-03)**.
-
-**"Build next 20 items" - 20 half-built Stage 47 / 49 items taken further** *(code + tests + guides, session erp-e8; NOT COMMITTED)*
-
-The user's ask, the rule (half-built items first, skip items in flight, 20 in all) and the result are on the erp-e8 claim header in micro_checklist.md; each item's line carries what was built under **erp-e8 (2026-11-03)**.
-
-## 2026-11-01
-
-**Stage 153 — Sticker Printing ▸ Print from Transaction: select all** *(code; NOT COMMITTED)*
-
-The user's ask ("need a select all in print", on a Print from Transaction screenshot) is quoted on the Stage 153 header in micro_checklist.md.
-
-## 2026-10-31
-
-**Stage 149 — No explanatory blurbs anywhere; PIM Workbench loads on a full catalog** *(code + tests, session fb7b6adf; 149.2 and part of 149.1 shipped in 0.21.0, the rest NOT COMMITTED)*
-
-The user's asks (the Bulk CSV Import screenshot, then "PIM workbench is not loading") are quoted on the Stage 149 header in micro_checklist.md.
-
-**Stage 150 — Switching the store keeps every screen where it is, like an app** *(code + docs, session erp-f2; NOT COMMITTED)*
-
-The user's ask (an RFQ ▸ New RFQ screenshot) is quoted on the Stage 150 header in micro_checklist.md.
-
-**Stage 148 — What a 138-episode D365 F&O course shows the ERP should do, smarter** *(research + docs, session erp-f2; plan shipped in 0.21.0)*
-
-The user's ask is quoted on the Stage 148 header in micro_checklist.md.
-
-**Stage 146 — What 12 vendor meeting recordings show that the ERP lacks: blueprints, gaps, plan** *(research + docs, session erp-99; NOT COMMITTED)*
-
-The user's ask is quoted on the Stage 146 header in micro_checklist.md.
-
-**Stage 151 — HRM: each HR page its own sidebar entry, like PIM** *(code + docs, session erp-hr1; shipped in 0.21.0)*
-
-The user's ask (an HRM ▸ HR ▸ Appraisals screenshot with the tab strip) is quoted on the Stage 151 header in micro_checklist.md.
-
-**"Release all changes until now from all work" - 0.21.0, every session's work, deployed to app and minn** *(release, session erp-b6)*
-
-User, 2026-10-31: *"You can ask everyone to stop working unill you say. & Release all changes untill now from all work"* (after *"Relase now. That is high priority to test"* for the barcode print, 143.6).
-
-**Stage 147 — Item boxes find by Design ID, Combination ID or barcode; the OMS order line shows stock and fills the price** *(code + tests + docs, session erp-oms; released in 0.21.0 `4b80806`, deployed to app and minn)*
-
-The user's ask (an OMS ▸ New order screenshot, then two corrections: Design ID, Combination ID / SKU and barcode may all carry letters) is quoted on the Stage 147 header in micro_checklist.md.
-
-**Stage 145 — Inventory: a one-page management dashboard, every inventory page on the top-bar store, Stock on Hand by design with columns each user picks** *(code + tests + docs, session erp-inv; shipped in 0.21.0)*
-
-The user's ask is quoted in full on the Stage 145 header in micro_checklist.md; items 145.1-145.4 carry the detail.
-
-## 2026-10-30
-
-**"Push and deploy properly ... all approved" - 0.20.0, everything in the tree, deployed to app and minn** *(release, session erp-1f)*
-
-micro_checklist run header "Push and deploy properly" (2026-10-30).
-
-**"Build next 20 open items" (session erp-6b): twenty Stage 47 / 49 slices - a cross-store write hole, raw database text in errors, a screen burst refused, a posted GRN cancellable, strict posting transitions, revocable exports, job actors** *(code + tests + docs; NOT COMMITTED)*
-
-The user's "build next 20 open items" (2026-10-29). erp-7c held the six approved decisions and 140.12 was erp-91's; the Stage 47 / 49 items no run had touched needed a reviewer, an environment, counsel or real users. So the run took the "Left:" slices earlier runs had named and two not-started follow-ups: 47.10.7, 47.11.2, 47.11.3, 47.11.8b, 47.13.3, 47.14.3, 47.17.5, 47.18.3, 47.18.4, 49.3.8, 49.4.6, 49.4.7, 49.5.1, 49.5.3, 49.5.4, 49.8.2, 49.8.5, 49.8.6, 49.10.4, 49.11.1. Item detail: each item's entry in micro_checklist and the run header after the erp-7c block. Seven are done and ticked; thirteen are built in part, with what is left on each.
-
-## 2026-10-29
-
-**The erp-d3 follow-ups: offline sales on the till's day, held offline cash in the drawer, SKU scans, no PO for a stateless store** *(code + tests + docs; released 0.19.0 932f3c8)*
-
-The user's *"all recommended"* on the six follow-up decisions of §304 (micro_checklist 49.5.6d, 49.5.6e, 47.11.8b).
-
-**Stage 141 — Wholeops beside a client's brand; refreshes that keep the brand and the menu; a rate limit sized for real use** *(code)*
-
-From the user's minn screenshots (branding on: Wholeops only as grey foot text), their pick of four real-screenshot mockups (*"c1 b2"*), and a video of repeated refreshes on app.wholeops.in. Full detail in checklist Stage 141.
-
-**"Build next 20 items" (session erp-5e): twenty Stage 47 / 49 slices - privilege-change evidence, two hostile clients, insider scenarios, GST / Companies Act controls, receivables vs ledger, synthetic tenants, slow-query shapes, CERT-In logs, a secret scan** *(code + tests + docs; released 0.19.0 `932f3c8`)*
-
-The user's "Build next 20 items except 140's list" (2026-10-28). Everything open outside Stages 47 / 49 waited on the user, a device, a credential, a decision or another session, so the run took the twenty Stage 47 / 49 items no run had touched that have a self-contained slice: 47.9.1, 47.9.3, 47.12.4, 47.13.2, 47.13.5, 47.14.3, 47.14.4, 47.16.1, 47.16.3, 47.16.4, 47.18.2, 49.3.6, 49.3.7, 49.5.5, 49.5.7, 49.6.2, 49.6.6, 49.8.8, 49.10.3, 49.10.6. Item detail: each item's entry in micro_checklist, and the run header under erp-d3's decisions block. All twenty are built in part; what is left is on each.
-
-## 2026-10-28
-
-**The erp-d3 decisions: offline sales validated before they post, vendor state required, unknown client codes refused, nothing booked twice, per-client date order, outside calls switch** *(code + tests + docs; released in 0.19.0 `efc6403`)*
-
-The user answered the eight decisions the "next 20" run (§300) left open; item detail: micro_checklist block "User, 2026-10-28: answers to the erp-d3 decisions" (49.5.6a-e, 49.3.2a, 49.2.1a, 47.11.8a-b, 47.14.2a, 49.8.7a, 49.10.8a, 49.3.4b).
-
-**Stage 135.21-135.26 — every posting under its document's lock; provisioning seeds stock locations; PIM publishes to Shopify linked** *(code + tests + docs, released in 0.19.0 `efc6403`)*
-
-The user: *"Yes, Acknowledged all as recommened"* - build 135.21 and 135.23, route Shopify channels in PIM Publish through the Shopify page (135.22), and the 135.10 / 135.18 answers confirmed. Item detail: micro_checklist 135.21-135.26.
-
-**Stage 140 — Guide runs the whole organisation cycle on app as user, BA, audit, accounts and customer** *(live run + docs; no ERP code changed)*
-
-The user asked Guide to go through every module as each kind of user, on app.wholeops.in, and to end with two documents: the process, and the enhancements filed in the tracker module by module. Guide got a new suite, `orgcycle`, for the cycles its existing suites did not cover: a customer's sales, advances, credit invoices, receipts, credit note and return; a website order through Accept, rack pick, label, handover and an OMS return; Shopify, Amazon and Myntra templates; CRM segment and campaign; and a before-and-after reconciliation of every report that ties to the GL. Each cycle was rehearsed on a local copy of 0.18.0 until only real findings were left. The user then approved the listed writes, and Guide ran `orgcycle`, HR and the procurement / quality / service flows on the test store, and finally all 421 reports.
 

@@ -7,7 +7,7 @@
 > **Generated 2026-09-10.** This page is produced from `engines`' report registry (`report_definitions.go`), for this source revision.
 > It is not release or tenant assurance. Hand edits are lost on the next run - change the source instead.
 
-Every report reachable from **Sales & Marketplace -> Reports**. There are **486**
+Every report reachable from **Sales & Marketplace -> Reports**. There are **489**
 across **28** categories.
 
 Pick one from the catalog list on that screen, fill in any parameter marked
@@ -22,7 +22,7 @@ table has the same shape whoever runs it.
 ## Contents
 
 - [Accounting](#accounting) - 26 reports
-- [Admin](#admin) - 8 reports
+- [Admin](#admin) - 9 reports
 - [Assets](#assets) - 1 reports
 - [BI](#bi) - 1 reports
 - [CRM](#crm) - 36 reports
@@ -30,7 +30,7 @@ table has the same shape whoever runs it.
 - [Exceptions](#exceptions) - 6 reports
 - [Expense Management](#expense-management) - 11 reports
 - [Expenses](#expenses) - 3 reports
-- [Finance](#finance) - 48 reports
+- [Finance](#finance) - 50 reports
 - [GST & Compliance](#gst--compliance) - 8 reports
 - [HR](#hr) - 3 reports
 - [HRMS](#hrms) - 15 reports
@@ -409,6 +409,25 @@ table has the same shape whoever runs it.
 
 
 ## Admin
+
+### Audit trail
+
+**Report id:** `audit-trail`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+- **Module** (`module`) - text, optional
+- **Record type** (`record_type`) - text, optional
+- **Record** (`record`) - text, optional
+- **Action** (`action`) - select, optional, one of: ,Created,Changed,Status,Deleted,Restored,Removed for good,Printed,Exported,Signed in,Other
+- **Who** (`who`) - text, optional
+- **By** (`by`) - select, optional, one of: ,Person,System,Support
+
+**Columns:** When · Module · Record type · Record · Action · Who · From · Old → new *(sensitive)* · Reason
+
+**Drill-down:** no.
 
 ### Duplicate items
 
@@ -1711,6 +1730,19 @@ table has the same shape whoever runs it.
 
 **Drill-down:** no.
 
+### Gift Card Breakage
+
+**Report id:** `gift-card-breakage`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+
+**Columns:** When · Card · Card ID · Event · To income · User · Reason
+
+**Drill-down:** no.
+
 ### Gift Card Ledger
 
 **Report id:** `stored-value-ledger`
@@ -1731,7 +1763,7 @@ table has the same shape whoever runs it.
 
 **Parameters:**
 
-- **Status** (`status`) - select, optional, one of: ,Inactive,Active,Partially redeemed,Fully redeemed,Blocked,Cancelled
+- **Status** (`status`) - select, optional, one of: ,Inactive,Active,Partially redeemed,Fully redeemed,Blocked,Expired,Cancelled
 
 **Columns:** Card · Card ID · Profile · Status · Loaded · Used / cancelled · Outstanding · Expires · Store issued
 
@@ -1995,6 +2027,19 @@ table has the same shape whoever runs it.
 - **Rate Type (Closing/Spot/Average)** (`rate_type`) - text, optional
 
 **Columns:** Account · Account Name · Type · Balance (functional) · Balance (presentation) · Currency · Rate · Rate Type
+
+**Drill-down:** no.
+
+### UPI bills not confirmed
+
+**Report id:** `upi-bills-not-confirmed`
+
+**Parameters:**
+
+- **From** (`from`) - date, optional
+- **To** (`to`) - date, optional
+
+**Columns:** Date · Bill · Store · Cashier · UPI ref · UPI amount · Check
 
 **Drill-down:** no.
 
@@ -3585,7 +3630,7 @@ table has the same shape whoever runs it.
 - **From** (`from`) - date, optional
 - **To** (`to`) - date, optional
 
-**Columns:** Report Name · From Date · To Date · User ID · User Name · Export Format · Download At · IP Address
+**Columns:** Report Name · From Date · To Date · User ID · User Name · Export Format · Download At · IP Address *(sensitive)*
 
 **Drill-down:** no.
 
@@ -3649,7 +3694,7 @@ table has the same shape whoever runs it.
 - **From** (`from`) - date, optional
 - **To** (`to`) - date, optional
 
-**Columns:** Created At · User ID · User Name · Edit Action · Document Type · Document No · IP Address · Remarks
+**Columns:** Created At · User ID · User Name · Edit Action · Document Type · Document No · IP Address *(sensitive)* · Remarks
 
 **Drill-down:** no.
 

@@ -25,7 +25,7 @@ func TestStage4954WorkbookBankChangeWritesSignedEdit(t *testing.T) {
 		_, _ = db.DB.Exec(fmt.Sprintf(`DELETE FROM %s.documents WHERE doctype='VendorChange' AND data->>'vendor_name'=$1`, schema), vendor)
 	})
 	sheets := map[string][][]string{
-		"Vendors": {{"Vendor Name", "State", "Bank Account Number", "Bank IFSC"}, {vendor, "Karnataka", "111122223333", "HDFC0000001"}},
+		"Vendors": {{"Vendor Name", "State", "GSTIN", "Bank Account Number", "Bank IFSC"}, {vendor, "Karnataka", "URP", "111122223333", "HDFC0000001"}},
 	}
 	if applied := swRunBook(t, c, swBook(t, "", sheets, "Vendors"), true); applied["Vendors"].Done != 1 {
 		t.Fatalf("apply: %+v", applied["Vendors"].Rows[0])

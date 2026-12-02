@@ -1,5 +1,7 @@
 package engines
 
+import "fmt"
+
 // Stage 73.D.9: records that belong to whoever created them.
 //
 // A scheduled report or dashboard digest holds its owner's recipient emails
@@ -45,12 +47,21 @@ func ColumnProfileManager(role string) bool {
 // username, may save or delete this column profile - checked on the stored
 // record and again on the record as sent. Every role keeps its own column
 // choices (RoleMayOnDoctype), so a role that does not manage them writes only
-// a Personal profile that is its own.
+// a Personal profile that is its own. 370.7: a Role profile (the view every
+// user of one role starts from) is shared too, so only a manager writes one.
 func ColumnProfileWriteAllowed(role, username string, record map[string]interface{}) bool {
 	if ColumnProfileManager(role) || record == nil {
 		return true
 	}
 	scope, _ := record["scope"].(string)
 	owner, _ := record["owner"].(string)
-	return username != "" && scope != "Universal" && owner == username
+	return username != "" && scope != "Universal" && scope != "Role" && owner == username
+}
+
+// ColumnProfileReadFilter (370.7) is the condition a role that does not
+// manage column profiles lists them under: the shared ones, its own role's,
+// and the caller's own. It returns SQL over the documents' data column with
+// two placeholders, $first for the role and $first+1 for the username.
+func ColumnProfileReadFilter(first int) string {
+	return fmt.Sprintf("(data->>'scope' = 'Universal' OR (data->>'scope' = 'Role' AND data->>'role' = $%d) OR data->>'owner' = $%d)", first, first+1)
 }

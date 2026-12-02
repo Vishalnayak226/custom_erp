@@ -2,6 +2,7 @@ package engines
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -58,7 +59,7 @@ func WithLiveConfidence(tenantID string, c KPIContract, domain, store string) KP
 		if (domain == confidenceStock) != isStock {
 			continue
 		}
-		if isStock && store != "" && r.Ref != store {
+		if isStock && store != "" && !slices.Contains(splitStoreList(store), r.Ref) { // 389.5: one store or a list
 			continue
 		}
 		n++

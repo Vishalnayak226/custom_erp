@@ -3,6 +3,9 @@
 //    row) - its designs, each with the combinations ordered under it; add
 //    images per design / combination, or drop a folder of photos and each
 //    file goes to the ID it is named after.
+//  - renderProductPhotosView: Procurement -> Product Photos (401.1) - drop a
+//    folder of photos from any POs; each goes to the Design or Combination
+//    ID it is named after anywhere in the catalog.
 //  - attachRecordImages: the same image strip on the Design and Item forms.
 //  - renderImageDriveSection: Configuration -> Integrations -> Image drive,
 //    the client's own S3-compatible bucket the images are stored on.
@@ -142,10 +145,43 @@ async function uploadEach(files, buildForm, url, onProgress) {
   return results;
 }
 
-// pickImages opens the file chooser. One picker on <body>, so a page that
-// repaints itself cannot take it out of the document mid-choice.
+// splitImages keeps the photos among files (by extension; hidden "._" and
+// ".DS_Store" files are not photos) and counts the rest as skipped.
+const IMAGE_EXT = /\.(jpe?g|png|webp|gif)$/i;
+function splitImages(files) {
+  const images = files.filter(f => f && IMAGE_EXT.test(f.name) && !f.name.startsWith('.'));
+  return { images, skipped: files.length - images.length };
+}
+
+// droppedImages reads a drop: loose files and whole folders, every sub-folder
+// too. Call it straight from the drop handler - the browser lets go of the
+// dropped items once the handler returns.
+async function droppedImages(dt) {
+  const entries = [...(dt && dt.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (!entries.length) return splitImages([...(dt && dt.files || [])]);
+  const files = [];
+  const walk = async entry => {
+    if (entry.isFile) {
+      files.push(await new Promise((ok, no) => entry.file(ok, no)).catch(() => null));
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      // readEntries hands a big folder over in batches; an empty one is the end.
+      for (;;) {
+        const batch = await new Promise((ok, no) => reader.readEntries(ok, no)).catch(() => []);
+        if (!batch.length) break;
+        for (const e of batch) await walk(e);
+      }
+    }
+  };
+  for (const e of entries) await walk(e);
+  return splitImages(files.filter(Boolean));
+}
+
+// pickImages opens the file chooser (folder: a whole folder). One picker on
+// <body>, so a page that repaints itself cannot take it out of the document
+// mid-choice.
 let pickerDone = null;
-function pickImages(done) {
+function pickImages(done, folder = false) {
   let picker = document.getElementById('img-picker');
   if (!picker) {
     picker = document.createElement('input');
@@ -163,6 +199,7 @@ function pickImages(done) {
     });
     document.body.appendChild(picker);
   }
+  picker.webkitdirectory = folder;
   pickerDone = done;
   picker.click();
 }
@@ -326,16 +363,121 @@ export async function renderPOImages(screen, poId, { head }) {
     const zone = e.target.closest('[data-img-drop]');
     if (zone && !zone.contains(e.relatedTarget)) zone.classList.remove('is-over');
   });
-  screen.addEventListener('drop', e => {
+  screen.addEventListener('drop', async e => {
     const zone = e.target.closest('[data-img-drop]');
     if (!zone) return;
     e.preventDefault();
     zone.classList.remove('is-over');
-    const files = [...(e.dataTransfer && e.dataTransfer.files || [])];
-    if (files.length) send(files, null);
+    const { images } = await droppedImages(e.dataTransfer);
+    if (images.length) send(images, null);
   });
 
   paint();
+}
+
+// --- the Product Photos page (401.1) --------------------------------------------
+// Procurement -> Product Photos: drop a folder of photos from any number of
+// POs; each goes to the design or combination it is named after anywhere in
+// the catalog. One that matches nothing gets a box for the ID it belongs to.
+
+export async function renderProductPhotosView(host) {
+  // The page's own element: host's children are moved on screen, host is not.
+  const root = document.createElement('div');
+  root.className = 'img-photos';
+  host.appendChild(root);
+  const title = '<h1 class="page-title">Product Photos</h1>';
+  const res = await apiFetch('/api/v1/images/drop');
+  if (!res) return;
+  if (!res.ok) {
+    root.innerHTML = `<div class="page-section-bar">${title}</div><p class="s-aeae78">${esc(await getErrorMessage(res, 'Product Photos could not be opened.'))}</p>`;
+    return;
+  }
+  const where = await res.json();
+  let results = [], skipped = 0, busy = false;
+
+  root.innerHTML = `
+    <div class="page-section-bar">${title}${storageChip(where)}</div>
+    <div class="img-page">
+      <div class="img-drop" data-img-drop>
+        Drop a folder or photos here or
+        <button type="button" class="btn btn-outline btn-sm" data-img-folder>Choose folder</button>
+        <button type="button" class="btn btn-outline btn-sm" data-img-choose>Choose files</button>
+        <div class="img-hint">Named by Design or Combination ID · e.g. <code>D00011.jpg</code>, <code>I00005-2.jpg</code></div>
+        <div class="img-progress" aria-live="polite"></div>
+      </div>
+      <div data-img-results></div>
+    </div>`;
+
+  const missedOf = () => results.filter(r => !r.matched || r.error);
+  const paintResults = () => {
+    const box = root.querySelector('[data-img-results]');
+    if (!results.length && !skipped) { box.innerHTML = ''; return; }
+    const added = results.filter(r => r.matched && !r.error), missed = missedOf();
+    box.innerHTML = `<div class="img-results" role="status">
+        <b>${added.length} added</b>${missed.length ? `, <b class="is-miss">${missed.length} not added</b>` : ''}${skipped ? `, ${skipped} skipped (not a photo)` : ''}
+        <ul>
+          ${missed.map((r, i) => `<li><span class="is-miss">${esc(r.file)}</span><span>${esc(r.error || r.reason || '')}</span>
+            ${r.blob ? `<span class="img-assign"><input class="form-input" data-img-as="${i}" placeholder="Design or Combination ID" aria-label="ID for ${esc(r.file)}" autocomplete="off"><button type="button" class="btn btn-outline btn-sm" data-img-as-add="${i}">Add</button></span>` : ''}</li>`).join('')}
+          ${added.map(r => `<li><span class="is-hit">${esc(r.file)}</span><span>→ ${esc(r.code)}${r.image && r.image.media_role === MAIN ? ' (main)' : ''}</span></li>`).join('')}
+        </ul>
+      </div>`;
+  };
+  const progress = text => { const el = root.querySelector('.img-progress'); if (el) el.textContent = text; };
+
+  // send uploads files (nameAs: the ID typed for one that matched nothing);
+  // keep is the earlier results still to show.
+  const send = async (files, nameAs, keep) => {
+    busy = true;
+    const out = await uploadEach(files, file => {
+      const fd = new FormData();
+      fd.append('file', file);
+      if (nameAs) fd.append('name_as', nameAs);
+      return fd;
+    }, '/api/v1/images/drop', progress);
+    busy = false;
+    results = keep.concat(out);
+    const n = out.filter(r => r.matched && !r.error).length;
+    if (n) showToast(`${n} photo${n === 1 ? '' : 's'} added.`, { variant: 'success' });
+    paintResults();
+  };
+  const take = ({ images, skipped: s }) => {
+    if (busy) { showToast('Wait for the photos being added to finish.', { variant: 'warning' }); return; }
+    if (!images.length) { showToast('No photos found - JPG, PNG, WebP or GIF.', { variant: 'warning' }); return; }
+    skipped = s;
+    send(images, '', []);
+  };
+  const assign = i => {
+    const r = missedOf()[Number(i)];
+    const input = root.querySelector(`[data-img-as="${i}"]`);
+    const id = input ? input.value.trim() : '';
+    if (!r || !id || busy) { if (input) input.focus(); return; }
+    send([r.blob], id, results.filter(x => x !== r));
+  };
+
+  root.addEventListener('click', e => {
+    if (e.target.closest('[data-img-choose]')) pickImages(files => take(splitImages(files)));
+    else if (e.target.closest('[data-img-folder]')) pickImages(files => take(splitImages(files)), true);
+    const add = e.target.closest('[data-img-as-add]');
+    if (add) assign(add.dataset.imgAsAdd);
+  });
+  root.addEventListener('keydown', e => {
+    const input = e.target.closest('[data-img-as]');
+    if (input && e.key === 'Enter') { e.preventDefault(); assign(input.dataset.imgAs); }
+  });
+  // The whole page takes the drop, so a photo let go beside the box is not
+  // opened by the browser instead.
+  root.addEventListener('dragover', e => {
+    e.preventDefault();
+    root.querySelector('[data-img-drop]')?.classList.add('is-over');
+  });
+  root.addEventListener('dragleave', e => {
+    if (!root.contains(e.relatedTarget)) root.querySelector('[data-img-drop]')?.classList.remove('is-over');
+  });
+  root.addEventListener('drop', async e => {
+    e.preventDefault();
+    root.querySelector('[data-img-drop]')?.classList.remove('is-over');
+    take(await droppedImages(e.dataTransfer));
+  });
 }
 
 // --- the Design / Item form ----------------------------------------------------
@@ -380,6 +522,8 @@ export async function attachRecordImages(body, doctype, record) {
     }
   });
   await reload();
+  // ask 413: make AI photos for this record and approve its drafts; shows nothing while AI photos are off
+  loadViewModule('/view-pim-ai-photos.js' + QUERY).then(ai => ai.attachAIPhotos(section, doctype, code, reload)).catch(() => {});
 }
 
 // --- Configuration -> Integrations -> Image drive ----------------------------

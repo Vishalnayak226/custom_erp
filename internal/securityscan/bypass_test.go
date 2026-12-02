@@ -70,6 +70,10 @@ var reviewedBypassFindings = map[string]map[string]struct {
 			disable was made by the "system" actor (Stage 49.2.1): a system disable has no maker to put
 			in the review queue, so no review is filed. The comparison grants nothing - the disable has
 			already happened through its own checked path, and the review is only an after-the-fact record.`},
+		"engines/audit_trail_report.go": {2, `auditTrailWho and auditTrailSource label a row of the Audit
+			trail report (items 406.1, 406.3): a row written by the "system" actor reads as System. The
+			comparisons only choose the words a reader sees; the report is gated by audit.logs like the
+			Activity Log, and nothing is allowed or refused by them. Approved by the owner 2026-12-02.`},
 	},
 	// Stage 72.8's gift cards. A gift card number is a closed-loop stored-value
 	// instrument the ERP itself registers and funds - not a payment card: no
@@ -108,9 +112,13 @@ var reviewedBypassFindings = map[string]map[string]struct {
 			gift card through POST /api/v1/stored-value/cards on its own scratch tenant, then sends that
 			freshly generated gift card number to POST /api/v1/pos/gift-card/issue. A test client of the
 			gift card API above, never a payment card, and it never runs against production.`},
-		"internal/server/handlers_item_master.go": {8, `The gift card balance / action / issue request
+		"internal/server/handlers_item_master.go": {9, `The gift card balance / action / issue request
 			bodies carry the gift card number the cashier scanned; the handlers pass it to
-			engines/stored_value.go and return its masked view.`},
+			engines/stored_value.go and return its masked view. The ninth (403.7) is the reinstate
+			action, which passes it to engines/stored_value_breakage.go's ReinstateStoredValue.`},
+		"engines/stored_value_breakage.go": {1, `403.7: the Gift Card Breakage report reads
+			stored_value_instruments.card_number only as the fallback beside card_last4, the same
+			CASE as report_catalog_sales.go, and every row goes out through svShown (last four).`},
 		"public/view-pos-extras.js": {7, `The POS Gift Card dialog sends the scanned gift card number to
 			those endpoints and holds it on the open bill's tenders, in memory only. The seventh (Stage
 			130.8) is the administrator's "show full number" alert for a lost card's reprint - the server

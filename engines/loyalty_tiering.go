@@ -3,9 +3,11 @@ package engines
 import (
 	"context"
 	"custom_erp/db"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 )
 
@@ -79,18 +81,194 @@ func UpsertLoyaltyTierRule(tenantID, tier string, minSpend, earnMultiplier float
 // SaveLoyaltyTierRule (Stage 73.3.1) creates or edits a whole tier from the
 // Loyalty screen: threshold, multiplier, benefits and grace.
 func SaveLoyaltyTierRule(tenantID string, r LoyaltyTierRule) error {
-	if r.GraceDays < 0 {
-		return fmt.Errorf("grace_days cannot be negative")
+	_, err := SaveLoyaltyTierRuleRenamed(tenantID, r)
+	return err
+}
+
+// SaveLoyaltyTierRuleRenamed is SaveLoyaltyTierRule for the Tiers screen: a
+// saved tier (ID set) whose name changed is renamed first (RenameLoyaltyTier,
+// 397.1), once the numbers have passed, and the rename is returned (nil when
+// the name did not change).
+func SaveLoyaltyTierRuleRenamed(tenantID string, r LoyaltyTierRule) (*LoyaltyTierRename, error) {
+	r.Tier = strings.TrimSpace(r.Tier)
+	switch {
+	case r.Tier == "":
+		return nil, fmt.Errorf("tier is required")
+	case r.EarnMultiplier <= 0:
+		return nil, fmt.Errorf("earn_multiplier must be positive")
+	case r.MinSpend < 0:
+		return nil, fmt.Errorf("min_spend cannot be negative")
+	case r.GraceDays < 0:
+		return nil, fmt.Errorf("grace_days cannot be negative")
+	}
+	var renamed *LoyaltyTierRename
+	if r.ID > 0 {
+		var err error
+		if renamed, err = RenameLoyaltyTier(tenantID, r.ID, r.Tier); err != nil {
+			return nil, err
+		}
 	}
 	if err := UpsertLoyaltyTierRule(tenantID, r.Tier, r.MinSpend, r.EarnMultiplier); err != nil {
-		return err
+		return renamed, err
 	}
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
-		return err
+		return renamed, err
 	}
 	_, err = db.DB.Exec(fmt.Sprintf(`UPDATE %s.loyalty_tier_rules SET benefits = $2, grace_days = $3 WHERE tier = $1`, schema), r.Tier, r.Benefits, r.GraceDays)
-	return err
+	return renamed, err
+}
+
+// LoyaltyTierRename is what renaming a tier moved (397.1).
+type LoyaltyTierRename struct {
+	From      string `json:"from"`
+	To        string `json:"to"`
+	Customers int64  `json:"customers"`
+	Offers    int64  `json:"offers"`
+	Rules     int    `json:"rules"` // segment and journey definitions
+}
+
+// RenameLoyaltyTier (397.1) gives a saved tier a new name. The name is the
+// tier's key wherever it is used, so one transaction moves it in the rule,
+// on every customer holding it, in offers and bonus-points offers aimed at
+// it (customer_tier), and in segment and journey rules that test it - every
+// version, so a campaign pinned to an old version still finds the same
+// customers. The customer timeline keeps the old name: it records what
+// happened. Returns nil, nil when the name is unchanged.
+func RenameLoyaltyTier(tenantID string, id int, newName string) (*LoyaltyTierRename, error) {
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return nil, err
+	}
+	newName = strings.TrimSpace(newName)
+	if newName == "" {
+		return nil, fmt.Errorf("tier is required")
+	}
+	if len([]rune(newName)) > 50 {
+		return nil, fmt.Errorf("a tier name can be at most 50 characters")
+	}
+	tx, err := db.DB.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	var old string
+	if err := tx.QueryRow(fmt.Sprintf(`SELECT tier FROM %s.loyalty_tier_rules WHERE id = $1 FOR UPDATE`, schema), id).Scan(&old); err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("that tier no longer exists - refresh the page")
+		}
+		return nil, err
+	}
+	if old == newName {
+		return nil, nil
+	}
+	var clash string
+	switch err := tx.QueryRow(fmt.Sprintf(`SELECT tier FROM %s.loyalty_tier_rules WHERE LOWER(tier) = LOWER($1) AND id <> $2 LIMIT 1`, schema), newName, id).Scan(&clash); err {
+	case nil:
+		return nil, fmt.Errorf("a tier named %s already exists", clash)
+	case sql.ErrNoRows:
+	default:
+		return nil, err
+	}
+	if _, err := tx.Exec(fmt.Sprintf(`UPDATE %s.loyalty_tier_rules SET tier = $2 WHERE id = $1`, schema), id, newName); err != nil {
+		return nil, err
+	}
+	out := &LoyaltyTierRename{From: old, To: newName}
+	// Customers and offers compare the name without case (pos_offers.go,
+	// loyalty_bonus.go), so the move does too.
+	for _, m := range []struct {
+		doctype, field string
+		n              *int64
+	}{{"Customer", "loyalty_tier", &out.Customers}, {"Offer", "customer_tier", &out.Offers}} {
+		res, err := tx.Exec(fmt.Sprintf(`UPDATE %s.documents SET data = jsonb_set(data, ARRAY[$4::text], to_jsonb($2::text)), updated_at = CURRENT_TIMESTAMP
+			WHERE doctype = $3 AND LOWER(data->>$4::text) = LOWER($1)`, schema), old, newName, m.doctype, m.field)
+		if err != nil {
+			return nil, err
+		}
+		*m.n, _ = res.RowsAffected()
+	}
+	for _, d := range []struct{ table, key, col string }{
+		{"crm_segment_versions", "segment_id || ':' || version", "definition"},
+		{"crm_journey_versions", "journey_id || ':' || version", "definition"},
+		{"crm_journeys", "id", "draft"},
+	} {
+		n, err := renameTierInDefinitions(tx, schema, d.table, d.key, d.col, old, newName)
+		if err != nil {
+			return nil, err
+		}
+		out.Rules += n
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// renameTierInDefinitions rewrites every {"field": "tier", "value": from}
+// rule inside one JSON column of segment or journey definitions; key is the
+// row's key as a text expression. It returns how many rows changed.
+func renameTierInDefinitions(tx *sql.Tx, schema, table, key, col, from, to string) (int, error) {
+	rows, err := tx.Query(fmt.Sprintf(`SELECT %[3]s, %[4]s::text FROM %[1]s.%[2]s WHERE %[4]s::text LIKE $1 FOR UPDATE`, schema, table, key, col), `%"tier"%`)
+	if err != nil {
+		return 0, err
+	}
+	type change struct{ key, def string }
+	var changes []change
+	for rows.Next() {
+		var k, raw string
+		if err := rows.Scan(&k, &raw); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		dec := json.NewDecoder(strings.NewReader(raw))
+		dec.UseNumber()
+		var def interface{}
+		if dec.Decode(&def) != nil || !renameTierInRule(def, from, to) {
+			continue
+		}
+		b, err := json.Marshal(def)
+		if err != nil {
+			rows.Close()
+			return 0, err
+		}
+		changes = append(changes, change{k, string(b)})
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	for _, c := range changes {
+		if _, err := tx.Exec(fmt.Sprintf(`UPDATE %[1]s.%[2]s SET %[4]s = $2::jsonb WHERE %[3]s = $1`, schema, table, key, col), c.key, c.def); err != nil {
+			return 0, err
+		}
+	}
+	return len(changes), nil
+}
+
+// renameTierInRule walks a definition and renames tier rules in place.
+func renameTierInRule(node interface{}, from, to string) bool {
+	changed := false
+	switch n := node.(type) {
+	case map[string]interface{}:
+		if f, _ := n["field"].(string); f == "tier" {
+			if v, ok := n["value"].(string); ok && strings.EqualFold(strings.TrimSpace(v), from) {
+				n["value"] = to
+				changed = true
+			}
+		}
+		for _, v := range n {
+			if renameTierInRule(v, from, to) {
+				changed = true
+			}
+		}
+	case []interface{}:
+		for _, v := range n {
+			if renameTierInRule(v, from, to) {
+				changed = true
+			}
+		}
+	}
+	return changed
 }
 
 // DeleteLoyaltyTierRule removes one tier - the admin screen's counterpart

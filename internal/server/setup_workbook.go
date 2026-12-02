@@ -879,6 +879,9 @@ func (run *swRun) planDoc(sh swSheet, t *swTable) []*swRow {
 				if swSame(f, rec.Data[f.Fieldname], v) {
 					continue
 				}
+				if sh.Doctype == "Vendor" && f.Fieldname == "gstin" && swSame(f, engines.VendorGSTINShown(rec.Data), v) {
+					continue // 410.5: URP on a vendor saved as not registered
+				}
 				// A value kept as structured data (a list, a table) is shown in
 				// the download as JSON and is not written back from a cell.
 				switch rec.Data[f.Fieldname].(type) {

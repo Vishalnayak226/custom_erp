@@ -3,6 +3,7 @@ package engines
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -119,6 +120,27 @@ func TestStage999ShopifySync(t *testing.T) {
 	if n, _ := PushShopifyStock(ctx, tenantID, ch, false, nil); n != 1 {
 		t.Errorf("one item's stock changed, one sent: %d", n)
 	}
+	// 400.4: a mapped location Shopify has deactivated gets nothing; the live
+	// one still gets its stock, and the run fails naming the dead one.
+	two := map[string]string{"gid://shopify/Location/1": store, "gid://shopify/Location/9": store}
+	if err := SaveShopifySettings(tenantID, ch, ShopifySettings{Locations: two, SyncPrices: true, SyncStock: true, SyncOrders: true}, "tester"); err != nil {
+		t.Fatal(err)
+	}
+	before := len(f.seen["stock"])
+	n, err := PushShopifyStock(ctx, tenantID, ch, true, nil)
+	if err == nil || n != 2 || !strings.Contains(err.Error(), "Old shop (store "+store+")") {
+		t.Errorf("deactivated location: %d %v", n, err)
+	}
+	for _, call := range f.seen["stock"][before:] {
+		for _, raw := range call["input"].(map[string]interface{})["quantities"].([]interface{}) {
+			if raw.(map[string]interface{})["locationId"] != "gid://shopify/Location/1" {
+				t.Errorf("stock sent to a deactivated location: %v", raw)
+			}
+		}
+	}
+	if err := SaveShopifySettings(tenantID, ch, ShopifySettings{Locations: map[string]string{"gid://shopify/Location/1": store}, SyncPrices: true, SyncStock: true, SyncOrders: true}, "tester"); err != nil {
+		t.Fatal(err)
+	}
 	if mm, err := ShopifyStockMismatch(ctx, tenantID, ch); err != nil || len(mm) == 0 {
 		t.Errorf("the fake shows 7 where the ERP sends 9 / 3: %v %v", mm, err)
 	}
@@ -194,5 +216,83 @@ func TestStage999ShopifySync(t *testing.T) {
 	}
 	if out, err := HandleShopifyWebhook(ctx, tenantID, ch, "app/uninstalled", []byte(`{}`)); err != nil || !strings.Contains(out, "removed") {
 		t.Errorf("uninstall noted: %s %v", out, err)
+	}
+}
+
+// 394.1: a design whose item has no value for an option another item has is
+// stopped before anything goes to Shopify, naming the item and the option; an
+// inactive item without one drops out and does not stop it. Given its value,
+// the design publishes.
+func TestShopifyPublishNamesItemMissingOption(t *testing.T) {
+	db.InitDB(testConnStr())
+	const tenantID = "default"
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ready bool
+	_ = db.DB.QueryRow(`SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema = $1 AND table_name = 'shopify_links')`, schema).Scan(&ready)
+	if !ready {
+		t.Skip("needs migrations_stage99_shopify_links.sql - run erp-server -migrate on this database")
+	}
+	f, cred := withFakeShopify(t)
+	ctx := context.Background()
+	const ch, store, design = "SHOP-T3941", "S3941-STORE", "S3941-DES"
+	blue, base, old := "S3941-BLUE", "S3941-BASE", "S3941-OLD"
+	cleanup := func() {
+		db.DB.Exec("DELETE FROM "+schema+".shopify_links WHERE channel = $1", ch)
+		db.DB.Exec("DELETE FROM "+schema+".channel_credentials WHERE channel_code = $1", ch)
+		db.DB.Exec("DELETE FROM "+schema+".documents WHERE (doctype = 'ChannelSyncRun' AND data->>'channel' = $1) OR id IN ($1, $2, $3, $4, $5, $6)", ch, store, design, blue, base, old)
+	}
+	cleanup()
+	defer cleanup()
+	doc := func(id, doctype string, data map[string]interface{}) {
+		t.Helper()
+		raw, _ := json.Marshal(data)
+		if _, err := db.DB.Exec("INSERT INTO "+schema+".documents (id, doctype, data, status, created_by) VALUES ($1, $2, $3, 'Active', 'system')", id, doctype, raw); err != nil {
+			t.Fatal(err)
+		}
+	}
+	doc(store, "Location", map[string]interface{}{"code": store, "name": "S3941 Web Store", "type": "Store", "status": "Active"})
+	doc(ch, "Channel", map[string]interface{}{"code": ch, "name": "Web shop", "platform": "Shopify", "location_code": store})
+	doc(design, "ProductFamily", map[string]interface{}{"code": design, "name": "S3941 Handle", "hsn_code": "711719"})
+	doc(blue, "Item", map[string]interface{}{"code": blue, "name": "S3941 Handle Blue", "family": design, "variant_option_values": "color:Blue", "sale_price": 500, "status": "Active"})
+	doc(base, "Item", map[string]interface{}{"code": base, "name": "S3941 Handle", "family": design, "sale_price": 500, "status": "Active"})
+	doc(old, "Item", map[string]interface{}{"code": old, "name": "S3941 Handle old", "family": design, "sale_price": 500, "status": "Inactive"})
+	if err := SaveChannelCredential(tenantID, ch, map[string]string{"shop_domain": cred["shop_domain"], "access_token": cred["access_token"]}); err != nil {
+		t.Fatal(err)
+	}
+
+	sent := len(f.seen["productSet"])
+	res, err := PublishToShopify(ctx, tenantID, ch, []string{design}, "tester")
+	if err != nil || res.Products != 0 || len(res.Errors) != 1 {
+		t.Fatalf("the design is stopped: %+v %v", res, err)
+	}
+	if msg := res.Errors[0]; !strings.Contains(msg, "item "+base+" has no color") || strings.Contains(msg, old) || strings.Contains(msg, blue) {
+		t.Errorf("only the active item without a colour is named: %s", msg)
+	}
+	if len(f.seen["productSet"]) != sent {
+		t.Errorf("nothing goes to Shopify for a stopped design")
+	}
+	var status, runErr string
+	_ = db.DB.QueryRow("SELECT status, data->>'error' FROM "+schema+".documents WHERE doctype = 'ChannelSyncRun' AND data->>'channel' = $1 ORDER BY created_at DESC LIMIT 1", ch).Scan(&status, &runErr)
+	if status != "Failed" || !strings.Contains(runErr, base) {
+		t.Errorf("the sync run shows the item: %s %q", status, runErr)
+	}
+
+	db.DB.Exec("UPDATE "+schema+".documents SET data = data || '{\"variant_option_values\": \"color:Red\"}'::jsonb WHERE id = $1", base)
+	res, err = PublishToShopify(ctx, tenantID, ch, []string{design}, "tester")
+	if err != nil || res.Products != 1 || res.Variants != 2 || len(res.Errors) != 0 {
+		t.Fatalf("with its colour the design publishes as two variants: %+v %v", res, err)
+	}
+
+	// A long list names five items and counts the rest.
+	var many []ShopifyVariantInput
+	for i := 0; i < 7; i++ {
+		many = append(many, ShopifyVariantInput{SKU: fmt.Sprintf("S3941-%d", i), Options: map[string]string{}})
+	}
+	many = append(many, ShopifyVariantInput{SKU: "S3941-SIZED", Options: map[string]string{"size": "7"}})
+	if err := shopifyMissingOptions([]string{"color", "size"}, many); err == nil || !strings.Contains(err.Error(), "; 2 more item(s) the same") {
+		t.Errorf("five named, the rest counted: %v", err)
 	}
 }

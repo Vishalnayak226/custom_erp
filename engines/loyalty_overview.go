@@ -22,6 +22,7 @@ import (
 
 // VoucherOverview is one voucher in words.
 type VoucherOverview struct {
+	ID            string  `json:"id"`
 	Code          string  `json:"code"`
 	Gives         string  `json:"gives"`
 	For           string  `json:"for"`
@@ -33,10 +34,12 @@ type VoucherOverview struct {
 	Usable        bool    `json:"usable"`
 	State         string  `json:"state"`
 	DiscountGiven float64 `json:"discount_given"`
+	Printable     bool    `json:"printable"` // 397.3: the full code is shown, so it can be printed
 }
 
-// ListVoucherOverview lists the tenant's vouchers, newest first.
-func ListVoucherOverview(tenantID string) ([]VoucherOverview, error) {
+// ListVoucherOverview lists the tenant's vouchers, newest first. A private
+// code is masked for a role that does not see codes (403.6).
+func ListVoucherOverview(tenantID, role string) ([]VoucherOverview, error) {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return nil, err
@@ -59,7 +62,7 @@ func ListVoucherOverview(tenantID string) ([]VoucherOverview, error) {
 	}
 	gRows.Close()
 
-	rows, err := db.DB.Query(fmt.Sprintf(`SELECT v.data, COALESCE(c.data->>'name', '') FROM %s.documents v
+	rows, err := db.DB.Query(fmt.Sprintf(`SELECT v.id, v.data, COALESCE(c.data->>'name', '') FROM %s.documents v
 		LEFT JOIN %s.documents c ON c.doctype = 'Customer' AND c.id = v.data->>'customer_id'
 		WHERE v.doctype = 'Voucher' AND v.deleted_at IS NULL ORDER BY v.created_at DESC LIMIT 500`, schema, schema))
 	if err != nil {
@@ -67,20 +70,27 @@ func ListVoucherOverview(tenantID string) ([]VoucherOverview, error) {
 	}
 	defer rows.Close()
 	out := []VoucherOverview{}
+	seesCodes := RoleSeesVoucherCodes(tenantID, role)
 	for rows.Next() {
-		var dataStr, customerName string
-		if err := rows.Scan(&dataStr, &customerName); err != nil {
+		var id, dataStr, customerName string
+		if err := rows.Scan(&id, &dataStr, &customerName); err != nil {
 			return nil, err
 		}
 		var data map[string]interface{}
 		_ = json.Unmarshal([]byte(dataStr), &data)
 		v := voucherFromData(data)
-		o := VoucherOverview{Code: v.Code, ValidFrom: v.ValidFrom, ExpiryDate: v.ExpiryDate, MaxUses: v.MaxUses, UsedCount: v.UsedCount,
+		o := VoucherOverview{ID: id, Printable: seesCodes, Code: v.Code, ValidFrom: v.ValidFrom, ExpiryDate: v.ExpiryDate, MaxUses: v.MaxUses, UsedCount: v.UsedCount,
 			DiscountGiven: given[strings.ToUpper(v.Code)], For: "Any customer", Where: "At the till and online"}
+		if !seesCodes && voucherCodePrivate(data) {
+			o.Code = MaskVoucherCode(v.Code)
+		}
 		if v.DiscountType == "Flat" {
 			o.Gives = fmt.Sprintf("%d off the bill", v.DiscountValue)
 		} else {
 			o.Gives = fmt.Sprintf("%d%% off the bill", v.DiscountValue)
+			if v.MaxDiscount > 0 {
+				o.Gives += fmt.Sprintf(", up to %.0f", v.MaxDiscount)
+			}
 		}
 		if v.CustomerID != "" {
 			o.For = customerName
@@ -96,7 +106,8 @@ func ListVoucherOverview(tenantID string) ([]VoucherOverview, error) {
 		}
 		// The same verdict the till gives, for the customer it is meant for.
 		if err := checkVoucherUsable(v, v.CustomerID, ""); err != nil {
-			o.State = "Not usable: " + strings.TrimPrefix(err.Error(), fmt.Sprintf("voucher %q ", v.Code))
+			reason := strings.TrimPrefix(err.Error(), fmt.Sprintf("voucher %q ", v.Code))
+			o.State = "Not usable: " + strings.TrimPrefix(reason, fmt.Sprintf("coupon %q ", v.Code))
 		} else {
 			o.Usable, o.State = true, "Usable now"
 		}

@@ -823,6 +823,7 @@ func (b *bpRun) doVendors(rows []*bpVendorIn, lines []*bpLine, bills []*bpBillIn
 		}
 		fail := func(msg string) { out.Action, out.Message = "error", msg }
 		code := engines.StateCodeFromName(v.State)
+		registered := v.GSTIN != "" && v.GSTIN != engines.VendorUnregisteredGSTIN // 410.5
 		switch {
 		case v.Name == "" || v.State == "":
 			miss := []string{}
@@ -837,10 +838,10 @@ func (b *bpRun) doVendors(rows []*bpVendorIn, lines []*bpLine, bills []*bpBillIn
 		case code == "":
 			fail(fmt.Sprintf("%q is not a state of India - pick it from the list", v.State))
 			continue
-		case v.GSTIN != "" && len(v.GSTIN) != 15:
-			fail("GSTIN must be 15 characters - or leave it blank")
+		case registered && len(v.GSTIN) != 15:
+			fail("GSTIN must be 15 characters - or URP if not registered for GST")
 			continue
-		case v.GSTIN != "" && engines.StateCodeFromGSTIN(v.GSTIN) != code:
+		case registered && engines.StateCodeFromGSTIN(v.GSTIN) != code:
 			fail(fmt.Sprintf("GSTIN starts with %s but %s is %s", v.GSTIN[:2], v.State, code))
 			continue
 		}
@@ -852,7 +853,7 @@ func (b *bpRun) doVendors(rows []*bpVendorIn, lines []*bpLine, bills []*bpBillIn
 		seen[k] = v.Row
 		id := ""
 		var err error
-		if v.GSTIN != "" {
+		if registered {
 			id, err = b.oneMatch("Vendor", v.GSTIN)
 		}
 		if id == "" && err == nil {
@@ -865,6 +866,11 @@ func (b *bpRun) doVendors(rows []*bpVendorIn, lines []*bpLine, bills []*bpBillIn
 		if id != "" {
 			out.Action = "existing"
 			b.vendors[k], b.vendorNm[id] = id, b.sw.display("Vendor", id)
+			continue
+		}
+		if v.GSTIN == "" { // 410.5: a new vendor needs its GSTIN, or URP
+			fail("missing: GSTIN - or URP if not registered for GST")
+			b.vendorErr[k] = fmt.Sprintf("vendor %s: GSTIN missing on the Vendors sheet - type it, or URP", v.Name)
 			continue
 		}
 		out.Action = "new"

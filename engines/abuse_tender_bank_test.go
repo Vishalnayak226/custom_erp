@@ -108,7 +108,7 @@ func TestStage4954ImportBankChangeWritesSignedEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = SetSetting("default", SettingVendorApprovalFields, listed, "test") })
-	if res, err := BulkImportCSV("default", "Vendor", strings.NewReader("code,name,state,bank_account_number,bank_ifsc\n"+vendor+",T4954 Vendor,Karnataka,111122223333,HDFC0000001\n"), "system", "HR/Admin", false); err != nil || res.FailedRows != 0 {
+	if res, err := BulkImportCSV("default", "Vendor", strings.NewReader("code,name,state,gstin,bank_account_number,bank_ifsc\n"+vendor+",T4954 Vendor,Karnataka,URP,111122223333,HDFC0000001\n"), "system", "HR/Admin", false); err != nil || res.FailedRows != 0 {
 		t.Fatalf("create by import: %v %+v", err, res)
 	}
 	var edits int
@@ -117,7 +117,7 @@ func TestStage4954ImportBankChangeWritesSignedEdit(t *testing.T) {
 		t.Fatalf("a create is not an edit: %d rows", edits)
 	}
 	// A dry run changes nothing and writes no row.
-	csv := "id,code,name,state,bank_account_number,bank_ifsc\n" + vendor + "," + vendor + ",T4954 Vendor,Karnataka,999988887777,HDFC0000001\n"
+	csv := "id,code,name,state,gstin,bank_account_number,bank_ifsc\n" + vendor + "," + vendor + ",T4954 Vendor,Karnataka,URP,999988887777,HDFC0000001\n"
 	if res, err := BulkImportCSV("default", "Vendor", strings.NewReader(csv), "system", "HR/Admin", true); err != nil || res.FailedRows != 0 {
 		t.Fatalf("dry run: %v %+v", err, res)
 	}

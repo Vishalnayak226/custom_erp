@@ -486,6 +486,10 @@ var personalDataRegister = map[string]map[string]PersonalDataField{
 		"bank_ifsc":     businessField("Company bank details printed on invoices"),
 		"bank_name":     businessField("Company bank details printed on invoices"),
 	},
+	"TransferInvoice": { // 340.17: both sides are the company's own legal entities
+		"from_gstin": businessField("Sending legal entity's own GSTIN on a stock transfer invoice"),
+		"to_gstin":   businessField("Receiving legal entity's own GSTIN on a stock transfer invoice"),
+	},
 	"Location": {
 		"address":       businessField("Store / warehouse address"),
 		"address_line2": businessField("Store / warehouse address"),

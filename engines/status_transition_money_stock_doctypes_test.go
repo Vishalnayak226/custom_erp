@@ -25,8 +25,10 @@ var stage4953bMatrix = map[string]struct {
 	"Budget":                   {approval4953(), nil, "Draft"},
 	"PrepaidExpenseSchedule":   {approval4953(), []string{"Completed"}, "Draft"},
 	"CapturedCharge":           {rules4953("Captured>Cancelled:No"), []string{"Billed"}, "Captured"},
-	"Voucher": {rules4953("Active>Inactive:No", "Inactive>Active:No", "Active>Expired:No", "Inactive>Expired:No", "Expired>Active:No", "Expired>Inactive:No"),
-		[]string{"Exhausted"}, "Active"},
+	"Voucher": {rules4953("Active>Inactive:No", "Inactive>Active:No", "Active>Expired:No", "Inactive>Expired:No", "Expired>Active:No", "Expired>Inactive:No",
+		// 403.1-403.4: pause, end, and a draft coupon goes live or is ended.
+		"Active>Paused:No", "Paused>Active:No", "Active>Ended:No", "Paused>Ended:No", "Inactive>Ended:No", "Expired>Ended:No", "Draft>Active:No", "Draft>Ended:No"),
+		[]string{"Exhausted", "Pending Approval"}, "Active"},
 	"SubcontractOrder":        {rules4953("Draft>Cancelled:No"), []string{"Sent", "Challan Pending", "Partly Received", "Received"}, "Draft"},
 	"PhysicalInventory":       {rules4953(), []string{"Reconciling", "Closed", "Cancelled"}, "Counting"},
 	"BundleAssembly":          {rules4953(), []string{"Completed", "Failed"}, "Draft"},

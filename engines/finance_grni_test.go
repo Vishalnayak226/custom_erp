@@ -163,6 +163,9 @@ func TestGRNIPurchaseReturnBeforeTheBill(t *testing.T) {
 	if err != nil {
 		t.Fatalf("post return: %v", err)
 	}
+	if res.DebitNoteID != "" {
+		m.docs = append(m.docs, res.DebitNoteID) // 365.8: cleaned up with the rest, not left in 2100 and 5150
+	}
 	// 3 of 10 leave GRNI; the debit note's Dr 2100 squares what that credited.
 	m.wantGL(grn, "2120", -70000)
 	m.wantGL(grn, "2100", -30000)
@@ -173,7 +176,6 @@ func TestGRNIPurchaseReturnBeforeTheBill(t *testing.T) {
 	m.wantGL(grn, "2120", 0)
 	m.mustPay(bill)
 	m.wantCleared("2120", grn, ret, bill)
-	_ = res
 }
 
 func TestGRNIOldStyleGRNInPayablesStillClearsFrom2100(t *testing.T) {

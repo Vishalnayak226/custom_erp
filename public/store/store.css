@@ -167,6 +167,9 @@ a.tile { color: var(--text); text-decoration: none; }
 .item-img { width: 96px; height: 96px; flex: none; border-radius: 10px; object-fit: cover; background: var(--subtle); }
 .item-name { margin: 0; font-size: 18px; }
 .item-code { color: var(--muted); font-size: 14px; font-family: var(--numeric); overflow-wrap: anywhere; }
+/* 375.4: "Design No D00004 · Combination ID ... · Colour Red", value in bold */
+.item-detail { display: block; color: var(--muted); font-size: 14px; font-weight: 400; overflow-wrap: anywhere; }
+.item-detail b { color: var(--text); font-weight: 600; }
 .price-row { display: flex; align-items: baseline; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
 .price { font-size: 26px; font-weight: 700; font-family: var(--numeric); }
 .mrp { color: var(--muted); font-size: 15px; }

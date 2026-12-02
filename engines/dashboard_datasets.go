@@ -581,8 +581,13 @@ func RunDatasetQuery(tenantID string, v DatasetViewer, q DatasetQuery) (DatasetR
 		ds.from = strings.Replace(ds.from, "{parts}", "("+strings.Join(sqls, " UNION ALL ")+")", 1)
 	}
 	access, limited := reportStoreScope(tenantID, v.Role, v.UserID)
-	if q.Store != "" && limited && !access.Allows(q.Store) {
-		return DatasetResult{}, &ValidationError{Code: "REPORT-0987", SubFor: "Store", Message: fmt.Sprintf("store %s is not one of the stores you may see", q.Store)}
+	// 389.5: the store filter may name several stores.
+	if limited {
+		for _, s := range splitStoreList(q.Store) {
+			if !access.Allows(s) {
+				return DatasetResult{}, &ValidationError{Code: "REPORT-0987", SubFor: "Store", Message: fmt.Sprintf("store %s is not one of the stores you may see", s)}
+			}
+		}
 	}
 	seesMoney := RoleSeesMoney(v.Role)
 	scopeKey := "all"
@@ -749,14 +754,15 @@ func runDatasetQuery(tenantID string, ds DashboardDataset, q DatasetQuery, limit
 		}
 		where = append(where, "("+strings.Join(any, " OR ")+")")
 	}
-	if q.Store != "" {
+	if chosen := splitStoreList(q.Store); len(chosen) > 0 {
 		if len(ds.stores) == 0 {
 			return res, datasetError(ds.Label + " cannot be filtered by store")
 		}
-		p := param(q.Store)
+		// 389.5: one store or several.
+		p := param(pq.Array(chosen))
 		var any []string
 		for _, s := range ds.stores {
-			any = append(any, fmt.Sprintf("%s = %s", expr(s), p))
+			any = append(any, fmt.Sprintf("%s = ANY(%s::text[])", expr(s), p))
 		}
 		where = append(where, "("+strings.Join(any, " OR ")+")")
 	}

@@ -3,8 +3,31 @@ package engines
 import (
 	"custom_erp/db"
 	"encoding/json"
+	"strings"
 	"testing"
 )
+
+// 370.6: a row's default next step comes from its state before its source,
+// so a failed transaction says to fix and retry wherever it came from.
+func TestInboxNextStepByStateThenSource(t *testing.T) {
+	for _, c := range []struct {
+		item TaskInboxItem
+		want string
+	}{
+		{TaskInboxItem{Source: "Exceptions", State: TxnOutcomeUnknown, View: "pos"}, "Check it happened, then retry or close"},
+		{TaskInboxItem{Source: "Exceptions", State: TxnFailed, View: "sales-history"}, "Fix the cause and retry"},
+		{TaskInboxItem{Source: "Approval", DocType: "PurchaseOrder"}, "Approve or reject"},
+		{TaskInboxItem{Source: "Catalog", DocType: "ImportJob"}, "Fix the rows and resume"},
+		{TaskInboxItem{Source: "Catalog", DocType: "PIMTask"}, "Do the task and mark it done"},
+		{TaskInboxItem{Source: "Exceptions", View: "einvoice:ewb"}, "Resend, extend or record it"},
+		{TaskInboxItem{Source: "Data quality", View: "dataquality"}, "Fix or merge the records"},
+		{TaskInboxItem{Source: "Exceptions", View: "inventory:challans"}, "Open and resolve"},
+	} {
+		if got := inboxNextStep(c.item); got != c.want {
+			t.Errorf("%+v: got %q, want %q", c.item, got, c.want)
+		}
+	}
+}
 
 // Stage 73.3.3: the inbox shows a viewer only the work that is theirs -
 // approvals routed to their role that they did not submit, OMS queues when
@@ -55,6 +78,18 @@ func TestTaskInboxAggregatesOnlyTheViewersWork(t *testing.T) {
 	}
 	if !checker.Items[0].Overdue {
 		t.Fatalf("overdue work sorts first, got %+v", checker.Items[0])
+	}
+	// 370.6: every row says what to do next; the order desk's comes from its queue.
+	for _, it := range checker.Items {
+		if it.NextStep == "" {
+			t.Fatalf("a row with no next step: %+v", it)
+		}
+		if it.Source == "Approval" && it.NextStep != "Approve or reject" {
+			t.Fatalf("approval next step = %q", it.NextStep)
+		}
+		if it.Source == "Order desk" && (it.NextStep == "Work the queue" || strings.Contains(it.Reason, it.NextStep)) {
+			t.Fatalf("the order desk row should carry its queue's next action, once: %+v", it)
+		}
 	}
 
 	withSelfApproval(t, tenantID, SelfApprovalNobody) // Stage 92: the submitter may not decide

@@ -286,10 +286,20 @@ func RunReconciliationChecks(tenantID string, force bool) ([]ReconciliationResul
 	return LatestReconciliationResults(tenantID)
 }
 
+// controlsTieForDates lists reports whose control totals tie for the dates
+// the report is run for, so the nightly check gives their optional dates this
+// month to date, as a person would (329.8.1). Left lifetime, the catalog's
+// sales register and GST reports read every document ever made and say
+// "could not run" past 20,000. A report whose controls are as-at (a
+// liability, an ageing) is never listed: dates would cut its rows but not its
+// ledger, so it would never tie.
+var controlsTieForDates = map[string]bool{}
+
 // reconciliationParams fills a report's required dates with this month to
 // date, the period the nightly check ties. Found by the 49.13.5 restore
 // check: gst-return-summary needs start / end, so it was "could not run" on
-// every client, every night.
+// every client, every night. Optional dates are filled only for the reports
+// in controlsTieForDates.
 func reconciliationParams(reportID string, now time.Time) map[string]string {
 	params := map[string]string{}
 	def, ok := reportRegistry[reportID]
@@ -298,7 +308,7 @@ func reconciliationParams(reportID string, now time.Time) map[string]string {
 	}
 	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location()).Format("2006-01-02")
 	for _, p := range def.Params {
-		if !p.Required || p.Type != "date" {
+		if p.Type != "date" || !(p.Required || controlsTieForDates[reportID]) {
 			continue
 		}
 		key := strings.ToLower(p.Key)

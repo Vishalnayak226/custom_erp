@@ -148,6 +148,8 @@ func buildKPIContract(ds DashboardDataset, q DatasetQuery, limited bool, stores 
 
 	scope := "All stores"
 	switch {
+	case len(splitStoreList(q.Store)) > 1: // 389.5
+		scope = fmt.Sprintf("%d stores", len(splitStoreList(q.Store)))
 	case q.Store != "":
 		scope = "Store " + q.Store
 	case limited && len(stores) == 0:

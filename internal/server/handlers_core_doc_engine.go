@@ -86,8 +86,10 @@ func scopeValueExpr(fields []string) string {
 // their generic save always failed (an unknown User link, no form fields).
 // 246.4: a courier booking is made by Book on OMS ▸ Ship, which checks the
 // pincode, takes the AWB and links the packed task; one typed on the form
-// had none of that.
-var madeOnOwnScreen = []string{"StockMove", "OMSBill", "MRPChange", "InventoryAdjustment", "TradeChargeEntry", "VendorAdvance", "VendorRebateClaim", "CustomOrderQuote", "CarrierClaim",
+// had none of that. 424.6: a scheduled report is made on Reports ▸ Schedules;
+// that form saves through this API (not refused here), so listing it only
+// takes New off the Setup list, whose raw form had no time or end.
+var madeOnOwnScreen = []string{"ScheduledReport", "StockMove", "OMSBill", "MRPChange", "InventoryAdjustment", "TradeChargeEntry", "VendorAdvance", "VendorRebateClaim", "CustomOrderQuote", "CarrierClaim",
 	"AccessChangeRequest", "ClientDataRemoval", engines.DocumentReprintDoctype, "LogisticsBooking"}
 
 // journalVoucherSaveAllowed is 57.26(c)'s rule: a journal voucher is a
@@ -455,11 +457,12 @@ func handleGenericDocInner(w http.ResponseWriter, r *http.Request) {
 				args = append(args, userID)
 				argIndex++
 			}
-			// 276.2: column layouts list the shared ones and the caller's own.
+			// 276.2: column layouts list the shared ones and the caller's own;
+			// 370.7: and the ones saved for the caller's role.
 			if doctype == engines.ReportColumnProfileDoctype && !engines.ColumnProfileManager(role) {
-				whereClause += fmt.Sprintf(" AND (data->>'scope' = 'Universal' OR data->>'owner' = $%d)", argIndex)
-				args = append(args, r.Header.Get("Resolved-Username"))
-				argIndex++
+				whereClause += " AND " + engines.ColumnProfileReadFilter(argIndex)
+				args = append(args, role, r.Header.Get("Resolved-Username"))
+				argIndex += 2
 			}
 
 			// Dynamic search parameter filters check (WMS/OMS query filters)
@@ -1196,6 +1199,12 @@ func handleGenericDocInner(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
+		// 424.6: a scheduled report runs as the role it names; only a
+		// full-access role may name a full-access one.
+		if doctype == "ScheduledReport" && !engines.HasFullAccess(role) && engines.HasFullAccess(fmt.Sprint(payload["requested_role"])) {
+			payload["requested_role"] = role
+		}
+
 		engines.StampStewardshipSource(doctype, payload, "ERP", userID) // 47.13.4
 
 		// 2. Server-side metadata validation engine check
@@ -1511,6 +1520,17 @@ func handleGenericDocInner(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		// 403.4: with coupon approval on, a new coupon or a live one's new
+		// terms wait as Draft and go to the approver once saved.
+		voucherSubmit := false
+		if doctype == "Voucher" {
+			submit, err := engines.PrepareVoucherSave(tenantID, id == "", priorStatus, priorData, payload)
+			if err != nil {
+				writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+				return
+			}
+			voucherSubmit = submit
+		}
 		// Stage 130.16 (74.3.4): every template save is a version.
 		if doctype == "PrintTemplate" {
 			if err := engines.PreparePrintTemplateVersion(tenantID, docID, r.Header.Get("Resolved-User-ID"), id == "", priorData, payload); err != nil {
@@ -1664,6 +1684,14 @@ func handleGenericDocInner(w http.ResponseWriter, r *http.Request) {
 		if doctype == "Item" && id == "" && statusVal == "Draft" && engines.ItemReleaseApprovalOn(tenantID) {
 			if errSub := engines.SubmitForApproval(tenantID, "Item", docID, userID, role); errSub != nil {
 				engines.LogSystemError(tenantID, r.Header.Get("Resolved-Correlation-ID"), "ITEM_RELEASE_SUBMIT_FAILED", r.URL.Path, errSub.Error(), "")
+			} else {
+				statusVal = "Pending Approval"
+			}
+		}
+
+		if voucherSubmit && statusVal == "Draft" { // 403.4
+			if errSub := engines.SubmitForApproval(tenantID, "Voucher", docID, userID, role); errSub != nil {
+				engines.LogSystemError(tenantID, r.Header.Get("Resolved-Correlation-ID"), "COUPON_SUBMIT_FAILED", r.URL.Path, errSub.Error(), "")
 			} else {
 				statusVal = "Pending Approval"
 			}
@@ -1978,13 +2006,14 @@ func handleGenericDocInner(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		_, err = db.DB.Exec(fmt.Sprintf("UPDATE %s.documents SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND doctype = $2 AND deleted_at IS NULL", schema), id, doctype)
+		// updated_by names who deleted it in the record's audit row (406.3).
+		_, err = db.DB.Exec(fmt.Sprintf("UPDATE %s.documents SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP, updated_by = $3 WHERE id = $1 AND doctype = $2 AND deleted_at IS NULL", schema), id, doctype, userID)
 		if err != nil {
 			writeAPIErrorGeneric(w, r, http.StatusInternalServerError, err.Error())
 			return
 		}
 
-		engines.LogAuditEvent(tenantID, userID, "SOFT_DELETE_"+doctype, "SUCCESS", "Document ID: "+id)
+		// The record's DELETE_ audit row is written by the update itself (406.2).
 		_ = json.NewEncoder(w).Encode(map[string]string{"status": "deleted"})
 
 	default:
@@ -2379,7 +2408,8 @@ func handleReactivateMasterDocument(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	result, err := db.DB.Exec(fmt.Sprintf("UPDATE %s.documents SET deleted_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND doctype = $2 AND deleted_at IS NOT NULL", schema), id, doctype)
+	// updated_by names who brought it back in the record's audit row (406.3).
+	result, err := db.DB.Exec(fmt.Sprintf("UPDATE %s.documents SET deleted_at = NULL, updated_at = CURRENT_TIMESTAMP, updated_by = $3 WHERE id = $1 AND doctype = $2 AND deleted_at IS NOT NULL", schema), id, doctype, r.Header.Get("Resolved-User-ID"))
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusInternalServerError, err.Error())
 		return
@@ -2389,7 +2419,7 @@ func handleReactivateMasterDocument(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, "GLOBAL-0004", "")
 		return
 	}
-	engines.LogAuditEvent(tenantID, r.Header.Get("Resolved-User-ID"), "REACTIVATE_"+doctype, "SUCCESS", "Document ID: "+id)
+	// The record's RESTORE_ audit row is written by the update itself (406.2).
 	_ = json.NewEncoder(w).Encode(map[string]string{"status": "reactivated"})
 }
 

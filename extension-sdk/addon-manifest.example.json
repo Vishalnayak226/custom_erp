@@ -1,0 +1,14 @@
+{
+  "manifest_version": 1,
+  "id": "acme.packaging-check",
+  "name": "Packaging check",
+  "version": "1.0.0",
+  "publisher": "Acme Labs",
+  "description": "Checks the packaging of every goods receipt and reports damage.",
+  "requires": { "modules": ["procurement"], "event_contract": 1 },
+  "permissions": { "procurement": "read" },
+  "stores": [],
+  "events": ["procurement.GRN.updated"],
+  "webhook_url": "https://acme.example/erp-events",
+  "placements": [{ "doctype": "GRN", "title": "Packaging" }]
+}

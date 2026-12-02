@@ -161,6 +161,16 @@ func TestBankStatementImportIsIdempotent(t *testing.T) {
 		"02/11/2026,Vendor payment,CHQ22,400.50,,11099.50\n" +
 		"02/11/2026,Vendor payment,CHQ22,400.50,,10699.00\n" +
 		"bad-date,x,,1,,\n"
+	// 370.11: the preview reads the file the same way and writes nothing.
+	pre, err := PreviewBankStatement(tenantID, "T1703-BANK", "csv", csvFile)
+	if err != nil || !pre.Preview || pre.Loaded != 3 || pre.Skipped != 0 || len(pre.Errors) != 1 || pre.Lines[0].Result != "New" {
+		t.Fatalf("preview before load: %+v %v", pre, err)
+	}
+	var stored int
+	db.DB.QueryRow("SELECT COUNT(*) FROM " + schema + ".documents WHERE doctype = 'BankStatementLine' AND data->>'bank_account' = 'T1703-BANK'").Scan(&stored)
+	if stored != 0 {
+		t.Fatalf("a preview must write nothing, %d lines stored", stored)
+	}
 	res, err := ImportBankStatement(tenantID, "T1703-BANK", "csv", csvFile, "manager1")
 	if err != nil {
 		t.Fatalf("import: %v", err)
@@ -174,6 +184,9 @@ func TestBankStatementImportIsIdempotent(t *testing.T) {
 	}
 	if again.Loaded != 0 || again.Skipped != 3 {
 		t.Fatalf("second load must skip everything: %+v", again)
+	}
+	if p2, _ := PreviewBankStatement(tenantID, "T1703-BANK", "csv", csvFile); p2 == nil || p2.Loaded != 0 || p2.Skipped != 3 || p2.Lines[1].Result != "Already loaded" {
+		t.Fatalf("preview after load must show every line already loaded: %+v", p2)
 	}
 	var n int
 	db.DB.QueryRow("SELECT COUNT(*) FROM " + schema + ".documents WHERE doctype = 'BankStatementLine' AND data->>'bank_account' = 'T1703-BANK'").Scan(&n)

@@ -168,8 +168,9 @@ async function renderDetail(container, id) {
      <div id="einv-form"></div>
      <h3>Calls to the IRP</h3>${table(d.attempts || [], [['at', 'When'], ['action', 'Call'], ['outcome', 'Result'], ['error_code', 'Code'], ['error_message', 'Message'], ['duration_ms', 'ms']])}
      <h3>History</h3>${table(d.events || [], [['at', 'When'], ['event', 'Event'], ['from_state', 'From'], ['to_state', 'To'], ['detail', 'Detail'], ['actor', 'By']])}
-     ${d.payload ? `<details class="s-d2c171"><summary>The e-invoice JSON (frozen at posting)</summary><pre class="s-1ef078">${esc(JSON.stringify(d.payload, null, 2))}</pre></details>` : ''}`);
+     ${d.payload ? `<details class="txn-pop s-d2c171" data-pop-title="E-invoice JSON (frozen at posting)"><summary>E-invoice JSON</summary><pre class="s-1ef078">${esc(JSON.stringify(d.payload, null, 2))}</pre></details>` : ''}`);
   el.querySelector('[data-einv-back]').addEventListener('click', () => renderView('einvoice'));
+  import('./txn-screen.js' + new URL(import.meta.url).search).then(m => m.txnPopGroups(el)).catch(() => {});
   if (r.signed_qr) einvoiceQRInto(el.querySelector('#einv-qr'), r.signed_qr);
   const act = async (action, body) => {
     const resp = await apiFetch(`/api/v1/einvoice/documents/${r.id}/${action}`, { method: 'POST', body: body ? JSON.stringify(body) : undefined });

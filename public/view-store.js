@@ -241,6 +241,161 @@ export function storeAccessSummary(access, stores, roleAccess) {
   return n ? `${base} + ${n} more` : base;
 }
 
+// 389.1 / 389.4 (user, 2026-12-01: "multi store selection, region wise,
+// statewise, all store"): "Add a region" and "Add a state" each tick every
+// store of that region or state in a store checkbox list at once. Shared by the
+// store picker and the Stores editor (Users and Roles), so both read alike. A
+// select shows only when some store has that field filled.
+const storeField = (o, key) => String((o && o[key]) || '').trim();
+function storeGroupSelects(list) {
+  const select = (key, label) => {
+    const counts = new Map();
+    list.forEach(o => { const v = storeField(o, key); if (v) counts.set(v, (counts.get(v) || 0) + 1); });
+    if (!counts.size) return '';
+    const vals = [...counts.keys()].sort((a, b) => a.localeCompare(b));
+    return `<select class="form-select" data-store-group="${key}" aria-label="${label}"><option value="">${label}</option>${
+      vals.map(v => `<option value="${esc(v)}">${esc(v)} (${counts.get(v)})</option>`).join('')}</select>`;
+  };
+  const html = select('region', 'Add a region') + select('state', 'Add a state');
+  return html ? `<div class="sp-groups">${html}</div>` : '';
+}
+function wireStoreGroupSelects(root, list, tick) {
+  root.querySelectorAll('select[data-store-group]').forEach(sel => sel.addEventListener('change', () => {
+    const key = sel.dataset.storeGroup;
+    const v = sel.value;
+    sel.value = '';
+    if (v) tick(list.filter(o => storeField(o, key) === v).map(o => o.code));
+  }));
+}
+
+const CLOSE_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+const CHEVRON_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+
+// attachStorePicker (389.1): every box that takes several stores becomes one
+// button naming them ("All stores", "Bandra, Andheri", "12 stores") that opens
+// the chooser: All stores, or the ticked stores, with Add a region, Add a
+// state, a search and a count. Add a region and Add a state show in either
+// mode; a pick switches to Chosen stores and ticks that group. The box itself stays, hidden, holding the store
+// codes joined by commas (blank for all stores), so the form, report or key
+// that reads it reads it as before - and setting its value from code (a form
+// filled for Edit, a report's remembered filters) redraws the button. A region
+// or state ticks its stores as they are today; only All stores takes in a
+// store opened later.
+//   opts.stores    the stores to choose from (default: the user's own)
+//   opts.allLabel  what blank means (default 'All stores')
+//   opts.title     the chooser's title (default: the box's label)
+export async function attachStorePicker(inputEl, opts = {}) {
+  if (!inputEl || inputEl.dataset.storePicker) return;
+  inputEl.dataset.storePicker = '1';
+  const [data] = await Promise.all([opts.stores ? null : loadMyStores(false), loadViewStyles('store.css')]);
+  const list = opts.stores || (data && Array.isArray(data.stores) ? data.stores : []);
+  const allLabel = opts.allLabel || 'All stores';
+  const labelEl = inputEl.id ? document.querySelector(`label[for="${CSS.escape(inputEl.id)}"]`) : null;
+  const title = opts.title || (labelEl ? labelEl.textContent.replace(/\s*\(.*\)\s*$/, '').trim() : '') || 'Stores';
+  const nameOf = code => (list.find(o => o.code === code) || {}).name || code;
+  const proto = Object.getPrototypeOf(inputEl);
+  const valueProp = Object.getOwnPropertyDescriptor(proto, 'value');
+  const codesOf = () => [...new Set(String(valueProp.get.call(inputEl) || '').split(',').map(s => s.trim()).filter(Boolean))];
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'form-input sp-button';
+  btn.setAttribute('aria-haspopup', 'dialog');
+  const paint = () => {
+    const codes = codesOf();
+    const names = codes.map(nameOf);
+    const text = !codes.length ? allLabel : codes.length <= 2 ? names.join(', ') : `${codes.length} stores`;
+    btn.innerHTML = `<span class="sp-text">${esc(text)}</span>${CHEVRON_ICON}`;
+    btn.title = codes.length ? names.join(', ') : allLabel;
+    btn.setAttribute('aria-label', `${title}: ${text}`);
+  };
+  Object.defineProperty(inputEl, 'value', {
+    configurable: true,
+    get() { return valueProp.get.call(this); },
+    set(v) { valueProp.set.call(this, v); paint(); },
+  });
+  inputEl.style.display = 'none';
+  inputEl.insertAdjacentElement('afterend', btn);
+  if (labelEl) labelEl.addEventListener('click', e => { e.preventDefault(); btn.click(); });
+  paint();
+
+  btn.addEventListener('click', () => {
+    document.getElementById('store-picker-dialog')?.remove();
+    const chosen = new Set(codesOf());
+    // A stored code that is not in the list (a store closed since, or one
+    // outside this user's) stays chosen: Done never drops it unseen.
+    const rows = list.concat([...chosen].filter(c => !list.some(o => o.code === c)).map(c => ({ code: c, name: c })));
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay open';
+    overlay.id = 'store-picker-dialog';
+    overlay.innerHTML = `
+      <div class="modal-container s-6a9c85" role="dialog" aria-modal="true" aria-labelledby="sp-title">
+        <div class="modal-header"><h3 class="modal-title" id="sp-title">${esc(title)}</h3>
+          <button type="button" class="modal-close" aria-label="Close dialog" data-sp-close>${CLOSE_ICON}</button></div>
+        <div class="modal-body sa-body">
+          <fieldset class="sa-modes"><legend class="form-label">Stores</legend>
+            <label class="sa-mode"><input type="radio" name="sp-mode" value="all" ${chosen.size ? '' : 'checked'}> <span>${esc(allLabel)} <span class="sa-hint">- includes stores added later</span></span></label>
+            <label class="sa-mode"><input type="radio" name="sp-mode" value="some" ${chosen.size ? 'checked' : ''}> <span>Chosen stores</span></label>
+          </fieldset>
+          ${storeGroupSelects(rows)}
+          <div class="sa-list-wrap" id="sp-wrap">
+            ${rows.length > 8 ? '<input type="search" class="form-input sa-search" id="sp-search" placeholder="Find a store" aria-label="Find a store" autocomplete="off">' : ''}
+            <div class="sa-list">${rows.length ? rows.map(o => `<label class="sa-store"><input type="checkbox" value="${esc(o.code)}" ${chosen.has(o.code) ? 'checked' : ''}> <span>${esc(o.name)}</span><span class="store-switch-meta">${esc([storeField(o, 'state'), storeField(o, 'region')].filter(Boolean).join(' · '))}</span></label>`).join('')
+              : '<div class="sa-hint">No stores yet. Add them in Setup &rarr; Location.</div>'}</div>
+            <div class="sp-foot"><span class="sa-hint" id="sp-count" role="status"></span><button type="button" class="btn btn-outline btn-sm" data-sp-clear>Clear</button></div>
+          </div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline" data-sp-close>Cancel</button>
+          <button type="button" class="btn btn-primary" data-sp-done>Done</button></div>
+      </div>`;
+    document.body.appendChild(overlay);
+
+    const boxes = () => [...overlay.querySelectorAll('.sa-store input')];
+    const mode = () => (overlay.querySelector('input[name="sp-mode"]:checked') || {}).value || 'all';
+    const count = () => {
+      const n = boxes().filter(b => b.checked).length;
+      const el = overlay.querySelector('#sp-count');
+      el.classList.remove('sp-warn');
+      el.textContent = `${n} of ${rows.length} chosen`;
+    };
+    const sync = () => { overlay.querySelector('#sp-wrap').classList.toggle('hidden', mode() === 'all'); count(); };
+    const some = () => { const r = overlay.querySelector('input[name="sp-mode"][value="some"]'); if (r) r.checked = true; };
+    overlay.querySelectorAll('input[name="sp-mode"]').forEach(r => r.addEventListener('change', sync));
+    overlay.querySelector('.sa-list').addEventListener('change', () => { some(); count(); });
+    wireStoreGroupSelects(overlay, rows, codes => {
+      const set = new Set(codes);
+      boxes().forEach(b => { if (set.has(b.value)) b.checked = true; });
+      some();
+      sync();
+    });
+    const search = overlay.querySelector('#sp-search');
+    if (search) search.addEventListener('input', () => {
+      const q = search.value.trim().toLowerCase();
+      overlay.querySelectorAll('.sa-store').forEach(l => { l.hidden = q !== '' && !l.textContent.toLowerCase().includes(q); });
+    });
+    overlay.querySelector('[data-sp-clear]').addEventListener('click', () => { boxes().forEach(b => { b.checked = false; }); count(); });
+    const close = () => { overlay.remove(); btn.focus(); };
+    overlay.querySelectorAll('[data-sp-close]').forEach(b => b.addEventListener('click', close));
+    // Escape closes the chooser only, not a form dialog under it.
+    overlay.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+    overlay.querySelector('[data-sp-done]').addEventListener('click', () => {
+      const codes = mode() === 'all' ? [] : boxes().filter(b => b.checked).map(b => b.value);
+      if (mode() !== 'all' && !codes.length) {
+        const el = overlay.querySelector('#sp-count');
+        el.textContent = `Tick a store, or choose ${allLabel}`;
+        el.classList.add('sp-warn');
+        return;
+      }
+      inputEl.value = codes.join(', ');
+      inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+      inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+      close();
+    });
+    sync();
+    (overlay.querySelector('input[name="sp-mode"]:checked') || overlay.querySelector('input'))?.focus();
+  });
+}
+
 export async function openStoreAccessEditor({ kind, id, title, onSaved }) {
   const url = kind === 'user'
     ? `/api/v1/admin/users/stores?id=${encodeURIComponent(id)}`
@@ -284,6 +439,7 @@ export async function openStoreAccessEditor({ kind, id, title, onSaved }) {
         </fieldset>
         <div class="sa-list-wrap" id="sa-list-wrap">
           <div class="form-label" id="sa-list-label">Stores</div>
+          ${storeGroupSelects(all)}
           ${all.length > 8 ? '<input type="search" class="form-input sa-search" id="sa-search" placeholder="Find a store" aria-label="Find a store" autocomplete="off">' : ''}
           <div class="sa-list">${all.length ? all.map(o => `<label class="sa-store"><input type="checkbox" value="${esc(o.code)}" ${ticked.has(o.code) ? 'checked' : ''}> <span>${esc(o.name)}</span><span class="store-switch-meta">${esc(o.type || '')}${o.sellable ? ' · sells' : ''}</span></label>`).join('')
             : '<div class="sa-hint">No stores yet. Add them in Setup &rarr; Location.</div>'}</div>
@@ -303,6 +459,11 @@ export async function openStoreAccessEditor({ kind, id, title, onSaved }) {
   };
   overlay.querySelectorAll('input[name="sa-mode"]').forEach(r => r.addEventListener('change', syncList));
   syncList();
+  // 389.4: a region or a state ticks its stores.
+  wireStoreGroupSelects(overlay, all, codes => {
+    const set = new Set(codes);
+    overlay.querySelectorAll('.sa-store input').forEach(b => { if (set.has(b.value)) b.checked = true; });
+  });
   const search = overlay.querySelector('#sa-search');
   if (search) search.addEventListener('input', () => {
     const q = search.value.trim().toLowerCase();

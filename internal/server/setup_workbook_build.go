@@ -230,6 +230,9 @@ func (run *swRun) docSheet(sh swSheet, filled bool) (engines.XLSXSheet, error) {
 		if sh.Doctype == "Location" && f.Fieldname == "parent" {
 			hint = append(hint, "write your head office (the screen fills this in; the workbook does not)")
 		}
+		if sh.Doctype == "Vendor" && f.Fieldname == "gstin" {
+			hint = append(hint, "URP if not registered for GST") // 410.5
+		}
 		if keys[f.Fieldname] {
 			hint = append(hint, "finds the record")
 		}
@@ -248,6 +251,9 @@ func (run *swRun) docSheet(sh swSheet, filled bool) (engines.XLSXSheet, error) {
 				v := rec.Data[f.Fieldname]
 				if f.Fieldname == "code" && swText(v) == "" {
 					v = rec.ID
+				}
+				if sh.Doctype == "Vendor" && f.Fieldname == "gstin" {
+					v = engines.VendorGSTINShown(rec.Data) // 410.5: URP
 				}
 				switch f.Fieldtype {
 				case "Link":

@@ -71,7 +71,7 @@ async function runHeal(h, typed) {
 function renderStrip(c) {
   const root = document.getElementById('view-root');
   let strip = document.getElementById('heal-strip');
-  const w = waiting(c);
+  const w = waiting(c).filter(h => !h.repeatable); // 368.3: a repeatable heal is the client's choice, no strip
   if (!w.length || !root) { strip?.remove(); return; }
   if (!strip) {
     strip = document.createElement('div');
@@ -197,7 +197,8 @@ async function renderHealDetail(container, h, c) {
       const v = inp.value.trim();
       if (v && v !== r.proposed) typed[r.doctype + '/' + r.id] = v;
     });
-    if (!await showCustomConfirm(ro ? `Heal ${num(st.count)} records? It runs once.` : `Give ${num(st.count)} records their ${st.field_label}? It runs once.`, 'Run heal')) return;
+    const once = st.repeatable ? '' : ' It runs once.';
+    if (!await showCustomConfirm(ro ? `Heal ${num(st.count)} records?${once}` : `Give ${num(st.count)} records their ${st.field_label}?${once}`, 'Run heal')) return;
     b.disabled = true;
     if (await runHeal(st, typed)) openHealer(''); else b.disabled = false;
   });

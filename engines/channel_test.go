@@ -118,24 +118,90 @@ func TestStage356AmazonOrderContract(t *testing.T) {
 			t.Errorf("path = %s", r.URL.Path)
 		}
 		query := r.URL.Query()
-		if query.Get("includedData") != "RECIPIENT,BUYER" || query.Get("paginationToken") != "NEXT-1" || query.Get("nextToken") != "" || query.Get("maxResultsPerPage") != "50" {
+		// 402.1: FULFILLMENT carries a v2026 order's status and who ships it.
+		if query.Get("includedData") != "BUYER,RECIPIENT,FULFILLMENT" || query.Get("paginationToken") != "NEXT-1" || query.Get("nextToken") != "" || query.Get("maxResultsPerPage") != "50" {
 			t.Errorf("query = %s", r.URL.RawQuery)
 		}
 		if r.Header.Get("x-amz-access-token") != "token" {
 			t.Errorf("missing LWA access token")
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"orders":[{"orderId":"AMZ-356","buyer":{"buyerName":"Buyer"},"recipient":{"deliveryAddress":{"name":"Buyer","addressLine1":"1 Main","city":"Bengaluru","stateOrRegion":"KA","postalCode":"560001","countryCode":"IN","phone":"9999999999"}},"orderItems":[{"quantityOrdered":2,"product":{"sellerSku":"AMZ-SKU","price":{"unitPrice":{"amount":"199.50","currencyCode":"INR"}}}}]}],"pagination":{"nextToken":"NEXT-2"}}`))
+		item := func(id string) string {
+			return `"orderItems":[{"orderItemId":"` + id + `","quantityOrdered":2,"product":{"sellerSku":"AMZ-SKU","price":{"unitPrice":{"amount":"199.50","currencyCode":"INR"}}}}]`
+		}
+		_, _ = w.Write([]byte(`{"orders":[` +
+			`{"orderId":"AMZ-356","fulfillment":{"fulfillmentStatus":"UNSHIPPED","fulfilledBy":"MERCHANT"},"buyer":{"buyerName":"Buyer"},"recipient":{"deliveryAddress":{"name":"Buyer","addressLine1":"1 Main","city":"Bengaluru","stateOrRegion":"KA","postalCode":"560001","countryCode":"IN","phone":"9999999999"}},` + item("OI-1") + `},` +
+			`{"orderId":"AMZ-PART","fulfillment":{"fulfillmentStatus":"PARTIALLY_SHIPPED","fulfilledBy":"MERCHANT"},` + item("OI-2") + `},` +
+			`{"orderId":"AMZ-CXL","fulfillment":{"fulfillmentStatus":"CANCELLED","fulfilledBy":"MERCHANT"},` + item("OI-3") + `},` +
+			`{"orderId":"AMZ-FBA","fulfillment":{"fulfillmentStatus":"UNSHIPPED","fulfilledBy":"AMAZON"},` + item("OI-4") + `},` +
+			`{"orderId":"AMZ-PEND","fulfillment":{"fulfillmentStatus":"PENDING","fulfilledBy":"MERCHANT"},` + item("OI-5") + `},` +
+			`{"orderId":"AMZ-AVAIL","fulfillment":{"fulfillmentStatus":"PENDING_AVAILABILITY","fulfilledBy":"MERCHANT"},` + item("OI-6") + `},` +
+			`{"orderId":"AMZ-UNF","fulfillment":{"fulfillmentStatus":"UNFULFILLABLE","fulfilledBy":"MERCHANT"},` + item("OI-7") + `},` +
+			`{"orderId":"AMZ-SHIP","fulfillment":{"fulfillmentStatus":"SHIPPED","fulfilledBy":"MERCHANT"},` + item("OI-8") + `}` +
+			`],"pagination":{"nextToken":"NEXT-2"}}`))
 	}))
 	defer server.Close()
 	connector := amazonSPConnector{}
 	page, err := connector.PullOrders(context.Background(), map[string]string{"base_url": server.URL, "seller_id": "SELLER", "marketplace_id": "A21TJRUUN4KGV", "access_token": "token"}, ConnectorPullRequest{Cursor: "NEXT-1", Limit: 50})
-	if err != nil || len(page.Orders) != 1 || page.NextCursor != "NEXT-2" {
+	if err != nil || page.NextCursor != "NEXT-2" {
 		t.Fatalf("page=%#v err=%v", page, err)
 	}
-	order := page.Orders[0]
+	got := map[string]ConnectorOrder{}
+	for _, o := range page.Orders {
+		got[o.ChannelOrderID] = o
+	}
+	// Not paid, not fulfillable or already shipped: not returned at all.
+	if len(page.Orders) != 4 {
+		t.Fatalf("orders = %v, want AMZ-356, AMZ-PART, AMZ-CXL and AMZ-FBA", got)
+	}
+	order := got["AMZ-356"]
 	if order.CustomerName != "Buyer" || order.ShippingState != "KA" || order.Lines[0].ChannelSKU != "AMZ-SKU" || order.Lines[0].UnitPrice != 199.5 {
 		t.Fatalf("order=%#v", order)
+	}
+	if order.Lines[0].ChannelLineID != "OI-1" || order.Status != "" || order.FulfilledByChannel {
+		t.Fatalf("AMZ-356 = %#v, want line id OI-1, to fulfil, shipped by the seller", order)
+	}
+	if o := got["AMZ-PART"]; o.Status != "" || o.FulfilledByChannel {
+		t.Fatalf("a part-shipped order still has lines to ship: %#v", o)
+	}
+	if o := got["AMZ-CXL"]; o.Status != ChannelOrderCancelled {
+		t.Fatalf("a cancelled order must come back marked cancelled: %#v", o)
+	}
+	if o := got["AMZ-FBA"]; !o.FulfilledByChannel || o.Lines[0].ChannelLineID != "OI-4" {
+		t.Fatalf("an FBA order must be marked shipped by the channel: %#v", o)
+	}
+}
+
+// TestAmazonShipmentConfirmationBody pins what Amazon's confirmShipment gets
+// (402.1): the order-item ids and quantities, a numeric package reference
+// unique within the order, and the carrier by code and by name.
+func TestAmazonShipmentConfirmationBody(t *testing.T) {
+	var body map[string]interface{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/orders/v0/orders/AMZ-1/shipmentConfirmation" {
+			t.Errorf("request = %s %s", r.Method, r.URL.Path)
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	cred := map[string]string{"base_url": server.URL, "seller_id": "SELLER", "marketplace_id": "A21TJRUUN4KGV", "access_token": "token"}
+	update := ConnectorStatusUpdate{ChannelOrderID: "AMZ-1", Status: "Shipped", Carrier: "Delhivery", TrackingNumber: "TRK-9", PackageNumber: 2,
+		Items: []ConnectorStatusLine{{OrderItemID: "OI-1", Quantity: 1}}}
+	if err := (amazonSPConnector{}).PushOrderStatus(context.Background(), cred, update); err != nil {
+		t.Fatal(err)
+	}
+	pkg, _ := body["packageDetail"].(map[string]interface{})
+	items, _ := pkg["orderItems"].([]interface{})
+	if body["marketplaceId"] != "A21TJRUUN4KGV" || pkg["packageReferenceId"] != "2" || pkg["carrierCode"] != "Delhivery" || pkg["carrierName"] != "Delhivery" || pkg["trackingNumber"] != "TRK-9" || len(items) != 1 {
+		t.Fatalf("body = %v", body)
+	}
+	if line, _ := items[0].(map[string]interface{}); line["orderItemId"] != "OI-1" || line["quantity"] != float64(1) {
+		t.Fatalf("item = %v", items[0])
+	}
+	update.Items = []ConnectorStatusLine{{OrderItemID: "", Quantity: 1}}
+	if err := (amazonSPConnector{}).PushOrderStatus(context.Background(), cred, update); err == nil {
+		t.Fatal("a line without its order-item id must be refused here, not by Amazon")
 	}
 }
 
@@ -154,7 +220,7 @@ func TestStage356FlipkartOrderContract(t *testing.T) {
 		t.Fatalf("page=%#v err=%v", page, err)
 	}
 	order := page.Orders[0]
-	if order.LocationCode != "LOC-FK" || order.Lines[0].ChannelSKU != "FK-SKU" || order.Lines[0].UnitPrice != 275.25 {
+	if order.LocationCode != "LOC-FK" || order.Lines[0].ChannelSKU != "FK-SKU" || order.Lines[0].UnitPrice != 275.25 || order.Lines[0].ChannelLineID != "ITEM-1" {
 		t.Fatalf("order=%#v", order)
 	}
 }

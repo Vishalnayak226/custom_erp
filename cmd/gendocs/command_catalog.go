@@ -171,6 +171,9 @@ var commandNotes = map[string]commandNote{
 	"POST /api/v1/loyalty/redeem": {
 		Inputs: "points value, liability release, redemption number", Preconditions: "a customer with enough points; a bill to apply to",
 		Invariants: "points redeemed never exceed the balance; the liability release equals the points' value"},
+	"POST /api/v1/loyalty/coupons/generate": {
+		Inputs: "the codes (random, checked free against every voucher), batch number, status; the client sends the count and the coupon terms", Preconditions: "a role that may create vouchers and sees full codes; 1 to 500 coupons",
+		Invariants: "every code is unique; all coupons of a batch are saved in one transaction or none; codes are returned once, for printing", Idempotency: noIdempotency, Audit: docRowOnly},
 	"POST /api/v1/pos/loyalty/redemption/start": {
 		Inputs: "one-time code, expiry", Preconditions: "a customer with points; an open cart", Invariants: "one open redemption per cart"},
 	"POST /api/v1/pos/loyalty/redemption/verify": {
@@ -490,6 +493,9 @@ var commandNotes = map[string]commandNote{
 		Inputs: "cancel stamp", Preconditions: "the caller's own running export", Invariants: "a cancelled export delivers nothing", Idempotency: "cancel is idempotent", Audit: "none (not an export)"},
 	"POST /api/v1/dashboards/export": {
 		Inputs: "the dataset computed server-side, masked by role", Preconditions: "exports not frozen", Invariants: "the file holds what the dashboard shows for this role"},
+	"POST /api/v1/loyalty/coupons/export": {
+		Inputs: "whether the role sees full or masked codes; the client sends the count", Preconditions: "a role that may read vouchers; exports not frozen",
+		Invariants: "the browser downloads the coupon list only after this is accepted; a frozen export downloads nothing"},
 	"POST /api/v1/pim/export-templates/{id}/run": {
 		Inputs: "the feed's columns from the template's field maps", Preconditions: "a template; exports not frozen", Invariants: "every column comes through a template field or a field map; a field appears in one column"},
 	"POST /api/v1/pim/feeds/{id}/run": {

@@ -138,9 +138,10 @@ func Run() {
 	// accumulating forever for an export nobody downloads.
 	engines.StartReportExportRetentionSweeper(workerCtx, 1*time.Hour)
 
-	// Start Scheduled Report Worker (Stage 26.10.4) - daily-granularity scan
-	// for Active ScheduledReport documents whose next_run_date has arrived.
-	engines.StartScheduledReportWorker(workerCtx, 1*time.Hour)
+	// Start Scheduled Report Worker (Stage 26.10.4) - a scan for Active
+	// ScheduledReport documents whose next run date and time have come.
+	// 424.6: every five minutes, so a schedule goes out close to its time.
+	engines.StartScheduledReportWorker(workerCtx, 5*time.Minute)
 
 	// Start Wave Auto-Creation Worker (Stage 42.4.1, open decision 5) -
 	// hourly scan for Active WaveTemplates whose run_daily_at has arrived
@@ -166,6 +167,10 @@ func Run() {
 	// Start Loyalty Expiry Worker (Stage 26.7.3) - daily-granularity sweep
 	// of lapsed loyalty point lots.
 	engines.StartLoyaltyExpiryWorker(workerCtx, 1*time.Hour)
+
+	// 403.7: an expired gift card's balance to income, off until
+	// pos.gift_card_breakage.
+	engines.StartGiftCardBreakageWorker(workerCtx, 1*time.Hour)
 
 	// Start Dunning Worker (Stage 37.4.4) - daily-granularity scan of
 	// overdue SalesInvoices, dispatching Reminder/Escalation notifications
@@ -486,6 +491,9 @@ func registerRoutes() {
 	http.HandleFunc("GET /api/v1/pos/advances", apiMiddleware(handlePOSAdvances))
 	http.HandleFunc("POST /api/v1/pos/advances", apiMiddleware(commandKeyed("pos.advance.take", handlePOSAdvances)))
 	http.HandleFunc("POST /api/v1/pos/advances/refund", apiMiddleware(handlePOSAdvanceRefund))
+	// 403.11: the customer's code before their store credit pays a bill.
+	http.HandleFunc("POST /api/v1/pos/store-credit/otp/start", apiMiddleware(handleStoreCreditOTPStart))
+	http.HandleFunc("POST /api/v1/pos/store-credit/otp/verify", apiMiddleware(handleStoreCreditOTPVerify))
 	// Stage 85.E2/85.E3: the store's tenders and salesmen.
 	http.HandleFunc("GET /api/v1/pos/tenders", apiMiddleware(handlePOSTenders))
 	http.HandleFunc("GET /api/v1/pos/salesmen", apiMiddleware(handlePOSSalesmen))
@@ -883,6 +891,9 @@ func registerRoutes() {
 	// Stage 55.17: vouchers and campaigns in words, for the Loyalty screen.
 	http.HandleFunc("GET /api/v1/loyalty/vouchers", apiMiddleware(moduleGate("crm_loyalty", handleLoyaltyVoucherOverview)))
 	http.HandleFunc("GET /api/v1/loyalty/campaigns", apiMiddleware(moduleGate("crm_loyalty", handleLoyaltyCampaignOverview)))
+	http.HandleFunc("POST /api/v1/loyalty/coupons/generate", apiMiddleware(moduleGate("crm_loyalty", handleCouponGenerate)))
+	http.HandleFunc("GET /api/v1/loyalty/coupons/{id}/slip", apiMiddleware(moduleGate("crm_loyalty", handleCouponSlip)))
+	http.HandleFunc("POST /api/v1/loyalty/coupons/export", apiMiddleware(moduleGate("crm_loyalty", handleCouponExport)))
 	http.HandleFunc("POST /api/v1/pos/price-override", apiMiddleware(handlePOSPriceOverride))
 	// Stage 47.3.3: the two ends of a payment-provider round trip. The
 	// authorization is raised by /checkout itself with authorize_only, so
@@ -1478,14 +1489,14 @@ func registerRoutes() {
 	// featureGate doc comments for why both stay).
 	http.HandleFunc("POST /api/v1/integration/shopify/product/map", apiMiddleware(inboundWebhookGate(moduleGate("oms", featureGate("oms_integration", handleShopifyProductMap)))))
 	http.HandleFunc("POST /api/v1/integration/shopify/order", apiMiddleware(inboundWebhookGate(moduleGate("oms", featureGate("oms_integration", handleShopifyOrderWebhook)))))
-	// Stage 99: Shopify - the setup page, its actions, and the public webhook.
-	http.HandleFunc("POST /api/v1/integration/shopify/webhook", apiMiddleware(inboundWebhookGate(moduleGate("oms", handleShopifyWebhook))))
-	http.HandleFunc("GET /api/v1/shopify/{channel}", apiMiddleware(moduleGate("oms", handleShopifyOverview)))
-	http.HandleFunc("GET /api/v1/shopify/{channel}/links", apiMiddleware(moduleGate("oms", handleShopifyLinks)))
-	http.HandleFunc("GET /api/v1/shopify/{channel}/mismatch", apiMiddleware(moduleGate("oms", handleShopifyMismatch)))
-	http.HandleFunc("POST /api/v1/shopify/{channel}/credentials", apiMiddleware(moduleGate("oms", handleShopifyCredentials)))
-	http.HandleFunc("POST /api/v1/shopify/{channel}/settings", apiMiddleware(moduleGate("oms", handleShopifySettings)))
-	http.HandleFunc("POST /api/v1/shopify/{channel}/do/{action}", apiMiddleware(moduleGate("oms", handleShopifyAction)))
+	// Stage 99: Shopify - the setup page, its actions, and the public webhook; any of PIM, OMS, CRM (386.1).
+	http.HandleFunc("POST /api/v1/integration/shopify/webhook", apiMiddleware(inboundWebhookGate(moduleGateAny([]string{"pim", "oms", "crm_loyalty"}, handleShopifyWebhook))))
+	http.HandleFunc("GET /api/v1/shopify/{channel}", apiMiddleware(moduleGateAny([]string{"pim", "oms", "crm_loyalty"}, handleShopifyOverview)))
+	http.HandleFunc("GET /api/v1/shopify/{channel}/links", apiMiddleware(moduleGateAny([]string{"pim", "oms", "crm_loyalty"}, handleShopifyLinks)))
+	http.HandleFunc("GET /api/v1/shopify/{channel}/mismatch", apiMiddleware(moduleGateAny([]string{"pim", "oms", "crm_loyalty"}, handleShopifyMismatch)))
+	http.HandleFunc("POST /api/v1/shopify/{channel}/credentials", apiMiddleware(moduleGateAny([]string{"pim", "oms", "crm_loyalty"}, handleShopifyCredentials)))
+	http.HandleFunc("POST /api/v1/shopify/{channel}/settings", apiMiddleware(moduleGateAny([]string{"pim", "oms", "crm_loyalty"}, handleShopifySettings)))
+	http.HandleFunc("POST /api/v1/shopify/{channel}/do/{action}", apiMiddleware(moduleGateAny([]string{"pim", "oms", "crm_loyalty"}, handleShopifyAction)))
 	http.HandleFunc("POST /api/v1/oms/orders/{id}/channel-change-done", apiMiddleware(moduleGate("oms", handleChannelChangeDone)))
 
 	// Store Fulfillment & Returns APIs. moduleGate("wms",...) (Stage 27) now
@@ -1605,11 +1616,28 @@ func registerRoutes() {
 	http.HandleFunc("POST /api/v1/images", apiMiddleware(handleUploadOwnerImage))
 	http.HandleFunc("POST /api/v1/images/main", apiMiddleware(handleOwnerImageAction(true)))
 	http.HandleFunc("POST /api/v1/images/remove", apiMiddleware(handleOwnerImageAction(false)))
+	http.HandleFunc("GET /api/v1/images/drop", apiMiddleware(handleGetDropImages))
+	http.HandleFunc("POST /api/v1/images/drop", apiMiddleware(handleDropImage))
 	http.HandleFunc("GET /api/v1/images/{id}/thumbnail", apiMiddleware(handleImageThumbnail))
 	http.HandleFunc("GET /api/v1/images/{id}/file", apiMiddleware(handleImageFile))
 	http.HandleFunc("GET /api/v1/admin/image-drive", apiMiddleware(handleGetImageDrive))
 	http.HandleFunc("POST /api/v1/admin/image-drive", apiMiddleware(handleSaveImageDrive))
 	http.HandleFunc("POST /api/v1/admin/image-drive/test", apiMiddleware(handleTestImageDrive))
+	// Ask 413: AI product photos on the client's own OpenRouter account - the
+	// setup (admin) and PIM's runs and approval queue.
+	http.HandleFunc("GET /api/v1/admin/ai-photos", apiMiddleware(moduleGate("pim", handleGetAIPhotos)))
+	http.HandleFunc("POST /api/v1/admin/ai-photos", apiMiddleware(moduleGate("pim", handleSaveAIPhotos)))
+	http.HandleFunc("POST /api/v1/admin/ai-photos/test", apiMiddleware(moduleGate("pim", handleTestAIPhotos)))
+	http.HandleFunc("GET /api/v1/admin/ai-photos/models", apiMiddleware(moduleGate("pim", handleAIPhotoModels)))
+	http.HandleFunc("GET /api/v1/pim/ai-photos/status", apiMiddleware(moduleGate("pim", handleAIPhotoStatus)))
+	http.HandleFunc("GET /api/v1/pim/ai-photos/usage", apiMiddleware(moduleGate("pim", handleAIPhotoUsage)))
+	http.HandleFunc("POST /api/v1/pim/ai-photos/runs", apiMiddleware(moduleGate("pim", commandKeyed("pim.ai_photos.run", handleStartAIPhotoRun))))
+	http.HandleFunc("GET /api/v1/pim/ai-photos/runs/{id}", apiMiddleware(moduleGate("pim", handleAIPhotoRun)))
+	http.HandleFunc("GET /api/v1/pim/ai-photos/drafts", apiMiddleware(moduleGate("pim", handleListAIPhotoDrafts)))
+	http.HandleFunc("GET /api/v1/pim/ai-photos/drafts/{id}/thumbnail", apiMiddleware(moduleGate("pim", handleAIPhotoDraftFile(true))))
+	http.HandleFunc("GET /api/v1/pim/ai-photos/drafts/{id}/file", apiMiddleware(moduleGate("pim", handleAIPhotoDraftFile(false))))
+	http.HandleFunc("POST /api/v1/pim/ai-photos/drafts/{id}/approve", apiMiddleware(moduleGate("pim", handleApproveAIPhoto)))
+	http.HandleFunc("POST /api/v1/pim/ai-photos/drafts/{id}/reject", apiMiddleware(moduleGate("pim", handleRejectAIPhoto)))
 	http.HandleFunc("GET /api/v1/admin/image-drive/copy", apiMiddleware(handleImageDriveCopyPreview))
 	http.HandleFunc("POST /api/v1/admin/image-drive/copy", apiMiddleware(handleImageDriveCopyStart))
 	http.HandleFunc("POST /api/v1/finance/vendor-credit-note/{id}/post", apiMiddleware(handlePostVendorCreditNote))
@@ -1726,6 +1754,13 @@ func registerRoutes() {
 	http.HandleFunc("GET /api/v1/marketplace/channels/{channel}/listings/link-preview", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleChannelListingsLinkPreview))))
 	http.HandleFunc("POST /api/v1/marketplace/channels/{channel}/listings/link", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleChannelListingsLink))))
 	http.HandleFunc("POST /api/v1/marketplace/channels/{channel}/listings/stock-sync", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleChannelListingsStockSync))))
+	// 402.4: a channel that runs on files - order report in, stock and dispatch sheets out.
+	http.HandleFunc("GET /api/v1/marketplace/channels/{channel}/file-profile", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleChannelFileProfile))))
+	http.HandleFunc("POST /api/v1/marketplace/channels/{channel}/file-profile", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleChannelFileProfileSave))))
+	http.HandleFunc("POST /api/v1/marketplace/channels/{channel}/file-profile/sample", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleChannelFileSample))))
+	http.HandleFunc("POST /api/v1/marketplace/channels/{channel}/order-file", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleChannelOrderFile))))
+	http.HandleFunc("GET /api/v1/marketplace/channels/{channel}/stock-sheet", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleChannelStockSheet))))
+	http.HandleFunc("GET /api/v1/marketplace/channels/{channel}/dispatch-sheet", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleChannelDispatchSheet))))
 	// Stage 35.7: virtual-bundle availability and stocked-kit warehouse moves.
 	http.HandleFunc("GET /api/v1/oms/bundles/{sku}/availability", apiMiddleware(moduleGate("oms", handleBundleAvailability)))
 	http.HandleFunc("POST /api/v1/wms/bundles/{operation}", apiMiddleware(moduleGate("wms", handleBundleAssembly)))
@@ -1879,6 +1914,18 @@ func registerRoutes() {
 	http.HandleFunc("POST /api/v1/api-access/keys/{id}/webhooks/deliveries/{d}/resend", apiMiddleware(handleAPIAccessWebhookResend))
 	http.HandleFunc("GET /api/v1/api-access/attention", apiMiddleware(handleAPIAccessAttention))
 	http.HandleFunc("POST /api/v1/api-access/keys/{id}/fix", apiMiddleware(handleAPIAccessFix))
+	// 370.18: Settings › Add-ons (capability admin.api-credentials).
+	http.HandleFunc("GET /api/v1/addons", apiMiddleware(handleListAddons))
+	http.HandleFunc("POST /api/v1/addons", apiMiddleware(handleRequestAddon))
+	http.HandleFunc("POST /api/v1/addons/check", apiMiddleware(handleCheckAddon))
+	http.HandleFunc("GET /api/v1/addons/{id}", apiMiddleware(handleGetAddon))
+	http.HandleFunc("POST /api/v1/addons/{id}/pause", apiMiddleware(handleAddonState("pause")))
+	http.HandleFunc("POST /api/v1/addons/{id}/resume", apiMiddleware(handleAddonState("resume")))
+	http.HandleFunc("POST /api/v1/addons/{id}/revoke", apiMiddleware(handleAddonState("revoke")))
+	http.HandleFunc("POST /api/v1/addons/{id}/rollback", apiMiddleware(handleRollbackAddon))
+	http.HandleFunc("POST /api/v1/addons/{id}/handover", apiMiddleware(handleHandOverAddon))
+	http.HandleFunc("GET /api/v1/addons/{id}/export", apiMiddleware(handleExportAddon))
+	http.HandleFunc("GET /api/v1/addon-notes/{doctype}/{id}", apiMiddleware(handleListAddonNotes)) // 370.20
 	// Stage 38.8: the OpenAPI document, generated from the public route table
 	// on every request so it can never be stale.
 	http.HandleFunc("GET /api/v1/admin/public-api/openapi.json", apiMiddleware(handlePublicAPIOpenAPISpec))

@@ -106,7 +106,15 @@ The event carries no fields: read the record at `record_url` with your key.
 HMAC-SHA256, keyed with your signing secret, of `<timestamp>.<raw body>`.
 Refuse a delivery whose signature does not match, or whose timestamp is more
 than a few minutes old. `X-Webhook-Event` names the event and
-`X-Webhook-Delivery` identifies the delivery, so you can drop a repeat.
+`X-Webhook-Delivery` identifies the delivery.
+
+**Drop a repeat by its event id.** The body also has `id`, `version`,
+`attempt` and `subscription_id`, and the headers `X-Webhook-Event-Id`,
+`X-Webhook-Version` and `X-Webhook-Attempt` repeat them. `id` stays the same
+on every try and every resend of one event, so keep the ids you have handled
+and ignore one you have seen. `version` is `1`; a change that would break your
+receiver comes as a new version. A field marked sensitive for its document
+type is sent as `[REDACTED]`.
 
 Answer with any 2xx to accept it. Any other answer, a network error or a timeout is
 retried with backoff. Every try shows under **Deliveries** on the key, where

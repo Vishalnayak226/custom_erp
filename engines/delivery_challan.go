@@ -301,7 +301,7 @@ func CreateDeliveryChallan(tenantID string, in ChallanInput, userID, role string
 		}
 		return id, "Pending Approval", nil
 	}
-	if err := setDocumentStatus(tenantID, DeliveryChallanDoctype, id, "Approved", data); err != nil {
+	if err := setDocumentStatusBy(tenantID, userID, DeliveryChallanDoctype, id, "Approved", data); err != nil {
 		return id, "Draft", err
 	}
 	return id, "Approved", nil

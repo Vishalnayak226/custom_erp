@@ -51,6 +51,7 @@ const STATUS = {
   revoked: ['Revoked', 'badge-secondary'],
   expired: ['Expired', 'badge-danger'],
   pending_claim: ['Waiting for developer', 'badge-secondary'],
+  paused: ['Paused', 'badge-warning'], // 370.18: its add-on is paused
 };
 
 export function statusBadge(k) {

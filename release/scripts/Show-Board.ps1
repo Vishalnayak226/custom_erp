@@ -3,15 +3,24 @@
 # that is gone (352.4).
 #
 #   pwsh release/scripts/Show-Board.ps1           the table
-#   pwsh release/scripts/Show-Board.ps1 -Detail   also files, next steps and resume commands
+#   pwsh release/scripts/Show-Board.ps1 -Detail   also files, next steps and session ids
+#   pwsh release/scripts/Show-Board.ps1 -Resume   reopen every ended session with open work (392.1)
+#   pwsh release/scripts/Show-Board.ps1 -Resume -DryRun -Skip erp-12,erp-40
 #
 # STALE: a card not updated for -StaleMinutes while its work is open.
-# GONE: the session's claude process has ended (closed, crashed or restarted).
+# GONE: no claude process runs for the session (closed or crashed). A process VS Code
+# restarted still counts as live: it carries the session id on its command line.
 # Active: when the session last did anything (its transcript). A session active in
 # the last 2 hours with no card is listed below the table.
+# -Resume opens each GONE session in state building, built or stopped as a tab of one
+# Windows Terminal window ("erp"), told to continue from its card's next step. Do not
+# also open that session in VS Code while its tab runs: two processes would share it.
 param(
     [int]$StaleMinutes = 30,
-    [switch]$Detail
+    [switch]$Detail,
+    [switch]$Resume,
+    [switch]$DryRun,
+    [string[]]$Skip = @()
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/BoardCommon.ps1"
@@ -38,10 +47,11 @@ Write-Output ''
 
 $cards = Read-BoardCards
 $seen = Get-BoardTranscripts
+$live = Get-BoardLiveSessions $cards
 
 $rows = foreach ($c in $cards) {
     $updated = [datetime]$c.updated
-    $alive = Test-BoardPidAlive $c.pid
+    $alive = $live.ContainsKey("$($c.sid)")
     $flags = @()
     if (-not $alive) { $flags += 'GONE' }
     elseif ($c.state -notin @('ready', 'idle', 'stopped') -and ($now - $updated).TotalMinutes -gt $StaleMinutes) { $flags += 'STALE' }
@@ -86,8 +96,122 @@ if ($Detail) {
         Write-Output "  session id: $($c.sid)"
     }
 }
-if ($gone.Count) {
+if ($gone.Count -and -not $Resume) {
     Write-Output ''
-    Write-Output 'Gone with work open - reopen each in a terminal in the repo folder:'
-    foreach ($g in $gone) { Write-Output ("  claude --resume {0}    # {1}: {2}" -f $g._card.sid, $g.Session, $g.Next) }
+    Write-Output 'Gone with work open (Show-Board.ps1 -Resume reopens those building, built or stopped):'
+    foreach ($g in $gone) { Write-Output ("  {0} [{1}] {2}: {3}" -f $g.Session, $g._card.state, $g._card.sid, $g.Next) }
 }
+
+if (-not $Resume) { exit 0 }
+
+# ---- -Resume: reopen ended sessions (392.1) --------------------------------------
+Write-Output ''
+if ($f -and -not $f.stale) { Write-Output 'STOP is on: nobody is reopened. /unfreeze lifts it.'; exit 1 }
+$skipList = @($Skip | ForEach-Object { $_ -split '[,\s]+' } | Where-Object { $_ })
+$me = Get-BoardSessionId
+$todo = @(); $left = @()
+foreach ($g in $gone) {
+    $c = $g._card
+    $why = if ($c.state -notin @('building', 'built', 'stopped')) { "state $($c.state) waits on something else" }
+           elseif ($c.sid -eq 'manual' -or $c.sid -eq $me) { 'not a session that can be reopened' }
+           elseif (-not $seen.ContainsKey($c.sid)) { 'no transcript on this machine' }
+           elseif ($skipList | Where-Object { $_ -eq $g.Session -or $c.sid.StartsWith($_) }) { 'skipped (-Skip)' }
+           else { '' }
+    if ($why) { $left += "  {0}: {1}" -f $g.Session, $why } else { $todo += $g }
+}
+if (-not $todo.Count) {
+    Write-Output 'Nothing to reopen: no ended session is building, built or stopped.'
+    $left | ForEach-Object { Write-Output $_ }
+    exit 0
+}
+$exe = Get-BoardClaudeExe
+$wt = Get-Command wt.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $exe) { Write-Output 'claude.exe not found (no running session, not on PATH, no VS Code extension).'; exit 1 }
+if (-not $wt) { Write-Output 'Windows Terminal (wt.exe) not found: install it from the Microsoft Store.'; exit 1 }
+
+# VS Code records the folder as c:/..., and the folder-trust answer is kept under that name.
+$dir = $script:BoardRepo -replace '^[A-Z]:', { $_.Value.ToLower() }
+
+function Open-ResumeTab($g) {
+    $c = $g._card
+    $next = if ($c.next) { $c.next } else { 'carry on where you stopped' }
+    # wt splits its command line on ';' and re-parses quotes: keep the prompt plain.
+    $prompt = ("continue: {0}. Update your card (Set-Card.ps1) when your state changes." -f $next.TrimEnd('.')) -replace '"', "'" -replace ';', ',' -replace '[\r\n]+', ' '
+    $wtArgs = '-w erp new-tab --title "{0}" --suppressApplicationTitle -d "{1}" "{2}" --resume {3} --permission-mode auto "{4}"' -f $g.Session, $dir, $exe, $c.sid, $prompt
+    Write-Output ("  {0} [{1}] ask {2}: {3}" -f $g.Session, $c.state, $c.ask, $next)
+    if (-not $DryRun) { Start-CleanTab $wtArgs }
+}
+function Start-CleanTab([string]$wtArgs) {
+    # Run from inside a Claude session (/resume-all, /unfreeze), the tab inherits that
+    # session's variables: CLAUDE_CODE_CHILD_SESSION turns the reopened session's
+    # transcript off (it never shows on the board and its work is not kept), and the
+    # session id and message pipe are the caller's (392.1, found by the live test).
+    # They are cleared around the launch; one the user set for the account or machine stays.
+    $keep = @([Environment]::GetEnvironmentVariables('User').Keys) + @([Environment]::GetEnvironmentVariables('Machine').Keys)
+    $saved = @{}
+    foreach ($v in @(Get-ChildItem env: | Where-Object { $_.Name -match '^(CLAUDE|VSCODE_|ELECTRON_|MCP_CONNECTION)' -and $keep -notcontains $_.Name })) {
+        $saved[$v.Name] = $v.Value
+        Remove-Item -LiteralPath "env:$($v.Name)"
+    }
+    try { Start-Process -FilePath $wt.Source -ArgumentList $wtArgs }
+    finally { foreach ($k in $saved.Keys) { Set-Item -LiteralPath "env:$k" -Value $saved[$k] } }
+}
+function Test-TookPrompt([string]$sid, [datetime]$since) {
+    # The CLI touches the transcript as it opens it, before any prompt goes in, so the
+    # file's time proves nothing (392.1's live test): look for a user line written since.
+    $p = Join-Path (Get-BoardTranscriptDir) "$sid.jsonl"
+    if (-not (Test-Path -LiteralPath $p)) { return $false }
+    $utc = $since.ToUniversalTime()
+    foreach ($l in @(Get-Content -LiteralPath $p -Tail 40 -ErrorAction SilentlyContinue)) {
+        if ($l -notmatch '"type":"user"') { continue }
+        try { $j = $l | ConvertFrom-Json -ErrorAction Stop } catch { continue }
+        $t = $j.timestamp
+        if ($j.type -ne 'user' -or -not $t) { continue }
+        $t = if ($t -is [datetime]) { if ($t.Kind -eq 'Unspecified') { [datetime]::SpecifyKind($t, 'Utc') } else { $t.ToUniversalTime() } } else { ([datetimeoffset]"$t").UtcDateTime }
+        if ($t -gt $utc) { return $true }
+    }
+    return $false
+}
+function Wait-TookPrompt([object[]]$gs, [datetime]$since, [int]$seconds) {
+    # A resumed session writes a user line when its prompt goes in; until then it is
+    # waiting on a question in its tab (the claude CLI asks a few once per machine), or
+    # still loading a long transcript. It must still be running too.
+    $end = (Get-Date).AddSeconds($seconds)
+    do {
+        $up = Get-BoardLiveSessions @($gs | ForEach-Object { $_._card })
+        $waiting = @($gs | Where-Object { -not ($up.ContainsKey("$($_._card.sid)") -and (Test-TookPrompt $_._card.sid $since)) })
+        if (-not $waiting.Count) { break }
+        Start-Sleep -Seconds 2
+    } while ((Get-Date) -lt $end)
+    foreach ($g in $waiting) { $g | Add-Member -Force NotePropertyName Ended -NotePropertyValue (-not $up.ContainsKey("$($g._card.sid)")) }
+    return $waiting
+}
+function Format-Waiting($g) {
+    if ($g.Ended) { "{0} has ended: its tab in the 'erp' window shows why" -f $g.Session }
+    else { "{0} is waiting on a question in its tab in the 'erp' window" -f $g.Session }
+}
+
+Write-Output ("{0} {1} session(s) as tabs of the Windows Terminal window 'erp':" -f $(if ($DryRun) { 'Would reopen' } else { 'Reopening' }), $todo.Count)
+if ($DryRun) {
+    foreach ($g in $todo) { Open-ResumeTab $g }
+    if ($left.Count) { Write-Output 'Left closed:'; $left | ForEach-Object { Write-Output $_ } }
+    exit 0
+}
+# The first tab goes alone: if it stops on a question, every later tab would too.
+$since = Get-Date
+Open-ResumeTab $todo[0]
+$first = @(Wait-TookPrompt @($todo[0]) $since 90)
+if ($first.Count) {
+    Write-Output ("{0} (no prompt taken in 90 s). Answer or close it, then run this again." -f (Format-Waiting $first[0]))
+    if ($todo.Count -gt 1) { Write-Output ("Not opened yet: {0}" -f (($todo | Select-Object -Skip 1 | ForEach-Object { $_.Session }) -join ', ')) }
+    exit 0
+}
+foreach ($g in $todo | Select-Object -Skip 1) {
+    Open-ResumeTab $g
+    Start-Sleep -Seconds 4   # one claude starting at a time keeps the laptop cool
+}
+if ($left.Count) { Write-Output 'Left closed:'; $left | ForEach-Object { Write-Output $_ } }
+$waiting = @(Wait-TookPrompt $todo $since 90)
+Write-Output ("Working now: {0} of {1}." -f ($todo.Count - $waiting.Count), $todo.Count)
+foreach ($g in $waiting) { Write-Output ("  " + (Format-Waiting $g)) }
+Write-Output 'Leave these sessions closed in VS Code while their terminal tabs run.'

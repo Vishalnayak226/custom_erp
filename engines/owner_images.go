@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/lib/pq"
 )
 
 // Stage 95.4/95.5: images for a Design (ProductFamily) and each Combination
@@ -135,7 +137,11 @@ func SaveOwnerImage(tenantID, ownerDoctype, code, userID string, fileBytes []byt
 			return nil, err
 		}
 	}
-	return saveOwnedMediaFile(tenantID, ownerDoctype, fileBytes, filename, code, role, userID, "", "")
+	saved, err := saveOwnedMediaFile(tenantID, ownerDoctype, fileBytes, filename, code, role, userID, "", "")
+	if err == nil && len(existing) == 0 {
+		queueAIPhotosOnFirstUpload(tenantID, userID, ownerDoctype, code) // ask 413: only when its auto switch is on
+	}
+	return saved, err
 }
 
 func setMediaRole(tenantID, mediaID, role string) error {
@@ -304,11 +310,9 @@ func loadPOImages(tenantID, poID string, withImages bool) (POImages, error) {
 	out := POImages{
 		PO: poID, PONumber: firstNonEmpty(strField(po, "po_number"), strField(po, "code"), poID),
 		Status: firstNonEmpty(strField(po, "status"), status), Vendor: strField(po, "vendor"),
-		Storage: "server", Designs: []PODesignImages{}, Items: []ImageOwner{},
+		Designs: []PODesignImages{}, Items: []ImageOwner{},
 	}
-	if d, err := loadImageDrive(tenantID); err == nil && d != nil && d.Enabled {
-		out.Storage, out.Bucket = "drive", d.Bucket
-	}
+	out.Storage, out.Bucket = ImageStorage(tenantID)
 	// A combination's options are shown by attribute name (Colour), not by
 	// the attribute's code.
 	labels := map[string]string{}
@@ -388,12 +392,13 @@ func normaliseImageName(s string) string {
 	return strings.Trim(b.String(), "-")
 }
 
-// matchImageFile finds the design or combination on the PO a file is named
+// matchImageFile finds the design or combination among owners a file is named
 // after: its full number, or the part after the last "/" (000006,
-// 000006-Red-S) when only one owner on the PO has it. The file may add a
-// suffix ("000006-Red-S-2", "000006 back"). The longest match wins, so
-// 000006-Red-S-2 is the combination and 000006-back the design.
-func matchImageFile(owners []*ImageOwner, filename string) (*ImageOwner, string) {
+// 000006-Red-S) when only one owner has it. The file may add a suffix
+// ("000006-Red-S-2", "000006 back"). The longest match wins, so
+// 000006-Red-S-2 is the combination and 000006-back the design. where ("on
+// this PO") ends the reason a file matched nothing.
+func matchImageFile(owners []*ImageOwner, filename, where string) (*ImageOwner, string) {
 	base := filename
 	if i := strings.LastIndex(base, "."); i > 0 {
 		base = base[:i]
@@ -434,10 +439,10 @@ func matchImageFile(owners []*ImageOwner, filename string) (*ImageOwner, string)
 		}
 	}
 	if best == nil {
-		return nil, "no design or combination on this PO is named like this file"
+		return nil, "no design or combination " + where + " is named like this file"
 	}
 	if tie {
-		return nil, "this file name fits more than one design or combination on this PO"
+		return nil, "this file name fits more than one design or combination " + where
 	}
 	return best, ""
 }
@@ -487,7 +492,7 @@ func SavePOImage(tenantID, poID, userID string, fileBytes []byte, filename, targ
 		if owner == nil {
 			return res, fmt.Errorf("%s is not on purchase order %s", targetCode, p.PONumber)
 		}
-	} else if owner, res.Reason = matchImageFile(owners, filename); owner == nil {
+	} else if owner, res.Reason = matchImageFile(owners, filename, "on this PO"); owner == nil {
 		return res, nil
 	}
 	img, err := SaveOwnerImage(tenantID, owner.Doctype, owner.Code, userID, fileBytes, filename, asMain)
@@ -533,4 +538,91 @@ func RemovePOImage(tenantID, poID, mediaID string) error {
 		return err
 	}
 	return RemoveOwnerImage(tenantID, mediaID)
+}
+
+// ImageStorage is where new images go: "drive" (and its bucket) when the
+// client's image drive is on, else "server".
+func ImageStorage(tenantID string) (storage, bucket string) {
+	if d, err := loadImageDrive(tenantID); err == nil && d != nil && d.Enabled {
+		return "drive", d.Bucket
+	}
+	return "server", ""
+}
+
+// --- the Product Photos page (401.1) ------------------------------------------
+// A folder of photos from any number of POs: each file goes to the design or
+// combination it is named after anywhere in the catalog, by the PO page's
+// own rules (matchImageFile).
+
+// imageNameSQL is normaliseImageName in SQL, for the expression it wraps.
+func imageNameSQL(expr string) string {
+	return `btrim(regexp_replace(lower(btrim(` + expr + `)), '[-/\\_. ()]+', '-', 'g'), '-')`
+}
+
+// catalogImageOwners are the designs and combinations a file name could
+// mean: each whose full number, or part after its last "/", is the name or
+// the start of it. Every record sharing such an ending is among them, so
+// matchImageFile's one-record rule for the short form holds catalog-wide. A
+// design and an item with the same number are one owner, the design (their
+// images are kept by that number).
+func catalogImageOwners(tenantID, name string) ([]*ImageOwner, error) {
+	parts := strings.Split(name, "-")
+	forms := make([]string, 0, len(parts))
+	for i := len(parts); i > 0; i-- {
+		forms = append(forms, strings.Join(parts[:i], "-"))
+	}
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return nil, err
+	}
+	code := `COALESCE(NULLIF(btrim(data->>'code'), ''), id)`
+	rows, err := db.DB.Query(fmt.Sprintf(`
+		SELECT doctype, code FROM (
+			SELECT doctype, %[2]s AS code, %[3]s AS full_form,
+			       CASE WHEN strpos(%[2]s, '/') > 0 THEN %[4]s END AS short_form
+			  FROM %[1]s.documents
+			 WHERE doctype IN ('ProductFamily', 'Item') AND deleted_at IS NULL
+		) c
+		 WHERE full_form = ANY($1) OR short_form = ANY($1)
+		 ORDER BY CASE doctype WHEN 'ProductFamily' THEN 0 ELSE 1 END, code`,
+		schema, code, imageNameSQL(code), imageNameSQL(`regexp_replace(`+code+`, '^.*/', '')`)), pq.Array(forms))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	seen := map[string]bool{}
+	out := []*ImageOwner{}
+	for rows.Next() {
+		var o ImageOwner
+		if err := rows.Scan(&o.Doctype, &o.Code); err != nil {
+			return nil, err
+		}
+		if !seen[o.Code] {
+			seen[o.Code] = true
+			out = append(out, &o)
+		}
+	}
+	return out, rows.Err()
+}
+
+// MatchCatalogImage finds the design or combination a file is named after
+// anywhere in the catalog. No match: an empty code and the reason.
+func MatchCatalogImage(tenantID, filename string) (doctype, code, reason string, err error) {
+	base := filename
+	if i := strings.LastIndex(base, "."); i > 0 {
+		base = base[:i]
+	}
+	name := normaliseImageName(base)
+	if name == "" {
+		return "", "", "the file has no name to match", nil
+	}
+	owners, err := catalogImageOwners(tenantID, name)
+	if err != nil {
+		return "", "", "", err
+	}
+	owner, reason := matchImageFile(owners, filename, "in your catalog")
+	if owner == nil {
+		return "", "", reason, nil
+	}
+	return owner.Doctype, owner.Code, "", nil
 }

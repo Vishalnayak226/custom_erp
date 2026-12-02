@@ -997,9 +997,58 @@ async function saveReportColumnProfile(canUniversal) {
   const sel = document.getElementById('rc-column-profile'); if (sel) sel.value = id;
 }
 
-function renderReportCatalogParams() {
-  const def = currentReportCatalogDef();
-  const container = document.getElementById('rc-params');
+// 424.4: the Period choices beside every From/To pair. A "This ..." period
+// runs to today, a week starts on Monday and the financial year in April.
+const REPORT_PERIODS = [['today', 'Today'], ['yesterday', 'Yesterday'], ['this_week', 'This week'], ['last_week', 'Last week'],
+  ['last_7', 'Last 7 days'], ['this_month', 'This month'], ['last_month', 'Last month'], ['last_30', 'Last 30 days'],
+  ['this_quarter', 'This quarter'], ['last_quarter', 'Last quarter'], ['this_fy', 'This financial year'],
+  ['last_fy', 'Last financial year'], ['this_year', 'This year'], ['last_year', 'Last year']];
+const REPORT_DATE_PAIRS = [['from', 'to'], ['start', 'end'], ['from_date', 'to_date'], ['period_from', 'period_to']];
+
+// reportPeriodDates returns [from, to] for a period, or null for Custom.
+function reportPeriodDates(period, now = new Date()) {
+  const y = now.getFullYear(), m = now.getMonth(), day = now.getDate();
+  const d = (yy, mm, dd) => localISODate(new Date(yy, mm, dd));
+  const today = d(y, m, day), dow = (now.getDay() + 6) % 7, q = m - (m % 3), fy = m >= 3 ? y : y - 1;
+  return {
+    today: [today, today], yesterday: [d(y, m, day - 1), d(y, m, day - 1)],
+    this_week: [d(y, m, day - dow), today], last_week: [d(y, m, day - dow - 7), d(y, m, day - dow - 1)],
+    last_7: [d(y, m, day - 6), today], this_month: [d(y, m, 1), today], last_month: [d(y, m - 1, 1), d(y, m, 0)],
+    last_30: [d(y, m, day - 29), today], this_quarter: [d(y, q, 1), today], last_quarter: [d(y, q - 3, 1), d(y, q, 0)],
+    this_fy: [d(fy, 3, 1), today], last_fy: [d(fy - 1, 3, 1), d(fy, 2, 31)],
+    this_year: [d(y, 0, 1), today], last_year: [d(y - 1, 0, 1), d(y - 1, 11, 31)]
+  }[period] || null;
+}
+
+// The From/To pairs a report's filters hold, as [fromKey, toKey].
+function reportDatePairs(def) {
+  const dates = new Set((def.params || []).filter(p => p.type === 'date').map(p => p.key));
+  return REPORT_DATE_PAIRS.filter(([f, t]) => dates.has(f) && dates.has(t));
+}
+
+// wireReportPeriods makes each Period choice fill its pair's dates, and a
+// date typed by hand turns the choice back to Custom. The choice shown is
+// the period the dates already match.
+function wireReportPeriods(container, pairs) {
+  pairs.forEach(([fk, tk]) => {
+    const sel = container.querySelector(`[data-period-from="${fk}"]`);
+    const fromEl = container.querySelector(`#rc-param-${fk}`), toEl = container.querySelector(`#rc-param-${tk}`);
+    if (!sel || !fromEl || !toEl) return;
+    const match = REPORT_PERIODS.find(([k]) => { const r = reportPeriodDates(k); return r[0] === fromEl.value && r[1] === toEl.value; });
+    sel.value = match ? match[0] : '';
+    sel.addEventListener('change', () => {
+      const r = reportPeriodDates(sel.value);
+      if (!r) return;
+      [fromEl.value, toEl.value] = r;
+      [fromEl, toEl].forEach(el => el.dispatchEvent(new Event('change')));
+    });
+    [fromEl, toEl].forEach(el => el.addEventListener('input', () => { sel.value = ''; }));
+  });
+}
+
+// 424.6: the schedule form draws a report's filters with this too, into its
+// own box and with the schedule's saved values.
+function renderReportCatalogParams(def = currentReportCatalogDef(), container = document.getElementById('rc-params'), values = null) {
   if (!def || !container) return;
   // A "select" param is a real dropdown of its options (it used to render as a
   // free-text box, so the user had to type an option exactly). An optional one
@@ -1016,15 +1065,24 @@ function renderReportCatalogParams() {
       return `<select id="rc-param-${p.key}" class="form-select s-30080b" data-param-key="${p.key}" data-param-segment><option value="">Choose a segment</option></select>`;
     }
     return `<input type="${p.type === 'date' ? 'date' : 'text'}" id="rc-param-${p.key}" class="form-input s-56cae7"
-             data-param-key="${p.key}" ${p.required ? 'required' : ''} ${p.type === 'link' && p.options ? `data-param-link="${escapeHTMLText(p.options)}"` : ''}>`;
+             data-param-key="${p.key}" ${p.required ? 'required' : ''} ${p.multi ? 'data-param-stores' : p.type === 'link' && p.options ? `data-param-link="${escapeHTMLText(p.options)}"` : ''}>`;
   };
-  container.innerHTML = (def.params || []).map(p => `
+  const pairs = reportDatePairs(def);
+  const periodControl = p => pairs.some(([fk]) => fk === p.key) ? `
+    <div class="form-group s-50435f">
+      <label class="form-label" for="rc-period-${p.key}">Period</label>
+      <select id="rc-period-${p.key}" class="form-select" data-period-from="${p.key}"><option value="">Custom</option>${
+        REPORT_PERIODS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+    </div>` : '';
+  container.innerHTML = (def.params || []).map(p => `${periodControl(p)}
     <div class="form-group s-50435f">
       <label class="form-label" for="rc-param-${p.key}">${p.label}</label>
       ${control(p)}
     </div>
   `).join('');
   container.querySelectorAll('[data-param-link]').forEach(el => attachLinkTypeahead(el, el.dataset.paramLink, { noSetupHint: true }));
+  // 389.5: a store filter the report can cut by takes several stores.
+  container.querySelectorAll('[data-param-stores]').forEach(el => loadViewModule('/view-store.js?v=1').then(m => m.attachStorePicker(el)).catch(() => {}));
   container.querySelectorAll('[data-param-segment]').forEach(async el => {
     const res = await apiFetch('/api/v1/crm/segments');
     const segs = res && res.ok ? ((await res.json()).segments || []) : [];
@@ -1033,17 +1091,18 @@ function renderReportCatalogParams() {
   // Stage 55.20: the filters last run for this report come back (Back and
   // re-opening keep them); otherwise a required date starts on a sensible
   // default - this month to date, or today for an as-of date.
-  const remembered = reportParamMemory[def.id] || {};
+  const remembered = values || reportParamMemory[def.id] || {};
   const today = localISODate(new Date());
   const monthStart = today.slice(0, 8) + '01';
   (def.params || []).forEach(p => {
-    const el = document.getElementById(`rc-param-${p.key}`);
+    const el = container.querySelector(`#rc-param-${p.key}`);
     if (!el) return;
     if (remembered[p.key] !== undefined) { el.value = remembered[p.key]; return; }
     if (p.type !== 'date' || !p.required) return;
     if (/^(start|from|period_from)$/.test(p.key)) el.value = monthStart;
     else el.value = today;
   });
+  wireReportPeriods(container, pairs);
 }
 
 // Stage 55.20: filters per report for this session, so drill-through and Back
@@ -1102,11 +1161,11 @@ async function renderMyReportExports() {
       <td><small>${escapeHTMLText(Object.entries(j.params || {}).map(([k, v]) => `${k}=${v}`).join(', ') || '-')}</small></td>
       <td>${escapeHTMLText(reportCellText(j.created_at))}</td>
       <td><span class="badge ${j.status === 'Completed' ? 'badge-success' : j.status === 'Failed' ? 'badge-danger' : 'badge-secondary'}">${escapeHTMLText(j.status)}</span>${j.code ? ` <small>${escapeHTMLText(j.code)}</small>` : ''}</td>
-      <td>${j.status === 'Completed' ? `<button class="action-btn" data-export-download="${escapeHTMLText(j.id)}" data-report-id="${escapeHTMLText(j.report_id || '')}">Download CSV</button>${j.expires_at ? ` <small>until ${escapeHTMLText(reportCellText(j.expires_at))}</small>` : ''}` : ''}
+      <td>${j.status === 'Completed' ? `<button class="action-btn" data-export-download="${escapeHTMLText(j.id)}" data-report-id="${escapeHTMLText(j.report_id || '')}">Download CSV</button> <button class="action-btn" data-export-download="${escapeHTMLText(j.id)}" data-report-id="${escapeHTMLText(j.report_id || '')}" data-format="xlsx">Download Excel</button>${j.expires_at ? ` <small>until ${escapeHTMLText(reportCellText(j.expires_at))}</small>` : ''}` : ''}
           ${j.status === 'Pending' ? `<button class="action-btn" data-export-cancel="${escapeHTMLText(j.id)}">Cancel</button>` : ''}
           ${j.status === 'Completed' || j.status === 'Failed' ? `<button class="action-btn" data-export-cancel="${escapeHTMLText(j.id)}">Revoke</button>` : ''}</td></tr>`).join('')}
     </tbody></table>`;
-  body.querySelectorAll('[data-export-download]').forEach(b => b.addEventListener('click', () => downloadReportExportCSV(b.dataset.exportDownload, b.dataset.reportId)));
+  body.querySelectorAll('[data-export-download]').forEach(b => b.addEventListener('click', () => downloadReportExportCSV(b.dataset.exportDownload, b.dataset.reportId, b.dataset.format)));
   body.querySelectorAll('[data-export-cancel]').forEach(b => b.addEventListener('click', async () => {
     const r = await apiFetch(`/api/v1/reports/export/${encodeURIComponent(b.dataset.exportCancel)}/cancel`, { method: 'POST', body: '{}' });
     if (!r) return;
@@ -1141,18 +1200,28 @@ async function renderRecentReportRuns() {
 
 // Stage 55.20: scheduled reports and dashboard digests - yours, or everyone's
 // for a Super Admin. "Next run" is the scheduler's own answer and recipients
-// are masked; schedules are created in Setup (Scheduled Report / Dashboard
-// Digest), so this list links there instead of carrying a form of its own.
+// are masked. 424.6: a scheduled report is made and changed on its own form
+// here (renderReportScheduleForm); a dashboard digest still in Setup.
 function scheduleDateText(ymd) {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(ymd || '') ? new Date(`${ymd}T00:00:00`) : null;
   return d && !isNaN(d) ? formatDateTime(d, true) : (ymd || '');
 }
 
+// 424.6 / 424.7: a run shows its time, and a schedule its end.
+function scheduleRunText(ymd, time) {
+  return `${scheduleDateText(ymd)}${time ? ` ${time}` : ''}`;
+}
+
 function scheduleNextRunHTML(s) {
+  if (s.ended) return '<span class="s-5872de">Ended</span>';
   if (s.status !== 'Active') return '<span class="s-5872de">Paused</span>';
   if (!s.next_run) return '<span class="s-5872de">Not set</span>';
-  if (s.due) return `Due now<br><small class="s-5872de">goes out at the next hourly check, then ${escapeHTMLText(scheduleDateText(s.following_run))}</small>`;
-  return `<span class="s-86abda">${escapeHTMLText(scheduleDateText(s.next_run))}</span>`;
+  const ends = s.end_date ? `<br><small class="s-5872de">Ends ${escapeHTMLText(scheduleDateText(s.end_date))}</small>` : '';
+  if (s.due) {
+    const then = s.following_run && !(s.end_date && s.following_run > s.end_date) ? `<br><small class="s-5872de">then ${escapeHTMLText(scheduleRunText(s.following_run, s.run_time))}</small>` : '';
+    return `Due now${then}${ends}`;
+  }
+  return `<span class="s-86abda">${escapeHTMLText(scheduleRunText(s.next_run, s.run_time))}</span>${ends}`;
 }
 
 function scheduleResultHTML(s) {
@@ -1176,7 +1245,8 @@ async function renderReportSchedulesPanel(panel) {
   if (!res) return;
   if (!res.ok) { panel.innerHTML = `<p class="login-error s-287f77">${escapeHTMLText(await getErrorMessage(res, 'Could not load schedules.'))}</p>`; return; }
   const { schedules } = await res.json();
-  const setupLinks = [['ScheduledReport', 'Set up a scheduled report'], ['DashboardDigest', 'Set up a dashboard digest']]
+  const newReport = canDo('create', 'ScheduledReport') ? '<button class="btn btn-primary btn-sm" data-sched-new="1">New scheduled report</button>' : '';
+  const setupLinks = newReport + [['DashboardDigest', 'Set up a dashboard digest']]
     .filter(([doctype]) => typeof canCreateDoctype === 'function' && canCreateDoctype(doctype))
     .map(([doctype, label]) => `<button class="btn btn-outline btn-sm" data-sched-setup="${doctype}">${label}</button>`).join('');
   const empty = 'No scheduled reports or digests yet.';
@@ -1195,15 +1265,18 @@ async function renderReportSchedulesPanel(panel) {
         <td>${s.last_run_at ? escapeHTMLText(reportCellText(s.last_run_at)) : '<span class="s-5872de">Never</span>'}</td>
         <td>${scheduleResultHTML(s)}</td>
         <td>${scheduleRecipientsHTML(s)}</td>
-        <td><span class="badge ${s.status === 'Active' ? 'badge-success' : 'badge-secondary'}">${escapeHTMLText(s.status)}</span></td>
+        <td><span class="badge ${s.status === 'Active' && !s.ended ? 'badge-success' : 'badge-secondary'}">${escapeHTMLText(s.ended ? 'Ended' : s.status)}</span></td>
         <td class="s-86abda">
-          <button class="action-btn" data-sched-action="${s.status === 'Active' ? 'pause' : 'resume'}" data-sched-kind="${escapeHTMLText(s.kind)}" data-sched-id="${escapeHTMLText(s.id)}">${s.status === 'Active' ? 'Pause' : 'Resume'}</button>
+          ${s.kind === 'report' ? `<button class="action-btn" data-sched-edit="${escapeHTMLText(s.id)}">Edit</button>` : ''}
+          ${s.ended ? '' : `<button class="action-btn" data-sched-action="${s.status === 'Active' ? 'pause' : 'resume'}" data-sched-kind="${escapeHTMLText(s.kind)}" data-sched-id="${escapeHTMLText(s.id)}">${s.status === 'Active' ? 'Pause' : 'Resume'}</button>`}
           <button class="action-btn" data-sched-action="run" data-sched-kind="${escapeHTMLText(s.kind)}" data-sched-id="${escapeHTMLText(s.id)}" data-sched-label="${escapeHTMLText(s.target_label || s.target || '')}">Run now</button>
         </td></tr>`).join('')}
       </tbody></table>`}
     </div>`;
   panel.querySelector('[data-sched-refresh]').addEventListener('click', () => renderReportSchedulesPanel(panel));
   panel.querySelectorAll('[data-sched-setup]').forEach(b => b.addEventListener('click', () => { window.location.hash = `#/setup/${b.dataset.schedSetup}`; }));
+  panel.querySelector('[data-sched-new]')?.addEventListener('click', () => renderReportScheduleForm(panel));
+  panel.querySelectorAll('[data-sched-edit]').forEach(b => b.addEventListener('click', () => renderReportScheduleForm(panel, b.dataset.schedEdit)));
   panel.querySelectorAll('[data-sched-action]').forEach(btn => btn.addEventListener('click', async () => {
     const action = btn.dataset.schedAction;
     if (action === 'run' && !(await showCustomConfirm(`Run "${btn.dataset.schedLabel}" now and send it to its recipients?`, 'Run now'))) return;
@@ -1215,6 +1288,182 @@ async function renderReportSchedulesPanel(panel) {
     await renderReportSchedulesPanel(panel);
     if (action === 'run') setTimeout(() => { if (panel.isConnected) renderReportSchedulesPanel(panel); }, 4000);
   }));
+}
+
+// 424.6 / 424.7: a scheduled report's own form - the report from the catalog,
+// its own filters (a Period is saved, not its dates, so "Yesterday" is the day
+// before each run), the day it starts, the time it goes out, and whether it
+// ever ends. The server works out the next run (engines/report_schedule_form.go);
+// the line under Time shows it as this browser reads it.
+function scheduleNextRunPreview(start, time, frequency) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start || '')) return '';
+  const [y, m, d] = start.split('-').map(Number);
+  const [hh, mm] = (/^\d{2}:\d{2}$/.test(time || '') ? time : '00:00').split(':').map(Number);
+  const now = new Date();
+  let t = new Date(y, m - 1, d);
+  for (let i = 0; i < 5000 && new Date(t.getFullYear(), t.getMonth(), t.getDate(), hh, mm) <= now; i++) {
+    t = new Date(t.getFullYear(), t.getMonth() + (frequency === 'Monthly' ? 1 : 0), t.getDate() + (frequency === 'Weekly' ? 7 : frequency === 'Monthly' ? 0 : 1));
+  }
+  return localISODate(t);
+}
+
+async function renderReportScheduleForm(panel, id = '') {
+  const [catalog, docRes] = await Promise.all([reportCatalog(), id ? apiFetch(`/api/v1/doc/ScheduledReport/${encodeURIComponent(id)}`) : null]);
+  if (!panel.isConnected) return;
+  if (!catalog) { panel.innerHTML = '<p class="login-error s-287f77">Failed to load report catalog.</p>'; return; }
+  if (id && !docRes) return;
+  if (id && !docRes.ok) { await showApiError(docRes, 'The schedule could not be opened.'); renderReportSchedulesPanel(panel); return; }
+  const doc = id ? await docRes.json() : {};
+  let saved = {};
+  try { saved = JSON.parse(doc.params_json || '{}') || {}; } catch (e) { saved = {}; }
+  const role = localStorage.getItem('erp_role') || '';
+  const roles = ['Store Manager', 'Cashier'].concat(isAdminRoleName(role) ? ['HR/Admin'] : []);
+  const runAs = doc.requested_role || (roles.includes(role) ? role : isAdminRoleName(role) ? 'HR/Admin' : 'Store Manager');
+  if (!roles.includes(runAs)) roles.push(runAs);
+  const reportId = doc.report_id || (catalog[0] && catalog[0].id) || '';
+  const byCategory = {};
+  catalog.forEach(d => { (byCategory[d.category || 'Other'] = byCategory[d.category || 'Other'] || []).push(d); });
+  const opt = (v, l, on) => `<option value="${escapeHTMLText(v)}"${on ? ' selected' : ''}>${escapeHTMLText(l)}</option>`;
+  const today = localISODate(new Date());
+  const lastRun = doc.last_run_at ? `${reportCellText(doc.last_run_at)}${doc.last_run_status ? ` · ${doc.last_run_status}` : ''}` : 'Never';
+  panel.innerHTML = `
+    <div class="s-d3dab6">
+      <button class="btn btn-outline btn-sm" data-sf-back="1">Back</button>
+      <h2 class="s-d52c8d">${id ? 'Edit scheduled report' : 'New scheduled report'}</h2>
+    </div>
+    <div class="s-c7c7bb">
+      <div class="form-group s-7ee7ac">
+        <label class="form-label" for="sf-search">Find a report</label>
+        <input id="sf-search" class="form-input" type="search" autocomplete="off">
+      </div>
+      <div class="form-group s-686bb2">
+        <label class="form-label" for="sf-report">Report</label>
+        <select id="sf-report" class="form-select">${Object.keys(byCategory).sort().map(cat => `<optgroup label="${escapeHTMLText(cat)}">${
+          byCategory[cat].map(d => opt(d.id, `${d.number ? `${d.number} · ` : ''}${d.label}`, d.id === reportId)).join('')}</optgroup>`).join('')}</select>
+      </div>
+    </div>
+    <div class="s-c7c7bb"><div id="sf-params" class="s-608a43"></div></div>
+    <div class="s-c7c7bb">
+      <div class="form-group s-50435f">
+        <label class="form-label" for="sf-frequency">Repeats</label>
+        <select id="sf-frequency" class="form-select">${['Daily', 'Weekly', 'Monthly'].map(f => opt(f, f, (doc.frequency || 'Daily') === f)).join('')}</select>
+      </div>
+      <div class="form-group s-50435f">
+        <label class="form-label" for="sf-start">Starts on</label>
+        <input id="sf-start" class="form-input" type="date" value="${escapeHTMLText(doc.start_date || doc.next_run_date || today)}">
+      </div>
+      <div class="form-group s-50435f">
+        <label class="form-label" for="sf-time">Time</label>
+        <input id="sf-time" class="form-input" type="time" value="${escapeHTMLText(doc.run_time || '08:00')}">
+      </div>
+      <div class="form-group s-50435f">
+        <label class="form-label" for="sf-ends">Ends</label>
+        <select id="sf-ends" class="form-select">${opt('never', 'Never', !doc.end_date)}${opt('on', 'On date', !!doc.end_date)}</select>
+      </div>
+      <div class="form-group s-50435f${doc.end_date ? '' : ' hidden'}" id="sf-end-group">
+        <label class="form-label" for="sf-end">End date</label>
+        <input id="sf-end" class="form-input" type="date" value="${escapeHTMLText(doc.end_date || '')}">
+      </div>
+    </div>
+    <div class="s-c7c7bb">
+      <div class="form-group s-686bb2">
+        <label class="form-label" for="sf-email">Email to</label>
+        <input id="sf-email" class="form-input" type="text" value="${escapeHTMLText(doc.recipient_email || '')}" placeholder="name@company.com">
+      </div>
+      <div class="form-group s-686bb2">
+        <label class="form-label" for="sf-webhook">Webhook URL</label>
+        <input id="sf-webhook" class="form-input" type="text" value="${escapeHTMLText(doc.webhook_url || '')}">
+      </div>
+      <div class="form-group s-50435f">
+        <label class="form-label" for="sf-role">Runs as</label>
+        <select id="sf-role" class="form-select">${roles.map(r => opt(r, r, r === runAs)).join('')}</select>
+      </div>
+    </div>
+    <div class="s-c7c7bb">
+      <div class="form-group s-50435f"><span class="form-label">Next run</span><div id="sf-next"></div></div>
+      <div class="form-group s-50435f"><span class="form-label">Last run</span><div>${escapeHTMLText(lastRun)}</div></div>
+    </div>
+    <div class="s-d3dab6">
+      <button class="btn btn-primary" data-sf-save="1">Save</button>
+      <button class="btn btn-outline" data-sf-back="1">Cancel</button>
+    </div>`;
+  const q = sel => panel.querySelector(sel);
+  const defOf = rid => catalog.find(d => d.id === rid);
+  const drawParams = (values) => {
+    const def = defOf(q('#sf-report').value);
+    if (def) renderReportCatalogParams(def, q('#sf-params'), values);
+    if (!values) return;
+    // A saved period shows as chosen, with its dates as of today.
+    Object.entries(values).filter(([k]) => k.startsWith('_period:')).forEach(([k, v]) => {
+      const sel = q(`#sf-params [data-period-from="${k.slice(8)}"]`);
+      if (!sel) return;
+      sel.value = v;
+      sel.dispatchEvent(new Event('change'));
+    });
+  };
+  const showNext = () => {
+    const ends = q('#sf-ends').value === 'on' ? q('#sf-end').value : '';
+    const next = scheduleNextRunPreview(q('#sf-start').value, q('#sf-time').value, q('#sf-frequency').value);
+    q('#sf-next').textContent = !next ? '-' : ends && next > ends ? 'Ended' : scheduleRunText(next, q('#sf-time').value);
+  };
+  drawParams(Object.keys(saved).length ? saved : null);
+  showNext();
+  q('#sf-report').addEventListener('change', () => drawParams(null));
+  q('#sf-search').addEventListener('input', (e) => {
+    const words = e.target.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const select = q('#sf-report');
+    let first = null;
+    select.querySelectorAll('option').forEach(o => {
+      const d = defOf(o.value);
+      const hay = d ? `${d.number || ''} ${d.label} ${d.question || ''} ${d.category || ''}`.toLowerCase() : '';
+      o.hidden = !words.every(w => hay.includes(w));
+      if (!o.hidden && !first) first = o;
+    });
+    select.querySelectorAll('optgroup').forEach(g => { g.hidden = ![...g.querySelectorAll('option')].some(o => !o.hidden); });
+    if (first && select.selectedOptions[0]?.hidden) { select.value = first.value; drawParams(null); }
+  });
+  ['#sf-frequency', '#sf-start', '#sf-time', '#sf-end'].forEach(sel => q(sel).addEventListener('change', showNext));
+  q('#sf-ends').addEventListener('change', () => { q('#sf-end-group').classList.toggle('hidden', q('#sf-ends').value !== 'on'); showNext(); });
+  panel.querySelectorAll('[data-sf-back]').forEach(b => b.addEventListener('click', () => renderReportSchedulesPanel(panel)));
+  q('[data-sf-save]').addEventListener('click', async (e) => {
+    const def = defOf(q('#sf-report').value);
+    if (!def) return;
+    const params = {};
+    q('#sf-params').querySelectorAll('[data-param-key]').forEach(el => { if (el.value) params[el.dataset.paramKey] = el.value; });
+    reportDatePairs(def).forEach(([fk, tk]) => {
+      const sel = q(`#sf-params [data-period-from="${fk}"]`);
+      if (!sel || !sel.value) return;
+      params[`_period:${fk}`] = sel.value;
+      delete params[fk];
+      delete params[tk];
+    });
+    for (const p of (def.params || [])) {
+      if (p.required && !params[p.key] && !params[`_period:${p.key}`] && !reportDatePairs(def).some(([fk, tk]) => tk === p.key && params[`_period:${fk}`])) {
+        await showCustomAlert(`"${p.label}" is required.`);
+        return;
+      }
+    }
+    if (q('#sf-ends').value === 'on' && !q('#sf-end').value) { await showCustomAlert('Choose the end date, or Ends: Never.'); return; }
+    // An edit saves the whole record: what the form does not show (Paused,
+    // the last run and its result) is sent back as it was loaded.
+    const kept = id ? { ...doc, expected_version: doc.version } : {};
+    delete kept.version;
+    const body = {
+      ...kept,
+      report_id: def.id, params_json: JSON.stringify(params), frequency: q('#sf-frequency').value,
+      requested_role: q('#sf-role').value, recipient_email: q('#sf-email').value.trim(), webhook_url: q('#sf-webhook').value.trim(),
+      start_date: q('#sf-start').value, run_time: q('#sf-time').value,
+      end_date: q('#sf-ends').value === 'on' ? q('#sf-end').value : '',
+    };
+    if (!id) Object.assign(body, { id: `SR-${Date.now()}`, status: 'Active' });
+    e.target.disabled = true;
+    const res = await apiFetch(`/api/v1/doc/ScheduledReport${id ? `/${encodeURIComponent(id)}` : ''}`, { method: 'POST', body: JSON.stringify(body) });
+    e.target.disabled = false;
+    if (!res) return;
+    if (!res.ok) { await showApiError(res, 'The schedule could not be saved.'); return; }
+    showToast('Schedule saved.', { variant: 'success' });
+    renderReportSchedulesPanel(panel);
+  });
 }
 
 function collectReportCatalogParams() {
@@ -1499,6 +1748,13 @@ function applyReportCatalogSavedFilter(presetId) {
       const input = document.querySelector(`#rc-params [data-param-key="${k}"]`);
       if (input) input.value = v;
     });
+    // 424.4: a saved period fills its dates as of today.
+    Object.entries(params).filter(([k]) => k.startsWith('_period:')).forEach(([k, v]) => {
+      const sel = document.querySelector(`#rc-params [data-period-from="${k.slice(8)}"]`);
+      if (!sel) return;
+      sel.value = v;
+      sel.dispatchEvent(new Event('change'));
+    });
   });
 }
 
@@ -1508,6 +1764,15 @@ async function saveReportCatalogFilter() {
   const name = await showCustomPrompt('Name this saved filter:', '', 'Save Filter');
   if (!name) return;
   const params = collectReportCatalogParams();
+  // 424.4: a chosen period is saved instead of its dates, so "Last month"
+  // stays last month whenever the filter is used.
+  reportDatePairs(def).forEach(([fk, tk]) => {
+    const sel = document.querySelector(`#rc-params [data-period-from="${fk}"]`);
+    if (!sel || !sel.value) return;
+    params[`_period:${fk}`] = sel.value;
+    delete params[fk];
+    delete params[tk];
+  });
   const username = localStorage.getItem('erp_username') || '';
   const presetId = `RFP-${Date.now()}`;
   const res = await apiFetch('/api/v1/doc/ReportFilterPreset', {
@@ -1587,16 +1852,19 @@ async function pollReportExportJob(t, statusEl) {
     statusEl.innerHTML = '<p>Export cancelled.</p>';
     return;
   }
-  statusEl.innerHTML = `<p><button class="action-btn" id="rc-download-btn">Download CSV</button></p>`;
+  statusEl.innerHTML = `<p><button class="action-btn" id="rc-download-btn">Download CSV</button> <button class="action-btn" id="rc-download-xlsx-btn">Download Excel</button></p>`;
   document.getElementById('rc-download-btn').addEventListener('click', () => downloadReportExportCSV(jobId, t.type || reportCatalogSelectedId));
+  document.getElementById('rc-download-xlsx-btn').addEventListener('click', () => downloadReportExportCSV(jobId, t.type || reportCatalogSelectedId, 'xlsx'));
 }
 
 // This endpoint requires the same Bearer-token auth as every other API call
 // (apiMiddleware has no query-string-token fallback), so a plain <a href>
 // opened in a new tab can't authenticate itself - fetch the CSV through the
 // normal authenticated apiFetch() and hand the browser a Blob URL instead.
-async function downloadReportExportCSV(jobId, reportId = '') {
-  const res = await apiFetch(`/api/v1/reports/export/${jobId}?download=1`);
+// 424.2: format 'xlsx' downloads the same rows as an Excel workbook.
+async function downloadReportExportCSV(jobId, reportId = '', format = 'csv') {
+  const ext = format === 'xlsx' ? 'xlsx' : 'csv';
+  const res = await apiFetch(`/api/v1/reports/export/${jobId}?download=1${ext === 'xlsx' ? '&format=xlsx' : ''}`);
   if (!res) return;
   if (!res.ok) {
     await showApiError(res, 'Failed to download export.');
@@ -1608,7 +1876,7 @@ async function downloadReportExportCSV(jobId, reportId = '') {
   a.href = url;
   // Stage 139.2: R1001-Sales-Register-2026-10-26.csv, not the job's id.
   const def = reportCatalogDefs.find(d => d.id === reportId);
-  a.download = def ? `${[def.number, def.label].filter(Boolean).join('-').replace(/[^A-Za-z0-9]+/g, '-')}-${new Date().toISOString().slice(0, 10)}.csv` : `${jobId}.csv`;
+  a.download = def ? `${[def.number, def.label].filter(Boolean).join('-').replace(/[^A-Za-z0-9]+/g, '-')}-${new Date().toISOString().slice(0, 10)}.${ext}` : `${jobId}.${ext}`;
   document.body.appendChild(a);
   a.click();
   a.remove();

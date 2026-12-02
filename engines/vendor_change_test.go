@@ -120,6 +120,37 @@ func TestStage14810RejectedChangeKeepsLiveValues(t *testing.T) {
 	}
 }
 
+// 410.5: a registered vendor changed to URP (blank GSTIN + not-registered flag)
+// keeps both live values while the GSTIN waits, and gets both on approval.
+func TestVendorURPWaitsWithItsGSTIN(t *testing.T) {
+	f := newCreditFixture(t)
+	f.vendor("V-URP", map[string]interface{}{"gstin": "29ABCDE1234F1Z5"})
+	prior := f.loadVendor("V-URP")
+	payload := map[string]interface{}{}
+	for k, v := range prior {
+		payload[k] = v
+	}
+	payload["gstin"] = "urp"
+	applyVendorGSTRegistration("Vendor", payload)
+	held, err := HoldVendorChanges(f.tenantID, "V-URP", prior, payload, "maker", "Accountant")
+	if err != nil || len(held) != 1 || held[0] != "gstin" {
+		t.Fatalf("held = %v, err = %v; want gstin", held, err)
+	}
+	if _, flag := payload[vendorGSTUnregisteredKey]; payload["gstin"] != "29ABCDE1234F1Z5" || flag {
+		t.Fatalf("the live GSTIN must stay registered until approval, payload = %v", payload)
+	}
+	id := f.pendingChange("V-URP")
+	if s := f.field("VendorChange", id, "summary"); !strings.Contains(s, "29ABCDE1234F1Z5 → URP") {
+		t.Fatalf("approver's line = %q, want the GSTIN going to URP", s)
+	}
+	if err := DecideApproval(f.tenantID, VendorChangeDoctype, id, "checker", "Accountant", "", "Approved", "ok"); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.loadVendor("V-URP"); v["gstin"] != "" || !vendorGSTUnregistered(v) {
+		t.Fatalf("approved URP not applied: %v", v)
+	}
+}
+
 func TestStage14810NewVendorAndEmptyListAreNotHeld(t *testing.T) {
 	f := newCreditFixture(t)
 	// a brand-new vendor (no prior record) is not held
@@ -149,7 +180,7 @@ func TestStage14810NewVendorAndEmptyListAreNotHeld(t *testing.T) {
 func TestStage14810CSVImportIsHeldTheSameWay(t *testing.T) {
 	f := newCreditFixture(t)
 	f.vendor("V-4", map[string]interface{}{"bank_account_number": "111", "bank_ifsc": "HDFC0000001"})
-	csv := "id,code,name,state,bank_account_number\nV-4,V-4,Vendor V-4,Karnataka,777\nV-5,V-5,Vendor V-5,Karnataka,888\n"
+	csv := "id,code,name,state,gstin,bank_account_number\nV-4,V-4,Vendor V-4,Karnataka,URP,777\nV-5,V-5,Vendor V-5,Karnataka,URP,888\n"
 	res, err := BulkImportCSV(f.tenantID, "Vendor", strings.NewReader(csv), "maker", "", false)
 	if err != nil {
 		t.Fatalf("import: %v", err)

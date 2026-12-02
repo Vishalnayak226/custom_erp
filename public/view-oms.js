@@ -351,11 +351,14 @@ async function loadOMSConnectorOperations() {
     const { channels = [] } = await healthRes.json();
     healthHost.innerHTML = channels.length === 0 ? '<div class="text-muted">No active channels configured.</div>' : `
       <table><thead><tr><th>Channel</th><th>Platform</th><th>Last sync</th><th>Lag</th><th>24h failures</th><th>Exceptions</th><th>Actions</th></tr></thead><tbody>${channels.map(h => `
-        <tr><td>${escapeHTMLText(h.channel)}</td><td>${escapeHTMLText(h.platform)}</td><td><span class="badge ${h.last_status === 'Failed' ? 'badge-danger' : h.last_status ? 'badge-success' : 'badge-warning'}">${escapeHTMLText(h.last_status || (h.credentials_set ? 'Never synced' : 'Not connected'))}</span><div class="oms-channel-ref">${escapeHTMLText(h.last_sync_at || (h.credentials_set ? '—' : 'Credentials not set'))}</div>${h.last_status === 'Failed' && h.last_error ? `<div class="oms-channel-ref s-adefec">${escapeHTMLText(h.last_error)}</div>` : ''}</td><td>${formatOMSLag(h.lag_seconds)}</td><td>${Number(h.failures_24h || 0)} / ${Number(h.runs_24h || 0)}</td><td>${Number(h.open_exceptions || 0)}</td><td>${h.can_pull_orders ? `<button class="btn btn-outline btn-sm" data-channel-sync="pull-orders" data-channel="${escapeHTMLText(h.channel)}">Pull orders</button>` : ''} ${h.can_push_ats ? `<button class="btn btn-outline btn-sm" data-channel-sync="sync-inventory" data-channel="${escapeHTMLText(h.channel)}">Push ATS</button>` : ''}${!h.can_pull_orders && !h.can_push_ats ? '<span class="text-muted">Catalogue only</span>' : ''} ${h.can_list_products ? `<button class="btn btn-outline btn-sm" data-channel-listings="${escapeHTMLText(h.channel)}">Listings</button> ` : ''}<button class="btn btn-outline btn-sm" data-channel-setup="${escapeHTMLText(h.channel)}">Check setup</button></td></tr>`).join('')}
+        <tr><td>${escapeHTMLText(h.channel)}</td><td>${escapeHTMLText(h.platform)}</td><td>${omsChannelStateCell(h)}</td><td>${formatOMSLag(h.lag_seconds)}</td><td>${Number(h.failures_24h || 0)} / ${Number(h.runs_24h || 0)}</td><td>${Number(h.open_exceptions || 0)}</td><td>${h.can_pull_orders ? `<button class="btn btn-outline btn-sm" data-channel-sync="pull-orders" data-channel="${escapeHTMLText(h.channel)}">Pull orders</button>` : ''} ${h.can_push_ats ? `<button class="btn btn-outline btn-sm" data-channel-sync="sync-inventory" data-channel="${escapeHTMLText(h.channel)}">Push ATS</button>` : ''}${!h.can_pull_orders && !h.can_push_ats ? '<span class="text-muted">Catalogue only</span>' : ''} ${h.can_list_products ? `<button class="btn btn-outline btn-sm" data-channel-listings="${escapeHTMLText(h.channel)}">Listings</button> ` : ''}${String(h.platform || '').toLowerCase() !== 'shopify' ? `<button class="btn btn-outline btn-sm" data-channel-files="${escapeHTMLText(h.channel)}">Files</button> ` : ''}<button class="btn btn-outline btn-sm" data-channel-setup="${escapeHTMLText(h.channel)}">Check setup</button>${String(h.platform || '').toLowerCase() === 'shopify' ? ` <button class="btn btn-outline btn-sm" data-channel-shopify="${escapeHTMLText(h.channel)}">Shopify</button>` : ''}</td></tr>`).join('')}
       </tbody></table>`;
     healthHost.querySelectorAll('[data-channel-sync]').forEach(button => button.addEventListener('click', () => runOMSChannelSync(button)));
     // Stage 130.19 (55.21): what a channel needs to connect, and where to find it.
     healthHost.querySelectorAll('[data-channel-setup]').forEach(button => button.addEventListener('click', () => showOMSChannelSetup(button, healthHost)));
+    // 386.1: an OMS client without PIM reaches the Shopify page from here.
+    healthHost.querySelectorAll('[data-channel-shopify]').forEach(button => button.addEventListener('click', async () => (await import('./view-shopify.js' + new URL(import.meta.url).search)).renderShopifyPage(document.getElementById('view-root'), button.getAttribute('data-channel-shopify'), 'oms')));
+    healthHost.querySelectorAll('[data-channel-files]').forEach(button => button.addEventListener('click', async () => (await import('./view-channel-files.js' + new URL(import.meta.url).search)).showChannelFiles(healthHost, button.getAttribute('data-channel-files'))));
     healthHost.querySelectorAll('[data-channel-listings]').forEach(button => button.addEventListener('click', async () => (await import('./view-channel-listings.js' + new URL(import.meta.url).search)).showChannelListings(healthHost, button.getAttribute('data-channel-listings'))));
   }
   if (!exceptionRes || !exceptionRes.ok) {
@@ -370,6 +373,19 @@ async function loadOMSConnectorOperations() {
     exceptionHost.querySelectorAll('[data-map-sku]').forEach(el => attachLinkTypeahead(el, 'Item', { noSetupHint: true })); // 350.3
     exceptionHost.querySelectorAll('[data-map-location]').forEach(el => attachLinkTypeahead(el, 'Location', { noSetupHint: true }));
   }
+}
+
+// 402.13: one state per channel, then what is paused and what was not sent.
+function omsChannelStateCell(h) {
+  const state = h.state || h.last_status || (h.credentials_set ? 'Waiting' : 'Not connected');
+  const tone = state === 'Live' ? 'badge-success' : (state === 'Failing' || state === 'Sign in again') ? 'badge-danger' : 'badge-warning';
+  const lines = [h.last_sync_at || (h.credentials_set ? '—' : 'Credentials not set')];
+  if (Array.isArray(h.paused) && h.paused.length) lines.push(`Paused: ${h.paused.join(', ')}`);
+  const notSent = Number(h.stock_not_sent || 0);
+  const notSentTitle = Array.isArray(h.not_sent_skus) ? h.not_sent_skus.join(', ') : '';
+  return `<span class="badge ${tone}">${escapeHTMLText(state)}</span>${lines.map(line => `<div class="oms-channel-ref">${escapeHTMLText(line)}</div>`).join('')}`
+    + (notSent ? `<div class="oms-channel-ref" title="${escapeHTMLText(notSentTitle)}">${notSent} not sent</div>` : '')
+    + ((h.last_status === 'Failed' || h.last_status === 'Held') && h.last_error ?`<div class="oms-channel-ref s-adefec">${escapeHTMLText(h.last_error)}</div>` : '');
 }
 
 function formatOMSLag(seconds) {
@@ -799,6 +815,7 @@ window.openOMSOrderDetail = async function(orderID) {
           ${order.promise_date || order.promise_reason ? `<div><span class="stat-label">Promised</span><div title="${escapeHTMLText(order.promise_reason || '')}">${escapeHTMLText(order.promise_date || '—')}${order.promise_date ? '' : `<div class="oms-channel-ref">${escapeHTMLText(order.promise_reason)}</div>`}</div></div>` : ''}
           <div><span class="stat-label">Priority</span><div>${escapeHTMLText(order.priority || 'Normal')}</div></div>
           ${order.channel_push && order.channel_push.decision ? `<div><span class="stat-label">Channel told</span><div title="${escapeHTMLText(order.channel_push.error || '')}">${escapeHTMLText(order.channel_push.decision)} · ${escapeHTMLText(order.channel_push.status || '')}</div></div>` : ''}
+          ${order.channel_ship_push && order.channel_ship_push.status ? `<div><span class="stat-label">Shipment told</span><div title="${escapeHTMLText(order.channel_ship_push.error || '')}">${escapeHTMLText(order.channel_ship_push.status)}${order.channel_ship_push.tracking ? `<div class="oms-channel-ref">${escapeHTMLText(order.channel_ship_push.tracking)}</div>` : ''}</div></div>` : ''}
           <div><span class="stat-label">Value</span><div>${formatMoney(order.total_amount)}</div></div>
           ${order.original_order_id ? `<div><span class="stat-label">${escapeHTMLText(order.replacement_kind || 'Replacement')} of</span><div><button class="action-btn" data-open-original="${escapeHTMLText(order.original_order_id)}">${escapeHTMLText(order.original_order_id)}</button></div></div>` : ''}
         </div>
@@ -816,7 +833,7 @@ window.openOMSOrderDetail = async function(orderID) {
           ${['Shipped', 'Delivered', 'Closed', 'Dispatched', 'Partially Fulfilled'].includes(status) ? `<button class="btn btn-outline btn-sm" data-action="return">Return / RTO</button>` : ''}
           ${status === 'Cancelled' ? `<button class="btn btn-outline btn-sm" data-action="creditnote" title="Credit the customer for a cancelled, prepaid order">Credit note</button>` : ''}
           ${status !== 'Cancelled' && !['Confirmed', 'Refunded', 'Charged back'].includes(order.payment_status) ? `<button class="btn btn-outline btn-sm" data-action="pay-capture" title="The customer's payment has been received">Capture payment</button>` : ''}
-          ${order.payment_status === 'Confirmed' ? `<button class="btn btn-outline btn-sm" data-action="pay-refund" title="Record money paid back to the customer">Refund</button>` : ''}
+          ${order.payment_status === 'Confirmed' ? `<span class="btn-with-effect"><button class="btn btn-outline btn-sm" data-action="pay-refund" title="Record money paid back to the customer">Refund</button><small class="btn-effect">Records it; sends no money</small></span>` : ''}
           ${['Confirmed', 'Refunded'].includes(order.payment_status) && order.chargeback_status !== 'Open' ? `<button class="btn btn-outline btn-sm" data-action="pay-chargeback" title="The bank reversed this payment">Chargeback</button>` : ''}
           ${order.chargeback_status === 'Open' ? `<button class="btn btn-outline btn-sm" data-action="pay-chargeback_won">Chargeback won</button><button class="btn btn-outline btn-sm" data-action="pay-chargeback_lost">Chargeback lost</button>` : ''}
           ${(d.shipments || []).some(s => s.status !== 'Cancelled') && canCreateDoctype('CarrierClaim') ? `<button class="btn btn-outline btn-sm" data-action="claim" title="Lost, damaged or short in transit">Carrier claim</button>` : ''}
@@ -824,7 +841,7 @@ window.openOMSOrderDetail = async function(orderID) {
           <button class="btn btn-outline btn-sm" data-action="switch"${terminal ? ' disabled' : ''}>Switch facility</button>
           <button class="btn btn-outline btn-sm" data-action="priority"${terminal ? ' disabled' : ''}>${order.priority === 'Expedite' ? 'Set Normal' : 'Expedite'}</button>
           <button class="btn btn-outline btn-sm" data-action="split"${terminal ? ' disabled' : ''}>Split selected lines</button>
-          <button class="btn btn-outline btn-sm" data-action="cancel"${terminal ? ' disabled' : ''}>Cancel order</button>
+          <span class="btn-with-effect"><button class="btn btn-outline btn-sm" data-action="cancel"${terminal ? ' disabled' : ''}>Cancel order</button>${terminal ? '' : '<small class="btn-effect">Frees its reserved stock</small>'}</span>
         </div>
         ${terminal ? `<p class="text-muted oms-detail-empty">This order is ${escapeHTMLText(status)}, so its actions are closed.</p>` : ''}
 

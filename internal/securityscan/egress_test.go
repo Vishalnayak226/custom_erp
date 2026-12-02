@@ -98,6 +98,21 @@ var reviewedEgress = map[string]egressEntry{
 			client and development all stop it (development refuses every non-loopback address).`,
 		Evidence: []string{viaGuard, viaCallGate, "SettingMyntraHarvest"},
 	},
+	"engines/pim_ai_photos.go": {
+		Uses: map[string]int{"http-request": 2},
+		Destination: `The client's AI photo portal, OpenRouter (https://openrouter.ai/api/v1: key, credits, models and
+			images), on the client's own account and keys (ask 413); Cloudflare's API for the cut-out white
+			photo (https://api.cloudflare.com/client/v4/accounts/<account>/ai: a model list read and the
+			bria/rmbg-3.0 run; called from pim_ai_photo_cutout.go through this file's request, 427.1), on the
+			client's own Cloudflare account and token; and, when either answers with a link instead of the
+			photo itself, that https link once. Never a client-typed address (the account ID is 32 hex digits).`,
+		Guard: `The outbound guard (public addresses only, redirects not followed); a 3-minute timeout, the answer
+			capped at 64 MB and a linked photo at the drive's object cap; one retry of a busy portal.`,
+		KillSwitch: `Off by default: an admin switches AI photos on under PIM › AI photos, with keys the portal
+			accepts; Cloudflare is called only while an instruction is set to the cut-out. Every call goes through outsideCallRefusal first, so the emergency switch, a sandbox client,
+			a frozen client, the client's Outside calls setting (for image runs) and development all stop it.`,
+		Evidence: []string{viaGuard, viaCallGate},
+	},
 	"engines/webhook.go": {
 		Uses:        map[string]int{"http-request": 1, "dns": 1},
 		Destination: `Client-registered webhook subscriptions (signed event deliveries).`,
@@ -191,6 +206,14 @@ var reviewedEgress = map[string]egressEntry{
 			client of alerting.go (opsAlertHTTPClient).`,
 		KillSwitch: `Off by default (security.test_alert_hours). Off outside production and under the emergency switch.`,
 		Evidence:   []string{"OpsAlertWebhookEnv", viaKillCheck},
+	},
+	"engines/report_ask_brain.go": {
+		Uses:        map[string]int{"http-request": 1},
+		Destination: `The operator's self-hosted model for Ask (ERP_ASK_MODEL_URL), item 348.3: a question Ask's rules cannot read, and Ask's own answer line.`,
+		Guard: `Not client-typed: the address is the operator's own setting, sent through the 5-second
+			client of alerting.go (opsAlertHTTPClient). The reply is capped at 64 KB.`,
+		KillSwitch: `Off by default (both ERP_ASK_MODEL_URL and ERP_ASK_MODEL must be set). Off under the emergency switch.`,
+		Evidence:   []string{"ERP_ASK_MODEL_URL", "opsAlertHTTPClient", "ExternalSideEffectsKilled()"},
 	},
 	"engines/password_reset.go": {
 		Uses:        map[string]int{"smtp": 3},

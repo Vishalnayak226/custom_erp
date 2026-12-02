@@ -122,10 +122,20 @@ func bookIntercompanyStockTx(tx *sql.Tx, tenantID, schema, transferOrderID, tran
 		}
 	}
 	sort.Strings(skus)
+	// Item 340.17: a transfer dispatched into Stock in Transit sends at the cost
+	// it was dispatched at, and the sender's leg credits 1260, not 1200.
+	transitCosts, transitPosted := transferTransitTx(tx, schema, transferOrderID)
+	fromAccount := accountInventory
+	if transitPosted {
+		fromAccount = accountStockInTransit
+	}
 	var lines []intercompanyStockLine
 	var totalPaise int64
 	for _, sku := range skus {
 		costPaise, ok := ResolveQuoteUnitCostPaise(tenantID, sku)
+		if transitPosted {
+			costPaise, ok = transitCosts[sku], transitCosts[sku] > 0
+		}
 		if !ok || costPaise <= 0 {
 			continue
 		}
@@ -152,7 +162,7 @@ func bookIntercompanyStockTx(tx *sql.Tx, tenantID, schema, transferOrderID, tran
 		"transaction_date":  BusinessToday(),
 		"narration":         fmt.Sprintf("Stock transfer %s, receipt %d, at cost", transferCode, receiptNo),
 		"from_entity":       mv.fromID,
-		"from_account_code": accountInventory,
+		"from_account_code": fromAccount,
 		"to_entity":         mv.toID,
 		"to_account_code":   accountInventory,
 		"amount":            PaiseToRupees(totalPaise),
@@ -178,6 +188,9 @@ func bookIntercompanyStockTx(tx *sql.Tx, tenantID, schema, transferOrderID, tran
 		if errors.As(err, &v) { // a posting rule said no: say so in the receipt's words
 			return "", refused(v.Message)
 		}
+		return "", err
+	}
+	if _, err := bookTransferTaxInvoiceTx(tx, tenantID, schema, transferOrderID, transferCode, receiptNo, mv, fromWarehouse, toWarehouse, lines, userID); err != nil {
 		return "", err
 	}
 	return id, nil

@@ -9,7 +9,7 @@ audience: [maintainers, operations-owner]
 applies_to: local scratch server only; never production
 authority: canonical
 confidentiality: internal
-last_verified: 2026-11-27
+last_verified: 2026-12-02
 review_by: 2026-12-26
 supersedes: none
 superseded_by: none
@@ -52,6 +52,29 @@ touch screen) has its own targets, each from a fixed rule rather than a measurem
 
 Measured 2026-11-27 (3 runs, scratch DB): cold LCP 4160-4168 ms, INP 64-80 ms, 211 KB on a
 first visit and 22 KB on a revisit.
+
+### Task journeys (370.13)
+
+`journeys` in the budgets file lists the screens one task crosses: **sell** (the till),
+**receive** (Purchase Orders, then Goods Receipt) and **orders** (OMS). For each step the run
+reads the compressed bytes the step downloaded and the time to its first useful screen: the first
+new, visible element that matches the step's `useful` selector (a list row, the empty-list row,
+the scan box), never a "Loading" placeholder. A journey is measured twice in every run:
+
+- **cold**, the first time after sign-in, on the cold page;
+- **warm**, a later session, on a page of its own after the run.
+
+Its API calls and errors are kept apart, so no other figure moves. The result prints one line per
+journey (`journey sell: first useful p75 ... cold / ... warm; bytes ... cold / ... warm`), and the
+JSON has `journeys.<id>` with `coldBytes`, `coldUsefulP75Ms`, `warmBytes`, `warmUsefulP75Ms` and
+`notUseful` (runs where a step never became useful). `journeyColdBytes` and `journeyUsefulP75Ms`
+are the worst journey, cold. They are scored only once `budgets.default` names them; set those
+from the first release run that measures all four profiles. This is a lab figure: the app sends
+nothing from real users' browsers.
+
+Measured 2026-12-02 (desktop-cable, 1 run, scratch DB), first useful screen cold / warm:
+sell 179 / 79 ms, receive 250 / 219 ms, orders 147 / 82 ms; bytes cold / warm: sell 75 / 4 KB,
+receive 98 / 8 KB, orders 53 / 1 KB.
 
 Cold and cached bytes, requests, FCP, long tasks and DOM nodes are measured and reported on
 every run. A budget is a target and is never edited to make a run pass. A known miss is recorded

@@ -165,6 +165,15 @@ Hand me whichever credentials you get and I'll drop them into the connector conf
 >   validates the generated config; backs up and auto-rolls-back on a failed
 >   reload). Supply a domain and this closes.
 >
+> **Revisited 2026-12-02 (Stage 56 / item 134.11) - the droplet stays production.**
+> Railway was stood up as a **test copy only**: its own Postgres, fresh secrets,
+> `ENV=production` with the outside-write kill switch on, no live channel,
+> payment or IRP credentials. It boots clean in production mode. Two findings
+> keep it a test copy: behind Railway's edge the app records the edge node's
+> address instead of the user's (item 422.1), and the encrypted `pg_dump` job
+> is not running yet (56.10). 56.6-56.8 and 56.11-56.12 (moving clients there)
+> closed as not going ahead. Runbook: [railway-staging.md](railway-staging.md).
+>
 > The rest of this section is kept as the reasoning behind the choice, and stays
 > accurate for a future re-evaluation.
 

@@ -83,6 +83,13 @@ func CancelPOSBillBy(tenantID, role, userID, user, billNo, location, reason stri
 		return finishBillCancelRequest(tenantID, schema, req.id, req.data, user)
 	}
 	if reason == "" {
+		// 370.1: the till's Finish button sends no reason; a cancel that
+		// stopped part-way finishes for the reason it was started with.
+		if reason, err = stoppedBillCancelReason(tenantID, billNo); err != nil {
+			return nil, err
+		}
+	}
+	if reason == "" {
 		return nil, &ValidationError{Code: "POSOFF-1301", SubFor: "reason", Message: "say which bill, at which store, and why it is being cancelled"}
 	}
 	if _, done, err := checkBillCancel(tenantID, billNo, true); err != nil || done != nil {
@@ -108,10 +115,20 @@ func CancelPOSBillBy(tenantID, role, userID, user, billNo, location, reason stri
 	return requestBillCancel(tenantID, schema, role, userID, user, billNo, location, reason, amount)
 }
 
+// billCancelPlan is what a cancel does next: raise a return for lines, or
+// finish resume, the return an earlier try raised and did not finish (370.1).
+// attempt numbers a fresh return's key after the cancel's own returns that
+// were rejected on the Returns screen.
+type billCancelPlan struct {
+	lines   []ReturnItemInput
+	resume  string
+	attempt int
+}
+
 // checkBillCancel refuses a bill that cannot be cancelled, or returns the
-// earlier cancel of one already cancelled; otherwise the lines to return.
-// today keeps it to the bill's own day.
-func checkBillCancel(tenantID, billNo string, today bool) ([]ReturnItemInput, *BillCancelResult, error) {
+// earlier cancel of one already cancelled; otherwise what to do next.
+// today keeps a new cancel to the bill's own day.
+func checkBillCancel(tenantID, billNo string, today bool) (*billCancelPlan, *BillCancelResult, error) {
 	elig, err := ResolveReturnEligibility(tenantID, billNo)
 	if err != nil {
 		return nil, nil, err
@@ -124,6 +141,16 @@ func checkBillCancel(tenantID, billNo string, today bool) ([]ReturnItemInput, *B
 	}
 	if err := refuseBillCancelAfterMemoSale(tenantID, billNo); err != nil { // 148.16
 		return nil, nil, err
+	}
+	// 370.1: a cancel that stopped part-way left its return claiming every
+	// line. That return is finished now, whatever the day, rather than
+	// refused as "already returned".
+	open, rejected, err := billCancelReturns(tenantID, billNo)
+	if err != nil {
+		return nil, nil, err
+	}
+	if open != "" {
+		return &billCancelPlan{resume: open}, nil, nil
 	}
 	if today && elig.SaleDate != BusinessToday() {
 		return nil, nil, &ValidationError{Code: "POSOFF-1301", SubFor: billNo, Message: fmt.Sprintf("bill %s is from %s - only today's bills can be cancelled; take a return for it instead", billNo, elig.SaleDate)}
@@ -140,7 +167,173 @@ func checkBillCancel(tenantID, billNo string, today bool) ([]ReturnItemInput, *B
 	if len(lines) == 0 {
 		return nil, nil, &ValidationError{Code: "POSOFF-1301", SubFor: billNo, Message: fmt.Sprintf("bill %s has nothing left to cancel", billNo)}
 	}
-	return lines, nil, nil
+	return &billCancelPlan{lines: lines, attempt: rejected + 1}, nil, nil
+}
+
+// stoppedBillCancelReason is the reason a cancel of billNo that stopped
+// part-way was started with ("" when none stopped). A cancel stopped before
+// 370.1 recorded none, so its return stands in for it.
+func stoppedBillCancelReason(tenantID, billNo string) (string, error) {
+	open, _, err := billCancelReturns(tenantID, billNo)
+	if err != nil || open == "" {
+		return "", err
+	}
+	data, _, err := fetchDocData(tenantID, "POSCart", billNo)
+	if err != nil {
+		return "", err
+	}
+	if r := strField(data, "cancel_reason"); r != "" {
+		return r, nil
+	}
+	return "finishing the cancel started with return " + open, nil
+}
+
+// billCancelKey is the idempotency key of a cancel's return; the stored key
+// is returns.create:<user>:<this>, so any user's retry finds it.
+func billCancelKey(billNo string, attempt int) string {
+	if attempt > 1 {
+		return fmt.Sprintf("bill-cancel:%s#%d", billNo, attempt)
+	}
+	return "bill-cancel:" + billNo
+}
+
+// isBillCancelKey says whether a return's stored key is a cancel of billNo.
+func isBillCancelKey(key, billNo string) bool {
+	tag := ":bill-cancel:" + billNo
+	i := strings.LastIndex(key, tag)
+	if i < 0 {
+		return false
+	}
+	rest := key[i+len(tag):]
+	if rest == "" {
+		return true
+	}
+	if rest[0] != '#' || len(rest) == 1 {
+		return false
+	}
+	for _, c := range rest[1:] {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// billCancelReturns is the return an earlier cancel of billNo raised and did
+// not finish ("" when none), and how many of the cancel's returns were
+// rejected on the Returns screen (370.1).
+func billCancelReturns(tenantID, billNo string) (open string, rejected int, err error) {
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return "", 0, err
+	}
+	rows, err := db.DB.Query(fmt.Sprintf(`SELECT id, COALESCE(data->>'status', ''), COALESCE(data->>'idempotency_key', '')
+		FROM %s.documents WHERE doctype = 'ReturnRequest' AND deleted_at IS NULL AND data->>'original_order_id' = $1
+		ORDER BY created_at, id`, schema), billNo)
+	if err != nil {
+		return "", 0, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, status, key string
+		if err := rows.Scan(&id, &status, &key); err != nil {
+			return "", 0, err
+		}
+		if !isBillCancelKey(key, billNo) {
+			continue
+		}
+		if status == "Rejected" {
+			rejected++
+		} else {
+			open = id
+		}
+	}
+	return open, rejected, rows.Err()
+}
+
+// finishBillCancelReturn takes the cancel's return from wherever it stopped
+// to a processed refund: approved, received, inspected as sellable, refund
+// approved and paid to the bill's tenders. Each step is the return's own and
+// checks its status under its own lock, so no step runs twice (370.1).
+func finishBillCancelReturn(tenantID, returnID, user string) (float64, string, error) {
+	_, data, err := fetchReturnRequest(tenantID, returnID)
+	if err != nil {
+		return 0, "", err
+	}
+	status := strField(data, "status")
+	if status == "Requested" {
+		// The manager's own decision at the counter, like an exchange: the
+		// second-person rule (55.5a) does not apply to it.
+		if err := approveReturnRequest(tenantID, returnID, user, false); err != nil {
+			return 0, "", err
+		}
+		status = "Approved"
+	}
+	if status == "Approved" || status == "Pickup Scheduled" {
+		if err := ReceiveReturnRequest(tenantID, returnID, user); err != nil {
+			return 0, "", err
+		}
+		status = "Received"
+	}
+	switch status {
+	case "Received":
+		dispositions := map[string]string{}
+		items, _ := data["items"].([]interface{})
+		for _, it := range items {
+			if m, ok := it.(map[string]interface{}); ok && strField(m, "sku") != "" {
+				dispositions[strField(m, "sku")] = "Sellable"
+			}
+		}
+		if _, _, err := ApplyReturnQC(tenantID, returnID, dispositions, user); err != nil {
+			return 0, "", err
+		}
+	case "QC Complete", "Closed":
+	default:
+		return 0, "", &ValidationError{Code: "POSOFF-1301", SubFor: returnID, Message: fmt.Sprintf(
+			"return %s for this cancel is %s; finish or reject it on the Returns screen, then cancel again", returnID, status)}
+	}
+	refundID, refund, refundStatus, err := billCancelRefund(tenantID, returnID)
+	if err != nil || refundID == "" {
+		return 0, "", err
+	}
+	switch refundStatus {
+	case "Pending":
+		if err := approveRefundRequest(tenantID, refundID, user, false); err != nil {
+			return 0, "", err
+		}
+		fallthrough
+	case "Approved":
+		if err := ProcessRefundRequest(tenantID, refundID, user, RefundMethodOriginalPayment); err != nil {
+			return 0, "", err
+		}
+	case "Processed":
+	default:
+		return 0, "", &ValidationError{Code: "POSOFF-1301", SubFor: refundID, Message: fmt.Sprintf(
+			"refund %s for this cancel is %s; settle it on the Returns screen", refundID, refundStatus)}
+	}
+	return refund, refundID, nil
+}
+
+// billCancelRefund is the refund the return's inspection raised: its id,
+// amount and status ("" when the return refunds nothing).
+func billCancelRefund(tenantID, returnID string) (string, float64, string, error) {
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return "", 0, "", err
+	}
+	var id, raw string
+	err = db.DB.QueryRow(fmt.Sprintf(`SELECT id, data::text FROM %s.documents
+		WHERE doctype = 'RefundRequest' AND deleted_at IS NULL AND data->>'return_request_id' = $1
+		ORDER BY created_at DESC, id DESC LIMIT 1`, schema), returnID).Scan(&id, &raw)
+	if err == sql.ErrNoRows {
+		return "", 0, "", nil
+	}
+	if err != nil {
+		return "", 0, "", err
+	}
+	var data map[string]interface{}
+	_ = json.Unmarshal([]byte(raw), &data)
+	return id, numFromInterface(data["amount"]), strField(data, "status"), nil
 }
 
 // executeBillCancel cancels the bill as user, one cancel per bill at a time:
@@ -158,45 +351,34 @@ func executeBillCancel(tenantID, user, billNo, location, reason string, today bo
 		return nil, err
 	}
 	defer conn.ExecContext(ctx, `SELECT pg_advisory_unlock(hashtext($1))`, key)
-	lines, done, err := checkBillCancel(tenantID, billNo, today)
+	plan, done, err := checkBillCancel(tenantID, billNo, today)
 	if err != nil || done != nil {
 		return done, err
 	}
 
-	cmd, err := CreateReturnRequestCommand(tenantID, "Customer Return", location, billNo, "", user, "bill-cancel:"+billNo, "", lines, nil)
-	if err != nil {
-		return nil, err
-	}
-	returnID := cmd.ReturnRequestID
-	// The manager's own decision at the counter, like an exchange: the
-	// second-person rule (55.5a) does not apply to it.
-	if err := approveReturnRequest(tenantID, returnID, user, false); err != nil {
-		return nil, err
-	}
-	if err := ReceiveReturnRequest(tenantID, returnID, user); err != nil {
-		return nil, err
-	}
-	dispositions := map[string]string{}
-	for _, l := range lines {
-		dispositions[l.SKU] = "Sellable"
-	}
-	refund, refundID, err := ApplyReturnQC(tenantID, returnID, dispositions, user)
-	if err != nil {
-		return nil, err
-	}
-	if refundID != "" {
-		if err := approveRefundRequest(tenantID, refundID, user, false); err != nil {
-			return nil, err
-		}
-		if err := ProcessRefundRequest(tenantID, refundID, user, RefundMethodOriginalPayment); err != nil {
-			return nil, err
-		}
-	}
-	out := &BillCancelResult{BillNo: billNo, Status: BillCancelStatusCancelled, ReturnRequestID: returnID, RefundRequestID: refundID, Refund: round2(refund)}
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return nil, err
 	}
+	returnID, resumed := plan.resume, plan.resume != ""
+	if !resumed {
+		// The reason goes on the bill first, so a try that stops part-way
+		// can be finished from the till without asking for it again.
+		if _, err := db.DB.Exec(fmt.Sprintf(`UPDATE %s.documents SET data = data || jsonb_build_object('cancel_reason', $2::text), updated_at = CURRENT_TIMESTAMP
+			WHERE doctype = 'POSCart' AND id = $1`, schema), billNo, reason); err != nil {
+			return nil, err
+		}
+		cmd, err := CreateReturnRequestCommand(tenantID, "Customer Return", location, billNo, "", user, billCancelKey(billNo, plan.attempt), "", plan.lines, nil)
+		if err != nil {
+			return nil, err
+		}
+		returnID = cmd.ReturnRequestID
+	}
+	refund, refundID, err := finishBillCancelReturn(tenantID, returnID, user)
+	if err != nil {
+		return nil, err
+	}
+	out := &BillCancelResult{BillNo: billNo, Status: BillCancelStatusCancelled, ReturnRequestID: returnID, RefundRequestID: refundID, Refund: round2(refund)}
 	fields := map[string]interface{}{
 		"bill_cancelled": true, "cancelled_at": time.Now().Format(time.RFC3339), "cancelled_by": user,
 		"cancel_reason": reason, "cancel_return_id": returnID, "cancel_refund_id": refundID, "cancel_refund": out.Refund,
@@ -209,7 +391,11 @@ func executeBillCancel(tenantID, user, billNo, location, reason string, today bo
 		WHERE doctype = 'POSCart' AND id = $1`, schema), billNo, string(stamp)); err != nil {
 		return nil, err
 	}
-	LogAuditEvent(tenantID, user, "POS_BILL_CANCELLED", "SUCCESS", fmt.Sprintf("Bill %s cancelled (%s): return %s, refund %.2f", billNo, reason, returnID, out.Refund))
+	how := ""
+	if resumed {
+		how = ", finished from an earlier try"
+	}
+	LogAuditEvent(tenantID, user, "POS_BILL_CANCELLED", "SUCCESS", fmt.Sprintf("Bill %s cancelled (%s): return %s, refund %.2f%s", billNo, reason, returnID, out.Refund, how))
 	return out, nil
 }
 
@@ -369,6 +555,9 @@ type BillCancelState struct {
 	Pending       bool   `json:"pending,omitempty"`
 	Approved      bool   `json:"approved,omitempty"` // approved, cancel not done: Error says why
 	Error         string `json:"error,omitempty"`
+	// ResumeReturnID is the open return of a cancel that stopped part-way
+	// (370.1); Approved is set with it, so the till offers Finish.
+	ResumeReturnID string `json:"resume_return_id,omitempty"`
 }
 
 // BillCancelStateFor is the bill's cancel state for role; nil when there is
@@ -384,6 +573,9 @@ func BillCancelStateFor(tenantID, role, billNo string) *BillCancelState {
 	if req, err := openBillCancelRequest(schema, billNo); err == nil && req != nil {
 		return &BillCancelState{RequestID: req.id, Pending: req.status == "Pending Approval", Approved: req.status == "Approved",
 			Error: strField(req.data, "cancel_error")}
+	}
+	if open, _, err := billCancelReturns(tenantID, billNo); err == nil && open != "" {
+		return &BillCancelState{Approved: true, ResumeReturnID: open, Error: "stopped part-way, return " + open + " is open"}
 	}
 	if role != RoleStoreManager {
 		return nil

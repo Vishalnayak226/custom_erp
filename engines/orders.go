@@ -32,6 +32,9 @@ type SalesOrderLineInput struct {
 	Discounts  map[string]float64
 	OfferName  string
 	CouponCode string
+	// ChannelLineID is the marketplace's id for the line (402.1), sent back
+	// with the shipment.
+	ChannelLineID string
 }
 
 // Hold-routing exception codes (Stage 26.12.1). Deliberately distinct from
@@ -526,6 +529,9 @@ func CreateSalesOrder(tenantID string, in SalesOrderInput) (string, error) {
 		}
 		stampB2BLine(lineDoc, priceNotes, i, l)
 		stampLineDiscounts(lineDoc, l) // 346.7
+		if l.ChannelLineID != "" {
+			lineDoc["channel_line_id"] = l.ChannelLineID // 402.1
+		}
 		// Stage 148.27: the promise, when the setting is on (reads only; nothing reserved).
 		if p := promises[i]; p.Date != "" || p.Reason != "" {
 			lineDoc["promise_date"], lineDoc["promise_reason"] = p.Date, p.Reason

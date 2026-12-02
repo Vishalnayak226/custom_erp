@@ -506,7 +506,7 @@ func ReadMediaThumbnail(tenantID, mediaID string) ([]byte, error) {
 		return nil, fmt.Errorf("no thumbnail available for this media")
 	}
 	if mediaOnDrive(data) {
-		drive, err := imageDriveForRead(tenantID)
+		drive, err := driveForMedia(tenantID, data)
 		if err != nil {
 			return nil, err
 		}
@@ -526,7 +526,7 @@ func ReadMediaFile(tenantID, mediaID string) (fileBytes []byte, fileType, name s
 	fileType = strField(data, "file_type")
 	if mediaOnDrive(data) {
 		key := strField(data, "object_key")
-		drive, err := imageDriveForRead(tenantID)
+		drive, err := driveForMedia(tenantID, data)
 		if err != nil {
 			return nil, "", "", err
 		}

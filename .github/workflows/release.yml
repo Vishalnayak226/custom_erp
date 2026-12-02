@@ -170,14 +170,19 @@ jobs:
   # on its own server, the journeys in theirs, side by side; the evidence job
   # joins them (one server probe over every URL the parts called, then the
   # ratchet, the gate record and the judge) and promote still needs it.
+  # 365.7: each profile's three runs now run in three jobs (perf-budget.cjs
+  # --part i/3, ~5 minutes each instead of ~11 for the three), and --merge puts
+  # each profile back together. GitHub starts 20 jobs at a time here, so a few
+  # jobs wait for the first tests to finish.
   budgets:
-    name: Browser budgets ${{ matrix.profile }}
+    name: Browser budgets ${{ matrix.profile }} ${{ matrix.part }}/3
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
         profile: [desktop-cable, throttled-4x, phone-low, phone-2g]
+        part: [1, 2, 3]
     permissions:
       contents: read
     services:
@@ -209,14 +214,14 @@ jobs:
           go build -o /tmp/erp-server ./cmd/server
           go build -o /tmp/minttoken ./cmd/minttoken
           /tmp/erp-server -migrate
-          nohup /tmp/erp-server > "/tmp/part/erp-server-${{ matrix.profile }}.log" 2>&1 &
+          nohup /tmp/erp-server > "/tmp/part/erp-server-${{ matrix.profile }}-${{ matrix.part }}.log" 2>&1 &
           echo "SERVER_PID=$!" >> "$GITHUB_ENV"
           for i in $(seq 1 60); do
             if curl -fsS -o /dev/null "http://127.0.0.1:$PORT/api/v1/health"; then exit 0; fi
             sleep 2
           done
-          echo "::error::the server did not answer on port $PORT"; tail -50 "/tmp/part/erp-server-${{ matrix.profile }}.log"; exit 1
-      - name: Browser budgets, ${{ matrix.profile }} (perf-budget.cjs)
+          echo "::error::the server did not answer on port $PORT"; tail -50 "/tmp/part/erp-server-${{ matrix.profile }}-${{ matrix.part }}.log"; exit 1
+      - name: Browser budgets, ${{ matrix.profile }} run ${{ matrix.part }}/3 (perf-budget.cjs)
         if: steps.start.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 25
@@ -226,7 +231,7 @@ jobs:
           # runner's home, where capture-screenshots.js resolves it, never committed.
           (cd ~ && npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.64.1 && npx --no-install playwright install --with-deps chromium)
           for i in $(seq 1 6); do /tmp/minttoken manager1 "Store Manager"; echo; done > /tmp/tokens.txt
-          node docs/qa/perf-budget.cjs --base "http://127.0.0.1:$PORT" --tokens /tmp/tokens.txt --profiles "${{ matrix.profile }}" --no-server --ratchet --out "/tmp/part/perf-${{ matrix.profile }}.json"
+          node docs/qa/perf-budget.cjs --base "http://127.0.0.1:$PORT" --tokens /tmp/tokens.txt --profiles "${{ matrix.profile }}" --part "${{ matrix.part }}/3" --no-server --ratchet --out "/tmp/part/perf-${{ matrix.profile }}-${{ matrix.part }}.json"
       - name: Stop the server
         if: always()
         run: kill "${SERVER_PID:-0}" 2>/dev/null || true
@@ -234,7 +239,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.2 (pinned)
         with:
-          name: perf-part-${{ matrix.profile }}
+          name: perf-part-${{ matrix.profile }}-${{ matrix.part }}
           path: /tmp/part/
           retention-days: 14
           if-no-files-found: ignore

@@ -45,6 +45,11 @@ const (
 	APIKeyActionUnknown    = "APIKEY-0516"
 	APIKeyReportUnknown    = "APIKEY-0517"
 	APIKeyServerFault      = "APIKEY-0518"
+	APIKeyAddonPaused      = "APIKEY-0519" // 370.18
+	APIKeyAddonManifest    = "APIKEY-0520" // 370.18
+	APIKeyAddonConflict    = "APIKEY-0521" // 370.18
+	APIKeyAddonNotPlaced   = "APIKEY-0522" // 370.20
+	APIKeyAddonNoteInvalid = "APIKEY-0523" // 370.20
 )
 
 // APIRefusal is a call turned away by the access check, with its catalogue code.
@@ -69,6 +74,7 @@ type APIKeyAccess struct {
 	QuickStart     string
 	RateLimit      int
 	DailyQuota     int
+	Paused         bool // 370.18: its add-on is paused
 }
 
 type apiKeyRowJSON struct {
@@ -95,6 +101,7 @@ type apiKeyRowJSON struct {
 	QuickStart     *string             `json:"quick_start"`
 	RateLimit      *int                `json:"rate_limit_per_minute"`
 	DailyQuota     *int                `json:"daily_quota"`
+	PausedAt       *string             `json:"paused_at"`
 }
 
 func parseAPITime(s *string) *time.Time {
@@ -122,6 +129,7 @@ func (j apiKeyRowJSON) access() *APIKeyAccess {
 		CanApprove: j.CanApprove, IPAllow: j.IPAllow, Stores: j.Stores,
 		OldKeyEndsAt: parseAPITime(j.OldKeyEndsAt), ClaimState: derefStr(j.ClaimState),
 		ClaimExpiresAt: parseAPITime(j.ClaimExpiresAt), QuickStart: derefStr(j.QuickStart),
+		Paused: derefStr(j.PausedAt) != "",
 	}
 	if j.RateLimit != nil {
 		a.RateLimit = *j.RateLimit
@@ -270,6 +278,9 @@ func CheckAPIKeyCall(tenantID string, cred *APICredential, access *APIKeyAccess,
 	}
 	if access.ClaimState == "pending" {
 		return &APIRefusal{APIKeyPendingClaim, "the developer link has not been opened"}, nil
+	}
+	if access.Paused {
+		return &APIRefusal{APIKeyAddonPaused, "the add-on this key belongs to is paused"}, nil
 	}
 	var state LiveUserState
 	if access.OwnerUserID != "" {
@@ -982,6 +993,8 @@ func apiKeyStatus(j apiKeyRowJSON, access *APIKeyAccess, ownerActive bool, now t
 		return "revoked"
 	case access.ClaimState == "pending":
 		return "pending_claim"
+	case access.Paused:
+		return "paused"
 	}
 	if exp := parseAPITime(j.ExpiresAt); exp != nil && !exp.After(now) {
 		return "expired"
@@ -1112,6 +1125,13 @@ func GetAPIKey(tenantID, actorID string, all bool, credentialID string) (*APIKey
 // UpdateAPIKeyModules changes what a key was given. Widening is held to the
 // owner's rights today, not the editor's, and is audited by the caller.
 func UpdateAPIKeyModules(tenantID, credentialID string, g APIKeyGrant) error {
+	if err := refuseAddonKeyChange(tenantID, credentialID); err != nil {
+		return err
+	}
+	return updateAPIKeyModules(tenantID, credentialID, g)
+}
+
+func updateAPIKeyModules(tenantID, credentialID string, g APIKeyGrant) error {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return err
@@ -1180,6 +1200,9 @@ func ParseAPIOverlap(s string) (time.Duration, error) {
 func RotateAPIKey(tenantID, credentialID, rotatedBy string, overlap time.Duration) (*CreatedAPIKey, error) {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
+		return nil, err
+	}
+	if err := refuseAddonKeyChange(tenantID, credentialID); err != nil {
 		return nil, err
 	}
 	row, err := loadAPIKeyRow(schema, credentialID)

@@ -235,9 +235,9 @@ func sameEntity(a, b string) bool {
 	return a == "" || b == "" || strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b))
 }
 
-// allocate fills needs from donors over one ledger. It returns the moves and
-// what is left of each need, keyed "loc|sku" per tier.
-func allocate(needs []allocNeed, donors []allocDonor, lane allocLane) ([]allocMove, map[string][planTiers]float64) {
+// allocDonorsBySKU is the donors that may give, by item: a piece or more
+// spare, at a location that does not need the same item.
+func allocDonorsBySKU(needs []allocNeed, donors []allocDonor) map[string][]*allocDonor {
 	receiving := map[string]bool{}
 	for _, n := range needs {
 		if n.Qty > 0 {
@@ -252,6 +252,38 @@ func allocate(needs []allocNeed, donors []allocDonor, lane allocLane) ([]allocMo
 		}
 		bySKU[d.SKU] = append(bySKU[d.SKU], d)
 	}
+	return bySKU
+}
+
+// allocFit says whether donor d may fill need n, and how it ranks: 0 aged
+// store stock, 1 warehouse, 2 another store's spare. allocate and its
+// yardstick (allocBestFill, 323.30) both use it, so they follow one rule set.
+func allocFit(n allocNeed, d *allocDonor, lane allocLane) (rank int, days, cost, km float64, known, ok bool) {
+	if d.Loc == n.Loc || !sameEntity(d.Entity, n.Entity) {
+		return
+	}
+	days, cost, km, known = lane(d.Loc, n.Loc)
+	if n.MaxLane > 0 && days > n.MaxLane {
+		return
+	}
+	rank = 2
+	switch {
+	case d.Aged && !d.Warehouse:
+		rank = 0
+	case d.Warehouse:
+		rank = 1
+	}
+	if rank == 2 && n.Tier == planTierTarget && n.UnitCost > 0 && cost >= n.UnitCost {
+		return // the lane costs more than the piece
+	}
+	return rank, days, cost, km, known, true
+}
+
+// allocate fills needs from donors over one ledger. It returns the moves and
+// what is left of each need, keyed "loc|sku" per tier. It spends the donors'
+// Spare as it goes.
+func allocate(needs []allocNeed, donors []allocDonor, lane allocLane) ([]allocMove, map[string][planTiers]float64) {
+	bySKU := allocDonorsBySKU(needs, donors)
 	order := make([]allocNeed, len(needs))
 	copy(order, needs)
 	sort.SliceStable(order, func(i, j int) bool {
@@ -281,22 +313,12 @@ func allocate(needs []allocNeed, donors []allocDonor, lane allocLane) ([]allocMo
 		}
 		var cands []cand
 		for _, d := range bySKU[n.SKU] {
-			if d.Spare < 1 || d.Loc == n.Loc || !sameEntity(d.Entity, n.Entity) {
+			if d.Spare < 1 {
 				continue
 			}
-			days, cost, km, known := lane(d.Loc, n.Loc)
-			if n.MaxLane > 0 && days > n.MaxLane {
+			rank, days, cost, km, known, ok := allocFit(n, d, lane)
+			if !ok {
 				continue
-			}
-			rank := 2
-			switch {
-			case d.Aged && !d.Warehouse:
-				rank = 0
-			case d.Warehouse:
-				rank = 1
-			}
-			if rank == 2 && n.Tier == planTierTarget && n.UnitCost > 0 && cost >= n.UnitCost {
-				continue // the lane costs more than the piece
 			}
 			cands = append(cands, cand{d, rank, days, cost, km, known})
 		}

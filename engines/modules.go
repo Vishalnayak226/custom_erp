@@ -443,6 +443,16 @@ func clearDoctypeModuleCache() {
 }
 
 func ModuleForDoctype(tenantID string, doctype string) (string, error) {
+	owner, err := ownerModuleForDoctype(tenantID, doctype)
+	if err != nil || len(sharedDoctypeModules[doctype]) == 0 {
+		return owner, err
+	}
+	key, _ := reachedThrough(tenantID, doctype, owner, "")
+	return key, nil
+}
+
+// ownerModuleForDoctype is doctype_meta's module_key, cached.
+func ownerModuleForDoctype(tenantID string, doctype string) (string, error) {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return "", err
@@ -479,6 +489,26 @@ func ModuleForDoctype(tenantID string, doctype string) (string, error) {
 		doctypeModuleMu.Unlock()
 	}
 	return moduleKey, nil
+}
+
+// sharedDoctypeModules (item 386.3): a list more than one module works with.
+// doctype_meta keeps its owner (Channel: pim); a client holding any module
+// named here reaches the list through it, under that module's Setup group.
+// The first one the client holds answers, so a PIM client sees no change.
+var sharedDoctypeModules = map[string][]struct{ key, group string }{
+	"Channel": {{"pim", "PIM"}, {"oms", "OMS"}, {"crm_loyalty", "CRM"}},
+}
+
+// reachedThrough returns the module (and Setup group) this client reaches a
+// shared doctype through, or the owner's when it holds none of them - which
+// then fails closed exactly as before. Entitlements are read fresh each time.
+func reachedThrough(tenantID, doctype, owner, group string) (string, string) {
+	for _, m := range sharedDoctypeModules[doctype] {
+		if on, _ := IsModuleEnabled(tenantID, m.key); on {
+			return m.key, m.group
+		}
+	}
+	return owner, group
 }
 
 // RequireModules is shared by dynamic entry points (reports, exports and

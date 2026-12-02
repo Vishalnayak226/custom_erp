@@ -332,6 +332,10 @@ func VerifyAndRedeemLoyaltyOTP(tenantID, challengeID, otpCode string) (result st
 	if err != nil {
 		return "", 0, "", err
 	}
+	// 403.11: a store credit code shares the table with points 0; it redeems nothing.
+	if points <= 0 {
+		return "", 0, "", fmt.Errorf("this code is not for a points redemption")
+	}
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return "", 0, "", err

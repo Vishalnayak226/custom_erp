@@ -275,12 +275,12 @@ func ProvisionTenantSchema(tenantID string, schemaName string, appVersion string
 	if _, err = db.SyncTenantSchemaTx(tx, schemaName); err != nil {
 		return "", fmt.Errorf("failed to bring the new schema up to tenant_default: %v", err)
 	}
-	// Stage 47.16.4a: the sync attaches the edit log (Companies (Accounts)
-	// Rules, Rule 3(1)); a client is never created without it.
-	if missing, errLog := db.DocumentEditLogMissingTx(tx, schemaName); errLog != nil {
-		return "", fmt.Errorf("failed to attach the new client's edit log: %v", errLog)
-	} else if missing {
-		return "", fmt.Errorf("failed to attach the new client's edit log to %s.documents", schemaName)
+	// Stage 47.16.4a, 406.2: the sync attaches the record audit (Companies
+	// (Accounts) Rules, Rule 3(1)); a client is never created without it.
+	if missing, _, errLog := db.DocumentAuditMissingTx(tx, schemaName); errLog != nil {
+		return "", fmt.Errorf("failed to attach the new client's record audit: %v", errLog)
+	} else if len(missing) > 0 {
+		return "", fmt.Errorf("failed to attach the new client's record audit to %s.documents", schemaName)
 	}
 
 	// Stage 135.23: the stock locations and their transaction defaults are

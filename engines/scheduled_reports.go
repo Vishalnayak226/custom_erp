@@ -75,11 +75,11 @@ func processScheduledReports(ctx context.Context, schema string) {
 	// whether it's due - the previous unbounded fetch-then-filter-in-Go
 	// shape would otherwise let a LIMIT here silently starve genuinely due
 	// schedules sorted after not-yet-due ones.
-	today := BusinessToday()
+	now := scheduleNow() // 424.6: a schedule is due at its time of day
 	rows, err := db.DB.Query(fmt.Sprintf(
 		`SELECT id, data FROM %s.documents WHERE doctype = 'ScheduledReport' AND `+scheduleDueSQL+`
 		 LIMIT $2`, schema),
-		today, asyncReportWorkerBatchSize)
+		now, asyncReportWorkerBatchSize)
 	if err != nil {
 		LogBackgroundJobError("SCHEDULED_REPORT", "query", schema, err)
 		return
@@ -106,7 +106,7 @@ func processScheduledReports(ctx context.Context, schema string) {
 	for _, s := range due {
 		// 73.D.18: claimed first, so a Run now on the same tick (or a second
 		// server) cannot deliver it as well.
-		if data, ok := claimDueSchedule(schema, "ScheduledReport", s.id, today); ok {
+		if data, ok := claimDueSchedule(schema, "ScheduledReport", s.id, now); ok {
 			runScheduledReport(ctx, schema, tenantID, s.id, "", data)
 		}
 	}
@@ -116,8 +116,8 @@ func processScheduledReports(ctx context.Context, schema string) {
 // UPDATE that only succeeds if it is still due and not already running - the
 // same claim Run now takes (ClaimReportScheduleRun) - and returns its data.
 // A Running mark older than the hard run timeout is a run that died; it may
-// be claimed again.
-func claimDueSchedule(schema, doctype, id, today string) (map[string]interface{}, bool) {
+// be claimed again. dueAt is scheduleNow()'s stamp.
+func claimDueSchedule(schema, doctype, id, dueAt string) (map[string]interface{}, bool) {
 	now := time.Now()
 	var dataStr string
 	err := db.DB.QueryRow(fmt.Sprintf(`UPDATE %s.documents
@@ -125,7 +125,7 @@ func claimDueSchedule(schema, doctype, id, today string) (map[string]interface{}
 		WHERE doctype = $2 AND id = $4 AND `+scheduleDueSQL+`
 		  AND (COALESCE(data->>'last_run_status', '') <> 'Running'
 		       OR COALESCE(NULLIF(data->>'last_run_at', ''), '1970-01-01T00:00:00Z')::timestamptz < $5::timestamptz)
-		RETURNING data`, schema), today, doctype, now.Format(time.RFC3339), id, now.Add(-reportRunHardTimeout).Format(time.RFC3339)).Scan(&dataStr)
+		RETURNING data`, schema), dueAt, doctype, now.Format(time.RFC3339), id, now.Add(-reportRunHardTimeout).Format(time.RFC3339)).Scan(&dataStr)
 	if err != nil {
 		if err != sql.ErrNoRows {
 			LogBackgroundJobError("SCHEDULED_REPORT", "claim", schema, err)
@@ -142,12 +142,17 @@ func claimDueSchedule(schema, doctype, id, today string) (map[string]interface{}
 // scheduleDueSQL is the one definition of "the worker runs this schedule on
 // its next tick", shared by both schedule workers (this one and
 // DashboardDigest's) and the Schedules view (report_schedule_view.go), so the
-// screen can never disagree with what the worker will do. $1 is today's date
-// as YYYY-MM-DD; columns are unqualified, so use it against one documents
-// table. Stage 55.20 added deleted_at: a schedule deleted through the generic
-// doc API keeps its Active status, and used to keep being delivered.
+// screen can never disagree with what the worker will do. $1 is
+// scheduleNow()'s "YYYY-MM-DD HH:MM"; columns are unqualified, so use it
+// against one documents table. Stage 55.20 added deleted_at: a schedule
+// deleted through the generic doc API keeps its Active status, and used to
+// keep being delivered. 424.6/424.7: a run is due at its date and time (a
+// schedule with no time runs from the start of its day, as before), and a
+// schedule with an end date stops once its next run would fall after it.
 const scheduleDueSQL = `status = 'Active' AND deleted_at IS NULL
-	AND data->>'next_run_date' IS NOT NULL AND data->>'next_run_date' != '' AND data->>'next_run_date' <= $1`
+	AND data->>'next_run_date' IS NOT NULL AND data->>'next_run_date' != ''
+	AND data->>'next_run_date' || ' ' || COALESCE(NULLIF(data->>'run_time', ''), '00:00') <= $1
+	AND (COALESCE(data->>'end_date', '') = '' OR data->>'next_run_date' <= data->>'end_date')`
 
 // runScheduledReport runs and delivers one ScheduledReport, then advances it.
 // It is the worker's per-schedule step and also what "Run now" calls
@@ -162,6 +167,9 @@ func runScheduledReport(ctx context.Context, schema, tenantID, id, runBy string,
 		if err := json.Unmarshal([]byte(paramsStr), &params); err != nil {
 			log.Printf("[SCHEDULED_REPORT] corrupt params_json for %s: %v", id, err)
 		}
+	}
+	if params != nil { // 424.4/424.6: a saved Period becomes the run day's dates
+		resolveReportPeriods(params, time.Now().In(BusinessLocation()))
 	}
 
 	runStatus := "Delivered"
@@ -206,7 +214,8 @@ func runScheduledReport(ctx context.Context, schema, tenantID, id, runBy string,
 	}
 	if nextRun, _ := data["next_run_date"].(string); nextRun != "" {
 		frequency, _ := data["frequency"].(string)
-		data["next_run_date"] = advanceScheduleDate(nextRun, frequency)
+		runTime, _ := data["run_time"].(string)
+		data["next_run_date"] = advanceScheduleRun(nextRun, runTime, frequency) // 424.6
 	}
 	data["last_run_at"] = time.Now().Format(time.RFC3339)
 	data["last_run_status"] = runStatus

@@ -171,6 +171,81 @@
 
 .txn-screen .form-group { gap: 3px; margin-bottom: 0; }
 
+/* 410.1: a secondary group of the head (terms, charges, transport papers) is
+   a button; open, its fields float in a popup over the screen, top-anchored
+   like every dialog (200.2), so the screen never changes shape. The backdrop
+   is the summary's own ::after, so a click on it closes the group.
+   txnPopGroups in txn-screen.js builds the popup. */
+details.txn-pop { align-self: end; min-width: 0; }
+details.txn-pop > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background-color: var(--panel-bg);
+  color: var(--text-main);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+details.txn-pop > summary::-webkit-details-marker { display: none; }
+details.txn-pop > summary:hover { border-color: var(--primary-color); }
+/* A status chip in the bar (supply type, a missing GSTIN or state). */
+details.txn-pop.txn-pop-ok > summary { background-color: var(--success-soft-bg); border-color: var(--success-color); color: var(--success-strong); }
+details.txn-pop.txn-pop-warn > summary { background-color: var(--warning-soft-bg); border-color: var(--warning-soft-border); color: var(--warning-strong); }
+.txn-bar > .txn-pops { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+.txn-bar > .txn-pops:empty { display: none; }
+.txn-pops details.txn-pop > summary { padding: 4px 10px; font-size: 12px; }
+.txn-bar > .txn-pops + .txn-actions { margin-left: 0; }
+/* 410.2: two short inputs that share one head cell (discount % and amount). */
+.txn-pair { display: flex; gap: 6px; }
+.txn-pair > .form-input { flex: 1 1 0; min-width: 0; }
+.txn-pop-body .po-supply-banner { margin: 0; }
+.txn-pop-count:not(:empty) {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background-color: var(--primary-color);
+  color: #fff;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+details.txn-pop[open] > summary::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background-color: rgba(15, 23, 42, 0.45);
+  cursor: default;
+}
+details.txn-pop > .txn-pop-body {
+  position: fixed;
+  z-index: 101;
+  top: clamp(20px, 8vh, 80px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100dvh - clamp(20px, 8vh, 80px) - 20px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 18px 18px;
+  background-color: var(--panel-bg);
+  border-radius: 8px;
+  box-shadow: var(--shadow-lg);
+}
+.txn-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.txn-pop-head .modal-title { margin: 0; font-size: 18px; }
+
 .txn-screen .form-label { font-size: 12px; }
 
 .txn-screen .form-input,
@@ -490,6 +565,48 @@
   background: var(--bg-color);
 }
 
+/* 358.2/358.3: the Savings panel under the cart; 358.4: a cart line's chips;
+   358.1: the More panel's buttons. */
+.pos-savings ul { list-style: none; margin: 0; padding: 0; }
+.pos-savings li { display: grid; grid-template-columns: 1fr auto minmax(2.2em, auto); gap: 8px; align-items: center; font-size: 13.5px; padding: 2px 0; }
+.pos-savings-amt { font-variant-numeric: tabular-nums; text-align: right; }
+.pos-savings-total { font-weight: 600; border-top: 1px solid var(--border-color); margin-top: 4px; padding-top: 4px; }
+.pos-savings-warn { color: var(--warning-color, #b26a00); font-size: 12px; }
+.pos-savings-foot { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; }
+.pos-savings-foot .form-group { flex: 1 1 160px; margin: 0; }
+.pos-chip { display: inline-block; padding: 0 6px; border: 1px solid var(--border-color); border-radius: 9px; background: var(--surface-subtle); font-size: 12px; line-height: 18px; white-space: nowrap; }
+.pos-line-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 3px; }
+.pos-line-chips .action-btn { padding: 0 7px; }
+/* 395.1: the More menu as a POS function pad - a tile per action, its icon
+   and key, one colour per group (Bill, Money, Staff) taken from the tokens. */
+.custom-dialog-box:has(.pos-pad) { max-width: min(620px, 100%); }
+.pos-pad { display: grid; gap: 16px; text-align: left; }
+.pos-pad-group { --tone: var(--primary-color); }
+.pos-pad-group[data-tone="money"] { --tone: var(--success-color); }
+.pos-pad-group[data-tone="staff"] { --tone: var(--warning-color); }
+.pos-pad-head { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-muted); }
+.pos-pad-head::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); }
+.pos-pad-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.pos-pad-tile {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  min-height: 96px; padding: 12px; border: 1px solid var(--border-color); border-radius: 12px;
+  background: var(--panel-bg); color: var(--text-main); font: inherit; text-align: left; cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--transition-fast) ease, background-color var(--transition-fast) ease, transform var(--transition-fast) ease, box-shadow var(--transition-fast) ease;
+}
+.pos-pad-tile:hover:not(:disabled) { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 7%, var(--panel-bg)); box-shadow: var(--shadow-md); transform: translateY(-1px); }
+.pos-pad-tile:active:not(:disabled) { transform: scale(0.97); }
+.pos-pad-tile:focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; }
+.pos-pad-icon { width: 36px; height: 36px; padding: 7px; border-radius: 10px; background: color-mix(in srgb, var(--tone) 15%, var(--panel-bg)); color: var(--tone); flex: none; }
+.pos-pad-label { font-size: 14px; font-weight: 600; line-height: 1.25; }
+.pos-pad-why { margin-top: -6px; font-size: 12px; line-height: 1.3; color: var(--text-muted); }
+.pos-pad-key { position: absolute; top: 8px; right: 8px; min-width: 20px; padding: 1px 5px; border: 1px solid var(--border-color); border-radius: 5px; background: var(--surface-subtle); color: var(--text-muted); font: 600 12px/16px var(--font-numeric); text-align: center; }
+.pos-pad-tile:disabled { cursor: not-allowed; background: transparent; border-style: dashed; box-shadow: none; }
+.pos-pad-tile:disabled .pos-pad-icon { background: var(--surface-subtle); color: var(--text-muted); opacity: 0.7; }
+.pos-pad-tile:disabled .pos-pad-label { color: var(--text-muted); }
+@media (max-width: 560px) { .pos-pad-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pos-pad-tile { min-height: 88px; padding: 10px; } }
+@media (max-width: 400px) { .pos-pad-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 .pos-return-head { align-items: end; }
 
 .pos-return-total {
@@ -542,8 +659,6 @@
 .gs-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .gs-tab { border: 1px solid var(--border-color); background: transparent; color: var(--text-color); border-radius: 999px; padding: 4px 12px; font-size: 13.5px; cursor: pointer; }
 .gs-tab.active { border-color: var(--primary-color); color: var(--primary-color); font-weight: 600; }
-.grn-open-pos { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
-.grn-open-pos label { display: flex; gap: 8px; align-items: center; }
 .grn-all-title { font-size: 14px; margin: 14px 12px 6px; }
 /* Stage 74.1.6: a document's attached files (attachments-panel.js). */
 .att-panel { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }

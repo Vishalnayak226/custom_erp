@@ -355,7 +355,7 @@ export const ROLL_TEMPLATE_ID = 'builtin-roll-80';
 // words); "Offer discount" only for a bill whose offers were not kept by type.
 const POS_DISCOUNT_ROWS = [['manual_item', 'Manual item (in price)'], ['manual_bill', 'Manual bill discount'],
   ['offer_bill', 'Offer bill discount'], ['offer_item', 'Offer item discount'], ['coupon', 'Coupon discount'],
-  ['voucher', 'Voucher discount'], ['offers', 'Offer discount']]
+  ['voucher', 'Issued coupon discount'], ['offers', 'Offer discount']]
   .map(([k, label]) => ({ key: `fields.discount_${k}`, label, format: 'money', hideZero: true }));
 // 346.5: an online order's bill names the channel's discounts the same way.
 TXN_TOTALS.SalesInvoice = TXN_TOTALS.OMSBill = [...POS_DISCOUNT_ROWS, ...TXN_TOTALS.POSTaxInvoice];
@@ -409,7 +409,9 @@ export function rollBillLayout(txn, paper = '') {
       E({ type: 'text', text: '{fields.return_policy}', x: X, y: 156.5, w: W, h: 8, fontSize: 6.5, italic: true, align: 'center', pages: 'last' }),
       E({ type: 'text', text: 'Thank you for shopping with us', x: X, y: 165, w: W, h: 5, fontSize: 8, bold: true, align: 'center', pages: 'last' }),
       // Ask 260.3: last, so a bill without remarks prints no longer than before.
-      E({ type: 'text', text: 'Remarks: {fields.remarks}', x: X, y: 170.5, w: W, h: 8, pages: 'last' })
+      E({ type: 'text', text: 'Remarks: {fields.remarks}', x: X, y: 170.5, w: W, h: 8, pages: 'last' }),
+      // 397.4: the coupon this bill earned; a bill without one prints as before.
+      E({ type: 'text', text: '{fields.next_coupon}', x: X, y: 179, w: W, h: 10, fontSize: 7.5, bold: true, align: 'center', pages: 'last' })
     ]
   };
 }

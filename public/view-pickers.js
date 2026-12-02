@@ -437,6 +437,7 @@ async function openQuickCreateDialog(doctype, seedText) {
       }
       input.id = id;
       input.name = f.fieldname;
+      if (doctype === 'Vendor' && f.fieldname === 'gstin') markVendorURPInput(input); // 410.5
       fg.appendChild(input);
       holder.appendChild(fg);
       if (f.fieldtype === 'Link' && f.options) attachLinkTypeahead(input, f.options);
@@ -452,7 +453,8 @@ async function openQuickCreateDialog(doctype, seedText) {
         gen.style.marginTop = '6px';
         gen.addEventListener('click', async () => {
           gen.disabled = true;
-          const res = await apiFetch('/api/v1/pim/barcode/generate', { method: 'POST' });
+          const category = holder.querySelector('[name="category"]')?.value || ''; // 368.1: the category's length
+          const res = await apiFetch('/api/v1/pim/barcode/generate', { method: 'POST', body: JSON.stringify({ category }) });
           gen.disabled = false;
           if (res && res.ok) input.value = (await res.json()).barcode;
           else if (res) await showApiError(res, 'Failed to generate a barcode.');
@@ -1525,7 +1527,25 @@ function attachFieldSuggestList(input, kind) {
   });
 }
 
+// wireLocationRegion (389.2): a store's Region suggests the regions already
+// in use, so "West" is not typed three ways. Free text: a new region is typed.
+function wireLocationRegion(body) {
+  const el = body.querySelector('input[name="region"]');
+  if (!el) return;
+  let regions = null;
+  attachSuggestList(el, () => regions || []);
+  apiFetch('/api/v1/doc/Location?limit=1000').then(async res => {
+    if (!res || !res.ok) return;
+    const seen = new Map();
+    for (const loc of await res.json()) {
+      const r = String(loc.region || '').trim();
+      if (r && !seen.has(r.toLowerCase())) seen.set(r.toLowerCase(), r);
+    }
+    regions = [...seen.values()].sort((a, b) => a.localeCompare(b));
+  }).catch(() => {});
+}
+
 export { openDatePicker, closeDatePicker, openQuickCreateDialog, openCustomerForm, attachSmartHSNPicker, wireAttributeDefForm, attachFieldSuggestList,
   isStateFieldName, isStateCodeFieldName, buildStateSelect, fieldChecksumOK, fillStateFromTaxId, taxIdLabel,
   loadMasterCodeSeries, masterCodeSetupRow, readMasterCodeFormat, groupFormSections, attachVariantOptionsEditor, openLineUpload,
-  wireLocationCostCenter, wireNewLocationDefaults, wireLocationCodeEdit, changeLocationCodeBeforeSave };
+  wireLocationCostCenter, wireLocationRegion, wireNewLocationDefaults, wireLocationCodeEdit, changeLocationCodeBeforeSave };

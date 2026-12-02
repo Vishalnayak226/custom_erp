@@ -1,12 +1,14 @@
 package engines
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"regexp"
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Catalog reports - MIS & Management, Master Data & Audit, E-commerce &
@@ -476,12 +478,16 @@ var auditDocIDPattern = regexp.MustCompile(`Document ID: (\S+)`)
 
 // activityNoise are records the system writes for itself on every run.
 var activityNoise = map[string]bool{"ReportRunLog": true, "NotificationLog": true, "TaskCompletionLog": true, "StorageBalanceSnapshot": true,
-	"StockLedgerEntry": true, "DocumentEditHistory": true, "CourierTrackingEvent": true, "ContentAssistLog": true, "ReportExportJob": true}
+	"StockLedgerEntry": true, "DocumentEditHistory": true, "CourierTrackingEvent": true, "ContentAssistLog": true, "ReportExportJob": true,
+	"ChannelSyncRun": true}
 
 // activityRows: material user actions from the audit log - sign-ins and
-// document creates, edits and deletes (not system errors).
+// document creates, edits and deletes (not system errors). 424.3: each row
+// reads in plain words - what was done, to which kind of record and which
+// one, and what changed - not the raw action code and the stored JSON.
 func activityRows(tenantID, schema string, p map[string]string) ([]*catRow, error) {
-	q := fmt.Sprintf(`SELECT id::text, COALESCE(user_id, ''), action, COALESCE(details, ''), created_at FROM %s.audit_logs
+	q := fmt.Sprintf(`SELECT id::text, COALESCE(user_id, ''), action, COALESCE(details, ''), created_at, COALESCE(status, ''),
+		COALESCE(entity_type, ''), COALESCE(entity_id, ''), COALESCE(source_ip, '') FROM %s.audit_logs
 		WHERE (action LIKE 'CREATE\_%%' OR action LIKE 'UPDATE\_%%' OR action LIKE 'DELETE\_%%' OR action IN ('LOGIN', 'LOGOUT', 'LOGIN_FAILED')
 		       OR action ~ '^[A-Z_]+$') AND action !~ '^[A-Z]+-[0-9]{4}$' AND COALESCE(user_id, '') NOT IN ('', 'system')`, schema)
 	var args []interface{}
@@ -500,31 +506,195 @@ func activityRows(tenantID, schema string, p map[string]string) ([]*catRow, erro
 	defer rows.Close()
 	var out []*catRow
 	for rows.Next() {
-		var id, user, action, details string
+		var id, user, action, details, status, entType, entID, ip string
 		var at time.Time
-		if rows.Scan(&id, &user, &action, &details, &at) != nil {
+		if rows.Scan(&id, &user, &action, &details, &at, &status, &entType, &entID, &ip) != nil {
 			continue
 		}
-		doctype := ""
-		for _, pre := range []string{"CREATE_", "UPDATE_", "DELETE_"} {
-			if strings.HasPrefix(action, pre) {
-				doctype = strings.TrimPrefix(action, pre)
-			}
-		}
-		docID := ""
-		if m := auditDocIDPattern.FindStringSubmatch(details); m != nil {
-			docID = m[1]
-		}
-		if activityNoise[doctype] {
+		a := describeActivity(action, status, details, entType, entID)
+		if activityNoise[a.record] {
 			continue // the system's own bookkeeping, not something a person did
 		}
-		if len(details) > 160 {
-			details = details[:160] + "..."
-		}
-		out = append(out, &catRow{ID: id, CreatedBy: user, Created: at, H: map[string]interface{}{"action": action, "doctype": doctype, "doc_id": docID,
-			"details": details}})
+		out = append(out, &catRow{ID: id, CreatedBy: user, Created: at, H: map[string]interface{}{"action": a.action, "doctype": a.doctype,
+			"doc_id": a.docID, "ip": ip, "details": clipAuditText(a.remarks, 300)}})
 	}
 	return out, rows.Err()
+}
+
+// activityLine is one audit row in words (424.3).
+type activityLine struct {
+	record  string // the raw record type (PurchaseOrder), for activityNoise
+	action  string // Created, Changed, Signed in, Approved...
+	doctype string // Purchase Order, GRN, Sign-in...
+	docID   string
+	remarks string
+}
+
+var (
+	activityCreatedData = regexp.MustCompile(`with data: (\{.*\})\s*$`)
+	activityRowsFields  = regexp.MustCompile(`rows=(\d+)\s+fields=(\S+)`)
+	// activityTrailingJSON cuts a stored list or record off an event's
+	// sentence: "Receipt 1 of TO/HO/1 at HO (now Received): [{...}]".
+	activityTrailingJSON = regexp.MustCompile(`:?\s*[\[{].*$`)
+)
+
+// activityAcronyms stay in capitals when an action code becomes words.
+var activityAcronyms = map[string]bool{"GRN": true, "PO": true, "POS": true, "OMS": true, "GST": true, "SKU": true, "TOTP": true, "PIM": true,
+	"CRM": true, "WMS": true, "MRP": true, "HSN": true, "MFA": true, "API": true, "CSV": true, "QC": true, "RFQ": true, "ASN": true, "OTP": true,
+	"UPI": true, "TDS": true, "HR": true, "SMS": true, "ID": true}
+
+// activityEventRecords name the record an event code is about where its own
+// words do not (INVENTORY is a stock move, BATCH_REGISTER a batch).
+var activityEventRecords = map[string]string{"LOGIN": "Sign-in", "LOGOUT": "Sign-in", "LOGIN_FAILED": "Sign-in", "AUTH": "Sign-in",
+	"USER_MANAGEMENT": "User", "INVENTORY": "Stock Move", "GRN_CHILD_POSTED": "GRN", "BATCH_REGISTER": "Batch", "PRINT_STICKERS": "Sticker",
+	"DATA_EXPORT": "Report", "CREATE_VENDOR_INVOICE_FROM_GRN": "Vendor Invoice", "UPDATE_PREFIX_CONFIG": "Number Series",
+	"SETTINGS": "Settings", "BRANDING_LOGO": "Settings", "IMAGE_DRIVE": "Settings", "PRINTER_CHOSEN": "Printer",
+	"POS_PRICE_OVERRIDE": "POS Cart", "OMS_BULK_ACCEPT": "Sales Order", "ORDER_ACCEPTED": "Sales Order",
+	"ORDER_RELEASED_TO_FULFILLMENT": "Sales Order", "SHIPMENT_HANDOVER": "Manifest", "DATA_HEAL_RUN": "Data Heal",
+	"BULK_PURCHASE": "Import", "DESIGN_ATTRIBUTE_VALUE_ADDED": "Item Attribute", "CONNECTOR_ENABLED_WITHOUT_REHEARSAL": "Connector"}
+
+// activityLeadVerbs are dropped from an event code to leave the record it
+// names: SUBMIT_TRANSFER_ORDER is about a Transfer Order.
+var activityLeadVerbs = map[string]bool{"CREATE": true, "UPDATE": true, "DELETE": true, "SUBMIT": true, "RECEIVE": true, "DISPATCH": true,
+	"POST": true, "APPROVE": true, "REJECT": true, "CANCEL": true, "PRINT": true, "CLOSE": true, "OPEN": true, "REGISTER": true, "SEND": true,
+	"IMPORT": true, "EXPORT": true}
+
+func describeActivity(action, status, details, entType, entID string) activityLine {
+	l := activityLine{record: entType, docID: entID}
+	if l.docID == "" {
+		if m := auditDocIDPattern.FindStringSubmatch(details); m != nil {
+			l.docID = m[1]
+		}
+	}
+	for pre, verb := range map[string]string{"CREATE_": "Created", "UPDATE_": "Changed", "DELETE_": "Deleted"} {
+		// CREATE_PurchaseOrder names a record; CREATE_OMS_BILL is an event.
+		if dt := strings.TrimPrefix(action, pre); dt != action && strings.ToUpper(dt) != dt {
+			l.record, l.action, l.doctype = dt, verb, humanizeDoctype(dt)
+			switch verb {
+			case "Created":
+				l.remarks = activityCreatedName(details)
+			case "Changed":
+				change, reason := auditTrailChange(details)
+				l.remarks = change
+				if reason != "" {
+					l.remarks = strings.TrimPrefix(change+"; reason: "+reason, "; ")
+				}
+			default:
+				if !strings.Contains(details, "Document ID:") {
+					l.remarks = details
+				}
+			}
+			return l
+		}
+	}
+	l.action = activityEventLabel(action, status, details)
+	l.doctype = activityEventRecord(action, details, entType)
+	if l.docID == "" {
+		l.docID = activityDocNo(details)
+	}
+	if m := activityRowsFields.FindStringSubmatch(details); m != nil && action == SensitiveReadAction {
+		l.remarks = m[1] + " rows: " + strings.ReplaceAll(strings.ReplaceAll(m[2], "_", " "), ",", ", ")
+	} else {
+		l.remarks = strings.TrimSpace(activityTrailingJSON.ReplaceAllString(details, ""))
+	}
+	return l
+}
+
+// activityCreatedName is the new record's own name, read from the data the
+// create stored: "Antique Tikka", not the whole record as JSON.
+func activityCreatedName(details string) string {
+	m := activityCreatedData.FindStringSubmatch(details)
+	if m == nil {
+		return ""
+	}
+	var rec map[string]interface{}
+	if json.Unmarshal([]byte(m[1]), &rec) != nil {
+		return ""
+	}
+	return firstNonEmpty(strField(rec, "name"), strField(rec, "title"), strField(rec, "label"), strField(rec, "item_name"), strField(rec, "customer_name"))
+}
+
+func activityEventLabel(action, status, details string) string {
+	switch action {
+	case "LOGIN", "LOGOUT", "LOGIN_FAILED":
+		return auditTrailActionLabel(action, "")
+	case "AUTH":
+		if status != "" {
+			return activityWords(status, false)
+		}
+	case SensitiveReadAction:
+		return "Viewed protected data"
+	case "APPROVAL_SELF_DECISION":
+		return "Approved own request"
+	case "APPROVAL_DECISION":
+		// "TransferOrder TO/HO/1: Approved" -> Approved
+		if i := strings.LastIndex(details, ": "); i >= 0 && len(details)-i <= 22 {
+			return details[i+2:]
+		}
+	}
+	return activityWords(action, false)
+}
+
+func activityEventRecord(action, details, entType string) string {
+	if entType != "" {
+		return humanizeDoctype(entType)
+	}
+	if r := activityEventRecords[action]; r != "" {
+		return r
+	}
+	if action == SensitiveReadAction || strings.HasPrefix(action, "APPROVAL_") {
+		// "Vendor rows=26 ...", "TransferOrder TO/HO/1: Approved"
+		if f := strings.Fields(details); len(f) > 0 && strings.IndexFunc(f[0], func(r rune) bool { return !unicode.IsLetter(r) }) < 0 {
+			return humanizeDoctype(f[0])
+		}
+		return ""
+	}
+	words := strings.Split(action, "_")
+	if len(words) > 1 && activityLeadVerbs[words[0]] {
+		words = words[1:]
+	}
+	for i := 1; i < len(words); i++ {
+		if strings.HasSuffix(words[i], "ED") || strings.HasSuffix(words[i], "EN") {
+			words = words[:i] // ORDER_RELEASED_TO_FULFILLMENT is about an order
+			break
+		}
+	}
+	return activityWords(strings.Join(words, "_"), true)
+}
+
+// activityWords turns an action code into words: SUBMIT_TRANSFER_ORDER is
+// "Submit transfer order", or "Transfer Order" with title set.
+func activityWords(code string, title bool) string {
+	words := strings.Fields(strings.ReplaceAll(code, "_", " "))
+	for i, w := range words {
+		switch {
+		case activityAcronyms[strings.ToUpper(w)]:
+			words[i] = strings.ToUpper(w)
+		case title || i == 0:
+			words[i] = strings.ToUpper(w[:1]) + strings.ToLower(w[1:])
+		default:
+			words[i] = strings.ToLower(w)
+		}
+	}
+	return strings.Join(words, " ")
+}
+
+// activityDocNo finds the document number an event's sentence names: the
+// first word that starts with a letter and holds a digit (TO/HO/26-27/000006,
+// B-261127-0001), never a key=value pair or a link.
+func activityDocNo(details string) string {
+	for _, f := range strings.Fields(details) {
+		f = strings.Trim(f, `()[]{},;:."'`)
+		if len(f) < 4 || strings.Contains(f, "=") || strings.Contains(f, "://") || !unicode.IsLetter(rune(f[0])) {
+			continue
+		}
+		if strings.IndexFunc(f, unicode.IsDigit) >= 0 && strings.IndexFunc(f, func(r rune) bool {
+			return !(unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune("/-_.", r))
+		}) < 0 {
+			return f
+		}
+	}
+	return ""
 }
 
 var catActivity = &catSource{Label: "User action", Rows: activityRows, StoreField: "-",
@@ -532,7 +702,7 @@ var catActivity = &catSource{Label: "User action", Rows: activityRows, StoreFiel
 		"Edit Action":   catH("action"),
 		"Document Type": catH("doctype"),
 		"Document No":   catH("doc_id"),
-		"IP Address":    catNotHeld,
+		"IP Address":    catH("ip"),
 		"Remarks":       catH("details"),
 	}}
 

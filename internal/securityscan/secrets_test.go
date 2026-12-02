@@ -30,6 +30,11 @@ var reviewedSecretFindings = map[string]map[string]struct {
 			49.8.5c test saves and then proves ListConnectorCredentials never returns. It authenticates to
 			nothing; like the 49.8.5 entry above, the test needs a value that looks like a real secret.`},
 	},
+	"cmd/synthtenant/sandbox_test.go": {
+		"connection-string-password": {2, `A made-up local address ("dev:pw@localhost:5490") the 370.16
+			test feeds sandboxURL to prove only the database name is swapped. It opens no database; the
+			test needs a URL with a user and password, or "the rest is kept" would prove nothing.`},
+	},
 }
 
 var (

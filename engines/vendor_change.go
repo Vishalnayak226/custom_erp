@@ -91,6 +91,12 @@ func HoldVendorChanges(tenantID, vendorID string, prior, payload map[string]inte
 	if len(held) == 0 {
 		return nil, nil
 	}
+	// 410.5: URP is a blank GSTIN plus the not-registered flag, so the flag
+	// waits with the GSTIN it belongs to and is applied with it.
+	_, gstinHeld := after["gstin"]
+	if nv, sent := payload[vendorGSTUnregisteredKey]; gstinHeld && sent {
+		before[vendorGSTUnregisteredKey], after[vendorGSTUnregisteredKey] = vendorGSTUnregistered(prior), truthy(nv)
+	}
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return nil, err
@@ -111,7 +117,7 @@ func HoldVendorChanges(tenantID, vendorID string, prior, payload map[string]inte
 		_, _ = db.DB.Exec(fmt.Sprintf(`DELETE FROM %s.documents WHERE doctype = 'VendorChange' AND id = $1`, schema), id)
 		return nil, err
 	}
-	for _, f := range held {
+	for f := range after {
 		if _, had := prior[f]; had {
 			payload[f] = prior[f]
 		} else {
@@ -139,9 +145,15 @@ func vendorChangeSummary(name string, held []string, before, after map[string]in
 		}
 		return s
 	}
+	side := func(f string, m map[string]interface{}) string {
+		if f == "gstin" && vendorChangeText(m[f]) == "" && vendorGSTUnregistered(m) {
+			return VendorUnregisteredGSTIN // 410.5: not registered for GST
+		}
+		return show(f, m[f])
+	}
 	parts := []string{name}
 	for _, f := range held {
-		parts = append(parts, fmt.Sprintf("%s: %s → %s", strings.ReplaceAll(f, "_", " "), show(f, before[f]), show(f, after[f])))
+		parts = append(parts, fmt.Sprintf("%s: %s → %s", strings.ReplaceAll(f, "_", " "), side(f, before), side(f, after)))
 	}
 	return strings.Join(parts, " · ")
 }

@@ -165,7 +165,7 @@ func TestBulkPurchaseBillsReceiveAsTyped(t *testing.T) {
 	}
 	file := swBook(t, "", map[string][][]string{
 		"Vendors": {{"Check", "Vendor Name *", "State *", "City", "GSTIN", "Phone", "Email"},
-			{"", va, "Maharashtra", "Mumbai", "", "", ""}, {"", vb, "Maharashtra", "Mumbai", "", "", ""}},
+			{"", va, "Maharashtra", "Mumbai", "URP", "", ""}, {"", vb, "Maharashtra", "Mumbai", "URP", "", ""}},
 		"Purchase": {bpTestPurchaseHead,
 			row(va, "BPA-"+sfx, "Red", "1", "a-01"),
 			row(va, "BPA-"+sfx, "Blue", "2", "a-02"),

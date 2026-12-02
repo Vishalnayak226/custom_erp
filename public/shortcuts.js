@@ -1012,7 +1012,34 @@ function offerDraft(host) {
 }
 
 // Saved views on a record list: a named search, kept as a UserShortcut.
+// 370.7: and the searches an admin or Store Manager saved for a role or for
+// everyone (a ReportColumnProfile, report_id "view:<list>", the search in
+// `filter`), listed after the person's own.
 const viewCache = new Map();
+const sharedCache = new Map(); // doctype -> {manager, roles, views}
+const listCols = () => import(`./list-columns.js${V}`);
+async function fetchSharedViews(doctype) {
+  const lc = await listCols();
+  const manager = lc.canSetDefault();
+  const [res, roles] = await Promise.all([
+    window.apiFetch(`/api/v1/doc/ReportColumnProfile?report_id=${encodeURIComponent('view:' + doctype)}&limit=100`).catch(() => null),
+    manager ? lc.rolesToShare() : [],
+  ]);
+  const rows = res && res.ok ? await res.json().catch(() => []) : [];
+  // A manager sees every role's, to keep them; anyone else their own role's
+  // and everyone's (the server lists no other role's to them anyway).
+  const views = (Array.isArray(rows) ? rows : []).filter(p => p.status !== 'Inactive'
+    && (p.scope === 'Universal' || (p.scope === 'Role' && (manager || p.role === lc.myRole()))));
+  return { manager, roles, views };
+}
+// A record list's rows as the view in force says: compact or not.
+async function placeDensity() {
+  const doctype = currentDoctype;
+  const lc = await listCols().catch(() => null);
+  if (!lc) return;
+  const density = lc.chosenDensity(await lc.loadColumnChoice(doctype));
+  if (currentView === 'doctype-table' && currentDoctype === doctype) lc.applyDensity(document.getElementById('doc-table-wrapper'), density);
+}
 async function placeViews(fresh = false) {
   if (currentView !== 'doctype-table' || !currentDoctype) { document.querySelectorAll('#view-root .sc-views').forEach(v => v.remove()); return; }
   const search = document.querySelector('#view-root .table-controls .search-box');
@@ -1027,23 +1054,34 @@ async function placeViews(fresh = false) {
       hold.innerHTML = '<option value="">All records</option>';
       search.insertAdjacentElement('afterend', hold);
     }
-    const res = await window.apiFetch(`/api/v1/doc/UserShortcut?owner=${encodeURIComponent(user())}&kind=List%20view&target=${encodeURIComponent(doctype)}&limit=100`).catch(() => null);
+    const [res, shared] = await Promise.all([
+      window.apiFetch(`/api/v1/doc/UserShortcut?owner=${encodeURIComponent(user())}&kind=List%20view&target=${encodeURIComponent(doctype)}&limit=100`).catch(() => null),
+      fetchSharedViews(doctype).catch(() => ({ manager: false, roles: [], views: [] })),
+    ]);
     if (!res || !res.ok) return;
     viewCache.set(doctype, await res.json());
+    sharedCache.set(doctype, shared);
   }
   const views = viewCache.get(doctype);
+  const { manager = false, roles = [], views: shared = [] } = sharedCache.get(doctype) || {};
   if (currentDoctype !== doctype) return;
   const sel = document.createElement('select');
   sel.className = 'form-select sc-views';
   sel.setAttribute('aria-label', 'Saved views');
   const q = String(currentSearchQuery || '');
   const viewQ = v => { try { return JSON.parse(v.params || '{}').q || ''; } catch (_) { return ''; } };
-  const current = views.find(v => viewQ(v).toLowerCase() === q.toLowerCase() && q);
-  sel.innerHTML = `<option value="">${current ? esc(current.name) : 'All records'}</option>`
+  const sharedQ = s => String(s.filter || '');
+  const sharedName = s => (manager ? `${s.name} · ${s.scope === 'Role' ? s.role : 'Everyone'}` : s.name);
+  const same = text => q && text.toLowerCase() === q.toLowerCase();
+  const current = views.find(v => same(viewQ(v))) || shared.find(s => same(sharedQ(s)));
+  const currentShared = !!current && shared.includes(current);
+  sel.innerHTML = `<option value="">${current ? esc(currentShared ? sharedName(current) : current.name) : 'All records'}</option>`
     + (current ? '<option value="@all">All records</option>' : '')
     + views.filter(v => v !== current).map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('')
+    + shared.filter(s => s !== current).map(s => `<option value="s:${esc(s.id)}">${esc(sharedName(s))}</option>`).join('')
     + (q && !current ? '<option value="@save">Save this search as a view…</option>' : '')
-    + (current ? '<option value="@delete">Delete this view</option>' : '');
+    + (q && !current && manager ? `<optgroup label="Save this search for">${['', ...roles].map(r => `<option value="@share:${esc(r)}">${esc(r || 'Everyone')}</option>`).join('')}</optgroup>` : '')
+    + (current && (!currentShared || manager) ? '<option value="@delete">Delete this view</option>' : '');
   // 162.5: the same select is already there (the 300 ms after-render pass and the
   // immediate one both land here) - leave the DOM alone.
   const have = document.querySelectorAll('#view-root .sc-views');
@@ -1060,10 +1098,28 @@ async function placeViews(fresh = false) {
       if (r && !r.ok) await window.showApiError(r, 'Could not save the view.');
       return placeViews(true);
     }
+    if (v.startsWith('@share:')) {
+      const role = v.slice('@share:'.length);
+      const name = ((await window.showCustomPrompt?.('Name for this view:', q)) || '').trim();
+      if (!name) return;
+      const r = await window.apiFetch('/api/v1/doc/ReportColumnProfile', { method: 'POST',
+        body: JSON.stringify({ id: `RCP-${Date.now()}`, report_id: 'view:' + doctype, name, filter: q, columns: '[]',
+          scope: role ? 'Role' : 'Universal', ...(role ? { role } : {}), owner: user(), status: 'Active' }) });
+      if (r && !r.ok) await window.showApiError(r, 'Could not save the view.');
+      else if (r) window.showToast?.(`View saved for ${role || 'everyone'}.`, { variant: 'success' });
+      return placeViews(true);
+    }
     if (v === '@delete' && current) {
-      const r = await window.apiFetch(`/api/v1/doc/UserShortcut/${encodeURIComponent(current.id)}`, { method: 'DELETE' });
+      if (currentShared && !await window.showCustomConfirm?.(`Delete "${current.name}" for everyone who sees it?`, 'Delete view')) return;
+      const url = currentShared ? `/api/v1/doc/ReportColumnProfile/${encodeURIComponent(current.id)}` : `/api/v1/doc/UserShortcut/${encodeURIComponent(current.id)}`;
+      const r = await window.apiFetch(url, { method: 'DELETE' });
       if (r && !r.ok) await window.showApiError(r, 'Could not delete the view.');
       return placeViews(true);
+    }
+    if (v.startsWith('s:')) {
+      const s = shared.find(x => x.id === v.slice(2));
+      applySearch(s ? sharedQ(s) : '');
+      return;
     }
     const view = views.find(x => x.id === v);
     applySearch(view ? viewQ(view) : '');
@@ -1093,6 +1149,7 @@ function afterRender() {
   // longer arrives 300 ms after the rest of the screen.
   // 200.2: on a first visit too - the box takes its place now and fills in when its list arrives.
   if (favs && currentView === 'doctype-table') placeViews();
+  if (currentView === 'doctype-table' && currentDoctype) placeDensity(); // 370.7
   clearTimeout(afterTimer);
   afterTimer = setTimeout(async () => {
     const root = document.getElementById('view-root');

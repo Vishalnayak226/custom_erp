@@ -566,7 +566,7 @@ async function renderMaterials(container) {
         <td class="num"><input type="number" step="1" min="0" class="form-input s-96d2a5" data-mr-qty="${i}" placeholder="0"></td>
         <td><select class="form-select s-c6fffd" data-mr-cond="${i}"><option>Good</option><option>Damaged</option></select></td></tr>`).join('')}</tbody></table></div>
       <div class="login-error hidden s-d2c171" data-mr-error></div>
-      <div class="s-d2c171"><button type="button" class="btn btn-primary" data-mr-save>Post return</button></div>`;
+      <div class="s-d2c171"><span class="btn-with-effect"><button type="button" class="btn btn-primary" data-mr-save>Post return</button><small class="btn-effect">Puts the stock back in the store</small></span></div>`;
     const err = pane.querySelector('[data-mr-error]');
     pane.querySelector('[data-mr-save]').addEventListener('click', async e => {
       const btn = e.currentTarget;

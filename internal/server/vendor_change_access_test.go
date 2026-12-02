@@ -33,7 +33,7 @@ func TestStage14810RequestIsNeitherForgedNorRead(t *testing.T) {
 	}
 	cleanup()
 	t.Cleanup(cleanup)
-	vendor := map[string]interface{}{"code": vendorID, "name": "Access Vendor", "state": "Karnataka", "bank_account_number": oldBank, "bank_ifsc": "HDFC0000001"}
+	vendor := map[string]interface{}{"code": vendorID, "name": "Access Vendor", "state": "Karnataka", "gstin": "", "gst_unregistered": true, "bank_account_number": oldBank, "bank_ifsc": "HDFC0000001"}
 	raw, _ := json.Marshal(vendor)
 	if _, err := db.DB.Exec(`INSERT INTO `+schema+`.documents (id, doctype, data, status, created_by) VALUES ($1, 'Vendor', $2, 'Active', 'admin')`, vendorID, raw); err != nil {
 		t.Fatal(err)

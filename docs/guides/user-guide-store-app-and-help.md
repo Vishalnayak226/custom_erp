@@ -62,7 +62,7 @@ Tap **Scan an item**, then do one of these:
 
 It accepts an item code, its barcode, a receipt-date barcode, or a **GRN batch number** from the sticker (capital or small letters). You see:
 
-- the picture, name, code and barcode;
+- the picture and name, then the item's full detail, each value with its label: **Design No**, **Combination ID** and **Barcode** on one line, every attribute (**Colour**, **Polish**, **Size**, ...) on the next. The same two lines show under an item everywhere in the app - receiving, a count, the basket, Today's top items, Low stock, a customer's wishlist and an inspection (375.4). Offline, the item's code shows instead;
 - the **price** the till charges a walk-in customer (the default price list, else the item's sale price, else its MRP), and the **MRP**, struck through when the price is lower. Offers and a customer's own price list are applied at the till;
 - **Stock**: your store first, then every other store you may work at that holds some. *Available* is what can be sold now; *on hand* also shows when some of it is reserved or on hold;
 - for a scanned **batch**: the day it came in, how many days ago, the GRN and the supplier;
@@ -103,7 +103,7 @@ A phone cannot reach the label printer itself, so it asks the store's computer. 
 
 ### 10A.11 Basket for the till
 
-Help a customer on the floor, then send them to the till with their basket. **Basket for the till**: scan what they want (**−** / **+** for quantity), add their name or phone if you like, **Send to the till**. The phone shows the basket's number and a barcode. At the till: **More... → Resume a held bill**, then pick it from the list or type or scan its number in **Find a basket**. The till prices it again when it is resumed, so offers and the customer's own prices apply.
+Help a customer on the floor, then send them to the till with their basket. **Basket for the till**: scan what they want (**−** / **+** for quantity), add their name or phone if you like, **Send to the till**. The phone shows the basket's number and a barcode. At the till: **More… → Resume**, then pick it from the list or type or scan its number in **Find a basket**. The till prices it again when it is resumed, so offers and the customer's own prices apply.
 
 ### 10A.12 Order for home delivery
 

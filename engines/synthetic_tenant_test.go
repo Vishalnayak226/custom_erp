@@ -126,6 +126,15 @@ func TestSyntheticTenantSmallShape(t *testing.T) {
 	if a.Counts["bills"] != int64(s.Bills) {
 		t.Errorf("bills = %d, want %d", a.Counts["bills"], s.Bills)
 	}
+	// 370.16: the developer sandbox has every area to test against.
+	for key, want := range map[string]int{"purchase_orders": s.PurchaseOrders, "sales_orders": s.SalesOrders, "production_orders": s.ProductionOrders} {
+		if want == 0 || a.Counts[key] != int64(want) {
+			t.Errorf("%s = %d, want %d (and more than 0)", key, a.Counts[key], want)
+		}
+	}
+	if a.Counts["grns"] == 0 {
+		t.Error("the purchase orders were not received")
+	}
 	var sandbox bool
 	_ = db.DB.QueryRow(`SELECT is_sandbox FROM public.tenants WHERE tenant_id = $1`, a.TenantID).Scan(&sandbox)
 	if !sandbox {

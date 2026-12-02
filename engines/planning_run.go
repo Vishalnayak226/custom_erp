@@ -72,6 +72,7 @@ type PlanningRunCounts struct {
 	Needing       int            `json:"needing"`
 	Transfers     int            `json:"transfers"`
 	TransferUnits float64        `json:"transfer_units"`
+	AllocatorGap  float64        `json:"allocator_gap"` // pieces greedy left short of the best fill (323.30)
 	Purchases     int            `json:"purchases"`
 	PurchaseUnits float64        `json:"purchase_units"`
 	Urgent        int            `json:"urgent"`
@@ -199,7 +200,7 @@ type planRun struct {
 	feeder   map[string]*requestLocation // store id -> its warehouse
 	coords   map[string][2]float64
 	service  float64
-	excluded map[string]bool // loc id|sku with a live exclusion
+	excluded map[string]bool   // loc id|sku with a live exclusion
 	heldItem map[string]string // loc id|sku held by the readiness check -> why
 
 	lines    map[string]*planLine // loc id|sku, every series with a need
@@ -356,7 +357,9 @@ func (r *planRun) execute() error {
 
 	// 5. Redistribution, after the reviewed lines' claims.
 	r.claimReviewed()
+	best := allocBestFill(r.needs, r.donors, r.lane) // before allocate spends the spare
 	moves, left := allocate(r.needs, r.donors, r.lane)
+	r.counts.AllocatorGap = allocGap(best, moves)
 
 	// 6 and 7. Roll up, buy, write.
 	purchases := r.rollUp(moves, left)

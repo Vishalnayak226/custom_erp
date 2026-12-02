@@ -34,6 +34,10 @@ var reviewedCaches = map[string]string{
 	"doctypeModuleCache":     "tenant schema + doctype; module mapping changes only in a migration (49.18.8)",
 	"tenantHostCache":        "hostname -> tenant; the tenant is the answer, re-checked by the session",
 	"setupFinanceCache":      "tenant schema; the go-live finance lines are client-wide (no user or store scope), kept 60s and dropped on a go-live, Currency or BankAccount save (164.2)",
+	"shopifyTokenCache":      "shop + app client ID + a hash of its secret; a shop's 24-hour token, served only to a login holding that same app's secret (381.2)",
+	"aiPhotoCache":           "tenant; the AI photo settings, kept a minute and dropped on save (413)",
+	"aiPhotoBalanceCache":    "tenant; that client's own portal balance, kept a minute, dropped on save and when a run hits the balance (413)",
+	"aiPhotoModelsCache":     "tenant; the portal's model list as that client's key sees it, kept ten minutes and dropped on save (413)",
 }
 
 func securitySourceFiles(t *testing.T) []string {

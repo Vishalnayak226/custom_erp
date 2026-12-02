@@ -148,6 +148,8 @@ type FinalizeOutcome struct {
 	DiscountTypes  map[string]float64
 	NegativeEvents []NegativeStockEvent
 	CostingGaps    []CostingGapLine
+	// NextCoupon (397.4) is the coupon this bill earned for the next visit.
+	NextCoupon *IssuedCoupon
 }
 
 // CostingGapLine is one sold line the server could not cost (47.2.2).
@@ -330,8 +332,9 @@ func finalizePOSCheckoutTx(tenantID, schema, cartNumber, correlationID string, t
 		if o.OfferType != OfferTypeVoucher || o.CouponCode == "" {
 			continue
 		}
-		if _, err := redeemVoucherTx(tx, schema, o.CouponCode, cart.CustomerID, cartNumber, func(v Voucher) error {
-			return checkVoucherUsable(v, cart.CustomerID, VoucherChannelPOS)
+		discountPaise := RupeesToPaise(o.Discount)
+		if _, err := redeemVoucherTx(tx, schema, o.CouponCode, cart.CustomerID, cartNumber, VoucherChannelPOS, func(v Voucher) (int64, error) {
+			return discountPaise, checkVoucherUsable(v, cart.CustomerID, VoucherChannelPOS)
 		}); err != nil {
 			return nil, &ValidationError{Code: "POSOFF-0613", Message: fmt.Sprintf("%v - remove the code, or price the bill again", err)}
 		}
@@ -501,6 +504,14 @@ func finalizePOSCheckoutTx(tenantID, schema, cartNumber, correlationID string, t
 		return nil, err
 	}
 
+	// 397.4: a bill that reaches a coupon-on-purchase rule earns its coupon
+	// here, with the sale. A failure is logged and never stops the sale.
+	lineNet := make([]int64, len(lineGross))
+	for i := range lineGross {
+		lineNet[i] = lineGross[i] - lineOffer[i]
+	}
+	nextCoupon := issuePurchaseCouponTx(tx, tenantID, schema, cartNumber, cart.CustomerID, cart.Location, billPaise, lineSKUs, lineNet, correlationID)
+
 	outcome := &FinalizeOutcome{
 		BillNumber:      billNumber,
 		SaleTotal:       PaiseToRupees(totalSalePaise),
@@ -509,6 +520,7 @@ func finalizePOSCheckoutTx(tenantID, schema, cartNumber, correlationID string, t
 		DiscountTypes:   billTypes,
 		NegativeEvents:  negativeEvents,
 		CostingGaps:     costingGaps,
+		NextCoupon:      nextCoupon,
 	}
 
 	// 47.3.1: the idempotency record completes in the SAME transaction. This
@@ -524,6 +536,9 @@ func finalizePOSCheckoutTx(tenantID, schema, cartNumber, correlationID string, t
 		response["loyalty_discount"] = outcome.LoyaltyDiscount
 		response["bill_number"] = outcome.BillNumber
 		response["discount_types"] = outcome.DiscountTypes
+		if outcome.NextCoupon != nil {
+			response["next_coupon"] = outcome.NextCoupon
+		}
 		if err := CompleteCommandTx(tx, schema, idempotencyKey, cartNumber, response); err != nil {
 			return nil, err
 		}

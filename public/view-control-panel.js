@@ -19,6 +19,8 @@ const CP_PAGES = {
   releases: ['menu-cp-releases', 'Releases'],
   certificates: ['menu-cp-certificates', 'Certificates'],
   queries: ['menu-cp-queries', 'Slow queries'],
+  load: ['menu-cp-load', 'Server load'],
+  storage: ['menu-cp-storage', 'Storage'],
   plan: ['menu-cp-plan', 'Query plan'],
   maturity: ['menu-cp-maturity', 'Capability maturity'],
 };
@@ -116,7 +118,7 @@ async function renderControlPanelView(container) {
     return;
   }
   const cp = await res.json();
-  ({ home: drawHome, clients: drawClients, releases: drawReleases, certificates: drawCertificates, queries: drawQueries, plan: drawPlan, maturity: drawMaturity })[pg](container, cp, () => go(pg));
+  ({ home: drawHome, clients: drawClients, releases: drawReleases, certificates: drawCertificates, queries: drawQueries, load: drawLoad, storage: drawStorage, plan: drawPlan, maturity: drawMaturity })[pg](container, cp, () => go(pg));
 }
 
 // The bare view: four tiles; three of them open their page.
@@ -128,6 +130,9 @@ function drawHome(container, cp) {
   const b = cp.build || {};
   const bk = cp.last_backup;
   const backupOK = bk && /success/i.test(bk.outcome || '');
+  // 370.15: what needs a person now, critical first.
+  const findings = cp.needs_action || [];
+  const critical = findings.filter(f => f.severity === 'critical').length;
 
   const stats = document.createElement('div');
   stats.className = 'dashboard-stats-row';
@@ -152,9 +157,38 @@ function drawHome(container, cp) {
       <span class="stat-val u-fs18 ${bk ? (backupOK ? 'u-good' : 'u-bad') : 'u-muted'}">${bk ? escapeHTMLText(bk.outcome || '—') : 'none recorded'}</span>
       <div class="text-muted s-dde55e">${bk ? `${when(bk.finished_at)} &middot; ${size(bk.size_bytes)}` : ''}${!backupOK && cp.last_good_backup_at ? ` &middot; last good ${when(cp.last_good_backup_at)}` : ''}</div>
     </div>
+    <div class="stat-card">
+      <span class="stat-label">Needs action</span>
+      <span class="stat-val ${critical ? 'u-bad' : findings.length ? '' : 'u-good'}">${findings.length}</span>
+      <div class="text-muted s-dde55e">${critical} critical &middot; ${escapeHTMLText(cp.health_owner || '')}</div>
+    </div>
   `;
   container.appendChild(stats);
   stats.querySelectorAll('[data-cp-tile]').forEach(card => makeClickable(card, () => go(card.dataset.cpTile)));
+
+  const queue = document.createElement('div');
+  queue.className = 'table-panel';
+  queue.style.marginTop = '20px';
+  queue.innerHTML = `
+    <h3 class="s-280765">Needs action</h3>
+    <div class="table-wrapper">
+      <table>
+        <thead><tr><th>Severity</th><th>What</th><th>Client</th><th>Owner</th><th>Next step</th><th>Runbook</th></tr></thead>
+        <tbody>
+          ${findings.length === 0 ? '<tr><td colspan="6" class="s-306094">Nothing needs action.</td></tr>' : findings.map(f => `
+            <tr>
+              <td><span class="badge ${f.severity === 'critical' ? 'badge-danger' : 'badge-warning'}">${escapeHTMLText(f.severity)}</span></td>
+              <td><strong>${escapeHTMLText(f.title)}</strong>${f.detail ? `<div class="text-muted s-6cb285">${escapeHTMLText(f.detail)}</div>` : ''}<div class="text-muted s-6cb285">${escapeHTMLText(f.code)}</div></td>
+              <td>${f.client ? escapeHTMLText(f.client) : '<span class="text-muted">platform</span>'}</td>
+              <td>${escapeHTMLText(f.owner)}</td>
+              <td>${escapeHTMLText(f.next)}</td>
+              <td>${f.runbook ? `<code class="s-6cb285">${escapeHTMLText(f.runbook)}</code>` : ''}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+  container.appendChild(queue);
 }
 
 function drawClients(container, cp, reload) {
@@ -689,6 +723,119 @@ function attachSqlAssist(ta, onRun) {
 }
 
 // Stage 47.17.5: capability maturity, per configuration.
+// 370.14: the load by kind, the cost, and each client's share.
+function drawLoad(container, cp) {
+  const l = cp.server_load || {};
+  const dash = '<span class="text-muted">&mdash;</span>';
+  const num = (v, d = 0) => Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: d });
+  const perCall = (ms) => (l.calls ? `${num(ms / l.calls, 2)} ms a call` : '');
+  const money = (v) => (v ? `&#8377;${num(v, 2)}` : dash);
+  const stmts = l.statement_source === 'pg_stat_statements';
+  const since = l.counters_since ? ` since ${formatDateTime(l.counters_since, true)}` : '';
+  const rows = [
+    ['Planning', !stmts ? 'Not counted: pg_stat_statements is off' : l.planning_tracked ? `${num(l.plan_ms)} ms · ${perCall(l.plan_ms)}` : 'Not counted: track_planning is off'],
+    ['Execution', stmts ? `${num(l.exec_ms)} ms · ${perCall(l.exec_ms)}` : 'Not counted: pg_stat_statements is off'],
+    ['Lock waits', `${num(l.lock_waiting)} waiting now${l.lock_waiting ? ` · longest ${num(l.lock_longest_secs, 1)} s` : ''} · ${num(l.deadlocks)} deadlocks${since}`],
+    ['Connections', `${num(l.pool_in_use)} in use of ${num(l.pool_max)} · ${num(l.pool_idle)} idle · ${num(l.pool_waits)} waits (${num(l.pool_wait_ms)} ms)`],
+    ['Job backlog', `${num(l.jobs_due)} due · ${num(l.jobs_running)} running${l.jobs_due ? ` · oldest ${num(l.oldest_due_mins, 1)} min` : ''}`],
+  ];
+  const clients = l.clients || [];
+  const el = document.createElement('div');
+  el.innerHTML = `
+    <div class="table-panel">
+      <h3 class="s-280765">Load by kind</h3>
+      <div class="table-wrapper"><table>
+        <thead><tr><th>Kind</th><th>Reading</th></tr></thead>
+        <tbody>${rows.map(([k, v]) => `<tr><td><strong>${k}</strong></td><td>${escapeHTMLText(v)}</td></tr>`).join('')}</tbody>
+      </table></div>
+    </div>
+    <div class="table-panel" data-cp-cost>
+      <h3 class="s-280765">Cost</h3>
+      <div class="table-wrapper"><table>
+        <thead><tr><th class="num">A month</th><th class="num">Active clients</th><th class="num">Per client</th><th class="num">Transactions, 7 days</th><th class="num">Per 1,000</th></tr></thead>
+        <tbody><tr>
+          <td class="num">${l.monthly_cost ? money(l.monthly_cost) : '<span class="text-muted">not set</span>'}</td>
+          <td class="num">${num(l.active_clients)}</td>
+          <td class="num">${money(l.cost_per_client)}</td>
+          <td class="num">${num(l.transactions_7d)}</td>
+          <td class="num">${money(l.cost_per_1000)}</td>
+        </tr></tbody>
+      </table></div>
+    </div>
+    <div class="table-panel">
+      <h3 class="s-280765">Clients</h3>
+      <div class="table-wrapper"><table>
+        <thead><tr><th>Client</th><th class="num">Transactions, 7 days</th><th class="num">Jobs due</th><th class="num">Running</th><th class="num">Oldest due</th></tr></thead>
+        <tbody>
+          ${clients.length === 0 ? '<tr><td colspan="5" class="s-5872de">None.</td></tr>' : clients.map(c => `<tr>
+            <td>${escapeHTMLText(c.client)}</td><td class="num">${num(c.transactions_7d)}</td><td class="num">${num(c.jobs_due)}</td>
+            <td class="num">${num(c.jobs_running)}</td><td class="num">${c.jobs_due ? `${num(c.oldest_due_mins, 1)} min` : dash}</td></tr>`).join('')}
+        </tbody>
+      </table></div>
+    </div>
+  `;
+  el.querySelectorAll('.table-panel + .table-panel').forEach(p => { p.style.marginTop = '20px'; });
+  container.appendChild(el);
+}
+
+// 407.3: each big table's size and growth, from GET .../control-panel's
+// "storage" (engines/platform_storage.go): the server's newest hourly reading,
+// so opening the page measures nothing. Dead rows are space autovacuum has
+// still to reuse; over a fifth of a table's rows waiting is shown in red.
+function drawStorage(container, cp) {
+  const s = cp.storage || {};
+  const dash = '<span class="text-muted">&mdash;</span>';
+  if (!s.error && !s.read_at) {
+    const p = document.createElement('div');
+    p.className = 'table-panel';
+    p.innerHTML = '<p class="s-287f77">No reading yet &middot; taken hourly.</p>';
+    container.appendChild(p);
+    return;
+  }
+  const num = (v) => Number(v || 0).toLocaleString();
+  const big = (b) => (b >= 1073741824 ? `${(b / 1073741824).toFixed(2)} GB` : size(b));
+  const grow = (v) => (v === null || v === undefined ? dash : `${v < 0 ? '&minus;' : '+'}${big(Math.abs(v))}`);
+  const dead = (t) => {
+    const all = (t.rows || 0) + (t.dead_rows || 0);
+    if (!t.dead_rows || !all) return dash;
+    const pct = Math.round((t.dead_rows / all) * 100);
+    return pct > 20 ? `<span class="s-bcacc0">${num(t.dead_rows)} (${pct}%)</span>` : `${num(t.dead_rows)} (${pct}%)`;
+  };
+  if (s.error) {
+    renderErrorPanel(container, s.error, () => go('storage'));
+    return;
+  }
+  const tables = s.tables || [];
+  const el = document.createElement('div');
+  el.innerHTML = `
+    <div class="table-panel">
+      <div class="table-wrapper"><table>
+        <thead><tr><th>Database</th><th class="num">Size</th><th class="num">7 days</th><th class="num">30 days</th><th>Read</th><th>History from</th></tr></thead>
+        <tbody><tr>
+          <td><strong>Whole database</strong></td><td class="num">${big(s.database_bytes)}</td>
+          <td class="num">${grow(s.growth_7d)}</td><td class="num">${grow(s.growth_30d)}</td>
+          <td>${when(s.read_at)}</td><td>${day(s.history_since)}</td>
+        </tr></tbody>
+      </table></div>
+    </div>
+    <div class="table-panel">
+      <h3 class="s-280765">Largest tables${s.table_count > tables.length ? ` &middot; ${tables.length} of ${num(s.table_count)}` : ''}</h3>
+      <div class="table-wrapper"><table>
+        <thead><tr><th>Table</th><th class="num">Size</th><th class="num">7 days</th><th class="num">30 days</th><th class="num">Rows</th><th class="num">Dead rows</th><th>Kept</th></tr></thead>
+        <tbody>
+          ${tables.length === 0 ? '<tr><td colspan="7" class="s-5872de">None.</td></tr>' : tables.map(t => `<tr>
+            <td>${escapeHTMLText(t.table)}</td><td class="num">${big(t.bytes)}</td>
+            <td class="num">${grow(t.growth_7d)}</td><td class="num">${grow(t.growth_30d)}</td>
+            <td class="num">${num(t.rows)}</td><td class="num">${dead(t)}</td>
+            <td>${t.kept ? escapeHTMLText(t.kept) : dash}</td></tr>`).join('')}
+        </tbody>
+      </table></div>
+    </div>
+  `;
+  el.querySelectorAll('.table-panel + .table-panel').forEach(p => { p.style.marginTop = '20px'; });
+  container.appendChild(el);
+}
+
 function drawMaturity(container, cp) {
   const mat = document.createElement('div');
   mat.className = 'table-panel';

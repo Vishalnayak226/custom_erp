@@ -11,8 +11,13 @@
 #   guards    release/guard-tests.txt (Invoke-GuardTests.ps1) on the shared test database;
 #             when one fails, again on two databases migrated from empty, this ask's and
 #             plain HEAD's (351.8): only a guard failing on the ask's and not on HEAD's
-#             is yours (the shared database carries other asks' migrations)
-#   layout    go test ./internal/repolayout/ (names and places, Articles 3 and 4)
+#             is yours (the shared database carries other asks' migrations). Plain HEAD's
+#             result is kept per commit in release/board/cache/ (425.1); the databases
+#             start as copies of HEAD's, migrated from empty once per commit, unless the
+#             ask adds a migration or changes one or the runner (425.2); a failure blamed on
+#             the ask is checked again from empty before it is reported. The copies of the
+#             code sit in fixed %TEMP% folders, so Go's build cache hits (425.3)
+#   layout   go test ./internal/repolayout/ (names and places, Articles 3 and 4)
 #   brain     every new file is claimed by a region in docs/brain/brain.map.json (G7);
 #             list brain.map.json among the files when the ask adds its claim
 #   doclint   go run ./cmd/doclint -strict; findings in this ask's files fail it
@@ -63,7 +68,9 @@ $Items = @(Split-List $Items)
 if (-not $Files.Count -and $cardSameAsk) { $Files = @($card.files) }
 if (-not $Items.Count -and $cardSameAsk) { $Items = @($card.items) }
 $Patch = @(Split-List $Patch)
-if (-not $Patch.Count -and $cardSameAsk -and $card.patches) { $Patch = @($card.patches) }
+# Only patches a check of this same ask recorded: Set-Card -Ask keeps the field, so a
+# patch of the card's previous ask was applied to the next one (425's first check).
+if (-not $Patch.Count -and $cardSameAsk -and $card.patches -and $card.ready -and $card.ready.ask -eq $Ask) { $Patch = @($card.patches) }
 # Each patch names its files on its "+++ b/<path>" lines; those files come from the
 # patch, not from the shared tree.
 $patched = [ordered]@{}
@@ -77,7 +84,7 @@ $copyFiles = @($Files | Where-Object { -not $patched.Contains($_) })   # copied 
 $Files = @(@($copyFiles) + @($patched.Keys) | Select-Object -Unique)    # every file of the ask
 if (-not $Files.Count) { Write-Output "No files: pass -Files, or put them on your card (Set-Card.ps1 -Ask $Ask -Files ...)."; exit 2 }
 $card.ask = $Ask; $card.files = $Files; if ($Items.Count) { $card.items = $Items }
-if ($Patch.Count) { $card.patches = @($Patch | ForEach-Object { (Resolve-Path -LiteralPath $_).Path }) }
+$card.patches = @($Patch | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })   # none clears the last ask's
 $card.pid = Get-BoardSessionPid
 
 $deleted = @()
@@ -127,30 +134,12 @@ if ("$one".Trim() -ne '1') { Write-Output "The test database does not answer ($(
 # ------------------------------------------------------------------ one heavy job at a time
 New-Item -ItemType Directory -Force -Path $script:BoardDir | Out-Null
 $lockPath = Join-Path $script:BoardDir 'heavy.lock'
-$deadline = (Get-Date).AddMinutes($WaitMinutes)
 $lockHeld = $false
-$said = [datetime]::MinValue
-while (-not $lockHeld) {
-    $busy = Get-BoardHeavyProcesses
-    $lockOwner = $null
-    if (Test-Path -LiteralPath $lockPath) {
-        try { $lockOwner = Get-Content -LiteralPath $lockPath -Raw | ConvertFrom-Json } catch { }
-        if (-not $lockOwner -or -not (Test-BoardPidAlive $lockOwner.pid)) { Remove-Item -LiteralPath $lockPath -Force -ErrorAction SilentlyContinue; $lockOwner = $null }
-    }
-    if (-not $busy.Count -and -not $lockOwner) {
-        try {
-            $fs = [IO.File]::Open($lockPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write)
-            $b = [Text.Encoding]::UTF8.GetBytes((@{ pid = $PID; ask = $Ask; by = $card.name; at = (Get-Date).ToString('o') } | ConvertTo-Json -Compress))
-            $fs.Write($b, 0, $b.Length); $fs.Dispose(); $lockHeld = $true; break
-        } catch { }
-    }
-    if ((Get-Date) -gt $deadline) { Write-Output "Gave up after $WaitMinutes min: the machine stayed busy (Go processes: $($busy.Count); ready check lock: $(if ($lockOwner) { "ask $($lockOwner.ask)" } else { 'free' }))."; exit 3 }
-    if (((Get-Date) - $said).TotalMinutes -ge 2) {
-        Write-Output ("{0} waiting: {1} Go process(es) running{2}" -f (Get-Date).ToString('HH:mm'), $busy.Count, $(if ($lockOwner) { ", ready check of ask $($lockOwner.ask) running" } else { '' }))
-        $said = Get-Date
-    }
-    Start-Sleep -Seconds 20
-}
+# Waits its turn in board\queue\ (423.4); the loop is shared with the release (423.5).
+$gaveUp = $null
+Wait-BoardHeavyTurn -Ask $Ask -By $card.name -Deadline (Get-Date).AddMinutes($WaitMinutes) -GaveUp ([ref]$gaveUp)
+if ($gaveUp) { Write-Output "Gave up after $WaitMinutes min: $gaveUp. Run it again within 60 min and it keeps its place in line (425.4)."; exit 3 }
+$lockHeld = $true
 
 $steps = [System.Collections.Generic.List[object]]::new()
 $log = [System.Collections.Generic.List[string]]::new()
@@ -167,28 +156,119 @@ function Invoke-Step([string]$dir, [string]$exe, [string[]]$a) {
     Push-Location $dir
     try { $o = @(& $exe @a 2>&1 | ForEach-Object { "$_" }); return @{ code = $LASTEXITCODE; out = $o } } finally { Pop-Location }
 }
-# The guard tests on a database migrated from empty by the server built from $dir (351.8).
-function Invoke-FreshGuards([string]$dir, [string]$tag) {
-    $db = "erp_ready_$($tag)_$PID"
-    $exe = Join-Path ([IO.Path]::GetTempPath()) "erp-ready-$tag-$PID.exe"
-    $pg = "postgres://$($cfg.pgUser)@$($cfg.pgHost):$($cfg.pgPort)"
-    $admin = "$pg/postgres?sslmode=disable"
+$pgBase = "postgres://$($cfg.pgUser)@$($cfg.pgHost):$($cfg.pgPort)"
+$pgAdmin = "$pgBase/postgres?sslmode=disable"
+function Invoke-Pg([string]$sql) {
+    $ErrorActionPreference = 'Continue'
+    $o = @(& $psql -tA -c $sql $pgAdmin 2>&1 | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+    return @{ code = $LASTEXITCODE; out = $o }
+}
+# 425.3: the check's copies of the code keep fixed folders, so Go's build cache (keyed by
+# each package's folder) hits on the next check instead of compiling everything again.
+# Two ready checks never run at once (the heavy lock), so one folder of each kind is enough.
+function New-ReadyWorktree([string]$name, [string]$commit) {
+    $path = Join-Path ([IO.Path]::GetTempPath()) $name
+    if (Test-Path -LiteralPath $path) {
+        & git -C $repo worktree remove --force $path 2>&1 | Out-Null
+        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    if (Test-Path -LiteralPath $path) { $path = "$path-$PID" }   # a killed run's process still holds a file
+    & git -C $repo worktree prune 2>$null | Out-Null
+    & git -C $repo -c core.autocrlf=false worktree add --detach $path $commit 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "git worktree add failed for $path" }
+    return $path
+}
+function Get-HeadWorktree([string]$commit) {
+    if (-not $script:baseWt) { $script:baseWt = New-ReadyWorktree 'erp-ready-head' $commit }
+    return $script:baseWt
+}
+# 425.2: the ask's database may start as a copy of HEAD's only when migrating from empty
+# comes to the same thing: no migration added, changed or removed, and no change to the
+# runner. A new migration never qualifies: from empty it runs before HEAD's two legacy
+# migrations_stores_*.sql files (they sort after every stage file), on a copy after them.
+# Returns why not, or nothing.
+function Get-TemplateMisfit([string]$dir, [string]$commit) {
+    foreach ($l in @(& git -C $dir diff --no-renames --name-status $commit -- db/ cmd/server/main.go 2>$null)) {
+        $st, $path = "$l" -split "`t", 2
+        if ($path -like 'db/migrations/*') { return "$(Split-Path $path -Leaf) $(@{ A = 'added'; D = 'removed' }[$st] ?? 'changed')" }
+        if ($path -match '^(db/[^/]+|cmd/server/main)\.go$' -and $path -notlike '*_test.go') { return "$path changed" }
+    }
+    # The shared tree's new migrations are not in git yet.
+    $have = [Collections.Generic.HashSet[string]]::new([string[]]@(& git -C $repo ls-tree --name-only $commit db/migrations/ | ForEach-Object { Split-Path $_ -Leaf }))
+    $new = @(Get-ChildItem -LiteralPath (Join-Path $dir 'db/migrations') -File | Where-Object { -not $have.Contains($_.Name) } | Select-Object -First 1)
+    if ($new.Count) { return "$($new[0].Name) added" }
+    return $null
+}
+# 425.2: HEAD's database, migrated from empty once per commit and kept as
+# erp_ready_tpl_<commit> with connections off; each check copies it in seconds.
+function Get-ReadyTemplate([string]$commit) {
+    $tpl = "erp_ready_tpl_$($commit.Substring(0, 12))"
+    if (@((Invoke-Pg "select count(*) from pg_database where datname = '$tpl'").out)[0] -eq '1') { return @{ name = $tpl; built = $false } }
+    $exe = Join-Path ([IO.Path]::GetTempPath()) "erp-ready-head-$PID.exe"
+    $tmp = "erp_ready_tplnew_$PID"
     $keep = @($env:DATABASE_URL, $env:TEST_DATABASE_URL)
     try {
-        & $psql -tA -c "DROP DATABASE IF EXISTS $db" $admin 2>&1 | Out-Null
-        $c = & $psql -tA -c "CREATE DATABASE $db" $admin 2>&1
-        if ($LASTEXITCODE -ne 0) { return @{ err = "CREATE DATABASE $db failed: $c"; out = @() } }
-        $b = Invoke-Step $dir 'go' @('build', '-o', $exe, './cmd/server')
-        if ($b.code -ne 0) { return @{ err = 'the server did not build'; out = $b.out } }
-        $env:DATABASE_URL = "$pg/$($db)?sslmode=disable"; $env:TEST_DATABASE_URL = $env:DATABASE_URL
+        $b = Invoke-Step (Get-HeadWorktree $commit) 'go' @('build', '-o', $exe, './cmd/server')
+        if ($b.code -ne 0) { return @{ err = 'the HEAD server did not build' } }
+        Invoke-Pg "DROP DATABASE IF EXISTS $tmp" | Out-Null
+        $c = Invoke-Pg "CREATE DATABASE $tmp"
+        if ($c.code -ne 0) { return @{ err = "CREATE DATABASE failed: $($c.out -join ' ')" } }
+        $env:DATABASE_URL = "$pgBase/$($tmp)?sslmode=disable"; $env:TEST_DATABASE_URL = $env:DATABASE_URL
         $m = Invoke-Step ([IO.Path]::GetTempPath()) $exe @('-migrate')
-        if ($m.code -ne 0) { return @{ err = 'migrate from empty failed'; out = @($m.out | Select-Object -Last 15) } }
-        $g = Invoke-Step $dir 'pwsh' @('-NoProfile', '-File', (Join-Path $dir 'release/scripts/Invoke-GuardTests.ps1'), '-Root', $dir)
-        return @{ err = $null; out = $g.out; failed = @($g.out | Where-Object { $_ -match '^::error::guard: (.+)$' } | ForEach-Object { $Matches[1] }) }
+        if ($m.code -ne 0) { return @{ err = 'migrating HEAD from empty failed' } }
+        foreach ($old in @((Invoke-Pg "select datname from pg_database where datname like 'erp\_ready\_tpl\_%'").out)) { Invoke-Pg "DROP DATABASE IF EXISTS $old" | Out-Null }
+        $r = Invoke-Pg "ALTER DATABASE $tmp RENAME TO $tpl"
+        if ($r.code -ne 0) { return @{ err = "RENAME failed: $($r.out -join ' ')" } }
+        Invoke-Pg "ALTER DATABASE $tpl ALLOW_CONNECTIONS false" | Out-Null
+        return @{ name = $tpl; built = $true }
     } finally {
         $env:DATABASE_URL = $keep[0]; $env:TEST_DATABASE_URL = $keep[1]
         Remove-Item -LiteralPath $exe -ErrorAction SilentlyContinue
-        & $psql -tA -c "DROP DATABASE IF EXISTS $db" $admin 2>&1 | Out-Null
+        Invoke-Pg "DROP DATABASE IF EXISTS $tmp" | Out-Null
+    }
+}
+# 425.1: plain HEAD's guard result, kept per commit. Only a run that really tested is kept.
+$guardCache = Join-Path $script:BoardDir 'cache'
+function Read-HeadGuards([string]$commit) {
+    $p = Join-Path $guardCache "guards-head-$commit.json"
+    if (-not (Test-Path -LiteralPath $p)) { return $null }
+    try { return (Get-Content -LiteralPath $p -Raw | ConvertFrom-Json) } catch { return $null }
+}
+function Save-HeadGuards([string]$commit, $run) {
+    $sum = "$($run.summary)"
+    if ($run.err -or $sum -notmatch '^guard tests: ') { return }
+    if ($sum -match '^guard tests: (\d+) of (\d+)' -and $Matches[1] -eq $Matches[2]) { return }
+    if (@($run.failed | Where-Object { $_ -match 'build failure or panic|panicked' }).Count) { return }
+    New-Item -ItemType Directory -Force -Path $guardCache | Out-Null
+    [ordered]@{ head = $commit; at = (Get-Date).ToString('o'); failed = @($run.failed); summary = $sum } | ConvertTo-Json |
+        Set-Content -LiteralPath (Join-Path $guardCache "guards-head-$commit.json") -Encoding utf8
+    Get-ChildItem -LiteralPath $guardCache -Filter 'guards-head-*.json' | Sort-Object LastWriteTime -Descending | Select-Object -Skip 5 | Remove-Item -Force -ErrorAction SilentlyContinue
+}
+# The guard tests on a database migrated by the server built from $dir (351.8): from empty,
+# or a copy of $from (HEAD's, 425.2) where only the migrations HEAD lacks run. -Ready: the
+# copy already is this code's database (plain HEAD), so nothing is built or migrated.
+function Invoke-FreshGuards([string]$dir, [string]$tag, [string]$from = '', [switch]$Ready) {
+    $db = "erp_ready_$($tag)_$PID"
+    $exe = Join-Path ([IO.Path]::GetTempPath()) "erp-ready-$tag-$PID.exe"
+    $keep = @($env:DATABASE_URL, $env:TEST_DATABASE_URL)
+    try {
+        Invoke-Pg "DROP DATABASE IF EXISTS $db" | Out-Null
+        $c = Invoke-Pg "CREATE DATABASE $db$(if ($from) { " TEMPLATE $from" })"
+        if ($c.code -ne 0) { return @{ err = "CREATE DATABASE $db failed: $($c.out -join ' ')"; out = @() } }
+        $env:DATABASE_URL = "$pgBase/$($db)?sslmode=disable"; $env:TEST_DATABASE_URL = $env:DATABASE_URL
+        if (-not ($from -and $Ready)) {
+            $b = Invoke-Step $dir 'go' @('build', '-o', $exe, './cmd/server')
+            if ($b.code -ne 0) { return @{ err = 'the server did not build'; out = $b.out } }
+            $m = Invoke-Step ([IO.Path]::GetTempPath()) $exe @('-migrate')
+            if ($m.code -ne 0) { return @{ err = "migrate $(if ($from) { "on a copy of HEAD's database" } else { 'from empty' }) failed"; out = @($m.out | Select-Object -Last 15) } }
+        }
+        $g = Invoke-Step $dir 'pwsh' @('-NoProfile', '-File', (Join-Path $dir 'release/scripts/Invoke-GuardTests.ps1'), '-Root', $dir)
+        return @{ err = $null; out = $g.out; summary = (@($g.out | Where-Object { $_ -like 'guard tests:*' }) | Select-Object -First 1)
+                  failed = @($g.out | Where-Object { $_ -match '^::error::guard: (.+)$' } | ForEach-Object { $Matches[1] }) }
+    } finally {
+        $env:DATABASE_URL = $keep[0]; $env:TEST_DATABASE_URL = $keep[1]
+        Remove-Item -LiteralPath $exe -ErrorAction SilentlyContinue
+        Invoke-Pg "DROP DATABASE IF EXISTS $db" | Out-Null
     }
 }
 $wt = $null
@@ -201,9 +281,19 @@ try {
     if (-not $Items.Count) { Add-Step 'tracker' 'warn' 'no items given (-Items or your card)' }
     else {
         $bad = @(); $seen = @()
+        $trackerLines = [IO.File]::ReadAllLines($tracker)
         foreach ($id in $Items) {
             $hit = Select-String -LiteralPath $tracker -SimpleMatch "**$id " | Select-Object -First 1
-            $status = if ($hit) { if ($hit.Line -match '.*\*Status: ([^*]+)\*') { $Matches[1].Trim() } else { '(no status)' } }
+            # A wrapped item carries its status on its last line: read its indented continuation
+            # lines, up to a sub-bullet, the next item or a heading (ask 422).
+            $text = if ($hit) {
+                $k = $hit.LineNumber; $body = @($hit.Line)
+                if ($hit.Line -notmatch '\*Status: [^*]+\*') {
+                    while ($k -lt $trackerLines.Count -and $trackerLines[$k] -match '^\s+\S' -and $trackerLines[$k] -notmatch '^\s*- ') { $body += $trackerLines[$k]; $k++ }
+                }
+                $body -join ' '
+            }
+            $status = if ($hit) { if ($text -match '.*\*Status: ([^*]+)\*') { $Matches[1].Trim() } else { '(no status)' } }
                       elseif (Select-String -LiteralPath $archive -SimpleMatch "**$id " -Quiet) { 'Done (archived)' } else { $null }
             if (-not $status) { $bad += "$id not found" }
             elseif ($status -match '^(Not started|Needs decision|Blocked|\(no status\))') { $bad += "$id $status" }
@@ -213,12 +303,10 @@ try {
     }
 
     # -------------------------------------------------------------- the tree to check
+    $head = "$(& git -C $repo rev-parse HEAD)".Trim()
     if ($InTree) { $root = $repo }
     else {
-        $wt = Join-Path ([IO.Path]::GetTempPath()) "erp-ready-$Ask-$PID"
-        & git -C $repo worktree prune 2>$null | Out-Null
-        & git -C $repo -c core.autocrlf=false worktree add --detach $wt HEAD 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "git worktree add failed for $wt" }
+        $wt = New-ReadyWorktree 'erp-ready-ask' $head
         foreach ($f in $copyFiles) {
             $dst = Join-Path $wt $f
             if ($deleted -contains $f) { Remove-Item -LiteralPath $dst -Force -ErrorAction SilentlyContinue; continue }
@@ -323,12 +411,39 @@ try {
                 # guard (0.34.0: ask 340's bank_account columns and TestStage4962), and the
                 # failure was excused. Run again on two databases migrated from empty, as G10
                 # and GitHub do: this ask's files on HEAD, and plain HEAD.
-                $baseWt = Join-Path ([IO.Path]::GetTempPath()) "erp-ready-base-$PID"
-                & git -C $repo -c core.autocrlf=false worktree add --detach $baseWt HEAD 2>&1 | Out-Null
-                $fa = Invoke-FreshGuards $root 'ask'
-                $fb = if ($fa.err) { $null } else { Invoke-FreshGuards $baseWt 'base' }
-                if ($fa.err) { Add-Step 'guards' 'fail' "$($mine -join '; ') on the shared database; on a fresh one: $($fa.err)" $fa.out }
-                elseif ($fb.err) { Add-Step 'guards' 'fail' "$($mine -join '; '); plain HEAD could not be compared: $($fb.err)" $fb.out }
+                # 425: plain HEAD's result is kept per commit (425.1), and both databases start
+                # as copies of HEAD's, migrated from empty once per commit (425.2).
+                $stale = @((Invoke-Pg 'select datname from pg_database where datname ~ ''^erp_ready_(ask|base|tplnew)_[0-9]+$''').out)
+                foreach ($s in $stale) {   # left by a killed run, whose process is gone
+                    if (-not (Get-Process -Id ([int]($s -replace '^.*_', '')) -ErrorAction SilentlyContinue)) { Invoke-Pg "DROP DATABASE IF EXISTS $s" | Out-Null }
+                }
+                $baseRun = Read-HeadGuards $head
+                $misfit = Get-TemplateMisfit $root $head
+                $tpl = $null; $notes = @()
+                if (-not $baseRun -or -not $misfit) {
+                    $t = try { Get-ReadyTemplate $head } catch { @{ err = $_.Exception.Message } }
+                    if ($t.err) { $notes += "no copy of HEAD's database ($($t.err))" } else { $tpl = $t.name }
+                }
+                # The copy only ever saves time: when it fails, or blames the ask for a guard,
+                # the ask runs again from empty before anything is reported.
+                $askTpl = if (-not $misfit) { $tpl }
+                $fa = Invoke-FreshGuards $root 'ask' $askTpl
+                if ($askTpl -and $fa.err) { $fa = Invoke-FreshGuards $root 'ask'; $askTpl = $null; $notes += 'checked again from empty' }
+                $fb = $null
+                if (-not $fa.err) {
+                    if ($baseRun) { $fb = @{ err = $null; failed = @($baseRun.failed); out = @() }; $notes += "plain HEAD's result from $(([datetime]$baseRun.at).ToString('HH:mm'))" }
+                    else {
+                        $fb = Invoke-FreshGuards (Get-HeadWorktree $head) 'base' $tpl -Ready:([bool]$tpl)
+                        Save-HeadGuards $head $fb
+                    }
+                }
+                if ($askTpl -and $fb -and -not $fb.err -and @($fa.failed | Where-Object { $fb.failed -notcontains $_ }).Count) {
+                    $fa = Invoke-FreshGuards $root 'ask'; $askTpl = $null; $notes += 'checked again from empty'
+                }
+                $notes = @($(if ($askTpl) { "on a copy of HEAD's database, migrated from empty" } else { "on a database migrated from empty$(if ($misfit) { " ($misfit)" })" })) + $notes
+                $how = " ($($notes -join '; '))"
+                if ($fa.err) { Add-Step 'guards' 'fail' "$($mine -join '; ') on the shared database; on a fresh one: $($fa.err)$how" $fa.out }
+                elseif ($fb.err) { Add-Step 'guards' 'fail' "$($mine -join '; '); plain HEAD could not be compared: $($fb.err)$how" $fb.out }
                 else {
                     $own = @($fa.failed | Where-Object { $fb.failed -notcontains $_ })
                     $headToo = @($fa.failed | Where-Object { $fb.failed -contains $_ })
@@ -336,8 +451,8 @@ try {
                     $why = @()
                     if ($headToo.Count) { $why += "also failing at plain HEAD, not yours: $($headToo -join '; ')" }
                     if ($sharedOnly.Count) { $why += "failing only on the shared database (other asks' migrations): $($sharedOnly -join '; ')" }
-                    if ($own.Count) { Add-Step 'guards' 'fail' ("$($own -join '; ') (on a database migrated from empty)$(if ($why.Count) { " - $($why -join ' - ')" })") $fa.out }
-                    else { Add-Step 'guards' 'warn' ($why -join ' - ') }
+                    if ($own.Count) { Add-Step 'guards' 'fail' ("$($own -join '; ')$how$(if ($why.Count) { " - $($why -join ' - ')" })") $fa.out }
+                    else { Add-Step 'guards' 'warn' (($why -join ' - ') + $how) }
                 }
             }
         }
@@ -369,7 +484,9 @@ try {
     $allFind = @($r.out | Where-Object { $_ -match '^\[warn\] ' })
     # Release G7 rewrites the document register first, so a new doc is never "unregistered" there; skip those as G7 does.
     $findings = @($allFind | Where-Object { $_ -notmatch ': (unregistered|missing-registered-file): ' })
-    $ownFind = @($findings | Where-Object { $line = $_.Replace('\', '/'); @($mdFiles | Where-Object { $line.Contains($_) }).Count -gt 0 })
+    # G7 also redraws the code map before its doclint, so HEAD's brain-map.md still linking a file this ask deletes is settled there too (369).
+    $findings = @($findings | Where-Object { $line = $_.Replace('\', '/').TrimEnd(); @($deleted | Where-Object { $line.EndsWith("docs/brain/brain-map.md: broken-link: missing $_") }).Count -eq 0 })
+    $ownFind =@($findings | Where-Object { $line = $_.Replace('\', '/'); @($mdFiles | Where-Object { $line.Contains($_) }).Count -gt 0 })
     if ($ownFind.Count) { Add-Step 'doclint' 'fail' "$($ownFind.Count) finding(s) in this ask's docs" $ownFind }
     elseif ($findings.Count) { Add-Step 'doclint' 'warn' "$($findings.Count) finding(s), none in this ask's docs: $(($findings | Select-Object -First 3) -join ' | ')" }
     elseif ($r.code -ne 0 -and -not $allFind.Count) { Add-Step 'doclint' 'fail' "exit $($r.code)" $r.out }
@@ -379,7 +496,17 @@ try {
     $js = @($Files | Where-Object { $_ -like 'public/*.js' -and $deleted -notcontains $_ })
     if ($js.Count) {
         $bad = @()
-        foreach ($j in $js) { $r = Invoke-Step $root 'node' @('--check', $j); if ($r.code -ne 0) { $bad += $j } }
+        # 378.3: Node 26 passes `node --check` on a .js file with import/export however
+        # broken it is, so a module is checked again as a .mjs copy (parsed as a module).
+        $esmCheck = Join-Path ([IO.Path]::GetTempPath()) "ready-esm-check-$PID.mjs"
+        foreach ($j in $js) {
+            $r = Invoke-Step $root 'node' @('--check', $j); if ($r.code -ne 0) { $bad += $j; continue }
+            $full = Join-Path $root $j
+            if (-not (Select-String -LiteralPath $full -Pattern '^\s*(import|export)\b(?!\s*\()' -Quiet)) { continue }
+            Copy-Item -LiteralPath $full -Destination $esmCheck -Force
+            $r = Invoke-Step $root 'node' @('--check', $esmCheck); if ($r.code -ne 0) { $bad += "$j (as a module)" }
+        }
+        Remove-Item -LiteralPath $esmCheck -Force -ErrorAction SilentlyContinue
         if ($bad.Count) { Add-Step 'js' 'fail' "node --check: $($bad -join ', ')" } else { Add-Step 'js' 'pass' "$($js.Count) script(s)" }
     }
 

@@ -18,6 +18,7 @@ var apiDoctypeClasses = map[string]string{
 	"ASN":                            APIDoctypeRW,
 	"AccessChangeRequest":            APIDoctypeNever,
 	"AcquirerSettlement":             APIDoctypeRO,
+	"AddonInstall":                   APIDoctypeNever, // 370.18: decided in Approvals only
 	"AllocationRule":                 APIDoctypeRW,
 	"AllocationStrategy":             APIDoctypeRW,
 	"Applicant":                      APIDoctypeRW,
@@ -38,6 +39,7 @@ var apiDoctypeClasses = map[string]string{
 	"BankAccount":                    APIDoctypeRW,
 	"BankStatementLine":              APIDoctypeRO,
 	"BankLineEntry":                  APIDoctypeRO, // 340.5
+	"TransferInvoice":                APIDoctypeRO, // 340.17
 	"BankPostingRule":                APIDoctypeRO, // 340.5
 	"Batch":                          APIDoctypeRW,
 	"BenefitEnrolment":               APIDoctypeRW,
@@ -74,6 +76,7 @@ var apiDoctypeClasses = map[string]string{
 	"ContentAssistLog":               APIDoctypeRO,
 	"CorporateCard":                  APIDoctypeRW,
 	"CostCenter":                     APIDoctypeRW,
+	"CouponOnPurchase":               APIDoctypeRW, // 397.4
 	"CourierServiceArea":             APIDoctypeRW,
 	"CourierTrackingEvent":           APIDoctypeRO,
 	"CreditHoldRelease":              APIDoctypeRO,

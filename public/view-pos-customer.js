@@ -123,14 +123,16 @@ export async function posCustomerFind(box = phoneEl() || displayEl()) {
 
 // 346.14: the Mobile box lists customers whose number holds the digits typed
 // (four or more), at most 10. A pick attaches the customer the way a pick from
-// the Name box does; Enter on a full number still looks it up.
+// the Name box does; Enter on a full number still looks it up. 382.1: no match
+// is an empty list, not none, so the box says "No matching Customer" with
+// + Create instead of staying shut (a new number looked like a broken box).
 export async function posMobileMatches(q) {
   const num = digits(q).replace('+', '');
   if (num.length < 4) return null;
   const res = await apiFetch(`/api/v1/doc/Customer?q=${encodeURIComponent(num)}&q_fields=phone&limit=10`);
   if (!res || !res.ok) return null;
   const rows = await res.json();
-  return Array.isArray(rows) && rows.length ? rows : null;
+  return Array.isArray(rows) ? rows : null;
 }
 
 export function posPickCustomer(c) {
@@ -614,6 +616,7 @@ export function posRuleHint(total = 0, cash = 0) {
 
 let openAdvances = [];   // the bill customer's open advances
 let useAdvance = false;  // the cashier pressed Use advance
+let scAuth = {};         // 403.11: the customer's verified store credit code, or a manager's reason
 
 const money2 = (v) => Number(v || 0).toFixed(2);
 
@@ -623,6 +626,7 @@ export async function posLoadOpenAdvances() {
   const code = (hiddenEl() || {}).value || '';
   openAdvances = [];
   useAdvance = false;
+  scAuth = {};
   const btn = document.getElementById('pos-advance-use-btn');
   if (btn) btn.classList.add('hidden');
   if (!code || (attached && attached.id === code && attached.walk_in)) return;
@@ -645,10 +649,41 @@ function posRenderAdvanceButton() {
   btn.classList.toggle('btn-outline', !useAdvance);
 }
 
-export function posToggleAdvance() {
-  useAdvance = !useAdvance && openAdvances.length > 0;
+export async function posToggleAdvance(cart = '') {
+  const on = !useAdvance && openAdvances.length > 0;
+  // 403.11: store credit that needs the customer's code asks for it first.
+  if (on && openAdvances.some(a => a.number === 'STORE-CREDIT' && a.needs_code) && !scAuth.store_credit_challenge_id
+    && !scAuth.store_credit_override_reason && !(await posStoreCreditCode(cart))) return;
+  useAdvance = on;
   posRenderAdvanceButton();
   if (typeof renderPOSCartTable === 'function') renderPOSCartTable(true);
+}
+
+// posStoreCreditAuth goes with the sale: the code or reason store credit needs.
+export function posStoreCreditAuth() {
+  return useAdvance ? scAuth : {};
+}
+
+// posStoreCreditCode sends the customer a code for this bill and checks the
+// one they read back. Blank asks a store manager's reason instead; the server
+// refuses it from any other role.
+async function posStoreCreditCode(cart) {
+  const customer = (hiddenEl() || {}).value || '';
+  const res = await apiFetch('/api/v1/pos/store-credit/otp/start', { method: 'POST', body: JSON.stringify({ customer_id: customer, cart_number: cart }) }).catch(() => null);
+  if (!res || !res.ok) { await showApiError(res, 'The code was not sent.'); return false; }
+  const started = await res.json().catch(() => ({}));
+  const otp = await showCustomPrompt('Code sent to the customer. Blank = manager reason.', '', 'Store credit code');
+  if (otp === null || otp === undefined) return false;
+  if (otp.trim()) {
+    const v = await apiFetch('/api/v1/pos/store-credit/otp/verify', { method: 'POST', body: JSON.stringify({ challenge_id: started.challenge_id, otp: otp.trim() }) }).catch(() => null);
+    if (!v || !v.ok) { await showApiError(v, 'That code is not right.'); return false; }
+    scAuth = { store_credit_challenge_id: started.challenge_id };
+    return true;
+  }
+  const reason = await showCustomPrompt('Store manager: reason', '', 'Store credit without code');
+  if (!reason || !reason.trim()) return false;
+  scAuth = { store_credit_override_reason: reason.trim() };
+  return true;
 }
 
 // posAdvanceApplied is what the advances pay of due: oldest first, each up to

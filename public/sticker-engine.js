@@ -72,8 +72,10 @@ export const FONT_FAMILIES = [
 // 54.5 mm roll. Ring: one long tail tag. Each shows as a Built-in card on
 // Sticker templates; Duplicate saves a template of your own that the
 // template rules can then pick.
+// 362.3: the Square's 18.8 mm barcode is EAN-13 - a 13-digit code as Code 128
+// is under 2 dots a bar even at 300 dpi. Shorter codes print as Code 128.
 const SQUARE_ELEMENTS = [
-  { kind: 'barcode', field: 'barcode', x_mm: 2.8, y_mm: 1.7, w_mm: 18.8, h_mm: 5.9, symbology: 'code128', show_text: true, quiet_zone: false, font_size_mm: 1.9 },
+  { kind: 'barcode', field: 'barcode', x_mm: 2.8, y_mm: 1.7, w_mm: 18.8, h_mm: 5.9, symbology: 'ean13', show_text: true, quiet_zone: false, font_size_mm: 1.9 },
   { kind: 'text', field: 'name', x_mm: 2.8, y_mm: 7.8, w_mm: 18.8, h_mm: 2.3, font_size_mm: 2.1, bold: true },
   { kind: 'text', field: 'color', x_mm: 2.8, y_mm: 10.1, w_mm: 11.6, h_mm: 2.3, font_size_mm: 2.1 },
   { kind: 'text', field: 'parent_product_code', x_mm: 2.8, y_mm: 12.4, w_mm: 11.6, h_mm: 2.3, font_size_mm: 2.1 },
@@ -883,7 +885,11 @@ const C128_QUIET = 10;
 // barcode element, or null when the value cannot be encoded at all.
 function linearPattern(el, text) {
   if (el.symbology === 'ean13') {
-    const d = ean13Digits(text);
+    // 362.3: a record's own barcode prints as EAN-13 only when it already is
+    // one (13 digits, right check digit). 12 digits would gain a check digit
+    // and scan as a different code than the item holds, so it stays Code 128.
+    const typed = el.field === 'custom' || el.field === 'static';
+    const d = typed || /^\d{13}$/.test(String(text || '').replace(/\s/g, '')) ? ean13Digits(text) : null;
     if (d) return { modules: encodeEAN13(d), ean: d, quietL: el.quiet_zone ? 11 : 0, quietR: el.quiet_zone ? 7 : 0 };
   }
   const m = encodeCode128(text);
@@ -1520,6 +1526,10 @@ function defaultTemplate() {
   return DEFAULT_STICKER_TEMPLATE_N;
 }
 
+// 411.1: a template the server named but this browser could not read (a refused
+// read, a dropped line) stops the preview or print: drawing the built-in label
+// in its place sent a 50 x 25 design to a minn roll set for SEZNIK-V3.
+// Returns null after saying so; every caller stops on null.
 async function loadTemplates(labels, apiFetch) {
   const ids = [...new Set(labels.map(l => l.template_id).filter(Boolean))];
   const map = new Map();
@@ -1527,6 +1537,11 @@ async function loadTemplates(labels, apiFetch) {
     const res = await apiFetch(`/api/v1/doc/StickerTemplate/${encodeURIComponent(id)}`);
     if (res && res.ok) map.set(id, templateFromDoc(await res.json()));
   }));
+  const missing = ids.filter(id => !map.has(id));
+  if (missing.length) {
+    await window.showCustomAlert?.(`Template ${missing.join(', ')} could not be loaded, so nothing was printed. Wait a minute and try again.`, 'Stickers');
+    return null;
+  }
   for (const t of map.values()) await ensureTemplateAssets(t);
   return map;
 }
@@ -1763,25 +1778,47 @@ export async function previewStickerLabels(labels, { printer, copies = 1, apiFet
   if (!labels || labels.length === 0) return false;
   defaultTemplate();
   const templates = await loadTemplates(labels, apiFetch || window.apiFetch);
+  if (!templates) return false;
   return previewSegments(tuned(expandRuns(labels, templates, copies), printer), printer, 'Sticker preview');
+}
+
+// previewStickerGroups (362.2, user: "Yes, split by roll") previews a print
+// split across printers - [{ labels, printer }] - as one strip per printer,
+// each drawn at its own printer's dots. Resolves true when Print is pressed.
+export async function previewStickerGroups(groups, { copies = 1, apiFetch } = {}) {
+  defaultTemplate();
+  const parts = [];
+  for (const { labels, printer } of groups || []) {
+    if (!labels || labels.length === 0) continue;
+    const templates = await loadTemplates(labels, apiFetch || window.apiFetch);
+    if (!templates) return false;
+    parts.push({ segments: tuned(expandRuns(labels, templates, copies), printer), printer });
+  }
+  return parts.length ? previewParts(parts, 'Sticker preview') : false;
 }
 
 // previewSegments is the preview dialog itself, for segments already tuned to
 // the printer (Stage 143.4: the studio's Test print and the alignment test
 // show it too). Above any screen, the sticker studio included.
 async function previewSegments(segments, printer, title) {
-  const dpi = Number(printer && printer.dpi) || 0;
+  return previewParts([{ segments, printer }], title);
+}
+
+async function previewParts(parts, title) {
   const same =(a, b) => a.t === b.t && a.cells.length === b.cells.length &&
     a.cells.every((c, k) => c.label === b.cells[k].label && c.x === b.cells[k].x && c.y === b.cells[k].y);
-  const prints = [];
-  for (const pg of sheetPages(segments)) {
-    const last = prints[prints.length - 1];
-    if (last && same(last.pg, pg)) last.n++;
-    else prints.push({ pg, n: 1 });
-  }
-  const stickers = segments.reduce((n, s) => n + s.items.length, 0);
   const esc = window.escapeHTMLText || (s => String(s));
-  const cache = new Map();
+  const strips = parts.map(({ segments, printer }) => {
+    const prints = [];
+    for (const pg of sheetPages(segments)) {
+      const last = prints[prints.length - 1];
+      if (last && same(last.pg, pg)) last.n++;
+      else prints.push({ pg, n: 1 });
+    }
+    const stickers = segments.reduce((n, s) => n + s.items.length, 0);
+    return { prints, printer, dpi: Number(printer && printer.dpi) || 0,
+      caption: `${stickers} sticker${stickers === 1 ? '' : 's'}${printer && printer.name ? ` on ${esc(printer.name)}` : ''}.` };
+  });
 
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
@@ -1795,52 +1832,55 @@ async function previewSegments(segments, printer, title) {
         </button>
       </div>
       <div class="modal-body">
-        <p class="s-aa074c">${stickers} sticker${stickers === 1 ? '' : 's'}${printer && printer.name ? ` on ${esc(printer.name)}` : ''}.</p>
-        <div data-stk-preview="pages" class="s-863d40"></div>
+        ${strips.map((s, k) => `<p class="s-aa074c">${s.caption}</p>
+        <div data-stk-preview="pages" data-stk-part="${k}" class="s-863d40"></div>`).join('')}
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline" data-stk-preview="close">Close</button>
         <button type="button" class="btn btn-primary" data-stk-preview="print">Print</button>
       </div>
     </div>`;
-  const pagesEl = overlay.querySelector('[data-stk-preview="pages"]');
-  for (const { pg, n } of prints) {
-    const page = pageCanvas(pg, dpi, cache, false);
-    const dpm = page.width / pg.w;
-    const g = page.getContext('2d');
-    g.save();
-    g.strokeStyle = '#9ca3af';
-    g.lineWidth = Math.max(1, Math.round(dpm / 4));
-    g.setLineDash([Math.round(dpm), Math.round(dpm)]);
-    const cell = cellSize(pg.t);
-    if (pg.a4) {
-      pg.cells.forEach(c => g.strokeRect(c.x * dpm, c.y * dpm, cell.w * dpm, cell.h * dpm));
-    } else {
-      const s = pg.t.settings;
-      for (let k = 0; k < s.per_row * s.per_col; k++) {
-        const o = cellOrigin(pg.t, k);
-        g.strokeRect((s.offset_x_mm + o.x) * dpm, (s.offset_y_mm + o.y) * dpm, cell.w * dpm, cell.h * dpm);
+  strips.forEach(({ prints, dpi }, k) => {
+    const pagesEl = overlay.querySelector(`[data-stk-part="${k}"]`);
+    const cache = new Map();
+    for (const { pg, n } of prints) {
+      const page = pageCanvas(pg, dpi, cache, false);
+      const dpm = page.width / pg.w;
+      const g = page.getContext('2d');
+      g.save();
+      g.strokeStyle = '#9ca3af';
+      g.lineWidth = Math.max(1, Math.round(dpm / 4));
+      g.setLineDash([Math.round(dpm), Math.round(dpm)]);
+      const cell = cellSize(pg.t);
+      if (pg.a4) {
+        pg.cells.forEach(c => g.strokeRect(c.x * dpm, c.y * dpm, cell.w * dpm, cell.h * dpm));
+      } else {
+        const s = pg.t.settings;
+        for (let k = 0; k < s.per_row * s.per_col; k++) {
+          const o = cellOrigin(pg.t, k);
+          g.strokeRect((s.offset_x_mm + o.x) * dpm, (s.offset_y_mm + o.y) * dpm, cell.w * dpm, cell.h * dpm);
+        }
       }
+      g.restore();
+      const scale = Math.min(6, 520 / pg.h); // screen px per mm
+      page.style.cssText = `width: ${Math.round(pg.w * scale)}px; max-width: 100%; height: auto; background: #fff; image-rendering: pixelated; box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,.2));`;
+      const fig = document.createElement('figure');
+      fig.style.cssText = 'margin: 0; display: flex; flex-direction: column; gap: 6px; max-width: 100%;';
+      fig.appendChild(page);
+      const cap = document.createElement('figcaption');
+      cap.style.cssText = 'font-size: 12px; color: var(--text-muted);';
+      const filled = pg.cells.length, slots = pg.a4 ? filled : pg.t.settings.per_row * pg.t.settings.per_col;
+      cap.textContent = [
+        pg.t.name || 'Standard label',
+        `${Math.round(pg.w * 10) / 10} × ${Math.round(pg.h * 10) / 10} mm`,
+        n > 1 ? `printed ${n} times` : '',
+        slots > filled ? `${slots - filled} of ${slots} labels left blank` : '',
+        pg.flip ? 'comes out turned 180°' : ''
+      ].filter(Boolean).join(' · ');
+      fig.appendChild(cap);
+      pagesEl.appendChild(fig);
     }
-    g.restore();
-    const scale = Math.min(6, 520 / pg.h); // screen px per mm
-    page.style.cssText = `width: ${Math.round(pg.w * scale)}px; max-width: 100%; height: auto; background: #fff; image-rendering: pixelated; box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,.2));`;
-    const fig = document.createElement('figure');
-    fig.style.cssText = 'margin: 0; display: flex; flex-direction: column; gap: 6px; max-width: 100%;';
-    fig.appendChild(page);
-    const cap = document.createElement('figcaption');
-    cap.style.cssText = 'font-size: 12px; color: var(--text-muted);';
-    const filled = pg.cells.length, slots = pg.a4 ? filled : pg.t.settings.per_row * pg.t.settings.per_col;
-    cap.textContent = [
-      pg.t.name || 'Standard label',
-      `${Math.round(pg.w * 10) / 10} × ${Math.round(pg.h * 10) / 10} mm`,
-      n > 1 ? `printed ${n} times` : '',
-      slots > filled ? `${slots - filled} of ${slots} labels left blank` : '',
-      pg.flip ? 'comes out turned 180°' : ''
-    ].filter(Boolean).join(' · ');
-    fig.appendChild(cap);
-    pagesEl.appendChild(fig);
-  }
+  });
   document.body.appendChild(overlay);
   requestAnimationFrame(() => overlay.classList.add('open'));
   return new Promise(resolve => {
@@ -1950,6 +1990,7 @@ export async function printStickerLabels(labels, { printer, copies = 1, apiFetch
   if (!labels || labels.length === 0) return;
   defaultTemplate();
   const templates = await loadTemplates(labels, apiFetch || window.apiFetch);
+  if (!templates) return;
   const segments = expandRuns(labels, templates, copies);
   await printStickersNoDialog(segments, printer, jobRef);
 }

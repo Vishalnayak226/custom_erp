@@ -424,7 +424,8 @@ type importLookups struct {
 	isMasterErr    error
 	itemDefaults   *ItemDefaultsMemo // Stage 89: one import's item-name / category lookups
 	rules          importWriteRules
-	session        *SessionScope // 49.3.8a: the operator's store; nil on a system path
+	session        *SessionScope   // 49.3.8a: the operator's store; nil on a system path
+	voucherCodes   map[string]bool // 403.1: coupon codes earlier in this file
 }
 
 // importWriteRules (Stage 49.3.4 / 49.3.5) are what the file's rows may do to
@@ -951,6 +952,15 @@ func importBatch(shared *sql.Tx, tenantID, schema, doctype, userID, role string,
 			// 47.13.2a: against the stored record, so only a changed field
 			// is stamped as coming from the import.
 			crmImportStampSources(priorRows[i], docData, userID)
+		}
+		if doctype == "Voucher" { // 403.1, 403.4: as a coupon saved on its screen
+			if lk.voucherCodes == nil {
+				lk.voucherCodes = map[string]bool{}
+			}
+			if err := ImportVoucherRow(tenantID, rowIsCreate, priorRows[i], docData, lk.voucherCodes); err != nil {
+				recordImportError(result, rowNumber, err.Error())
+				continue
+			}
 		}
 		if needsNumber {
 			delete(docData, "code")

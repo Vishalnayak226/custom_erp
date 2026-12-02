@@ -25,6 +25,8 @@ function fieldsHTML(item, meta) {
     ? meta.filter(f => f.fieldtype !== 'Table' && !SKIP.has(f.fieldname)).map(f => [getTranslatedLabel(f.label || f.fieldname), item[f.fieldname]])
     : Object.keys(item).filter(k => !k.startsWith('_') && !SKIP.has(k)).map(k => [humanizeIdentifier(k.replace(/_(.)/g, (_, c) => c.toUpperCase()).replace(/^./, c => c.toUpperCase())), item[k]]);
   const rows = fields.filter(([, v]) => shown(v));
+  // 403.4 / 403.2: what changed, or the worst case, set by the engine for the approver.
+  if (shown(item.approval_note) && !fields.some(([, v]) => v === item.approval_note)) rows.unshift(['Note', item.approval_note]);
   if (!rows.length) return '';
   return `<dl class="approval-drawer-fields">${rows.map(([label, v]) =>
     `<dt>${esc(label)}</dt><dd>${typeof v === 'number' ? formatNumber(v) : esc(v)}</dd>`).join('')}</dl>`;

@@ -133,3 +133,22 @@
 .sa-store { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
 .sa-store:hover { background: var(--surface-subtle); }
 .sa-store > span:nth-child(2) { flex: 1; }
+
+/* 389.1: the store picker - the button that stands for a stores box, and the
+   chooser's region / state selects and count. */
+.sp-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: var(--text-main);
+}
+.sp-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-groups { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.sp-groups .form-select { flex: 1 1 160px; min-width: 0; }
+.sp-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.sp-warn { color: var(--danger-color); }

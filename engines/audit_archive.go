@@ -284,7 +284,8 @@ func withAuditLogFloor(table, where string) string {
 // effect - never a future-dated one - so "the rule in force right now"
 // answers correctly even if a future policy has been scheduled ahead of time.
 // A delete_after_days below AuditLogMinRetentionDays (written before the
-// database refused one) is read as the floor.
+// database refused one) is read as the floor. A client with no policy row
+// reads the shipped default (406.5).
 func currentRetentionPolicy(schema string) (*retentionPolicy, error) {
 	var p retentionPolicy
 	err := db.DB.QueryRow(fmt.Sprintf(`
@@ -294,7 +295,7 @@ func currentRetentionPolicy(schema string) (*retentionPolicy, error) {
 		 ORDER BY effective_from DESC, version DESC LIMIT 1`, schema)).
 		Scan(&p.Version, &p.HotWindowDays, &p.ArchiveAfterDays, &p.DeleteAfterDays, &p.EffectiveFrom)
 	if err == sql.ErrNoRows {
-		return nil, nil
+		return shippedRetentionPolicy(), nil
 	}
 	if err != nil {
 		return nil, err
@@ -303,6 +304,18 @@ func currentRetentionPolicy(schema string) (*retentionPolicy, error) {
 		p.DeleteAfterDays.Int64 = AuditLogMinRetentionDays
 	}
 	return &p, nil
+}
+
+// shippedRetentionPolicy is migrations_stage47_7_audit_evidence.sql's
+// default: a year in the database, then the encrypted archive, never deleted
+// (and never before AuditLogMinRetentionDays in any case). That migration
+// wrote it into tenant_default only, so every client made later had no row
+// and its audit trail was never archived; 406.5 ("rows past a year move to
+// the compressed, encrypted audit archive, still readable by the report,
+// kept 8 years") reads the same default for a client that has none. Version
+// 0 marks it as not a row.
+func shippedRetentionPolicy() *retentionPolicy {
+	return &retentionPolicy{Version: 0, HotWindowDays: 365, ArchiveAfterDays: 365}
 }
 
 type legalHold struct {

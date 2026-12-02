@@ -85,6 +85,22 @@ the handover fits its 150-line budget.
   Review staged output first; never hand-edit generated pages or change access controls to force a
   write. The updater's temp-then-copy path exists for Windows-protected folders.
 
+### Sandbox and regression map (370.16)
+
+- One command builds a developer sandbox: `go run ./cmd/synthtenant -sandbox` with
+  `DATABASE_URL` set to any database on your local server. It creates (or reuses)
+  `erp_synth_sandbox` on that server, applies every migration, and builds a fresh small synthetic
+  client `sandbox-dev`: bills and returns, warehouse bins, received purchase orders, online
+  orders, a production order and month-end finance. Every record is invented; nothing is read
+  from a client. A rerun replaces the client. `-sandbox-db` picks another name, which must
+  contain `synth`.
+- It prints the `TEST_DATABASE_URL` and `DATABASE_URL` lines to use next, with the password shown
+  as `xxxxx`; put your own password back.
+- To add a regression for a screen, find the screen's file in the
+  [page inventory](../qa/generated/page-inventory.md). Each route row names its business command
+  and the test file that already reaches it; add the test there. **none** means no test reaches
+  the route yet, so start one beside the command's engine file.
+
 ### Safety and release boundaries
 
 - Keep tenant identity and schema resolution server-side. Do not add shared services, Redis or a

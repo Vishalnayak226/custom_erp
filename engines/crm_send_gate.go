@@ -94,6 +94,7 @@ var CRMReasonLabels = map[string]string{
 	"NOT_ALLOWLISTED":       "Test send or test server: only allowlisted numbers and emails",
 	"PROVIDER_UNREACHABLE":  "The provider could not be reached",
 	"PROVIDER_REFUSED":      "The provider refused it",
+	"COUPON_ENDED":          "The coupon ended - its bill was returned", // 397.4
 }
 
 // CRMSendRequest asks for one message.
@@ -423,7 +424,10 @@ func crmDecide(tx *sql.Tx, schema string, s *crmSendRow) (crmDecision, error) {
 			runID = runID[:i]
 		}
 		var st, why string
-		if err := tx.QueryRow(fmt.Sprintf(`SELECT state, COALESCE(exit_reason, '') FROM %s.crm_journey_runs WHERE id = $1`, schema), runID).Scan(&st, &why); err == nil && st != "Active" && st != "Waiting" {
+		// A run that reached its end still sends what its steps queued: a
+		// journey whose last step is a message completes as it queues it
+		// (396.6). Switching off with "stop" cancels those itself.
+		if err := tx.QueryRow(fmt.Sprintf(`SELECT state, COALESCE(exit_reason, '') FROM %s.crm_journey_runs WHERE id = $1`, schema), runID).Scan(&st, &why); err == nil && st != "Active" && st != "Waiting" && st != "Completed" {
 			if why == "goal" {
 				return crmSuppressed(crmSendSuppress, "GOAL_MET"), nil
 			}
@@ -845,7 +849,13 @@ func crmRecordOutcome(schema, sendID, status, ref, detail string, cost *float64,
 		history = history || $7::jsonb WHERE id = $1`, schema), sendID, status, ref, detail, c, final, crmHistoryEntry(status, source+": "+detail)); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if status == crmSendFailed && cur != crmSendFailed {
+		crmJourneySMSFallback(schema, sendID) // 396.3
+	}
+	return nil
 }
 
 // crmSweepUnknown marks messages stuck in Sending as Unknown.

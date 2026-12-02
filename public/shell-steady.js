@@ -103,6 +103,61 @@ function placeScrolls(list, root) {
   }
 }
 
+// 370.6: browser Back brings a screen back as it was left - the page and its
+// lists scrolled where they were, and the row last clicked marked. Filters
+// come back on their own (the address carries a list's search and page; the
+// other screens keep theirs while the tab is open). Per tab, the newest 30
+// screens, keyed by address.
+const BACK_KEY = 'erp_back_memo';
+let picked = null;
+addEventListener('pointerdown', (e) => {
+  const tr = e.target.closest?.('#view-root tbody tr');
+  if (tr) picked = tr;
+}, { capture: true, passive: true });
+const rowText = tr => tr.textContent.replace(/\s+/g, ' ').trim().slice(0, 80);
+function readBack() {
+  try { return JSON.parse(sessionStorage.getItem(BACK_KEY) || '{}') || {}; } catch (e) { return {}; }
+}
+
+// Called by renderView while the screen being left is still attached.
+export function backMemoSave(hash, root) {
+  if (!hash || !root) return;
+  const all = readBack();
+  const pick = picked && root.contains(picked) ? { p: pathOf(picked, root), text: rowText(picked) } : null;
+  all[hash] = { top: root.scrollTop, sc: scrollsOf(root), pick, at: Date.now() };
+  for (const k of Object.keys(all).sort((a, b) => all[b].at - all[a].at).slice(30)) delete all[k];
+  try { sessionStorage.setItem(BACK_KEY, JSON.stringify(all)); } catch (e) { /* storage off: Back starts at the top */ }
+}
+
+// Called after a Back render. Rows can arrive after the screen does, so it
+// tries each frame for a few seconds, and stops the moment the user acts.
+export function backMemoApply(hash, root) {
+  const m = readBack()[hash];
+  if (!m || !root) return;
+  let stop = false;
+  const quit = () => { stop = true; };
+  for (const t of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(t, quit, { once: true, capture: true, passive: true });
+  const until = Date.now() + 2500;
+  const step = () => {
+    if (stop || location.hash !== hash) return;
+    let done = true;
+    if (m.pick && !root.querySelector('tr.back-picked')) {
+      const tr = atPath(root, m.pick.p || [], 'TR');
+      if (tr && rowText(tr) === m.pick.text) tr.classList.add('back-picked');
+      else done = false;
+    }
+    for (const s of m.sc || []) {
+      const el = atPath(root, s.p, s.tag);
+      if (el) { el.scrollTop = s.top; el.scrollLeft = s.left; }
+      if (!el || el.scrollTop < s.top - 2) done = false;
+    }
+    if (m.top) root.scrollTop = m.top;
+    if (root.scrollTop < m.top - 2) done = false;
+    if (!done && Date.now() < until) requestAnimationFrame(step);
+  };
+  step();
+}
+
 // Read while the old screen is still attached: a detached element reports a
 // scroll of 0.
 export function steadyMemo(root) {

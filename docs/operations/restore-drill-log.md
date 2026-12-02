@@ -7,6 +7,7 @@ Append-only history of every restore drill run (manual or via `.\manage.ps1 rest
 - 2026-08-07T03:09:48Z | backup=custom_erp_20260805T020820Z.dump.enc | target=**production droplet** 139.59.17.16, scratch db erp_restore_drill_20260807030948 | rows documents=210/210 users=4/4 gl_postings=0/0 | verifier=deploy/restore_drill.sh | result=PASS
 - 2026-11-26T15:29:43Z | backup=custom_erp_20261126T020001Z.dump.enc (116 MB) | target=**production droplet**, scratch db dropped after | duration=25s | rows live/restored documents=18032/16909 users=4/4 gl_postings=403/391 | verifier=deploy/restore_drill.sh + erp-server -verify-restore (commit 9db21d3) | result=PASS
 - 2026-11-27T02:44:38Z | backup=point-in-time: base_20261127T024428Z + archived WAL, target minute 08:14:38 IST | target=**local scratch cluster** (Postgres 16.3, ports 5497/5498), S3 stub | rows live/restored drill_rows=50/200 (want 200) | verifier=deploy/pitr.sh drill (item 290.2) | result=PASS
+- 2026-12-01T04:24Z | backup=custom_erp_20261201T020001Z.dump.enc (8.2 MB) | target=**production droplet**, scratch db dropped after | rows live/restored documents=19726/19691 users=4/4 gl_postings=425/425 | verifier=deploy/restore_drill.sh + erp-server -verify-restore (0.34.0) | result=PASS
 
 ## 2026-08-07 — first drill against the real production box (Stage 26.11.3)
 
@@ -134,3 +135,28 @@ The first run failed to restore: "the base backup would not open". `pg_basebacku
 
 - **RPO with PITR on:** up to five minutes on the host (`archive_timeout = 5min` from `install_pitr.sh`); the drill used one minute to run faster.
 - **RTO** for the drill database: under a minute from `restore` to a running copy; on the host it grows with the base backup size and the WAL to replay since it.
+
+## 2026-12-01 - drill on the droplet (item 330.1, ask 380)
+
+Run on the owner's "Build this", by Claude over ssh as root. Four attempts failed before the run that passed, and each failure is now fixed in the runbook (`backup-restore.md`) or the script:
+
+1. `sudo -u erp`, as the script's own header said: `DATABASE_URL` was not exported, and the app role cannot create the scratch database. The header now points to the runbook.
+2. As `postgres`, running `/opt/erp/deploy/restore_drill.sh`: permission denied. The script is now staged with the backup and the binary.
+3. Staged, but started from `/root`: `find` could not return to the working directory and the drill stopped with no message. The script now starts with `cd /`.
+4. Restore fine, but the audit check failed for default and minn: plain `sudo` dropped `AUDIT_SIGNING_KEY`. The runbook now uses `sudo -E`.
+
+Attempts 3 and 4 each left a `failed` row in `public.ops_run_log` before the passing one.
+
+### Result
+
+`DRILL PASSED`. `erp-server -verify-restore` on the restored copy:
+
+- migrations: every file applied, checksums match;
+- default: the ledger balances (39,573,867.00 each side); 2,565 signed audit rows and 868 checkpoints verify; the reconciliations show the same differences as the live Reconciliation screen (Stock Valuation Summary, Inventory Valuation, store on-hand against the stock ledger);
+- minn: the ledger balances (33,767,247.00); 3,147 signed rows and 101 checkpoints verify; all 22 reconciliations tie.
+
+The backup is 8.2 MB. Nightly backups have been about 8 MB since 2026-11-27, against 116 MB on 2026-11-26. The restored documents, users and GL rows match live, allowing for the 2 h 24 min since the backup, and both ledgers and audit chains verify. So the smaller file is not missing business records. What made the 11-26 file larger was not checked.
+
+### Cleanup
+
+The evidence was copied to `/opt/erp/backups/restore-drill-evidence.json`. The three throwaway keys `-verify-restore` made (`audit_archive_key`, `stored_value_key`, `web_push_key`) were removed, the stage was removed, no `erp_restore_drill_*` database is left, and `erp` stayed active. The live database got only the `ops_run_log` rows.

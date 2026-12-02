@@ -17508,6 +17508,70 @@
   },
   "reports": [
     {
+      "id": "upi-bills-not-confirmed",
+      "label": "UPI bills not confirmed",
+      "category": "Finance",
+      "module_key": "finance",
+      "columns": [
+        {
+          "key": "date",
+          "label": "Date",
+          "sensitive": false
+        },
+        {
+          "key": "bill",
+          "label": "Bill",
+          "sensitive": false,
+          "type": "doclink"
+        },
+        {
+          "key": "store",
+          "label": "Store",
+          "sensitive": false
+        },
+        {
+          "key": "cashier",
+          "label": "Cashier",
+          "sensitive": false
+        },
+        {
+          "key": "upi_ref",
+          "label": "UPI ref",
+          "sensitive": false
+        },
+        {
+          "key": "amount",
+          "label": "UPI amount",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "reason",
+          "label": "Check",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "from",
+          "label": "From",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "to",
+          "label": "To",
+          "type": "date",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "question": "Which UPI bills has no provider statement confirmed?",
+      "description": "Till UPI payments on days a loaded BharatPe, PhonePe or Paytm statement covers for the store, with no UTR keyed, a UTR no statement has, a different statement amount, or a UTR on two bills.",
+      "number": "R5180"
+    },
+    {
       "id": "own-approval-decisions",
       "label": "Own approval decisions",
       "category": "Admin",
@@ -17571,6 +17635,115 @@
       "has_drill_down": false,
       "has_control_totals": false,
       "number": "R9062"
+    },
+    {
+      "id": "audit-trail",
+      "label": "Audit trail",
+      "category": "Admin",
+      "module_key": "reports",
+      "columns": [
+        {
+          "key": "when",
+          "label": "When",
+          "sensitive": false
+        },
+        {
+          "key": "module",
+          "label": "Module",
+          "sensitive": false
+        },
+        {
+          "key": "record_type",
+          "label": "Record type",
+          "sensitive": false
+        },
+        {
+          "key": "record",
+          "label": "Record",
+          "sensitive": false,
+          "type": "doclink"
+        },
+        {
+          "key": "action",
+          "label": "Action",
+          "sensitive": false
+        },
+        {
+          "key": "who",
+          "label": "Who",
+          "sensitive": false
+        },
+        {
+          "key": "source",
+          "label": "From",
+          "sensitive": false
+        },
+        {
+          "key": "change",
+          "label": "Old → new",
+          "sensitive": true
+        },
+        {
+          "key": "reason",
+          "label": "Reason",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "from",
+          "label": "From",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "to",
+          "label": "To",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "module",
+          "label": "Module",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "record_type",
+          "label": "Record type",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "record",
+          "label": "Record",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "action",
+          "label": "Action",
+          "type": "select",
+          "options": ",Created,Changed,Status,Deleted,Restored,Removed for good,Printed,Exported,Signed in,Other",
+          "required": false
+        },
+        {
+          "key": "who",
+          "label": "Who",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "by",
+          "label": "By",
+          "type": "select",
+          "options": ",Person,System,Support",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R9064"
     },
     {
       "id": "backorder-list",
@@ -17639,7 +17812,8 @@
           "key": "location_code",
           "label": "Location",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -17880,7 +18054,8 @@
           "key": "location",
           "label": "Store (optional)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -20613,7 +20788,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -22117,7 +22293,8 @@
           "key": "store",
           "label": "Store code (blank = all)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -22369,7 +22546,7 @@
           "sensitive": false
         }
       ],
-      "params": null,
+      "params": [],
       "has_drill_down": false,
       "has_control_totals": false,
       "number": "R9060"
@@ -22744,7 +22921,8 @@
           "key": "location",
           "label": "Location (optional)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "grade",
@@ -22810,7 +22988,8 @@
           "key": "location",
           "label": "Location (optional)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "grade",
@@ -23101,7 +23280,8 @@
           "key": "store",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -24335,7 +24515,7 @@
           "sensitive": false
         }
       ],
-      "params": null,
+      "params": [],
       "has_drill_down": false,
       "has_control_totals": false,
       "number": "R6065"
@@ -24401,7 +24581,7 @@
           "sensitive": false
         }
       ],
-      "params": null,
+      "params": [],
       "has_drill_down": false,
       "has_control_totals": false,
       "number": "R6067"
@@ -24519,7 +24699,7 @@
           "sensitive": false
         }
       ],
-      "params": null,
+      "params": [],
       "has_drill_down": false,
       "has_control_totals": false,
       "number": "R6079"
@@ -24728,7 +24908,7 @@
           "sensitive": false
         }
       ],
-      "params": null,
+      "params": [],
       "has_drill_down": false,
       "has_control_totals": false,
       "number": "R3083"
@@ -24775,7 +24955,8 @@
           "key": "store",
           "label": "Store or channel",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -25459,7 +25640,8 @@
           "key": "location",
           "label": "Location (optional)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "sku",
@@ -25635,7 +25817,8 @@
           "key": "location",
           "label": "Location (optional)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "days",
@@ -25715,7 +25898,8 @@
           "key": "location",
           "label": "To location (optional)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "days",
@@ -26051,7 +26235,8 @@
           "key": "location",
           "label": "Location (optional)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "sku",
@@ -26153,7 +26338,8 @@
           "key": "location",
           "label": "Location (optional)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "category",
@@ -26797,7 +26983,8 @@
           "key": "location",
           "label": "Location (optional)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "days",
@@ -27128,7 +27315,7 @@
           "sensitive": false
         }
       ],
-      "params": null,
+      "params": [],
       "has_drill_down": false,
       "has_control_totals": false,
       "number": "R2062"
@@ -27878,7 +28065,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -28072,7 +28260,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -28188,7 +28377,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -28358,7 +28548,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -28455,7 +28646,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -28522,7 +28714,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -28611,7 +28804,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -28703,7 +28897,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -28785,7 +28980,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -28946,7 +29142,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -29072,7 +29269,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -29171,7 +29369,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -29274,7 +29473,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -29379,7 +29579,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -29535,7 +29736,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -29629,7 +29831,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -29721,7 +29924,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -29821,7 +30025,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -29943,7 +30148,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -30062,7 +30268,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -30152,7 +30359,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -30241,7 +30449,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -30316,7 +30525,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -30430,7 +30640,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -30545,7 +30756,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -30751,7 +30963,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -30874,7 +31087,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -30966,7 +31180,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -31078,7 +31293,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -31148,7 +31364,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -31282,7 +31499,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -31375,7 +31593,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -31435,7 +31654,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -31495,7 +31715,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -31577,7 +31798,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -31668,7 +31890,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -31806,7 +32029,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -31877,7 +32101,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -32056,7 +32281,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -32111,7 +32337,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -32410,7 +32637,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -32575,7 +32803,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -32687,7 +32916,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -32782,7 +33012,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -32885,7 +33116,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -32965,7 +33197,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -33129,7 +33362,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -33216,7 +33450,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -33323,7 +33558,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -33412,7 +33648,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -33521,7 +33758,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -33666,7 +33904,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -33774,7 +34013,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -33915,7 +34155,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -34005,7 +34246,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -34095,7 +34337,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -34195,7 +34438,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -34363,7 +34607,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -34486,7 +34731,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -34576,7 +34822,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -34670,7 +34917,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -34795,7 +35043,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -34887,7 +35136,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -34994,7 +35244,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -35084,7 +35335,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -35204,7 +35456,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -35289,7 +35542,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -35407,7 +35661,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -35486,7 +35741,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -35580,7 +35836,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -35676,7 +35933,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -35803,7 +36061,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -35890,7 +36149,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -35977,7 +36237,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -36064,7 +36325,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -36166,7 +36428,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -36248,7 +36511,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -36321,7 +36585,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -36429,7 +36694,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -36501,7 +36767,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -36573,7 +36840,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -36697,7 +36965,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -36826,7 +37095,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -36915,7 +37185,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -37071,7 +37342,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -37141,7 +37413,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -37219,7 +37492,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -37302,7 +37576,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -37379,7 +37654,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -37473,7 +37749,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -37595,7 +37872,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -37805,7 +38083,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -38003,7 +38282,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -38113,7 +38393,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -38160,7 +38441,7 @@
         {
           "key": "ip_address",
           "label": "IP Address",
-          "sensitive": false
+          "sensitive": true
         },
         {
           "key": "remarks",
@@ -38231,7 +38512,7 @@
         {
           "key": "ip_address",
           "label": "IP Address",
-          "sensitive": false
+          "sensitive": true
         }
       ],
       "params": [
@@ -38322,7 +38603,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -38411,7 +38693,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -38503,7 +38786,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -38575,7 +38859,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -38662,7 +38947,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -38744,7 +39030,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -38816,7 +39103,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -38903,7 +39191,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -38977,7 +39266,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -39044,7 +39334,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -39116,7 +39407,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -39198,7 +39490,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -39293,7 +39586,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -39388,7 +39682,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -39473,7 +39768,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -39560,7 +39856,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -39639,7 +39936,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -39716,7 +40014,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -39795,7 +40094,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -39879,7 +40179,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -39952,7 +40253,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -40037,7 +40339,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -40100,7 +40403,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -40173,7 +40477,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -41336,7 +41641,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -41474,7 +41780,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -41579,7 +41886,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -41640,7 +41948,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -41701,7 +42010,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -41783,7 +42093,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -41858,7 +42169,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -41943,7 +42255,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -42090,7 +42403,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -42176,7 +42490,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -42257,7 +42572,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -42331,7 +42647,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -42498,7 +42815,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -42652,7 +42970,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -42730,7 +43049,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -42811,7 +43131,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -42890,7 +43211,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -43265,7 +43587,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -43355,7 +43678,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -43440,7 +43764,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -43520,7 +43845,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -43605,7 +43931,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -43695,7 +44022,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -43769,7 +44097,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -43848,7 +44177,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -43934,7 +44264,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -44016,7 +44347,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -44109,7 +44441,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -44260,7 +44593,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -44439,7 +44773,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -44518,7 +44853,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -44855,7 +45191,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -44939,7 +45276,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -45023,7 +45361,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -45112,7 +45451,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -45186,7 +45526,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -45258,7 +45599,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -45325,7 +45667,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -45382,7 +45725,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -45457,7 +45801,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -45507,7 +45852,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -45569,7 +45915,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -45648,7 +45995,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -45725,7 +46073,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -45792,7 +46141,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -45857,7 +46207,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -46080,7 +46431,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -46173,7 +46525,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -46260,7 +46613,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -46338,7 +46692,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -46417,7 +46772,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -46504,7 +46860,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -46589,7 +46946,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -46670,7 +47028,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -46745,7 +47104,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -46819,7 +47179,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -46889,7 +47250,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -46974,7 +47336,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -47052,7 +47415,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -47123,7 +47487,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -47203,7 +47568,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -47293,7 +47659,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -47372,7 +47739,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -47449,7 +47817,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -47532,7 +47901,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -47599,7 +47969,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -47682,7 +48053,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -47773,7 +48145,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -47839,7 +48212,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -47896,7 +48270,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -48048,7 +48423,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -48132,7 +48508,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -48216,7 +48593,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -48301,7 +48679,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -48380,7 +48759,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -48458,7 +48838,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -48538,7 +48919,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -48623,7 +49005,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -48685,7 +49068,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -48762,7 +49146,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -48834,7 +49219,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -48901,7 +49287,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -48976,7 +49363,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "status",
@@ -49050,7 +49438,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -49117,7 +49506,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -49189,7 +49579,8 @@
           "key": "location",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -49269,7 +49660,7 @@
           "sensitive": false
         }
       ],
-      "params": null,
+      "params": [],
       "has_drill_down": false,
       "has_control_totals": false,
       "question": "How much do we have, and where?",
@@ -49318,7 +49709,7 @@
           "sensitive": false
         }
       ],
-      "params": null,
+      "params": [],
       "has_drill_down": false,
       "has_control_totals": true,
       "question": "What did we sell at the till?",
@@ -49746,7 +50137,7 @@
           "sensitive": true
         }
       ],
-      "params": null,
+      "params": [],
       "has_drill_down": false,
       "has_control_totals": false,
       "question": "What fixed assets do we hold, and what are they worth?",
@@ -49942,7 +50333,8 @@
           "key": "store",
           "label": "Store code (blank = all)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -50023,7 +50415,8 @@
           "key": "store",
           "label": "Store code (blank = all)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "open",
@@ -50368,7 +50761,8 @@
           "key": "store",
           "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -50564,7 +50958,8 @@
           "key": "location_code",
           "label": "Location (optional)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "voucher_type",
@@ -50790,7 +51185,7 @@
           "sensitive": false
         }
       ],
-      "params": null,
+      "params": [],
       "has_drill_down": false,
       "has_control_totals": false,
       "question": "Where has stock gone negative?",
@@ -51329,7 +51724,7 @@
           "sensitive": false
         }
       ],
-      "params": null,
+      "params": [],
       "has_drill_down": false,
       "has_control_totals": false,
       "number": "R9061"
@@ -51397,7 +51792,8 @@
           "key": "location",
           "label": "Location (optional)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "all",
@@ -51545,12 +51941,12 @@
           "key": "status",
           "label": "Status",
           "type": "select",
-          "options": ",Inactive,Active,Partially redeemed,Fully redeemed,Blocked,Cancelled",
+          "options": ",Inactive,Active,Partially redeemed,Fully redeemed,Blocked,Expired,Cancelled",
           "required": false
         }
       ],
       "has_drill_down": false,
-      "has_control_totals": false,
+      "has_control_totals": true,
       "question": "What do we owe on gift cards?",
       "description": "Outstanding gift card balances against the liability account.",
       "number": "R5082"
@@ -51635,6 +52031,66 @@
       "has_drill_down": false,
       "has_control_totals": false,
       "number": "R5083"
+    },
+    {
+      "id": "gift-card-breakage",
+      "label": "Gift Card Breakage",
+      "category": "Finance",
+      "module_key": "finance",
+      "columns": [
+        {
+          "key": "at",
+          "label": "When",
+          "sensitive": false
+        },
+        {
+          "key": "card",
+          "label": "Card",
+          "sensitive": false
+        },
+        {
+          "key": "card_id",
+          "label": "Card ID",
+          "sensitive": false
+        },
+        {
+          "key": "event",
+          "label": "Event",
+          "sensitive": false
+        },
+        {
+          "key": "income",
+          "label": "To income",
+          "sensitive": false
+        },
+        {
+          "key": "user",
+          "label": "User",
+          "sensitive": false
+        },
+        {
+          "key": "reason",
+          "label": "Reason",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "from",
+          "label": "From",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "to",
+          "label": "To",
+          "type": "date",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R5181"
     },
     {
       "id": "tds-form-140",
@@ -51936,7 +52392,8 @@
           "key": "location",
           "label": "Location (optional)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "batch_no",
@@ -52181,7 +52638,8 @@
           "key": "location",
           "label": "Store (optional)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         }
       ],
       "has_drill_down": false,
@@ -52237,7 +52695,7 @@
           "sensitive": false
         }
       ],
-      "params": null,
+      "params": [],
       "has_drill_down": false,
       "has_control_totals": true,
       "number": "R1032"
@@ -52705,7 +53163,8 @@
           "key": "location",
           "label": "Location (optional)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "mismatches_only",
@@ -53222,7 +53681,7 @@
           "sensitive": false
         }
       ],
-      "params": null,
+      "params": [],
       "has_drill_down": false,
       "has_control_totals": false,
       "number": "R4044"
@@ -53275,7 +53734,8 @@
           "key": "location",
           "label": "Location (optional)",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "owner_id",

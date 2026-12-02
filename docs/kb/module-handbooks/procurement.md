@@ -5,8 +5,8 @@ order: 30
 summary: Turn a need into stock on the shelf — raise a requisition, shop it round vendors with an optional RFQ, commit to a fully tax-classified Purchase Order, and post the Goods Receipt that actually moves the stock.
 audience: procurement officer, store manager, admin
 last_verified: 2026-09-03
-screens: [purchase-orders, purchase-requisitions, grn, gate-entry, rfq, purchase-returns, module:procurement, module:inbound, vendor-invoices, reports, approvals, configuration, doctype:vendor, asn]
-screen_sections: [asn=advance-shipment-notice-asn, doctype:vendor=vendor-onboarding, purchase-requisitions=1-purchase-requisition, rfq=2-rfq-and-vendor-quote-comparison, purchase-orders=3-purchase-order-composer, gate-entry=gate-entry, grn=4-goods-receipt-grn, purchase-returns=sending-goods-back-purchase-return, vendor-invoices=after-the-grn-vendor-invoice-and-payment]
+screens: [purchase-orders, product-photos, purchase-requisitions, grn, gate-entry, rfq, purchase-returns, module:procurement, module:inbound, vendor-invoices, reports, approvals, configuration, doctype:vendor, asn]
+screen_sections: [product-photos=design-and-combination-id-photos-images, asn=advance-shipment-notice-asn, doctype:vendor=vendor-onboarding, purchase-requisitions=1-purchase-requisition, rfq=2-rfq-and-vendor-quote-comparison, purchase-orders=3-purchase-order-composer, gate-entry=gate-entry, grn=4-goods-receipt-grn, purchase-returns=sending-goods-back-purchase-return, vendor-invoices=after-the-grn-vendor-invoice-and-payment]
 doc_id: DOC-7252AA9770
 type: procedure
 status: draft
@@ -70,8 +70,8 @@ GRN to match against, and nothing to send a vendor. Everything from
 
 > [!HOW]
 > 1. Open **Procurement → Vendors** and add a vendor.
-> 2. Fill in **Vendor Code**, **Vendor Name**, **GSTIN** (or at least
->    **State**) and **Address**.
+> 2. Fill in **Vendor Code**, **Vendor Name**, **GSTIN** (**URP** for a
+>    supplier not registered for GST), **State** and **Address**.
 > 3. Add the bank details if you will pay by bank, then save.
 
 A vendor is a **Master** doctype (**Procurement → Vendors**, the same
@@ -345,10 +345,10 @@ compares the state behind two masters:
 - The **vendor side**: the Vendor's own GSTIN (first two digits) → falling
   back to its `state` field.
 
-Same state → **CGST + SGST**. Different states → **IGST**. The banner above
-the line grid states which and why (e.g. *"Inter-state (IGST) — vendor in
+Same state → **CGST + SGST**. Different states → **IGST**. A chip in the top bar
+states which, and opens why (e.g. *"Inter-state (IGST) — vendor in
 Karnataka (29), billing entity in Maharashtra (27)"*). If either side's state
-can't be established, the banner turns amber and asks for the missing state
+can't be established, the chip turns amber and its popup asks for the missing state
 of that vendor or store, with the state list and a **Save** that writes it to
 the record - no guessing tick. There is no override (49.5.6b): the derived
 answer always decides, and `interstate` / `interstate_override` are set by the
@@ -399,6 +399,14 @@ without deleting it. The Design (**Setup → Product Family**) and Item forms
 show the same photos in an **Images** section. Step by step: User Guide
 §6.11.
 
+**Photos for many POs at once: Procurement → Product Photos.** Drop a whole
+folder there (sub-folders too) or use **Choose folder**. Each photo is matched
+by its name against the whole catalog, not one PO, with the same rules; the
+short form after the last `/` counts only when one design or combination in
+the catalog ends that way, and a design wins over a combination with the same
+code. A photo matching nothing is listed with a box: type its Design or
+Combination ID and press **Add**. Files that are not photos are skipped.
+
 Photos are ordinary `ProductMedia` records (`engines/owner_images.go`), so
 PIM, channel publish and the printed documents' item picture use them. They
 are stored on the client's own **image drive** — an S3-compatible bucket
@@ -406,7 +414,9 @@ set in **Configuration → Integrations → Image drive** (Admin Guide §B.3.0) 
 or on the ERP server when none is switched on. Uploading needs the right to
 create purchase orders (`GET/POST /api/v1/procurement/purchase-order/{id}/images`,
 `.../images/main`, `.../images/remove`); the record forms use
-`/api/v1/images` with the record's own read / update permission.
+`/api/v1/images` with the record's own read / update permission. Product
+Photos uses `GET/POST /api/v1/images/drop`: the page needs update on designs
+or combinations, and each photo also needs update on the record it goes to.
 
 ### PO amendment
 
@@ -526,8 +536,8 @@ Guide §B.3.6.1 the settings, rights and accounting).
 
 > [!HOW]
 
-1. **Receive.** Pick the **Vendor**; tick their open POs and **Load ticked
-   POs** (or add a PO by number, or **Load Items from ASN**). Key what
+1. **Receive.** Pick the **Vendor**; the **Purchase Order** box lists only
+   their pending POs - pick each one (or add a PO by number, or **Load Items from ASN**). Key what
    arrived in **Received** (a scan of an item already on the receipt counts
    one more), the bill's **Invoice Qty** and **Invoice Rate** where they
    differ, and the vendor's invoice **number, date and total** (all three
@@ -740,9 +750,9 @@ registered report.
 GST rate on the master. Fix it under **Setup → Items**; the line clears on
 the next preview (250ms after your last edit).
 
-**"... has no state — choose it" banner, amber.** Either the vendor or the
+**"No vendor state" / "No store state" chip, amber.** Either the vendor or the
 billing store (and its Legal Entity) has no GSTIN and no State recorded.
-Choose the state in the banner and click **Save to vendor** / **Save to
+Click the chip, choose the state in the popup and click **Save to vendor** / **Save to
 store** - it is saved on that record, so every future PO gets it right - or
 fix the master in Setup.
 

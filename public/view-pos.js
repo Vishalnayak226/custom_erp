@@ -116,18 +116,6 @@ function renderPOSView(container) {
           <button type="button" id="pos-gstin-note" class="txn-hint pos-gstin-note hidden"></button>
         </div>
         <div class="form-group">
-          <label class="form-label" for="pos-coupon-code">Coupon code</label>
-          <input type="text" id="pos-coupon-code" class="form-input" placeholder="Optional" autocomplete="off">
-        </div>
-        <div class="form-group">
-          <!-- Stage 85.E7: a % or an amount, off the price on the server. -->
-          <label class="form-label" for="pos-discount-pct">Discount</label>
-          <div class="s-4c8197">
-            <input type="number" min="0" step="0.01" value="0" id="pos-discount-pct" class="form-input">
-            <select id="pos-discount-mode" class="form-input s-38ac3b" aria-label="Discount as"><option value="pct">%</option><option value="amt">Rs</option></select>
-          </div>
-        </div>
-        <div class="form-group">
           <label class="form-label" for="pos-payment-mode">Payment Mode</label>
           <select id="pos-payment-mode" class="form-input">
             <option value="Cash">Cash</option>
@@ -202,10 +190,25 @@ function renderPOSView(container) {
           </thead>
           <tbody id="pos-cart-body"></tbody>
         </table>
-        <!-- Stage 30.7: offers configured in the ERP (Offer master), evaluated
-             server-side. Display-only - the discount that reaches the sale is
-             always recomputed at checkout. -->
-        <div id="pos-offers-row" class="hidden pos-offers"></div>
+        <!-- Ask 358.2/358.3: the Savings panel - every discount on the quote
+             (view-pos-extras.js), then the coupon and bill discount boxes. -->
+        <div id="pos-savings" class="hidden pos-offers pos-savings">
+          <div id="pos-offers-row"></div>
+          <div class="pos-savings-foot">
+            <div class="form-group">
+              <label class="form-label" for="pos-coupon-code">Coupon code</label>
+              <input type="text" id="pos-coupon-code" class="form-input" placeholder="Optional" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <!-- Stage 85.E7: a % or an amount, off the price on the server. -->
+              <label class="form-label" for="pos-discount-pct">Bill discount</label>
+              <div class="s-4c8197">
+                <input type="number" min="0" step="0.01" value="0" id="pos-discount-pct" class="form-input">
+                <select id="pos-discount-mode" class="form-input s-38ac3b" aria-label="Discount as"><option value="pct">%</option><option value="amt">Rs</option></select>
+              </div>
+            </div>
+          </div>
+        </div>
         <!-- Stage 72.4 / 72.7: gifts this bill has earned, and the packaging
              it will use up (never printed on the bill). -->
         <div id="pos-packaging-row" class="hidden pos-offers"></div>
@@ -238,7 +241,7 @@ function renderPOSView(container) {
     // a name picked from the list shows its mobile and GSTIN too.
     posCustomerMod().then(m => { m.posSyncCustomer(); return m.posLoadOpenAdvances(); }).catch(() => {});
   });
-  document.getElementById('pos-advance-use-btn').addEventListener('click', () => posCustomerMod().then(m => m.posToggleAdvance()));
+  document.getElementById('pos-advance-use-btn').addEventListener('click', () => posCustomerMod().then(m => m.posToggleAdvance(posCurrentCartNumber())));
   // Stage 85.C3: phone first - Enter looks the number up (view-pos-customer.js).
   // With a customer on the bill this is Edit Customer (renderPOSCustomerNote).
   document.getElementById('pos-customer-new-btn').addEventListener('click', () => posCustomerMod().then(m =>
@@ -252,8 +255,11 @@ function renderPOSView(container) {
   const phoneBox = document.getElementById('pos-customer-phone');
   // 346.14: matching customers as the number is typed. Attached before the
   // Enter lookup below, so Enter on a highlighted row picks it instead.
+  // 382.1: + Create under "No matching Customer" opens the till's own form with
+  // the number; a list that lands after Enter's lookup took focus is dropped.
   attachTypeahead(phoneBox, 'Customer', { limit: 10, labelFn: c => `${c.phone || ''} · ${c.name || c.id}`,
-    source: q => posSuggestOn() ? posCustomerMod().then(m => m.posMobileMatches(q)) : null,
+    source: q => posSuggestOn() ? posCustomerMod().then(m => m.posMobileMatches(q)).then(rows => document.activeElement === phoneBox ? rows : null) : null,
+    onCreate: typed => posCustomerMod().then(m => m.openPOSCustomerForm({ phone: typed.replace(/[\s-]/g, ''), title: 'New customer' })).then(() => null),
     onPick: c => posCustomerMod().then(m => m.posPickCustomer(c)) });
   phoneBox.addEventListener('input', () => { phoneBox.dataset.resolved = ''; });
   phoneBox.addEventListener('keydown', (e) => {
@@ -602,10 +608,16 @@ function renderPOSSearchResults(all, term) {
   // 272.2: one row per combination, with its Design No, Combination ID and
   // barcode, so the cashier matches the tag and picks the row to bill it.
   const showAts = rows.some(r => r.ats !== undefined);
+  // 371.1: "None in stock here matches" read as "nothing found". The line says
+  // how many matched and names the store; a store that does not sell says so.
+  const store = cfgEsc(posStoreLabel() || 'this store');
+  const found = `${all.length >= 100 ? '100+' : all.length} match &ldquo;${cfgEsc(term)}&rdquo;`;
+  const notSold = posStoreProfile && posStoreProfile.code === posLocation && posStoreProfile.sellable === false;
   el.innerHTML = `
     <div class="s-4777e4">
       ${rows.length ? `${rows.length} in stock &middot; &ldquo;${cfgEsc(term)}&rdquo;`
-        : `None in stock here matches &ldquo;${cfgEsc(term)}&rdquo;.`}
+        : notSold ? `${found} &middot; ${store} does not sell - switch store at the top`
+        : `${found} &middot; none in stock at ${store}`}
     </div>
     ${rows.length ? `<table class="pos-result-table">
       <thead><tr><th>Design No</th><th>Combination ID</th><th>Barcode</th><th>Item</th>${showAts ? '<th class="pos-result-num">Available</th>' : ''}</tr></thead>
@@ -614,7 +626,7 @@ function renderPOSSearchResults(all, term) {
           <td>${cfgEsc(r.design_no || r.parent_product_code || r.family || '')}</td>
           <td>${cfgEsc(r.code || r.id || '')}</td>
           <td class="pos-result-code">${cfgEsc(r.barcode || '')}</td>
-          <td class="pos-result-name">${cfgEsc(r.name || r.code || r.id || '')}</td>
+          <td class="pos-result-name">${cfgEsc(r.name || r.code || r.id || '')}<div data-item-detail="${cfgEsc(r.code || r.id || '')}"></div></td>
           ${showAts ? `<td class="pos-result-num">${cfgEsc(r.ats ?? '')}</td>` : ''}
         </tr>`).join('')}
       </tbody>
@@ -799,7 +811,9 @@ function renderPOSCartTable(skipQuote) {
     tr.innerHTML = `
       <td><div class="pos-line-item">${posLineThumb(line.sku)}<div>
         <div class="s-eed0f8">${cfgEsc(line.name || line.sku)}</div>
-        ${(line.name && line.name !== line.sku) || line.designNo ? `<div class="s-40ab95">${cfgEsc([line.designNo, line.sku].filter(Boolean).join(' · '))}</div>` : ''}
+        <div class="s-40ab95" data-item-detail="${cfgEsc(line.sku)}">${(line.name && line.name !== line.sku) || line.designNo ? cfgEsc([line.designNo, line.sku].filter(Boolean).join(' · ')) : ''}</div>
+        <!-- 375.4: the line above becomes Design No, Combination ID, barcode and each attribute -->
+
         ${line.namedCell?.() || ''}
         ${posMRPCell(line)}
       </div></div></td>
@@ -811,10 +825,9 @@ function renderPOSCartTable(skipQuote) {
         <input type="number" min="1" value="${line.qty}" class="form-input s-c7a4d8" ${actionAttrs('updatePOSCartLine', [line.sku, 'qty', ACTION_ARG_VALUE], { on: 'change' })}>
         <button class="action-btn" type="button" title="One more" ${actionAttrs('stepPOSCartLine', [line.sku, 1])}>+</button>
       </td>
-      <td>${posPriceCell(line)}</td>
+      <td>${posPriceCell(line)}${posLineChips(line)}</td>
       <td>${lineTotal.toFixed(2)}</td>
       <td>
-        ${posCanOverridePrice() && !line.unpriced ? `<button class="action-btn" ${actionAttrs('openPOSPriceOverride', [line.sku])}>Override</button> ` : ''}
         <button class="action-btn action-btn-danger" ${actionAttrs('removeSKUFromPOSCart', [line.sku])}>Remove</button>
       </td>
     `;
@@ -837,20 +850,15 @@ function renderPOSCartTable(skipQuote) {
   const bill = Math.max(0, Math.round((total - posOfferDiscount) * 100) / 100);
   const roundOff = Math.round((Math.round(bill) - bill) * 100) / 100;
 
-  // Stage 85.E6 (77.12): the bar carries the discount and the tax split of
-  // the server's quote, beside the total.
+  // Stage 85.E6 (77.12): the bar carries the tax split of the server's quote
+  // and the round off, beside the total. 387.1: no discounts here - the
+  // Savings panel is the one place a discount shows.
   const taxRow = document.getElementById('pos-tax-row');
+  // The lines' own cuts below list price, for the Savings panel's Item discounts.
+  const itemDisc = posCart.reduce((s, l) => s + Math.max(0, (Number(l.referencePrice) || 0) - (Number(l.salePrice) || 0)) * (Number(l.qty) || 0), 0);
   if (taxRow) {
     const g = posCart.length ? posGST : null;
     const parts = [];
-    // 215.5: the three discounts apart - the lines' own cuts below list price,
-    // the offers and vouchers, and the cashier's bill discount (a Manual offer).
-    const itemDisc = posCart.reduce((s, l) => s + Math.max(0, (Number(l.referencePrice) || 0) - (Number(l.salePrice) || 0)) * (Number(l.qty) || 0), 0);
-    const billDisc = posAppliedOffers.filter(o => o.offer_type === 'Manual').reduce((s, o) => s + (Number(o.discount) || 0), 0);
-    const offerDisc = posOfferDiscount - billDisc;
-    if (itemDisc > 0.004) parts.push(`Item -${itemDisc.toFixed(2)}`);
-    if (offerDisc > 0.004) parts.push(`Offer -${offerDisc.toFixed(2)}`);
-    if (billDisc > 0.004) parts.push(`Bill -${billDisc.toFixed(2)}`);
     // 215.3: a B2B bill shipped to another state says where it is supplied.
     if (g && g.interstate && g.igst) parts.push(`IGST ${Number(g.igst).toFixed(2)}${g.place_of_supply ? ` · to ${posStateName(g.place_of_supply)}` : ''}`);
     if (g && !g.interstate && (g.cgst || g.sgst)) parts.push(`CGST ${Number(g.cgst).toFixed(2)} · SGST ${Number(g.sgst).toFixed(2)}`);
@@ -882,6 +890,9 @@ function renderPOSCartTable(skipQuote) {
   totalEl.dataset.gross = (bill + roundOff).toFixed(2);
   totalEl.dataset.beforeAdvance = beforeAdvance.toFixed(2);
   totalEl.textContent = Math.max(0, beforeAdvance - advanceUsed).toFixed(2);
+  // 358.2: the Savings panel, drawn by view-pos-extras.js from the quote.
+  document.getElementById('pos-savings')?.classList.toggle('hidden', !posCart.length);
+  if (posCart.length) posExtras().then(m => m.renderPOSSavings(posTill, { offers: posAppliedOffers, unmatched: posUnmatched, itemDisc, pointsValue, giftPaid, advanceUsed })).catch(() => {});
   renderPOSTender();
   if (!skipQuote) refreshPOSQuote();
 }
@@ -998,6 +1009,8 @@ function renderPOSTender() {
 // them" instead of silently charging either the old or the new figure.
 let posOfferDiscount = 0;
 let posAppliedOffers = [];
+let posUnmatched = []; // 358.2: [code, why] of coupons that did not apply
+const posSkippedOffers = new Map(); // 358.2 (D2): automatic offers removed, id -> name
 let posOfferPreviewSeq = 0;
 let posQuoteVersion = '';
 // Set for exactly one retry after the cashier confirms a changed price, and
@@ -1080,6 +1093,13 @@ function pickPOSLineMRP(sku, mrp) {
   renderPOSCartTable();
 }
 
+// posLineChips (358.4): the % button (the line discount, for those allowed to
+// override). 387.1: a line shows no discount chips; the Savings panel lists them.
+function posLineChips(line) {
+  const pct = posCanOverridePrice() && !line.unpriced ? `<button class="action-btn" title="Line discount" aria-label="Line discount" ${actionAttrs('openPOSPriceOverride', [line.sku])}>%</button>` : '';
+  return pct ? `<div class="pos-line-chips">${pct}</div>` : '';
+}
+
 function posPriceCell(line) {
   const label = POS_PRICE_SOURCE_LABELS[line.priceSource] || '';
   if (line.unpriced) {
@@ -1130,7 +1150,7 @@ async function refreshPOSQuote() {
     posOfferDiscount = 0;
     posAppliedOffers = [];
     posQuoteVersion = '';
-    row.classList.add('hidden');
+    row.innerHTML = '';
     clearPOSPackagingState();
     return;
   }
@@ -1148,6 +1168,7 @@ async function refreshPOSQuote() {
         location: posLocation,
         customer_id: customerId.trim(),
         coupon_codes: currentPOSCouponCodes(),
+        skip_offers: [...posSkippedOffers.keys()],
         redeem_points: posRedeemPoints,
         ...posManualDiscount(),
         b2b: posCustomerRef ? posCustomerRef.posB2BBlock() : null, // 215.3: place of supply, IGST
@@ -1174,7 +1195,6 @@ async function refreshPOSQuote() {
     // A quote that will not resolve is a real, blocking condition in strict
     // mode (an item with no price cannot be sold), so say so rather than
     // leaving a silently unpriced cart on screen.
-    row.classList.remove('hidden');
     row.innerHTML = `<div class="s-88686e">${cfgEsc(await getErrorMessage(res, 'These items could not be priced.'))}</div>`;
     return;
   }
@@ -1212,35 +1232,12 @@ async function refreshPOSQuote() {
   renderPOSPackagingRow();
 
   posAppliedOffers = Array.isArray(data.applied_offers) ? data.applied_offers : [];
-  const newDiscount = Number(data.offer_discount) || 0;
-  const unmatched = Array.isArray(data.unmatched_coupon_codes) ? data.unmatched_coupon_codes : [];
-
-  if (!posAppliedOffers.length && !unmatched.length) {
-    posOfferDiscount = 0;
-    row.classList.add('hidden');
-    renderPOSCartTable(true);
-    return;
-  }
-
-  row.classList.remove('hidden');
-  row.innerHTML = `
-    ${posAppliedOffers.length ? `
-      <div class="s-2c237e">Offers applied</div>
-      <ul class="s-9193c6">
-        ${posAppliedOffers.map(o => `<li>${cfgEsc(o.name)} <span class="s-5872de">- ${cfgEsc(o.description || '')}</span> <strong>-${Number(o.discount).toFixed(2)}</strong></li>`).join('')}
-      </ul>
-      <div class="s-203476">Total offer discount: -${newDiscount.toFixed(2)}</div>` : ''}
-    ${unmatched.length ? `<div data-css="font-size:12px; color:var(--warning-color, #b26a00); margin-top:${posAppliedOffers.length ? '6px' : '0'};">
-        Coupon code${unmatched.length > 1 ? 's' : ''} ${unmatched.map(c => cfgEsc(c) + ((data.coupon_messages || {})[c] ? ` (${cfgEsc(data.coupon_messages[c])})` : '')).join(', ')} did not apply to this cart.
-      </div>` : ''}
-  `;
-
-  posOfferDiscount = newDiscount;
+  posUnmatched = (Array.isArray(data.unmatched_coupon_codes) ? data.unmatched_coupon_codes : []).map(c => [c, (data.coupon_messages || {})[c] || '']);
+  posOfferDiscount = Number(data.offer_discount) || 0;
   // Stage 47.2: the quote changed the LINES, not just the total, so the whole
   // table is redrawn - with skipQuote set, so writing the server's prices onto
-  // the screen does not immediately ask for them again. This replaces
-  // updatePOSTotalForOffers, which only had a total to rewrite back when the
-  // browser still owned the prices.
+  // the screen does not immediately ask for them again. It also draws the
+  // Savings panel (358.2).
   renderPOSCartTable(true);
 }
 
@@ -1345,6 +1342,7 @@ async function submitPOSCheckoutInner() {
       b2b: posCustomerRef ? posCustomerRef.posB2BBlock() : null, // 215.2: the buyer of a B2B bill
       ...tillPayment,
       advances: posCustomerRef ? posCustomerRef.posAdvanceApplied(parseFloat(totalBox.dataset.beforeAdvance) || 0) : [],
+      ...(posCustomerRef && posCustomerRef.posStoreCreditAuth ? posCustomerRef.posStoreCreditAuth() : {}), // 403.11
       ...posRedemptionAuth,
       // 49.5.4: a tender repeating one taken minutes ago is refused unless
       // the cashier confirmed it is a second payment.
@@ -1353,6 +1351,7 @@ async function submitPOSCheckoutInner() {
       below_cost_ok: posBelowCostOK,
       exchange_credit_id: posExchange ? posExchange.id : '',
       coupon_codes: currentPOSCouponCodes(),
+      skip_offers: [...posSkippedOffers.keys()],
       remarks: (document.getElementById('pos-remarks')?.value || '').trim(), // 260.3
       // 47.2.4: what the cashier is looking at. If the server re-resolves to
       // something else, it says so rather than charging either figure.
@@ -1532,6 +1531,7 @@ async function submitPOSCheckoutInner() {
       giftCards: posGiftCardTenders.map(g => ({ card: g.card, amount: g.amount })),
       advanceUsed: (checkoutPayload.advances || []).reduce((sum, a) => sum + a.amount, 0),
       remarks: checkoutPayload.remarks,
+      nextCoupon: posCouponLine(data.next_coupon), // 397.4: the coupon this bill earned
       tendered: isNaN(tendered) ? null : tendered,
       changeDue: isNaN(tendered) ? null : tendered - rest,
       canPrint: true
@@ -1569,6 +1569,12 @@ function posReceiptItems(cartItems) {
 // approval - so none of them can leave a half-live cart behind. (The 409
 // price-changed path is deliberately NOT terminal: it re-enters checkout and
 // freezes on whatever that returns.)
+// posCouponLine is the coupon a bill earned (397.4), as the receipt prints it.
+function posCouponLine(c) {
+  const day = iso => { const d = new Date(`${iso}T00:00:00`); return isNaN(d) ? (iso || '') : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
+  return c && c.code ? `Next visit: ${c.gives} with code ${c.code}, ${day(c.from)} to ${day(c.to)}` : '';
+}
+
 function freezePOSTill(sale) {
   sale.cashTendered = +document.getElementById('pos-cash-tendered')?.value || 0;
   posCompletedSale = sale;
@@ -1605,6 +1611,7 @@ function freezePOSTill(sale) {
     </div>
     ${sale.note ? `<div class="s-afa980">${cfgEsc(sale.note)}</div>` : ''}
     ${sale.remarks ? `<div class="s-b14cdc">Remarks: ${cfgEsc(sale.remarks)}</div>` : ''}
+    ${sale.nextCoupon ? `<div><b>${cfgEsc(sale.nextCoupon)}</b></div>` : ''}
     <div class="s-0fd874">
       ${lines}
       ${sale.offerDiscount > 0 ? money('Discount (offers and bill)', -sale.offerDiscount) : ''}
@@ -1779,11 +1786,14 @@ function clearPOSRedemption() {
   // sitting on the next customer's cart.
   posOfferDiscount = 0;
   posAppliedOffers = [];
+  posUnmatched = [];
+  posSkippedOffers.clear(); // 358.2
   const couponEl = document.getElementById('pos-coupon-code');
   if (couponEl) couponEl.value = '';
   (document.getElementById('pos-remarks') || {}).value = '';
   const offersRow = document.getElementById('pos-offers-row');
-  if (offersRow) { offersRow.classList.add('hidden'); offersRow.innerHTML = ''; }
+  if (offersRow) offersRow.innerHTML = '';
+  document.getElementById('pos-savings')?.classList.add('hidden');
 }
 
 // Stage 53: the new names are exported for the same reason the old ones are -
@@ -1874,6 +1884,7 @@ const posTill = {
   get tenders() { return posGiftCardTenders; },
   set tenders(v) { posGiftCardTenders = v; },
   set redeemPoints(v) { posRedeemPoints = v; },
+  get skipped() { return posSkippedOffers; },
   get loyalty() { return posLoyalty; },
   set auth(v) { posRedemptionAuth = v; },
   get split() { return posTenders; },

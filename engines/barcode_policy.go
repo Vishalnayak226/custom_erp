@@ -65,7 +65,8 @@ func PrepareItemBarcode(tenantID string, isCreate bool, payload map[string]inter
 	if existing, _ := payload["barcode"].(string); strings.TrimSpace(existing) != "" {
 		return
 	}
-	code, err := GenerateEANBarcode(tenantID)
+	// 368.1: at the length the Item's category, or the client, sets.
+	code, err := GenerateItemBarcode(tenantID, pimString(payload["category"]))
 	if err != nil {
 		LogSystemError(tenantID, "", "WARN", "PrepareItemBarcode", fmt.Sprintf("could not issue a barcode at SKU creation: %v", err), "")
 		return

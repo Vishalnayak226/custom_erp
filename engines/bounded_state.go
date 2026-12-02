@@ -22,6 +22,8 @@ import (
 const (
 	retentionBatchRows  = 5000
 	retentionMaxBatches = 200
+	// retentionActor is who the audit trail shows for a retention removal.
+	retentionActor = "system:job:retention"
 )
 
 // retentionDelete deletes the rows of schema.table matching where (its
@@ -35,9 +37,15 @@ func retentionDelete(tenantID, schema, table, where string, args ...interface{})
 	where = withAuditLogFloor(table, where)    // 47.16.4c: Rule 3(5)'s eight years
 	stmt := fmt.Sprintf(`DELETE FROM %[1]s.%[2]s WHERE ctid IN (SELECT ctid FROM %[1]s.%[2]s WHERE %[3]s LIMIT %[4]d)`,
 		schema, table, where, retentionBatchRows)
+	// 406.3: a record removed for good names the retention job in the audit
+	// trail (System · retention); the other tables have no audit trigger.
+	actor := ""
+	if table == "documents" {
+		actor = retentionActor
+	}
 	var total int64
 	for i := 0; i < retentionMaxBatches; i++ {
-		res, err := db.DB.Exec(stmt, args...)
+		res, err := execAsActor(actor, stmt, args...)
 		if err != nil {
 			return total, err
 		}
@@ -139,6 +147,7 @@ func SecurityStateStores() []StateStore {
 		{"system_error_logs", "table", "error", "platform.error_log_retention_days", "SweepIntegrationLogRetention", holdKeeps},
 		{"documents (ImportJob raw rows: open_failed_rows, source_header, error_csv)", "table", "import job", "stripped after platform.import_file_retention_days; the job's counts, totals and lineage stay", "SweepImportFileRetention", holdKeeps},
 		{"PIM import drop folders (imported/, failed/)", "files", "file", "platform.import_file_retention_days by file age", "SweepImportFileRetention", holdKeeps},
+		{"documents (ChannelSyncRun)", "table", "channel sync run", "90 days, a failed run a year (404.2)", "SweepChannelSyncRuns", holdKeeps},
 		{"public.tenants (sandbox)", "table", "sandbox client", "suspended at sandbox_expires_at; purged by the tenant purge path", "SweepExpiredSandboxTenants", "an operator's purge is refused while the hold is set (PurgeTenant)"},
 		{"mfa_recovery_codes", "table", "user", "a fixed set per user, replaced on regeneration", "", notEvidence},
 		{"mfa_trusted_devices", "table", "user + device", "expired and over-limit devices dropped on each trust", "RememberMFADevice", notEvidence},
@@ -158,6 +167,7 @@ func SecurityStateStores() []StateStore {
 		{"public.tenant_lifecycle_events", "table", "lifecycle change", "a few rows per client lifetime", "", evidence},
 		{"public.sandbox_effect_log", "table", "stopped outside call", "at most 5,000 rows per sandbox (insertSandboxEffect); cleared by a sandbox reset; removed with its client", "ResetSandboxData", "only sandbox clients write it; a sandbox is never a client under legal hold"},
 		{"public.backup_runs", "table", "host + run", "one row per backup run per host", "", evidence},
+		{"public.table_size_history", "table", "day + table", "400 days (tableSizeHistoryDays), one row a day per table of 1 MB or more", "RecordTableSizes", notEvidence},
 		{"privileged_sessions", "table", "session", "30 days (privilegedSessionRetentionDays)", "SweepPrivilegedSessions", holdKeeps},
 		{"user_sessions", "table", "session", "a day after its token expired (userSessionGraceAfterExp)", "SweepUserSessions", holdKeeps},
 		{"security_export_config", "table", "client", "one row per client; the export cursor, never a queue", "", evidence},
@@ -225,18 +235,20 @@ var stateStoreLimits = func() map[string]struct{ payload, index, slo string } {
 		"documents (ImportJob raw rows: open_failed_rows, source_header, error_csv)": {"one upload ≤ 16 MiB and platform.max_import_rows rows",
 			"idx_documents_doctype_status", stateSLOBoth},
 		"PIM import drop folders (imported/, failed/)": {"one dropped file", "", "one directory listing per sweep"},
-		"public.tenants (sandbox)":                     {"one client's registry row", "tenants_pkey", stateSLOLookup},
-		"mfa_recovery_codes":                           {fixed, "idx_mfa_recovery_codes_user", stateSLOLookup},
-		"mfa_trusted_devices":                          {fixed, "mfa_trusted_devices_user_idx", stateSLOLookup},
-		"crm_pref_tokens":                              {fixed, "crm_pref_tokens_created_idx", stateSLOBoth},
-		"crm_events":                                   {"payload: one store event (a bill, a visit, a message)", "crm_events_occurred_idx", stateSLOBoth},
-		"irp_attempts":                                 {"response_body ≤ 1 MiB (irpResponseBodyMax), error_message ≤ 500 bytes", "irp_attempts_pkey", stateSLOLookup},
-		"irp_events":                                   {"detail ≤ 2,000 bytes", "irp_events_doc_idx", stateSLOLookup},
-		"print_job_log":                                {"reprint_reason ≤ 500 (clip); error_detail: one printer error", "idx_print_job_log_document", stateSLOLookup},
-		"sticker_print_log":                            {"reprint_reason: typed, within " + bodyCap, "uq_sticker_print_log_request", stateSLOLookup},
-		"approval_log":                                 {"comment: typed, within " + bodyCap, "idx_approval_log_doc", stateSLOLookup},
-		"payment_utr_log":                              {fixed, "payment_utr_log_utr_key", stateSLOLookup},
-		"period_close_log":                             {"detail: one close step's result", "idx_period_close_log_period", stateSLOLookup},
+		"documents (ChannelSyncRun)": {"one run's counts and times; error ≤ 1 KB (channelSyncRunErrorMax)",
+			"idx_channel_sync_run_health", stateSLOBoth},
+		"public.tenants (sandbox)": {"one client's registry row", "tenants_pkey", stateSLOLookup},
+		"mfa_recovery_codes":       {fixed, "idx_mfa_recovery_codes_user", stateSLOLookup},
+		"mfa_trusted_devices":      {fixed, "mfa_trusted_devices_user_idx", stateSLOLookup},
+		"crm_pref_tokens":          {fixed, "crm_pref_tokens_created_idx", stateSLOBoth},
+		"crm_events":               {"payload: one store event (a bill, a visit, a message)", "crm_events_occurred_idx", stateSLOBoth},
+		"irp_attempts":             {"response_body ≤ 1 MiB (irpResponseBodyMax), error_message ≤ 500 bytes", "irp_attempts_pkey", stateSLOLookup},
+		"irp_events":               {"detail ≤ 2,000 bytes", "irp_events_doc_idx", stateSLOLookup},
+		"print_job_log":            {"reprint_reason ≤ 500 (clip); error_detail: one printer error", "idx_print_job_log_document", stateSLOLookup},
+		"sticker_print_log":        {"reprint_reason: typed, within " + bodyCap, "uq_sticker_print_log_request", stateSLOLookup},
+		"approval_log":             {"comment: typed, within " + bodyCap, "idx_approval_log_doc", stateSLOLookup},
+		"payment_utr_log":          {fixed, "payment_utr_log_utr_key", stateSLOLookup},
+		"period_close_log":         {"detail: one close step's result", "idx_period_close_log_period", stateSLOLookup},
 		"irp_documents": {"payload, signed_invoice, signed_qr: one e-invoice as the IRP returns it, ≤ 1 MiB (irpResponseBodyMax); last_error: its validation issues or the IRP's error; reason, cancel_reason: one line each",
 			"irp_documents_due_idx", stateSLOLookup},
 		"irp_profiles":                   {"one registration's settings", "irp_profiles_environment_gstin_key", stateSLOLookup},
@@ -245,6 +257,7 @@ var stateStoreLimits = func() map[string]struct{ payload, index, slo string } {
 		"public.sandbox_effect_log":      {"detail: one line (a method and host)", "idx_sandbox_effect_log_tenant", stateSLOLookup},
 		"public.tenant_lifecycle_events": {"detail: one change's summary", "idx_tenant_lifecycle_events_tenant", stateSLOLookup},
 		"public.backup_runs":             {"detail, offsite_key: one run's summary", "idx_backup_runs_latest", stateSLOLookup},
+		"public.table_size_history":      {fixed, "table_size_history_pkey", stateSLOSweep},
 		"privileged_sessions":            {fixed, "idx_privileged_sessions_started", stateSLOSweep},
 		"user_sessions":                  {fixed, "idx_user_sessions_expires", stateSLOSweep},
 		"security_export_config":         {"url ≤ 500, secret_enc: the encrypted secret of 16 to 200 characters, last_error ≤ 300, gap_note", "security_export_config_pkey", stateSLOLookup},

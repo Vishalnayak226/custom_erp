@@ -43,7 +43,7 @@ func TestStage4956bVendorStateIsRequired(t *testing.T) {
 		return v
 	}
 
-	if got := code(ValidateDocument(tenantID, "Vendor", vendor(nil))); got != "GLOBAL-0001|State" {
+	if got := code(ValidateDocument(tenantID, "Vendor", vendor(map[string]interface{}{"gstin": "URP"}))); got != "GLOBAL-0001|State" {
 		t.Errorf("a vendor with no state: %q, want GLOBAL-0001|State", got)
 	}
 	filled := vendor(map[string]interface{}{"gstin": "29AABCU9603R1ZJ"})
@@ -53,7 +53,7 @@ func TestStage4956bVendorStateIsRequired(t *testing.T) {
 	if err := ValidateDocument(tenantID, "Vendor", vendor(map[string]interface{}{"gstin": "29AABCU9603R1ZJ", "state": "Maharashtra"})); err == nil || !strings.Contains(err.Error(), "GSTIN") {
 		t.Errorf("a state contradicting the GSTIN: %v", err)
 	}
-	if err := ValidateDocument(tenantID, "Vendor", vendor(map[string]interface{}{"state": "Maharashtra"})); err != nil {
+	if err := ValidateDocument(tenantID, "Vendor", vendor(map[string]interface{}{"state": "Maharashtra", "gstin": "URP"})); err != nil {
 		t.Errorf("a vendor with a state was refused: %v", err)
 	}
 
@@ -68,12 +68,72 @@ func TestStage4956bVendorStateIsRequired(t *testing.T) {
 	}
 
 	// A CSV import is held to it too.
-	res, err := BulkImportCSV(tenantID, "Vendor", strings.NewReader("code,name,status,state\nT4956B-VI,T4956B Import Vendor,Active,\n"), "admin", "", true)
+	res, err := BulkImportCSV(tenantID, "Vendor", strings.NewReader("code,name,status,state,gstin\nT4956B-VI,T4956B Import Vendor,Active,,URP\n"), "admin", "", true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.FailedRows != 1 || res.SuccessRows != 0 {
 		t.Errorf("import of a vendor with no state: %d ok, %d failed %+v", res.SuccessRows, res.FailedRows, res.Errors)
+	}
+}
+
+// 410.5: a vendor is saved with its GSTIN, or URP for a supplier not
+// registered for GST - stored as a blank GSTIN marked gst_unregistered, so
+// every reader that takes a blank GSTIN as unregistered stays right.
+func TestVendorGSTINRequiredOrURP(t *testing.T) {
+	db.InitDB(testConnStr())
+	const tenantID = "default"
+	if TenantPhoneCountry(tenantID) != "IN" {
+		t.Skip("the rule is for an India tenant, where the field is a GSTIN")
+	}
+	vendor := func(extra map[string]interface{}) map[string]interface{} {
+		v := map[string]interface{}{"code": "T4105-V", "name": "T4105 Vendor", "status": "Active", "state": "Maharashtra"}
+		for k, x := range extra {
+			v[k] = x
+		}
+		return v
+	}
+	var ve *ValidationError
+	err := ValidateDocument(tenantID, "Vendor", vendor(nil))
+	if !errors.As(err, &ve) || ve.Code != "GLOBAL-0001" || !strings.Contains(err.Error(), "URP") {
+		t.Errorf("a vendor with no GSTIN: %v, want GLOBAL-0001 naming URP", err)
+	}
+	urp := vendor(map[string]interface{}{"gstin": " urp "})
+	if err := ValidateDocument(tenantID, "Vendor", urp); err != nil || urp["gstin"] != "" || urp["gst_unregistered"] != true {
+		t.Errorf("URP: err %v, gstin %q, gst_unregistered %v; want a blank GSTIN, marked", err, urp["gstin"], urp["gst_unregistered"])
+	}
+	if got := VendorGSTINShown(urp); got != VendorUnregisteredGSTIN {
+		t.Errorf("a vendor saved as URP is shown as %q", got)
+	}
+	// An update that does not touch the GSTIN keeps the mark (the merge sends it back).
+	if err := ValidateDocument(tenantID, "Vendor", vendor(map[string]interface{}{"gstin": "", "gst_unregistered": true})); err != nil {
+		t.Errorf("a vendor saved as URP, saved again: %v", err)
+	}
+	registered := vendor(map[string]interface{}{"gstin": "27AAPFU0939F1ZV", "gst_unregistered": true})
+	if err := ValidateDocument(tenantID, "Vendor", registered); err != nil || registered["gst_unregistered"] != false {
+		t.Errorf("a real GSTIN on a URP vendor: err %v, gst_unregistered %v; want the mark cleared", err, registered["gst_unregistered"])
+	}
+
+	fields, err := GetDocTypeMeta(tenantID, "Vendor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range fields {
+		if f.Fieldname == "gstin" && !f.Mandatory {
+			t.Error("the Vendor form is not told GSTIN is required")
+		}
+	}
+
+	// The bulk upload: a file with no GSTIN column is refused once; URP passes.
+	if _, err := BulkImportCSV(tenantID, "Vendor", strings.NewReader("code,name,status,state\nT4105-VI,T4105 Import,Active,Maharashtra\n"), "admin", "", true); !errors.As(err, &ve) || ve.Code != "DATAIM-0164" {
+		t.Errorf("import with no GSTIN column: %v, want DATAIM-0164", err)
+	}
+	res, err := BulkImportCSV(tenantID, "Vendor", strings.NewReader("code,name,status,state,gstin\nT4105-VI,T4105 Import,Active,Maharashtra,URP\nT4105-VJ,T4105 Blank,Active,Maharashtra,\n"), "admin", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.SuccessRows != 1 || res.FailedRows != 1 {
+		t.Errorf("import, one URP row and one blank: %d ok, %d failed %+v", res.SuccessRows, res.FailedRows, res.Errors)
 	}
 }
 

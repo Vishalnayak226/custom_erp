@@ -194,6 +194,17 @@ func PublishDocumentEvent(tenantID, doctype, docID, event, status string) {
 	}()
 }
 
+// documentEventPayload is what a key's webhook receives for a document event:
+// which record changed, never its fields. extension-sdk/webhook-event.schema.json
+// describes it to partners (370.17); a field added here goes there too.
+func documentEventPayload(tenantID, module, doctype, docID, event, status string) map[string]interface{} {
+	return map[string]interface{}{
+		"event": module + "." + doctype + "." + event, "tenant_code": tenantID, "module": module, "doctype": doctype, "id": docID,
+		"status": status, "occurred_at": time.Now().UTC().Format(time.RFC3339),
+		"record_url": "/api/public/v1/records/" + doctype + "/" + docID,
+	}
+}
+
 // PublishDocumentEventNow is PublishDocumentEvent without the goroutine.
 func PublishDocumentEventNow(tenantID, doctype, docID, event, status string) error {
 	if doctype == "WebhookSubscription" || !apiEventKnown(event) || APIDoctypeClass(doctype) == APIDoctypeNever {
@@ -215,13 +226,8 @@ func PublishDocumentEventNow(tenantID, doctype, docID, event, status string) err
 		return err
 	}
 	defer tx.Rollback()
-	name := module + "." + doctype + "." + event
-	payload := map[string]interface{}{
-		"event": name, "tenant_code": tenantID, "module": module, "doctype": doctype, "id": docID,
-		"status": status, "occurred_at": time.Now().UTC().Format(time.RFC3339),
-		"record_url": "/api/public/v1/records/" + doctype + "/" + docID,
-	}
-	if err := PublishEvent(tx, schema, name, payload); err != nil {
+	payload := documentEventPayload(tenantID, module, doctype, docID, event, status)
+	if err := PublishEvent(tx, schema, payload["event"].(string), payload); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -280,6 +286,13 @@ func ValidateKeyWebhookEvents(cred *APICredential, events []string) ([]string, e
 
 // CreateKeyWebhook adds a subscription to a key and returns its secret once.
 func CreateKeyWebhook(tenantID, credentialID, actor, rawURL string, events []string) (*KeyWebhook, error) {
+	if err := refuseAddonKeyChange(tenantID, credentialID); err != nil {
+		return nil, err
+	}
+	return createKeyWebhook(tenantID, credentialID, actor, rawURL, events)
+}
+
+func createKeyWebhook(tenantID, credentialID, actor, rawURL string, events []string) (*KeyWebhook, error) {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return nil, err
@@ -355,6 +368,13 @@ func ListKeyWebhooks(tenantID, credentialID string) ([]KeyWebhook, error) {
 
 // DeleteKeyWebhook switches a subscription off; deliveries already queued skip.
 func DeleteKeyWebhook(tenantID, credentialID, subscriptionID string) error {
+	if err := refuseAddonKeyChange(tenantID, credentialID); err != nil {
+		return err
+	}
+	return deleteKeyWebhook(tenantID, credentialID, subscriptionID)
+}
+
+func deleteKeyWebhook(tenantID, credentialID, subscriptionID string) error {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return err

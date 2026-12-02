@@ -104,7 +104,7 @@ func connectorOrderLines(o ConnectorOrder) []SalesOrderLineInput {
 	code := strings.TrimSpace(o.CouponCode)
 	lines := make([]SalesOrderLineInput, 0, len(o.Lines))
 	for _, l := range o.Lines {
-		in := SalesOrderLineInput{SKU: l.ChannelSKU, Qty: l.Quantity, UnitPrice: l.UnitPrice, OfferName: strings.TrimSpace(l.OfferName)}
+		in := SalesOrderLineInput{SKU: l.ChannelSKU, Qty: l.Quantity, UnitPrice: l.UnitPrice, OfferName: strings.TrimSpace(l.OfferName), ChannelLineID: l.ChannelLineID}
 		addLineDiscount(&in, ChannelDiscountType(l.DiscountType, code != ""), l.Discount)
 		lines = append(lines, in)
 	}

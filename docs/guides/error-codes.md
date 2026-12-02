@@ -9,7 +9,7 @@
 
 Every error dialog in the app shows a code like `GLOBAL-0001`. Look it up here.
 
-There are **1046** codes. Each row says what the user is shown, what to do about
+There are **1065** codes. Each row says what the user is shown, what to do about
 it, and how serious it is.
 
 **How to read an error dialog** - it has up to three lines: the *headline* (the
@@ -20,7 +20,7 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 
 ## Contents
 
-- [API Access](#api-access) - 18 codes
+- [API Access](#api-access) - 23 codes
 - [Admin / Configuration](#admin--configuration) - 21 codes
 - [Approvals / Workflow](#approvals--workflow) - 8 codes
 - [Audit & Compliance](#audit--compliance) - 2 codes
@@ -34,6 +34,7 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 - [CRM / Feedback](#crm--feedback) - 1 codes
 - [CRM / Journeys](#crm--journeys) - 1 codes
 - [CRM / Lists](#crm--lists) - 1 codes
+- [CRM / Loyalty](#crm--loyalty) - 2 codes
 - [CRM / Messages](#crm--messages) - 1 codes
 - [CRM / Pipeline](#crm--pipeline) - 3 codes
 - [CRM / Privacy](#crm--privacy) - 1 codes
@@ -52,7 +53,7 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 - [Expense Management](#expense-management) - 15 codes
 - [Extension Hooks / Customization](#extension-hooks--customization) - 4 codes
 - [Finance](#finance) - 22 codes
-- [Finance & Accounting](#finance--accounting) - 111 codes
+- [Finance & Accounting](#finance--accounting) - 113 codes
 - [Fixed Assets](#fixed-assets) - 20 codes
 - [GST](#gst) - 9 codes
 - [Global](#global) - 23 codes
@@ -74,7 +75,7 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 - [Observability / Incident](#observability--incident) - 3 codes
 - [Omnichannel / OMS](#omnichannel--oms) - 5 codes
 - [Order Management](#order-management) - 12 codes
-- [PIM](#pim) - 57 codes
+- [PIM](#pim) - 66 codes
 - [PIM / Product Publishing](#pim--product-publishing) - 8 codes
 - [POS / Billing](#pos--billing) - 52 codes
 - [POS / Offline & Cash Drawer](#pos--offline--cash-drawer) - 8 codes
@@ -83,7 +84,7 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 - [Planning](#planning) - 1 codes
 - [Procurement](#procurement) - 1 codes
 - [Procurement / RFQ](#procurement--rfq) - 6 codes
-- [Purchase Order](#purchase-order) - 82 codes
+- [Purchase Order](#purchase-order) - 83 codes
 - [Purchase Requisition](#purchase-requisition) - 6 codes
 - [Purchase Return](#purchase-return) - 1 codes
 - [Purchase Return / RTV](#purchase-return--rtv) - 5 codes
@@ -129,6 +130,11 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 | `APIKEY-0516` | Action not on the list | That action is not available through the API. | Read GET /api/public/v1/actions for the list of actions this key can run. | Medium | 404 |
 | `APIKEY-0517` | Report not found | That report is not available to this key. | Read GET /api/public/v1/reports for the reports this key can run. | Medium | 404 |
 | `APIKEY-0518` | API server fault | The server could not finish the call. | Try again; if it keeps failing, quote the correlation id to support. | High | 500 |
+| `APIKEY-0519` | Add-on paused | This add-on is paused, so its key is refused. | Ask an administrator to resume it on Settings, Add-ons. | Medium | 403 |
+| `APIKEY-0520` | Add-on manifest not valid | The add-on manifest did not pass its check. | Fix each problem listed, then run Test install again. | Medium | 422 |
+| `APIKEY-0521` | Add-on change not allowed now | This change cannot be made to the add-on now. | Wait for its request in Approvals to be decided. An add-on's key changes only on Settings, Add-ons. | Medium | 409 |
+| `APIKEY-0522` | Add-on not placed on this document type | This key is not an active add-on's, or the add-on has no place on this document type. | Add a placement for the document type to the add-on's manifest and have the new version approved. | Medium | 403 |
+| `APIKEY-0523` | Add-on note not valid | The add-on's note is not valid. | Send a status of Pending, Passed or Failed, a summary of at most 200 characters and, if any, an https link. | Medium | 422 |
 
 ## Admin / Configuration
 
@@ -243,6 +249,13 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 | Code | When it happens | What you see | What to do | Severity | HTTP |
 |---|---|---|---|---|---|
 | `CRMPLT-1115` | Static list upload not valid (no phone column, no source, bad expiry) | The list can't be uploaded. | Upload a CSV with a phone column, say where the numbers came from, and give the expiry as YYYY-MM-DD. | Low | 422 |
+
+## CRM / Loyalty
+
+| Code | When it happens | What you see | What to do | Severity | HTTP |
+|---|---|---|---|---|---|
+| `CRMPLT-1133` | Coupon refused on save (discount 0 or over 90%, ends before it starts, a negative limit, a code already used, a used coupon's code or discount changed, or approval rules not met) | This coupon can't be saved as it is. | Fix the field shown. A used coupon keeps its code and discount: end it and make a new one. | Low | 422 |
+| `CRMPLT-1134` | Coupon or gift card entry locked after 5 wrong numbers in 10 minutes | Code entry is locked for a few minutes. | Remove the code and finish the bill, or try again after the minutes shown. | Medium | 429 |
 
 ## CRM / Messages
 
@@ -547,6 +560,8 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 | `FIN-1731` | Vendor bank details changed after the payment run was approved | The vendor's bank details changed. | Reject the run on Home and send a new one, so the new details are approved. | Medium | 422 |
 | `FIN-1732` | Bank file, UTR or bank response on a payment run that is not approved, or nothing left to send | This run is not approved yet, or is already paid. | Wait for the run's approval on Home. A run whose bills the bank has all confirmed needs nothing more. | Medium | 422 |
 | `FIN-1733` | Payment run line not valid: bill not in the run, repeated, not Matched, nothing owed, already paid or returned, no UTR, or UTR used before | This bill cannot be paid in this run. | Check the reason shown. Put only Matched bills with an amount owed in a run, once each, and give each payment its own UTR. | Medium | 422 |
+| `FIN-1760` | A stock transfer between two GSTINs cannot be received: a GSTIN on the sender or receiver legal entity is not valid, so no tax invoice can be issued | The tax invoice for this transfer cannot be issued. | Correct the GSTIN on the legal entity named in the message, then receive again. | Medium | 422 |
+| `FIN-1761` | A stock transfer between two GSTINs cannot be received: an item on it has no complete tax classification, so GST on the tax invoice cannot be worked out | An item on this transfer has no tax classification. | Set the HSN code, tax treatment and GST rate on the item named in the message, then receive again. | Medium | 422 |
 | `FINANC-0055` | Document not balanced | Accounting entry is not balanced. Debit and credit totals must match. | Correct finance details or request approval. | High | 422 |
 | `FINANC-0056` | GL account inactive | Selected GL account is inactive. Please select an active GL account. | Correct finance details or request approval. | High | 422 |
 | `FINANC-0057` | Cost center missing | Cost center is required for this transaction. | Correct finance details or request approval. | High | 422 |
@@ -777,7 +792,7 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 
 | Code | When it happens | What you see | What to do | Severity | HTTP |
 |---|---|---|---|---|---|
-| `CONN-0994` | Shopify channel set-up incomplete or not valid | The Shopify connection is not ready for this. | Open the channel's Shopify page: save the shop address (yourstore.myshopify.com), the admin API token and the webhook secret, test the connection, and map each Shopify location to a store. | Medium | 422 |
+| `CONN-0994` | Shopify channel set-up incomplete or not valid | The Shopify connection is not ready for this. | Open the channel's Shopify page: save the shop address (yourstore.myshopify.com) and the app's client ID and client secret, test the connection, and map each Shopify location to a store. | Medium | 422 |
 
 ## Inventory
 
@@ -1060,6 +1075,15 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 | `PIM-9361` | Starting a photo copy to the image drive while one is already running | A copy is already running. | Wait for it to finish, then start it again if photos are left. | Low | 409 |
 | `PIM-9362` | Saving a declaration pack with an unknown pack, no reviewer or evidence, or a last day before the effective date | This declaration pack can't be saved. | Pick a shipped pack, name the qualified reviewer and the evidence, and a last day on or after the effective date. | Medium | 422 |
 | `PIM-9363` | Saving an item or item name with an item alias longer than 14 characters | The item alias can be 14 characters at most. | Shorten it, or clear it to have it made from the name. | Low | 422 |
+| `PIM-9401` | AI photos setting or run not valid | This AI photos setting is not valid. | Correct the field named in the message. | Medium | 422 |
+| `PIM-9402` | AI photos switched off, or outside calls stopped (sandbox or frozen client, emergency switch, the client's Outside calls setting) | AI photos are off. | An admin switches them on under PIM › AI photos, or Outside calls back on. | Medium | 422 |
+| `PIM-9403` | AI photos need the image drive | The image drive is off. | Switch it on under Settings › Image drive; AI photos are saved there. | Medium | 422 |
+| `PIM-9404` | No photo to make AI photos from | No photo to start from. | Add a photo to the design or item first. | Medium | 422 |
+| `PIM-9405` | AI portal refused the key | The AI portal refused the key. | Check the key under PIM › AI photos. | High | 422 |
+| `PIM-9406` | AI portal balance used up | The AI balance is used up. | Recharge under PIM › AI photos, then try again. | High | 422 |
+| `PIM-9407` | AI portal could not make the photo | The AI could not make this photo. | Try again, or choose another model. | Medium | 502 |
+| `PIM-9408` | AI photo already approved or rejected | This AI photo is already done. | Refresh the list. | Low | 409 |
+| `PIM-9409` | Bulk AI photo run already going | A bulk AI run is still going. | Wait for it to finish. | Low | 409 |
 
 ## PIM / Product Publishing
 
@@ -1273,6 +1297,7 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 | `PURCHA-6121` | Service entry sheet with no lines, an item not on the order, or more than is still open; or an accepted sheet edited | This service entry sheet can't be saved. | Use items on the approved service order and no more than is still open. | Medium | 422 |
 | `PURCHA-6122` | Service entry sheet accepted twice, past the open quantity, or by a role that cannot approve its value | This sheet can't be accepted. | Ask the person who approves purchase orders of this value; check the sheet is Draft and within the order. | Medium | 422 |
 | `PURCHA-6123` | Bill for a service order without a service entry sheet | A service bill needs its service entry sheet. | Pick the accepted service entry sheet on the bill, then match it. | Medium | 422 |
+| `PURCHA-9364` | Purchase order lines changed after a goods receipt was raised against it (399.1) | Goods are already received on this PO. | Short-close the balance or raise a new PO. Fix the receipt in Goods receipt. | Medium | 409 |
 
 ## Purchase Requisition
 

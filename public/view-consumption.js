@@ -132,7 +132,7 @@ export function openConsumptionEntry(host) {
         <thead><tr><th>Item</th><th>Book stock</th><th id="ce-qty-head">Counted closing qty</th><th>Consumed</th><th></th></tr></thead>
         <tbody id="ce-lines"></tbody>
       </table></div>
-      <div class="s-09ab5b"><button class="btn btn-primary" type="button" id="ce-post">Post Consumption</button></div>
+      <div class="s-09ab5b"><span class="btn-with-effect"><button class="btn btn-primary" type="button" id="ce-post">Post Consumption</button><small class="btn-effect">Takes what was used out of stock</small></span></div>
     </div>`;
   // Next to the page header that was clicked - the live page, not a wrapper
   // the view may have replaced since it rendered.

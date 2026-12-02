@@ -766,6 +766,32 @@ func handleCRMJourneys(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		crmOK(w, j)
+	case part == "check": // 396.5
+		if !crmMethod(w, r, http.MethodGet) {
+			return
+		}
+		c, err := engines.CheckCRMJourney(tenantID, id)
+		if err != nil {
+			crmFail(w, r, err)
+			return
+		}
+		crmOK(w, c)
+	case part == "test": // 396.4: sends only to the test list
+		if !crmMethod(w, r, http.MethodPost) || !crmAllow(w, r, "Campaign", "update") {
+			return
+		}
+		var req struct {
+			CustomerID string `json:"customer_id"`
+		}
+		if !crmDecode(w, r, &req) {
+			return
+		}
+		res, err := engines.SendCRMJourneyTest(tenantID, id, req.CustomerID, actor)
+		if err != nil {
+			crmFail(w, r, err)
+			return
+		}
+		crmOK(w, res)
 	case part != "":
 		writeAPIErrorGeneric(w, r, http.StatusNotFound, "Not found.")
 	case r.Method == http.MethodGet:

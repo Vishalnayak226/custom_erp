@@ -34,8 +34,17 @@ func handleTaskInbox(w http.ResponseWriter, r *http.Request) {
 	if !scope.Exceptions {
 		scope.Exceptions, _ = checkPermission(tenantID, role, "DeliveryChallan", "read")
 	}
+	// 370.9: interrupted transactions, for whoever sees the exception list or
+	// may read till bills; the rows are then limited to the viewer's stores.
+	scope.Recovery = scope.Exceptions
+	if !scope.Recovery {
+		scope.Recovery, _ = checkPermission(tenantID, role, "POSCart", "read")
+	}
 	// 170.41: the data-quality queue, for whoever may update the issue rows.
 	scope.DataQuality, _ = checkPermission(tenantID, role, "DataQualityIssue", "update")
+	// 404.1: a failed channel sync, for the administrators who fix it (the
+	// Shopify page's settings and buttons need full access too).
+	scope.Channels = engines.HasFullAccess(role)
 	inbox, err := engines.ListTaskInbox(tenantID, scope)
 	if err != nil {
 		writeEngineError(w, r, err, http.StatusInternalServerError)

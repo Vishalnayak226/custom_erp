@@ -146,7 +146,7 @@ func TestBulkPurchaseMakesPOsAndNothingTwice(t *testing.T) {
 	row := func(ref, design, colour, qty, rate, mrp string) []string {
 		return []string{"", ref, vendor, "HO", design, "Earring", category, "7117 - Imitation / fashion jewellery", "3", colour, "", qty, rate, mrp, "", "", "", ""}
 	}
-	vendors := [][]string{{"Check", "Vendor Name *", "State *", "City", "GSTIN", "Phone", "Email"}, {"", vendor, "Maharashtra", "Mumbai", "", "", ""}}
+	vendors := [][]string{{"Check", "Vendor Name *", "State *", "City", "GSTIN", "Phone", "Email"}, {"", vendor, "Maharashtra", "Mumbai", "URP", "", ""}}
 	// The Design No is the client's own label: "1" twice = one design in two
 	// colours; a blank one is a design of its own (129.7).
 	file := swBook(t, "", map[string][][]string{

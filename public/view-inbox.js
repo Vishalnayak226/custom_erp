@@ -12,15 +12,34 @@ const loadApprovals = () => loadViewModule('/view-procurement.js' + new URL(impo
 const INBOX_SOURCES = [
   { id: '', label: 'Everything' },
   { id: 'Approval', label: 'Approvals' },
+  { id: 'Exceptions', label: 'Exceptions' },
   { id: 'Order desk', label: 'Order desk' },
-  { id: 'Catalog', label: 'Catalog' }
+  { id: 'Catalog', label: 'Catalog' },
+  { id: 'CRM', label: 'CRM' },
+  { id: 'Data quality', label: 'Data quality' },
+  { id: 'Channels', label: 'Channels' }
 ];
 let inboxSourceFilter = '';
+
+// 370.9: the five shared transaction states (engines/txn_state.go).
+const TXN_STATE_BADGE = {
+  'Outcome unknown': 'badge-warning', Failed: 'badge-danger', Pending: 'badge-secondary',
+  Saved: 'badge-secondary', Posted: 'badge-success'
+};
+const stateCell = s => s ? `<span class="badge ${TXN_STATE_BADGE[s] || 'badge-secondary'}">${escapeHTMLText(s)}</span>` : '';
 
 function inboxWhen(value) {
   if (!value || String(value).startsWith('0001-')) return '—';
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? String(value) : formatDateTime(d);
+}
+
+// 370.6: how long a row has waited, short ("40 min", "5 h", "3 d").
+function inboxAge(value) {
+  const t = value && !String(value).startsWith('0001-') ? new Date(value).getTime() : NaN;
+  if (Number.isNaN(t)) return '—';
+  const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+  return m < 60 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`;
 }
 
 async function renderTaskInboxView(container) {
@@ -56,7 +75,9 @@ async function renderTaskInboxView(container) {
 
   const filters = document.getElementById('inbox-filters');
   const countFor = id => id === '' ? items.length : items.filter(i => i.source === id).length;
-  filters.innerHTML = INBOX_SOURCES.map(s => `
+  // A source the viewer has nothing from and is not filtering on stays off
+  // the row.
+  filters.innerHTML = INBOX_SOURCES.filter(s => s.id === '' || s.id === inboxSourceFilter || countFor(s.id) > 0).map(s => `
     <button class="btn btn-sm ${s.id === inboxSourceFilter ? 'btn-primary' : 'btn-outline'}" data-inbox-source="${escapeHTMLText(s.id)}" aria-pressed="${s.id === inboxSourceFilter}">
       ${escapeHTMLText(s.label)} <span class="badge">${countFor(s.id)}</span></button>`).join('');
   filters.querySelectorAll('[data-inbox-source]').forEach(btn => btn.addEventListener('click', () => {
@@ -77,12 +98,14 @@ async function renderTaskInboxView(container) {
     return;
   }
   list.innerHTML = `<table>
-    <thead><tr><th>Where</th><th>What</th><th>Why it is yours</th><th>Waiting since</th><th>Due</th><th></th></tr></thead>
+    <thead><tr><th>Where</th><th>What</th><th>State</th><th>Why it is yours</th><th>Next step</th><th>Waiting since</th><th>Due</th><th></th></tr></thead>
     <tbody>${shown.map((item, idx) => `<tr>
       <td>${escapeHTMLText(item.source)}</td>
       <td>${escapeHTMLText(item.title)}${item.overdue ? ' <span class="badge badge-danger">Overdue</span>' : ''}</td>
+      <td>${stateCell(item.state)}</td>
       <td>${escapeHTMLText(item.reason || '')}</td>
-      <td>${escapeHTMLText(inboxWhen(item.waiting_since))}</td>
+      <td>${escapeHTMLText(item.next_step || '')}</td>
+      <td title="${escapeHTMLText(inboxAge(item.waiting_since))}">${escapeHTMLText(inboxWhen(item.waiting_since))}</td>
       <td>${escapeHTMLText(item.due_date || '—')}</td>
       <td><button class="action-btn" data-inbox-open="${idx}">Open</button></td>
     </tr>`).join('')}</tbody></table>`;
@@ -106,6 +129,13 @@ function openInboxItem(item) {
     return;
   }
   if (item.view === 'dataquality') { renderView('dataquality'); return; }
+  if (item.view === 'shopify') {
+    // 404.1: a failed Shopify sync opens that channel's Shopify page.
+    loadViewModule('/view-shopify.js' + new URL(import.meta.url).search)
+      .then(m => m.renderShopifyPage(document.getElementById('view-root'), item.doc_id, 'oms'))
+      .catch(() => showToast('The Shopify page could not load. Refresh and try again.', { variant: 'error' }));
+    return;
+  }
   if (item.view === 'import-job') {
     // Stage 55.11: an import with failed rows opens straight on its resume.
     loadViewModule('/view-import-jobs.js' + new URL(import.meta.url).search).then(m => m.openImportResume(item.doc_id));
@@ -121,7 +151,58 @@ function openInboxItem(item) {
     currentPIMTab = 'my-work';
     setActiveMenu('menu-pim');
     renderView('pim');
+    return;
+  }
+  // 370.9: every other row opens its screen; a screen that can find one
+  // record (Bill history) reads the reference handed to it here.
+  if (item.view) {
+    const screen = item.view.split(':')[0];
+    if (item.doc_id) {
+      try { sessionStorage.setItem('erp_inbox_ref:' + screen, item.doc_id); } catch (_) { /* storage off: the title names the reference */ }
+    }
+    renderView(item.view);
   }
 }
 
-export { renderTaskInboxView };
+// 370.6: Home's "My work" - the first five rows (overdue, then oldest) that
+// are not approvals (Home lists those with Approve / Reject above this). A revisit
+// within a minute draws the last rows and does not ask again.
+const HOME_WORK_ROWS = 5;
+let homeWorkLast = null;
+async function mountHomeWork(host) {
+  const tok = localStorage.getItem('erp_token');
+  const draw = items => {
+    if (!host.isConnected) return;
+    const rows = (items || []).filter(i => i.source !== 'Approval');
+    if (!rows.length) { host.replaceChildren(); return; }
+    const shown = rows.slice(0, HOME_WORK_ROWS);
+    host.className = 'table-panel home-approvals';
+    host.innerHTML = `
+      <div class="home-approvals-head">
+        <h2>My work</h2>
+        <button type="button" class="btn btn-sm btn-outline" data-hw-all>All (${rows.length})</button>
+      </div>
+      <div class="table-wrapper"><table>
+        <thead><tr><th>What</th><th>Why</th><th>Waiting</th><th>Next step</th><th></th></tr></thead>
+        <tbody>${shown.map((item, i) => `<tr>
+          <td>${escapeHTMLText(item.title)}${item.overdue ? ' <span class="badge badge-danger">Overdue</span>' : ''} ${stateCell(item.state)}</td>
+          <td>${escapeHTMLText(item.reason || '')}</td>
+          <td class="nowrap" title="${escapeHTMLText(inboxWhen(item.waiting_since))}">${escapeHTMLText(inboxAge(item.waiting_since))}</td>
+          <td>${escapeHTMLText(item.next_step || '')}</td>
+          <td class="home-approvals-actions"><button type="button" class="action-btn" data-hw-open="${i}">Open</button></td>
+        </tr>`).join('')}</tbody>
+      </table></div>`;
+    host.querySelector('[data-hw-all]').addEventListener('click', () => navigateHomeAction({ view: 'approvals', menuId: 'menu-approvals' }));
+    host.querySelectorAll('[data-hw-open]').forEach(btn => btn.addEventListener('click', () => openInboxItem(shown[Number(btn.dataset.hwOpen)])));
+  };
+  const last = homeWorkLast && homeWorkLast.tok === tok ? homeWorkLast : null;
+  if (last) draw(last.items);
+  if (last && Date.now() - last.at < 60000) return;
+  const res = await apiFetch('/api/v1/inbox');
+  if (!res || !res.ok) return; // Home stays as it is; My work says why
+  const items = (await res.json()).items || [];
+  homeWorkLast = { items, tok, at: Date.now() };
+  draw(items);
+}
+
+export { renderTaskInboxView, openInboxItem, mountHomeWork };

@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "webhook-event.schema.json",
+  "title": "ERP webhook delivery, event contract version 1",
+  "description": "The JSON body POSTed to an add-on's (or an API key's) webhook_url. Check X-Webhook-Signature-256 first (README.md, sample_connector.py). Version 1 changes only by adding fields: ignore a field you do not know. A field removed or changed in meaning raises version. engines/addons_sdk_test.go keeps this file in step with the server.",
+  "type": "object",
+  "required": ["event", "payload", "version"],
+  "properties": {
+    "event": {
+      "type": "string",
+      "description": "<module>.<DocType>.<event>, e.g. procurement.GRN.updated. Also in the X-Webhook-Event header."
+    },
+    "version": { "const": 1, "description": "The contract version. Also in the X-Webhook-Version header." },
+    "id": {
+      "type": "string",
+      "description": "The event's id: the same on every retry and on a Resend. Drop a delivery whose id you have already handled. Also in X-Webhook-Event-Id."
+    },
+    "attempt": { "type": "integer", "minimum": 1, "description": "1 on the first try. Also in X-Webhook-Attempt." },
+    "subscription_id": { "type": "string", "description": "The webhook (subscription) the delivery is for." },
+    "payload": {
+      "type": "object",
+      "description": "Which record changed, never its fields: read the record with the key at record_url.",
+      "required": ["event", "tenant_code", "module", "doctype", "id", "status", "occurred_at", "record_url"],
+      "properties": {
+        "event": { "type": "string" },
+        "tenant_code": { "type": "string", "description": "The client's company code; send it as X-Tenant-ID when you read." },
+        "module": { "type": "string" },
+        "doctype": { "type": "string" },
+        "id": { "type": "string", "description": "The record's id." },
+        "status": { "type": "string", "description": "The record's status when the event was raised." },
+        "occurred_at": { "type": "string", "format": "date-time", "description": "UTC, RFC 3339." },
+        "record_url": { "type": "string", "description": "Path of the record on the public API, e.g. /api/public/v1/records/GRN/GRN-0001. Prefix the ERP's base address." }
+      }
+    }
+  }
+}

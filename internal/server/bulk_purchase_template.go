@@ -341,7 +341,7 @@ func bpTemplateBook(ls *bpLists, k bpTplKind, dateOrder string) ([]byte, error) 
 			{Head: "Vendor Name*", Hint: "New vendors only", Width: 28},
 			{Head: "State*", Hint: "Pick from the list", Width: 20},
 			{Head: "City", Hint: ""},
-			{Head: "GSTIN", Hint: "15 characters", Width: 18},
+			{Head: "GSTIN*", Hint: "15 characters, or URP", Width: 18}, // 410.5
 			{Head: "Phone", Hint: ""},
 			{Head: "Email", Hint: "", Width: 24},
 		}

@@ -40,6 +40,10 @@ type ReportColumn struct {
 	// PayrollSees (278.2): a Sensitive column an hr.payroll holder also reads
 	// in full - payroll totals, which that role keys and runs.
 	PayrollSees bool `json:"-"`
+	// AuditSees (406.1): a Sensitive column an audit.logs holder also reads in
+	// full - the Audit trail's old and new values, which the audit log screen
+	// already gives them.
+	AuditSees bool `json:"-"`
 }
 
 // ReportParam describes one input field, rendered generically by the
@@ -51,6 +55,9 @@ type ReportParam struct {
 	Type     string `json:"type"` // "date", "text", "select", "link" (Options = doctype), "segment"
 	Options  string `json:"options,omitempty"`
 	Required bool   `json:"required"`
+	// Multi (389.5) marks a store filter that takes several stores, set by
+	// ListReportDefinitions; the screen offers the store picker there.
+	Multi bool `json:"multi,omitempty"`
 }
 
 // ReportRunFunc executes a report and returns generic rows keyed by each
@@ -272,6 +279,14 @@ func ListReportDefinitions() []ReportDefinition {
 			def.Question, def.Description = q.Question, q.Description
 		}
 		def.Number = reportNumbers[id]
+		if reportTakesStoreList(def) {
+			params := make([]ReportParam, len(def.Params))
+			copy(params, def.Params)
+			for i := range params {
+				params[i].Multi = storeParamTakesList(def, params[i])
+			}
+			def.Params = params
+		}
 		out = append(out, def)
 	}
 	return out
@@ -281,8 +296,13 @@ func ListReportDefinitions() []ReportDefinition {
 // statements, registers - carries the same right as the finance screens
 // (finance.statements), so a role refused /finance/trial-balance cannot read
 // the same figures through the report runner, an export, a dashboard tile or a
-// schedule. Every other report is open to any role with the module.
+// schedule. The Audit trail (406.1) carries the audit log screen's right the
+// same way (audit.logs, which the Auditor role holds). Every other report is
+// open to any role with the module.
 func ReportAllowedForRole(def ReportDefinition, role string) bool {
+	if def.ID == AuditTrailReportID {
+		return HasFullAccess(role) || RoleHasCapability(role, "audit.logs")
+	}
 	if def.ModuleKey != "finance" {
 		return true
 	}
@@ -290,6 +310,9 @@ func ReportAllowedForRole(def ReportDefinition, role string) bool {
 }
 
 func reportRefused(def ReportDefinition) error {
+	if def.ID == AuditTrailReportID {
+		return &ValidationError{Code: "GLOBAL-0011", Message: fmt.Sprintf("%s needs the audit log right", def.Label)}
+	}
 	return &ValidationError{Code: "GLOBAL-0011", Message: fmt.Sprintf("%s is a finance report - it needs a finance role", def.Label)}
 }
 
@@ -313,6 +336,9 @@ func reportColumnMasked(c ReportColumn, role string) bool {
 		return false
 	}
 	if c.PayrollSees && RoleHasCapability(role, SensitiveCategoryPayroll) {
+		return false
+	}
+	if c.AuditSees && RoleHasCapability(role, "audit.logs") {
 		return false
 	}
 	return !c.FinanceSees || !RoleHasCapability(role, "finance.statements")
@@ -440,6 +466,13 @@ func RunReportContext(ctx context.Context, tenantID, reportID, role, userID stri
 		if err := checkReportStoreParams(d, params, storeAccess); err != nil {
 			return nil, nil, false, err
 		}
+	}
+	// 389.5: a store filter naming several stores reads every store and is cut
+	// to those below, the same way a store-limited user's run is cut.
+	if p, chosen, ok, cerr := applyReportChosenStores(d, params); cerr != nil {
+		return nil, nil, false, cerr
+	} else if params = p; ok {
+		storeAccess, storeLimited = chosen, true
 	}
 	start := time.Now()
 	// 157.4 / 157.4b: an on-screen page and an export read up to the ceiling;
@@ -685,6 +718,13 @@ func RunReportDrillDownContext(ctx context.Context, tenantID, reportID, role, ro
 			}
 		}
 	}
+	// 389.5: several chosen stores read every store, cut to those below.
+	manyStores := false
+	if p, chosen, ok, cerr := applyReportChosenStores(def, params); cerr != nil {
+		return nil, cerr
+	} else if params = p; ok {
+		storeAccess, storeLimited, manyStores = chosen, true, true
+	}
 	wrapped := def
 	wrapped.Run = func(tenantID string, params map[string]string) ([]map[string]interface{}, error) {
 		return def.DrillDown(tenantID, rowKey, params)
@@ -697,6 +737,9 @@ func RunReportDrillDownContext(ctx context.Context, tenantID, reportID, role, ro
 		if key := reportStoreKey(def); key != "" {
 			if len(rows) > 0 {
 				if _, has := rows[0][key]; !has {
+					if manyStores {
+						return nil, &ValidationError{Code: "REPORT-0987", Message: "this detail is not broken down by store: pick one store to open it"}
+					}
 					return nil, &ValidationError{Code: "REPORT-0987", Message: "this detail is not broken down by store, and your access covers only some stores"}
 				}
 			}

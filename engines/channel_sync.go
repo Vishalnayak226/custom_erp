@@ -21,6 +21,13 @@ type ChannelRuntimeConfig struct {
 	InventoryBuffer     int    `json:"inventory_buffer"`
 	SyncIntervalMinutes int    `json:"sync_interval_minutes"`
 	Status              string `json:"status"`
+	// 402.12: an admin pauses order pull or stock push on one channel.
+	PauseOrderPull bool `json:"pause_order_pull"`
+	PauseStockPush bool `json:"pause_stock_push"`
+	// 402.11: a stock push that would empty the shop is held (StockHeld)
+	// until an admin ticks Send Held Stock Once (ReleaseHeldStock).
+	ReleaseHeldStock bool `json:"release_held_stock"`
+	StockHeld        bool `json:"stock_held"`
 }
 type ChannelSKUMapping struct {
 	SKU               string    `json:"sku"`
@@ -47,6 +54,13 @@ type ChannelHealth struct {
 	// CredentialsSet (Stage 55.21) says whether the channel can connect at
 	// all, so "never synced" and "not connected" read differently.
 	CredentialsSet bool `json:"credentials_set"`
+	// 402.13: the channel's one state (ChannelState*), what is paused, a
+	// held stock push, and the listings the marketplace refused.
+	State        string   `json:"state"`
+	Paused       []string `json:"paused,omitempty"`
+	StockHeld    bool     `json:"stock_held"`
+	StockNotSent int      `json:"stock_not_sent"`
+	NotSentSKUs  []string `json:"not_sent_skus,omitempty"`
 }
 
 type ChannelSKUException struct {
@@ -102,6 +116,10 @@ func LoadChannelRuntimeConfig(tenantID, channelCode string) (ChannelRuntimeConfi
 	if cfg.SyncIntervalMinutes <= 0 {
 		cfg.SyncIntervalMinutes = 15
 	}
+	cfg.PauseOrderPull = channelBool(data["pause_order_pull"])
+	cfg.PauseStockPush = channelBool(data["pause_stock_push"])
+	cfg.ReleaseHeldStock = channelBool(data["release_held_stock"])
+	cfg.StockHeld = data["stock_push_held"] != nil
 	return cfg, nil
 }
 
@@ -113,7 +131,7 @@ func UpsertChannelSKUMapping(tenantID string, m ChannelSKUMapping) error {
 	if err != nil {
 		return err
 	}
-	_, err = db.DB.Exec(fmt.Sprintf(`INSERT INTO %s.channel_product_mapping (sku,channel,channel_sku,external_product_id,location_code,updated_at) VALUES ($1,$2,$3,$4,$5,CURRENT_TIMESTAMP) ON CONFLICT (sku,channel) DO UPDATE SET channel_sku=EXCLUDED.channel_sku,external_product_id=EXCLUDED.external_product_id,location_code=EXCLUDED.location_code,updated_at=CURRENT_TIMESTAMP`, schema), m.SKU, m.Channel, m.ChannelSKU, m.ExternalProductID, m.LocationCode)
+	_, err = db.DB.Exec(fmt.Sprintf(`INSERT INTO %s.channel_product_mapping (sku,channel,channel_sku,external_product_id,location_code,updated_at) VALUES ($1,$2,$3,$4,$5,CURRENT_TIMESTAMP) ON CONFLICT (sku,channel) DO UPDATE SET last_sent_qty=CASE WHEN channel_product_mapping.channel_sku=EXCLUDED.channel_sku THEN channel_product_mapping.last_sent_qty END,channel_sku=EXCLUDED.channel_sku,external_product_id=EXCLUDED.external_product_id,location_code=EXCLUDED.location_code,updated_at=CURRENT_TIMESTAMP`, schema), m.SKU, m.Channel, m.ChannelSKU, m.ExternalProductID, m.LocationCode)
 	if err == nil {
 		_, err = db.DB.Exec(fmt.Sprintf(`UPDATE %s.documents SET status='Resolved',data=data || jsonb_build_object('status','Resolved','resolved_sku',$1::text,'resolved_at',$2::text),updated_at=CURRENT_TIMESTAMP WHERE doctype='ChannelSKUException' AND data->>'channel'=$3 AND data->>'channel_sku'=$4 AND status='Open'`, schema), m.SKU, time.Now().UTC().Format(time.RFC3339), m.Channel, m.ChannelSKU)
 	}
@@ -190,15 +208,16 @@ func recordChannelSyncRun(tenantID, channel, operation, status string, processed
 		return
 	}
 	id := NewDocID("CSR")
-	message := ""
-	if runErr != nil {
-		message = runErr.Error()
-	}
+	message := channelSyncRunError(runErr) // 404.2: masked and capped
 	body, _ := json.Marshal(map[string]interface{}{"code": id, "channel": channel, "operation": operation, "status": status, "processed": processed, "failed": failed, "error": message, "started_at": started.UTC().Format(time.RFC3339), "finished_at": time.Now().UTC().Format(time.RFC3339)})
 	_, _ = db.DB.Exec(fmt.Sprintf(`INSERT INTO %s.documents(id,doctype,data,status,created_by) VALUES($1,'ChannelSyncRun',$2,$3,'system')`, schema), id, body, status)
 }
 
 func PullChannelOrders(ctx context.Context, tenantID, channelCode string) (processed, failed int, err error) {
+	cfg, cfgErr := LoadChannelRuntimeConfig(tenantID, channelCode)
+	if cfgErr == nil && cfg.PauseOrderPull {
+		return 0, 0, fmt.Errorf("order pull is paused on channel %s", channelCode) // 402.12
+	}
 	started := time.Now()
 	status := "Success"
 	defer func() {
@@ -207,9 +226,8 @@ func PullChannelOrders(ctx context.Context, tenantID, channelCode string) (proce
 		}
 		recordChannelSyncRun(tenantID, channelCode, "Order Pull", status, processed, failed, started, err)
 	}()
-	cfg, err := LoadChannelRuntimeConfig(tenantID, channelCode)
-	if err != nil {
-		return 0, 0, err
+	if cfgErr != nil {
+		return 0, 0, cfgErr
 	}
 	connector, err := ResolveOmnichannelConnector(cfg.Platform)
 	if err != nil {
@@ -220,95 +238,102 @@ func PullChannelOrders(ctx context.Context, tenantID, channelCode string) (proce
 		return 0, 0, err
 	}
 	schema, _ := db.GetTenantSchema(tenantID)
-	cursor := ""
-	cursorStarted := ""
-	_ = db.DB.QueryRow(fmt.Sprintf(`SELECT COALESCE(data->>'last_cursor',''),COALESCE(data->>'last_cursor_started_at','') FROM %s.documents WHERE doctype='Channel' AND id=$1`, schema), channelCode).Scan(&cursor, &cursorStarted)
-	updatedAfter := time.Now().UTC().Add(-24 * time.Hour)
-	if cursor != "" && cursorStarted != "" {
-		if parsed, parseErr := time.Parse(time.RFC3339, cursorStarted); parseErr == nil {
-			updatedAfter = parsed
-		}
+	// 402.10: the pull reads from where the last full pull began (less an
+	// overlap) and reads a window again while an order in it failed.
+	state := loadChannelPullState(schema, channelCode)
+	cursor := state.Cursor
+	updatedAfter, opened := channelPullWindow(time.Now(), cursor, state.CursorFrom, state.CursorOpened, state.PulledUntil)
+	if cursor == "" {
+		state.Failed = nil
 	}
+	var firstErr error
 	for pageNumber := 0; pageNumber < 100; pageNumber++ {
 		page, pullErr := connector.PullOrders(ctx, cred, ConnectorPullRequest{UpdatedAfter: updatedAfter, Cursor: cursor, Limit: 100})
 		if pullErr != nil {
 			return processed, failed, pullErr
 		}
 		for _, o := range page.Orders {
-			lines := connectorOrderLines(o) // 346.7: with their discounts
-			location := o.LocationCode
-			if location == "" {
-				location = cfg.LocationCode
-			}
-			orderID, importErr := ImportChannelSalesOrder(tenantID, ChannelOrderInput{Channel: channelCode, ChannelOrderID: o.ChannelOrderID, CustomerName: o.CustomerName, CustomerPhone: o.CustomerPhone, ShippingAddress: o.ShippingAddress, ShippingState: o.ShippingState, PaymentStatus: o.PaymentStatus, PreferredLocation: location, NoSplit: cfg.NoSplit || connector.Descriptor().NoSplit, Lines: lines})
+			did, importErr := importConnectorOrder(tenantID, schema, channelCode, cfg, cfg.NoSplit || connector.Descriptor().NoSplit, o)
 			if importErr != nil {
 				failed++
-				continue
+				state.Failed = append(state.Failed, o.ChannelOrderID)
+				if firstErr == nil {
+					firstErr = importErr
+				}
+			} else if did == "imported" || did == "cancelled" {
+				processed++
 			}
-			// 146.4.1: the marketplace's own invoice number rides on the sale.
-			if o.MarketplaceInvoiceNo != "" && orderID != "" && schema != "" {
-				_ = mergeDocData(schema, "SalesOrder", orderID, map[string]interface{}{"marketplace_invoice_no": o.MarketplaceInvoiceNo})
-			}
-			processed++
 		}
 		cursor = page.NextCursor
-		_, cursorErr := db.DB.Exec(fmt.Sprintf(`UPDATE %s.documents SET data=data || jsonb_build_object('last_cursor',$1::text,'last_cursor_started_at',$2::text),updated_at=CURRENT_TIMESTAMP WHERE doctype='Channel' AND id=$3`, schema), cursor, func() string {
-			if cursor == "" {
-				return ""
-			}
-			return updatedAfter.Format(time.RFC3339)
-		}(), channelCode)
-		if cursorErr != nil {
+		if cursorErr := saveChannelPullPage(schema, channelCode, cursor, updatedAfter, opened, state.Failed); cursorErr != nil {
 			return processed, failed, cursorErr
 		}
 		if cursor == "" {
-			return processed, failed, nil
+			return processed, failed, finishChannelPullWindow(schema, channelCode, opened, state.Retries, state.Failed, firstErr)
 		}
 	}
 	return processed, failed, fmt.Errorf("channel %s exceeded 100 order pages in one sync", channelCode)
 }
 
-// RefreshChannelBufferGuard writes the most conservative active channel
-// buffer into the existing ATS term. Per-channel pushes may subtract more in
-// future; they must never expose more than this system-wide oversell guard.
+// importConnectorOrder takes one order a channel sent - by its API or in an
+// order file (402.4) - through the one import. An order the channel ships
+// itself (Amazon FBA) never reaches picking (402.9 books its sale); a
+// cancellation cancels the order already in (402.1); the rest import once
+// ("imported" also when it was already in).
+func importConnectorOrder(tenantID, schema, channelCode string, cfg ChannelRuntimeConfig, noSplit bool, o ConnectorOrder) (string, error) {
+	if o.FulfilledByChannel {
+		return "shipped by the channel", nil
+	}
+	if o.Status == ChannelOrderCancelled {
+		return applyChannelCancellation(tenantID, schema, channelCode, o.ChannelOrderID)
+	}
+	lines := connectorOrderLines(o) // 346.7: with their discounts
+	location := o.LocationCode
+	if location == "" {
+		location = cfg.LocationCode
+	}
+	orderID, err := ImportChannelSalesOrder(tenantID, ChannelOrderInput{Channel: channelCode, ChannelOrderID: o.ChannelOrderID, CustomerName: o.CustomerName, CustomerPhone: o.CustomerPhone, ShippingAddress: o.ShippingAddress, ShippingState: o.ShippingState, PaymentStatus: o.PaymentStatus, PreferredLocation: location, NoSplit: noSplit, Lines: lines})
+	if err != nil {
+		return "", err
+	}
+	// 146.4.1: the marketplace's own invoice number rides on the sale.
+	if o.MarketplaceInvoiceNo != "" && orderID != "" && schema != "" {
+		_ = mergeDocData(schema, "SalesOrder", orderID, map[string]interface{}{"marketplace_invoice_no": o.MarketplaceInvoiceNo})
+	}
+	return "imported", nil
+}
+
+// RefreshChannelBufferGuard keeps the shared channel_buffer term at 0 (405.1).
+// A channel's buffer comes off only what that channel is sent
+// (channelStockUpdates, shopifyStockFor). Until 405.1 this wrote the largest
+// buffer of all active channels here, so every store's sellable stock lost it
+// too, and Shopify then took its own buffer off a second time. A push clears
+// what an earlier build wrote; nothing writes it again.
 func RefreshChannelBufferGuard(tenantID string) error {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return err
 	}
-	var buffer int
-	_ = db.DB.QueryRow(fmt.Sprintf(`SELECT COALESCE(MAX(CASE WHEN COALESCE(data->>'inventory_buffer','') ~ '^\d+$' THEN (data->>'inventory_buffer')::int ELSE 0 END),0) FROM %s.documents WHERE doctype='Channel' AND status='Active' AND deleted_at IS NULL`, schema)).Scan(&buffer)
-	_, err = db.DB.Exec(fmt.Sprintf(`UPDATE %s.inventory_availability SET channel_buffer=$1,updated_at=CURRENT_TIMESTAMP WHERE channel_buffer<>$1`, schema), buffer)
+	_, err = db.DB.Exec(fmt.Sprintf(`UPDATE %s.inventory_availability SET channel_buffer=0,updated_at=CURRENT_TIMESTAMP WHERE channel_buffer<>0`, schema))
 	return err
 }
 
+// SyncChannelInventory sends every listing's stock (the Push ATS button). The
+// schedule sends only what changed (402.11, pushChannelStock).
 func SyncChannelInventory(ctx context.Context, tenantID, channelCode string) (processed, failed int, err error) {
-	started := time.Now()
-	status := "Success"
-	defer func() {
-		if err != nil {
-			status = "Failed"
-		}
-		recordChannelSyncRun(tenantID, channelCode, "Inventory Push", status, processed, failed, started, err)
-	}()
-	cfg, err := LoadChannelRuntimeConfig(tenantID, channelCode)
-	if err != nil {
-		return 0, 0, err
-	}
-	connector, err := ResolveOmnichannelConnector(cfg.Platform)
-	if err != nil {
-		return 0, 0, err
-	}
-	cred, err := LoadConnectorCredential(tenantID, channelCode, cfg.Platform)
-	if err != nil {
-		return 0, 0, err
-	}
-	if err = RefreshChannelBufferGuard(tenantID); err != nil {
-		return 0, 0, err
+	return pushChannelStock(ctx, tenantID, channelCode, false)
+}
+
+// channelStockUpdates is the stock a channel is sent: each mapped SKU's
+// sellable stock at its location, less the channel buffer, never below zero.
+// The push sends it; a stock sheet writes it (402.4).
+func channelStockUpdates(tenantID, channelCode string, cfg ChannelRuntimeConfig) ([]ConnectorInventoryUpdate, error) {
+	if err := RefreshChannelBufferGuard(tenantID); err != nil {
+		return nil, err
 	}
 	mappings, err := ListChannelSKUMappings(tenantID, channelCode)
 	if err != nil {
-		return 0, 0, err
+		return nil, err
 	}
 	updates := make([]ConnectorInventoryUpdate, 0, len(mappings))
 	off := listingStockOff(tenantID, channelCode) // 146.4.5: a listing switched off is not pushed
@@ -322,20 +347,15 @@ func SyncChannelInventory(ctx context.Context, tenantID, channelCode string) (pr
 		}
 		quantity, quantityErr := ComputeSellableSKUATS(tenantID, m.SKU, location)
 		if quantityErr != nil {
-			return processed, failed, quantityErr
+			return nil, quantityErr
 		}
+		quantity -= cfg.InventoryBuffer // 405.1: this channel's buffer, once
 		if quantity < 0 {
 			quantity = 0
 		}
 		updates = append(updates, ConnectorInventoryUpdate{ChannelSKU: m.ChannelSKU, Quantity: quantity, LocationCode: location, ProductID: m.ExternalProductID})
 	}
-	if len(updates) == 0 {
-		return 0, 0, nil
-	}
-	if err = connector.PushInventory(ctx, cred, updates); err != nil {
-		return 0, len(updates), err
-	}
-	return len(updates), 0, nil
+	return updates, nil
 }
 
 func PushChannelOrderStatus(ctx context.Context, tenantID, channelCode string, u ConnectorStatusUpdate) error {
@@ -371,16 +391,26 @@ func GetConnectorHealth(tenantID string) ([]ChannelHealth, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := db.DB.Query(fmt.Sprintf(`SELECT id,COALESCE(data->>'platform',id) FROM %s.documents WHERE doctype='Channel' AND status='Active' AND deleted_at IS NULL ORDER BY id`, schema))
+	rows, err := db.DB.Query(fmt.Sprintf(`SELECT id,COALESCE(data->>'platform',id),COALESCE(jsonb_typeof(data->'file_profile'),'')='object',COALESCE(jsonb_typeof(data->'stock_push_held'),'')='object',COALESCE(data->>'pause_order_pull',''),COALESCE(data->>'pause_stock_push','') FROM %s.documents WHERE doctype='Channel' AND status='Active' AND deleted_at IS NULL ORDER BY id`, schema))
 	if err != nil {
 		return nil, err
 	}
 	var out []ChannelHealth
+	byFile := map[string]bool{}
 	for rows.Next() {
 		var h ChannelHealth
-		if err := rows.Scan(&h.Channel, &h.Platform); err != nil {
+		var file bool
+		var pausePull, pausePush string
+		if err := rows.Scan(&h.Channel, &h.Platform, &file, &h.StockHeld, &pausePull, &pausePush); err != nil {
 			rows.Close()
 			return nil, err
+		}
+		byFile[h.Channel] = file
+		if channelBool(pausePull) {
+			h.Paused = append(h.Paused, "Order pull")
+		}
+		if channelBool(pausePush) {
+			h.Paused = append(h.Paused, "Stock push")
 		}
 		out = append(out, h)
 	}
@@ -414,6 +444,8 @@ func GetConnectorHealth(tenantID string) ([]ChannelHealth, error) {
 		// A provider error can echo a token or URL; the health table is shown
 		// to admins, so it gets the same redaction the logs do.
 		h.LastError = redactAndBoundLogField(h.LastError, 300)
+		h.StockNotSent, h.NotSentSKUs = channelStockNotSent(schema, h.Channel)
+		h.State = channelState(*h, byFile[h.Channel])
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Channel < out[j].Channel })
 	return out, nil
@@ -457,12 +489,14 @@ func RunScheduledChannelSyncs(ctx context.Context, tenantID string) {
 			RunShopifyScheduled(ctx, tenantID, channel)
 			continue
 		}
+		// 402.12: a paused part waits; 402.11: the schedule sends only the
+		// stock that changed.
 		capabilities := connector.Descriptor()
-		if capabilities.PullOrders {
+		if capabilities.PullOrders && !cfg.PauseOrderPull {
 			_, _, _ = PullChannelOrders(ctx, tenantID, channel)
 		}
-		if capabilities.PushInventory {
-			_, _, _ = SyncChannelInventory(ctx, tenantID, channel)
+		if capabilities.PushInventory && !cfg.PauseStockPush {
+			_, _, _ = pushChannelStock(ctx, tenantID, channel, true)
 		}
 	}
 }

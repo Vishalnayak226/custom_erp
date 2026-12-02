@@ -100,7 +100,7 @@ func ReserveCRMVoucher(tenantID, code, channel, refID, customerID string) (*CRMV
 	var raw []byte
 	if err := tx.QueryRow(fmt.Sprintf(`SELECT id, data FROM %s.documents WHERE doctype = 'Voucher' AND UPPER(data->>'code') = UPPER($1) AND deleted_at IS NULL FOR UPDATE`, schema), code).
 		Scan(&docID, &raw); err != nil {
-		return nil, crmErr(CRMCodeVoucher, "no voucher %q", code)
+		return nil, crmErr(CRMCodeVoucher, "no coupon %q", code)
 	}
 	var data map[string]interface{}
 	_ = json.Unmarshal(raw, &data)
@@ -160,7 +160,7 @@ func RedeemCRMVoucherForChannelOrder(tenantID, code, customerID, checkoutRef, or
 		return ""
 	}
 	var n int
-	if db.DB.QueryRow(fmt.Sprintf(`SELECT COUNT(*) FROM %s.documents WHERE doctype = 'Voucher' AND UPPER(data->>'code') = UPPER($1)`, schema), code).Scan(&n) != nil || n == 0 {
+	if db.DB.QueryRow(fmt.Sprintf(`SELECT COUNT(*) FROM %s.documents WHERE doctype = 'Voucher' AND deleted_at IS NULL AND UPPER(data->>'code') = UPPER($1)`, schema), code).Scan(&n) != nil || n == 0 {
 		return ""
 	}
 	tx, err := db.DB.Begin()
@@ -173,7 +173,9 @@ func RedeemCRMVoucherForChannelOrder(tenantID, code, customerID, checkoutRef, or
 			return "the voucher code " + strings.ToUpper(code) + " could not be checked: " + err.Error()
 		}
 	}
-	v, err := redeemVoucherTx(tx, schema, code, customerID, orderID, func(v Voucher) error { return checkVoucherUsable(v, customerID, VoucherChannelOnline) })
+	v, err := redeemVoucherTx(tx, schema, code, customerID, orderID, VoucherChannelOnline, func(v Voucher) (int64, error) {
+		return 0, checkVoucherUsable(v, customerID, VoucherChannelOnline)
+	})
 	if err == nil {
 		err = tx.Commit()
 	}
@@ -237,12 +239,19 @@ func init() {
 		if bill == "" || !crmBillFullyReturned(schema, bill) {
 			return
 		}
+		// 397.4: the coupon this bill earned ends, if it is still unused.
+		endBillCoupon(schema, bill)
 		// 101.11.2: the bill's single-use code, per the client's rule.
 		if GetSettingStringForSchema(schema, "crm.voucher_on_cancel") == "reinstate" {
 			_, _ = db.DB.Exec(fmt.Sprintf(`UPDATE %s.documents SET data = data || jsonb_build_object('used_count', GREATEST(COALESCE((data->>'used_count')::int, 1) - 1, 0),
 				'status', 'Active', 'reinstated_from', $1::text), status = 'Active', updated_at = CURRENT_TIMESTAMP
-				WHERE doctype = 'Voucher' AND COALESCE(data->>'last_used_on', '') = $1 AND COALESCE((data->>'max_uses')::int, 0) = 1
+				WHERE doctype = 'Voucher' AND deleted_at IS NULL AND COALESCE(data->>'last_used_on', '') = $1 AND COALESCE((data->>'max_uses')::int, 0) = 1
 				  AND COALESCE(data->>'expiry_date', '9999-12-31') >= to_char(public.erp_today(), 'YYYY-MM-DD')`, schema), bill)
+			// 403.2: the use no longer counts against the customer or the campaign budget.
+			if voucherHasRedemptions(db.DB, schema) {
+				_, _ = db.DB.Exec(fmt.Sprintf(`DELETE FROM %[1]s.voucher_redemptions WHERE ref_id = $1 AND code IN (
+					SELECT UPPER(data->>'code') FROM %[1]s.documents WHERE doctype = 'Voucher' AND data->>'reinstated_from' = $1)`, schema), bill)
+			}
 		}
 		// 101.11.3: a friend's first bill fully returned earns nothing.
 		_, _ = db.DB.Exec(fmt.Sprintf(`UPDATE %s.crm_referrals SET status = 'Cancelled', flag_reason = 'The first bill was returned' WHERE first_bill_id = $1 AND status = 'Waiting'`, schema), bill)
@@ -300,6 +309,10 @@ type CRMReferral struct {
 	FlagReason   string     `json:"flag_reason,omitempty"`
 	CreatedAt    time.Time  `json:"created_at"`
 	ReleasedAt   *time.Time `json:"released_at,omitempty"`
+	// 397.5: the friend's welcome coupon and the referrer's reward, as
+	// "Rs 100 off" with its state - never the code.
+	WelcomeCoupon string `json:"welcome_coupon,omitempty"`
+	Reward        string `json:"reward,omitempty"`
 }
 
 // RecordCRMReferral records that a (new) customer was referred by a code.
@@ -333,15 +346,21 @@ func RecordCRMReferral(tenantID, friendID, code, actor string) (*CRMReferral, er
 		return nil, crmErr(CRMCodeReferral, "%s already shops here - a referral is for a new customer", friend.Name())
 	}
 	id := NewDocID("REF")
+	// 397.5: the referrer's reward is fixed now - points, or (points 0) a coupon.
+	points := GetSettingInt(tenantID, "crm.referral_reward_points")
+	if GetSettingStringForSchema(schema, SettingReferralRewardAs) == "coupon" {
+		points = 0
+	}
 	res, err := db.DB.Exec(fmt.Sprintf(`INSERT INTO %s.crm_referrals (id, code, referrer_id, friend_id, status, reward_points, flag_reason, created_by)
 		VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), $8) ON CONFLICT (friend_id) DO NOTHING`, schema),
-		id, code, ref.ID, friend.ID, status, GetSettingInt(tenantID, "crm.referral_reward_points"), flag, actor)
+		id, code, ref.ID, friend.ID, status, points, flag, actor)
 	if err != nil {
 		return nil, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return nil, crmErr(CRMCodeReferral, "%s was already referred", friend.Name())
 	}
+	crmGiveWelcomeCoupon(schema, id) // 397.5: a Waiting referral only
 	if bills == 1 {
 		// already made the first bill (the referral was keyed in at the till)
 		var bill string
@@ -401,9 +420,18 @@ func crmReleaseReferrals(schema string) {
 		}
 		res, err := tx.Exec(fmt.Sprintf(`UPDATE %s.crm_referrals SET status = 'Released', released_at = LOCALTIMESTAMP WHERE id = $1 AND status = 'Waiting'`, schema), d.id)
 		if err == nil {
-			if n, _ := res.RowsAffected(); n == 1 && d.points > 0 {
+			n, _ := res.RowsAffected()
+			switch {
+			case n == 1 && d.points > 0:
 				_, err = tx.Exec(fmt.Sprintf(`INSERT INTO %s.loyalty_point_ledger (customer_id, transaction_type, points, reference_doctype, reference_id, expires_at)
 					VALUES ($1, 'Earn', $2, 'CRMReferral', $3, NOW() + make_interval(days => $4))`, schema), d.referrer, d.points, d.id, GetSettingIntForSchema(schema, "loyalty.point_expiry_days"))
+			case n == 1 && GetSettingStringForSchema(schema, SettingReferralRewardAs) == "coupon":
+				// 397.5: the reward is a coupon (recorded with 0 points).
+				var c *IssuedCoupon
+				c, err = crmReferralCouponTx(tx, schema, "referral_reward", d.referrer, d.id, SettingReferralRewardCoupon, SettingReferralRewardDays)
+				if err == nil && c != nil {
+					_, err = tx.Exec(fmt.Sprintf(`UPDATE %s.crm_referrals SET reward_coupon_id = $2 WHERE id = $1`, schema), d.id, c.ID)
+				}
 			}
 		}
 		if err != nil {
@@ -421,9 +449,11 @@ func ListCRMReferrals(tenantID, customerID string) ([]CRMReferral, error) {
 		return nil, err
 	}
 	rows, err := db.DB.Query(fmt.Sprintf(`SELECT r.id, r.code, r.referrer_id, COALESCE(a.data->>'name', ''), r.friend_id, COALESCE(b.data->>'name', ''), r.status,
-		COALESCE(r.first_bill_id, ''), COALESCE(to_char(r.qualifies_on, 'YYYY-MM-DD'), ''), r.reward_points, COALESCE(r.flag_reason, ''), r.created_at, r.released_at
-		FROM %s.crm_referrals r LEFT JOIN %s.documents a ON a.id = r.referrer_id AND a.doctype = 'Customer' LEFT JOIN %s.documents b ON b.id = r.friend_id AND b.doctype = 'Customer'
-		WHERE ($1 = '' OR r.referrer_id = $1 OR r.friend_id = $1) ORDER BY r.created_at DESC LIMIT 300`, schema, schema, schema), customerID)
+		COALESCE(r.first_bill_id, ''), COALESCE(to_char(r.qualifies_on, 'YYYY-MM-DD'), ''), r.reward_points, COALESCE(r.flag_reason, ''), r.created_at, r.released_at,
+		w.data, v.data
+		FROM %[1]s.crm_referrals r LEFT JOIN %[1]s.documents a ON a.id = r.referrer_id AND a.doctype = 'Customer' LEFT JOIN %[1]s.documents b ON b.id = r.friend_id AND b.doctype = 'Customer'
+		LEFT JOIN %[1]s.documents w ON w.id = r.welcome_coupon_id AND w.doctype = 'Voucher' LEFT JOIN %[1]s.documents v ON v.id = r.reward_coupon_id AND v.doctype = 'Voucher'
+		WHERE ($1 = '' OR r.referrer_id = $1 OR r.friend_id = $1) ORDER BY r.created_at DESC LIMIT 300`, schema), customerID)
 	if err != nil {
 		return nil, err
 	}
@@ -432,11 +462,16 @@ func ListCRMReferrals(tenantID, customerID string) ([]CRMReferral, error) {
 	for rows.Next() {
 		var r CRMReferral
 		var rel sql.NullTime
-		if err := rows.Scan(&r.ID, &r.Code, &r.ReferrerID, &r.ReferrerName, &r.FriendID, &r.FriendName, &r.Status, &r.FirstBillID, &r.QualifiesOn, &r.RewardPoints, &r.FlagReason, &r.CreatedAt, &rel); err != nil {
+		var welcome, reward []byte
+		if err := rows.Scan(&r.ID, &r.Code, &r.ReferrerID, &r.ReferrerName, &r.FriendID, &r.FriendName, &r.Status, &r.FirstBillID, &r.QualifiesOn, &r.RewardPoints, &r.FlagReason, &r.CreatedAt, &rel, &welcome, &reward); err != nil {
 			return nil, err
 		}
 		if rel.Valid {
 			r.ReleasedAt = &rel.Time
+		}
+		r.WelcomeCoupon, r.Reward = crmReferralCouponLabel(welcome), crmReferralCouponLabel(reward)
+		if r.Reward == "" && r.RewardPoints > 0 {
+			r.Reward = fmt.Sprintf("%d points", r.RewardPoints)
 		}
 		out = append(out, r)
 	}
@@ -468,6 +503,7 @@ func ApproveCRMReferral(tenantID, id string, approve bool, actor string) error {
 		if bill != "" {
 			crmReferralOnBill(schema, crmEvent{CustomerID: friend, RefID: bill})
 		}
+		crmGiveWelcomeCoupon(schema, id) // 397.5
 	}
 	return nil
 }

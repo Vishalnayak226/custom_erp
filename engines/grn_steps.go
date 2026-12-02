@@ -511,14 +511,35 @@ func (g *stepGRN) line(no int) map[string]interface{} {
 
 func (g *stepGRN) step() string { return strField(g.data, "grn_step") }
 
-// requireOpen refuses a step on a GRN whose children have started posting:
-// from then on only Correct changes it.
+// requireOpen refuses a step on a fully posted GRN: from then on only Correct
+// changes it. Until the last child posts, the lines not yet posted stay
+// editable at every step (399.2); a posted child's lines stay as posted.
 func (g *stepGRN) requireOpen() error {
-	if g.step() == GRNStepPosted || grnAnyChildPosted(g.data) {
+	if g.step() == GRNStepPosted {
 		return &ValidationError{Code: "GOODSR-0944", Message: fmt.Sprintf(
-			"goods receipt %s has started posting - use Correct to change it", firstNonEmpty(strField(g.data, "code"), g.id))}
+			"goods receipt %s is posted - use Correct to change it", firstNonEmpty(strField(g.data, "code"), g.id))}
 	}
 	return nil
+}
+
+// grnLinePosted says the line's child has posted its stock (399.2).
+func grnLinePosted(l map[string]interface{}) bool { return strField(l, "posted_at") != "" }
+
+// reopenChildren takes the receipt back before the price check: the posted
+// children stay, the open ones go, and the next price check regroups only
+// the lines not yet posted (399.2).
+func (g *stepGRN) reopenChildren() {
+	var kept []GRNChild
+	for _, c := range grnChildren(g.data) {
+		if c.Status == GRNStepPosted {
+			kept = append(kept, c)
+		}
+	}
+	if len(kept) == 0 {
+		delete(g.data, "children")
+		return
+	}
+	setGRNChildren(g.data, kept)
 }
 
 // save writes the GRN, its line rows and the change log, and commits.
@@ -795,6 +816,9 @@ func SaveGRNReceive(tenantID, userID, grnID string, in GRNReceiveEdit) (*GRNStep
 			g.tx.Rollback()
 			return nil, &ValidationError{Code: "GLOBAL-0002", SubFor: "Lines", Message: fmt.Sprintf("line %d is not on this receipt", e.LineNo)}
 		}
+		if grnLinePosted(l) {
+			continue // 399.2: posted with its child; Correct changes it once the receipt posts
+		}
 		for _, f := range []struct {
 			v   *float64
 			key string
@@ -816,7 +840,7 @@ func SaveGRNReceive(tenantID, userID, grnID string, in GRNReceiveEdit) (*GRNStep
 	if g.step() != GRNStepReceived {
 		// Verified figures were checked against the old Receive figures.
 		g.data["grn_step"] = GRNStepReceived
-		delete(g.data, "children")
+		g.reopenChildren()
 	}
 	if err := g.save(tenantID, userID, GRNStepReceived, in.Reason); err != nil {
 		return nil, err
@@ -871,7 +895,7 @@ func VerifyGRNStep(tenantID, userID, role, grnID string, in GRNVerifyInput) (*GR
 	g.data["grn_step"] = GRNStepVerified
 	g.data["verified_by"] = userID
 	g.data["verified_at"] = now
-	delete(g.data, "children")
+	g.reopenChildren()
 	if err := g.save(tenantID, userID, GRNStepVerified, in.Reason); err != nil {
 		return nil, err
 	}
@@ -895,6 +919,9 @@ func verifyGRNLines(tenantID string, g *stepGRN, in GRNVerifyInput) (*grnExcessR
 		byNo[v.LineNo] = v
 	}
 	for _, l := range g.lines {
+		if grnLinePosted(l) {
+			continue // 399.2: posted with its child, kept as posted
+		}
 		v := byNo[grnLineNo(l)]
 		set := func(p *float64, key, label string) error {
 			if p == nil {
@@ -984,6 +1011,9 @@ func verifyGRNLines(tenantID string, g *stepGRN, in GRNVerifyInput) (*grnExcessR
 	var undecided []string
 	req := &grnExcessRequest{}
 	for _, l := range g.lines {
+		if grnLinePosted(l) {
+			continue
+		}
 		ex := excess[grnLineNo(l)]
 		if ex <= 1e-9 {
 			delete(l, "excess_qty")
@@ -1287,7 +1317,16 @@ func applyGRNPriceCheck(tenantID string, g *stepGRN, in GRNPriceCheckInput) {
 	// never splits across children.
 	rank := map[string]int{GRNGroupSame: 0, GRNGroupNew: 1, GRNGroupChanged: 2}
 	skuGroup := map[string]string{}
+	// 399.2: a posted child and its lines stay as posted; only the lines not
+	// yet posted are checked and regrouped. A SKU's lines share one child, so
+	// a SKU is either all posted or all open.
+	var open []map[string]interface{}
 	for _, l := range g.lines {
+		if !grnLinePosted(l) {
+			open = append(open, l)
+		}
+	}
+	for _, l := range open {
 		sku := strField(l, "sku")
 		prev, ok := grnPreviousPrice(g.tx, g.schema, sku, g.id)
 		group := GRNGroupNew
@@ -1311,7 +1350,8 @@ func applyGRNPriceCheck(tenantID string, g *stepGRN, in GRNPriceCheckInput) {
 	}
 	// price_group is what the prices say; moved_to is where a person put the
 	// SKU, kept across later checks until Regroup clears it.
-	for _, l := range g.lines {
+	lineGroup := map[int]string{}
+	for _, l := range open {
 		sku := strField(l, "sku")
 		l["price_group"] = skuGroup[sku]
 		if in.Regroup {
@@ -1324,24 +1364,42 @@ func applyGRNPriceCheck(tenantID string, g *stepGRN, in GRNPriceCheckInput) {
 		if m := strField(l, "moved_to"); grnGroupChild[m] != "" {
 			group = m
 		}
-		l["child"] = grnGroupChild[group]
+		lineGroup[grnLineNo(l)] = group
 	}
-	old := map[string]GRNChild{}
-	for _, c := range grnChildren(g.data) {
-		old[c.Group] = c
-	}
+	// Posted children come first and keep their keys; an open group whose
+	// letter has posted takes the next free key (B2, B3...), since a key names
+	// the child's stock and cost postings.
 	var children []GRNChild
+	old := map[string]GRNChild{}
+	taken := map[string]bool{}
+	for _, c := range grnChildren(g.data) {
+		if c.Status == GRNStepPosted {
+			children = append(children, c)
+			taken[c.Key] = true
+		} else {
+			old[c.Group] = c
+		}
+	}
 	for _, group := range grnGroupOrder {
-		key := grnGroupChild[group]
 		used := false
-		for _, l := range g.lines {
-			if strField(l, "child") == key {
+		for _, l := range open {
+			if lineGroup[grnLineNo(l)] == group {
 				used = true
 				break
 			}
 		}
 		if !used {
 			continue
+		}
+		key := grnGroupChild[group]
+		for n := 2; taken[key]; n++ {
+			key = fmt.Sprintf("%s%d", grnGroupChild[group], n)
+		}
+		taken[key] = true
+		for _, l := range open {
+			if lineGroup[grnLineNo(l)] == group {
+				l["child"] = key
+			}
 		}
 		name := firstNonEmpty(strings.TrimSpace(in.Names[group]), old[group].Name, grnGroupLabel[group])
 		children = append(children, GRNChild{Key: key, Group: group, Name: name, Status: "Open"})

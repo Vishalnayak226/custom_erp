@@ -1146,6 +1146,7 @@ function renderRFReceivingBody(status) {
       </div>
       <div class="form-group ${pending ? '' : 'hidden'} s-ef0b7a">
         <label class="form-label" for="rf-qty-input">How many ${escapeHTMLText(pending ? pending.sku : '')}? ${left} still expected</label>
+        ${pending ? `<div data-item-detail="${escapeHTMLText(pending.sku)}"></div>` : ''}
         <input type="number" id="rf-qty-input" class="form-input s-ec2de5" min="1" max="${left}" value="${left}">
         <div class="s-f12844">
           <button class="btn btn-primary s-f5eb58" id="rf-qty-ok" type="button">Confirm</button>
@@ -1163,6 +1164,7 @@ function renderRFReceivingBody(status) {
       </table></div>
     </div>
     <button class="btn btn-primary s-c8a59a" id="rf-post-btn" type="button" ${rfReceivingLines.length === 0 || pending ? 'disabled' : ''}>Post Receipt (${rfReceivingLines.length} line(s))</button>
+    ${rfReceivingLines.length ? `<div class="btn-effect">Adds ${rfReceivingLines.reduce((s, l) => s + l.qty, 0)} units to stock</div>` : ''}
   `;
   const scanInput = document.getElementById('rf-scan-input');
   scanInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); confirmRFScan(); } });
@@ -2642,7 +2644,8 @@ function renderMobilePickCard() {
   wrap.innerHTML = `
     <div class="table-panel s-bf54b4">
       <div class="text-muted s-7d28eb">Line ${mobilePickIndex + 1} of ${total} · ${done} confirmed · ${total - done} to go</div>
-      <div class="s-bbe22d">${escapeHTMLText(line.sku)}</div>
+      <div class="s-bbe22d" data-link-ref="${escapeHTMLText(line.sku)}" data-link-doctype="Item">${escapeHTMLText(line.sku)}</div>
+      <div data-item-detail="${escapeHTMLText(line.sku)}"></div>
       <div class="s-bbe32e">Zone ${escapeHTMLText(line.zone || '-')} / Aisle ${escapeHTMLText(line.aisle || '-')} / Rack ${escapeHTMLText(line.rack || '-')} / Bin ${escapeHTMLText(line.bin_code)}</div>
       ${line.batch_no ? `<div class="s-0c0dfd">Batch ${batchCellHTML(line)}</div>` : ''}
       <div class="s-0dd80a">${line.pick_qty}${line.shortfall ? ` <span class="badge badge-warning s-4e9b21">short ${line.shortfall}</span>` : ''}</div>

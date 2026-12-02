@@ -242,6 +242,11 @@ func SettingIsOverridden(tenantID, key string) bool {
 type SettingWithValue struct {
 	SettingDefinition
 	Value string `json:"value"`
+	// 370.10: who last saved the setting and when (the Settings screen and
+	// the Setup Workbook save under the signed-in user). Empty means it was
+	// never saved: the value is the default.
+	ChangedBy string `json:"changed_by,omitempty"`
+	ChangedAt string `json:"changed_at,omitempty"`
 }
 
 // ListSettingsWithValues returns every registered setting with the tenant's
@@ -262,12 +267,28 @@ func ListSettingsWithValues(tenantID string) []SettingWithValue {
 	schema, err := db.GetTenantSchema(tenantID)
 	defs := ListSettingDefinitions()
 	out := make([]SettingWithValue, 0, len(defs))
+	saved := map[string][2]string{}
+	if err == nil {
+		if rows, qerr := db.DB.Query(fmt.Sprintf(`SELECT key, COALESCE(updated_by, ''), to_char(updated_at, 'YYYY-MM-DD') FROM %s.system_settings`, schema)); qerr == nil {
+			for rows.Next() {
+				var k, by, at string
+				if rows.Scan(&k, &by, &at) == nil {
+					saved[k] = [2]string{by, at}
+				}
+			}
+			rows.Close()
+		}
+	}
 	for _, d := range defs {
 		val := d.Default
 		if err == nil {
 			val = rawSettingForSchema(schema, d.Key)
 		}
-		out = append(out, SettingWithValue{SettingDefinition: d, Value: val})
+		s := SettingWithValue{SettingDefinition: d, Value: val}
+		if who, ok := saved[d.Key]; ok {
+			s.ChangedBy, s.ChangedAt = who[0], who[1]
+		}
+		out = append(out, s)
 	}
 	return out
 }

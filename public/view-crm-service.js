@@ -163,10 +163,12 @@ async function crmReferrals(host, st) {
   const body = crmFrame(host, { title: 'Referrals' });
   const refs = await crmApi('referrals');
   if (!refs) return;
+  // 397.5: the reward is points or a coupon; a welcome coupon shows once one was given.
+  const welcomeCol = (refs.referrals || []).some(x => x.welcome_coupon) ? [{ label: 'Welcome coupon', html: x => crmEsc(x.welcome_coupon || '-') }] : [];
   body.innerHTML = `<form class="crm-form crm-form-inline" id="rf-form">${crmField('rf-f', 'New customer (the friend)', crmInput('rf-f'))}${crmField('rf-c', 'Referral code they gave', crmInput('rf-c'))}<button class="btn btn-outline" type="submit">Record</button></form>
     ${crmTable([{ label: 'Referred by', html: x => crmCustLink(x.referrer_id, x.referrer_name) }, { label: 'Friend', html: x => crmCustLink(x.friend_id, x.friend_name) }, { label: 'Code', key: 'code' },
       { label: 'Status', html: x => crmStatus(x.status) + (x.flag_reason ? `<small class="crm-reason">${crmEsc(x.flag_reason)}</small>` : '') },
-      { label: 'Reward on', html: x => x.qualifies_on ? crmDate(x.qualifies_on) : 'after the first bill' }, { label: 'Points', key: 'reward_points', num: true },
+      { label: 'Reward on', html: x => x.qualifies_on ? crmDate(x.qualifies_on) : 'after the first bill' }, { label: 'Reward', html: x => crmEsc(x.reward || '-') }, ...welcomeCol,
       { label: '', html: x => x.status === 'Flagged' && crmMeta.can_manage ? `<button class="action-btn" data-rf="${crmEsc(x.id)}" data-ok="1">Allow</button> <button class="action-btn" data-rf="${crmEsc(x.id)}" data-ok="0">Cancel</button>` : '' }],
       refs.referrals || [], { empty: 'No referrals yet. A customer\'s code is on their customer page.' })}`;
   crmWireCust(body);
@@ -174,7 +176,7 @@ async function crmReferrals(host, st) {
   body.querySelector('#rf-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const x = await crmApi('referrals', { method: 'POST', body: { friend_id: friend(), code: crmVal(body, 'rf-c') } });
-    if (x) { showToast(x.status === 'Flagged' ? 'Recorded, but flagged: ' + x.flag_reason : 'Recorded. The reward follows the friend\'s first bill.', { variant: x.status === 'Flagged' ? 'warning' : 'success' }); crmReferrals(host, st); }
+    if (x) { showToast(x.status === 'Flagged' ? 'Recorded, but flagged: ' + x.flag_reason : (x.welcome_coupon ? `Recorded. Welcome coupon: ${x.welcome_coupon}.` : 'Recorded. The reward follows the friend\'s first bill.'), { variant: x.status === 'Flagged' ? 'warning' : 'success' }); crmReferrals(host, st); }
   });
   body.querySelectorAll('[data-rf]').forEach(b => b.addEventListener('click', async () => {
     if (await crmApi(`referrals/${encodeURIComponent(b.dataset.rf)}/decide`, { method: 'POST', body: { approve: b.dataset.ok === '1' } })) crmReferrals(host, st);

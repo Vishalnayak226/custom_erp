@@ -431,6 +431,15 @@ func handleDescribeItems(w http.ResponseWriter, r *http.Request) {
 		if hidden["family"] && hidden["parent_product_code"] {
 			it.DesignNo = ""
 		}
+		// 375.1: an attribute goes when the role may not see the combination's
+		// values, or that attribute's own field (an older item's "color").
+		kept := it.Attrs[:0:0]
+		for _, a := range it.Attrs {
+			if !hidden["variant_option_values"] && !hidden[strings.ToLower(a.Code)] && !hidden[a.Code] {
+				kept = append(kept, a)
+			}
+		}
+		it.Attrs = kept
 		items[k] = it
 	}
 	w.Header().Set("Content-Type", "application/json")

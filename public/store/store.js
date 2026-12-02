@@ -768,12 +768,44 @@
       if ($('#scan-result') === out) {
         out.innerHTML = itemHTML(item);
         wireItemActions(out, item);
+        itemDetail(out);
       }
     } catch (e) {
       if (!e.quiet && $('#scan-result') === out) out.innerHTML = `<div class="msg msg-error" role="alert">${esc(e.message)}</div>`;
     } finally {
       lookingUp = '';
     }
+  }
+
+  // 375.4: an item shows its full detail, each value with its label - Design
+  // No, Combination ID, barcode, then each attribute - as the desktop does.
+  // A screen marks the place with data-item-detail="<code>"; what is in it
+  // stays when the detail cannot be had (offline, an unknown code). Answers
+  // are kept, so a list redrawn at each +/- fills before it is painted.
+  const itemFacts = new Map(), itemAsks = new Map();
+  async function itemDetail(root) {
+    const els = [...root.querySelectorAll('[data-item-detail]:not([data-item-done])')];
+    els.forEach(el => { el.dataset.itemDone = '1'; });
+    const codes = [...new Set(els.map(el => el.dataset.itemDetail).filter(Boolean))];
+    const want = codes.filter(c => !itemFacts.has(c) && !itemAsks.has(c)).slice(0, 200);
+    if (want.length) {
+      const ask = api(`/api/v1/items/describe?skus=${encodeURIComponent(want.join(','))}`)
+        .then(ids => want.forEach(c => itemFacts.set(c, (ids || {})[c] || null)), () => { /* offline: the code stays as it is */ })
+        .finally(() => want.forEach(c => itemAsks.delete(c)));
+      want.forEach(c => itemAsks.set(c, ask));
+    }
+    const waits = [...new Set(codes.map(c => itemAsks.get(c)).filter(Boolean))];
+    if (waits.length) await Promise.all(waits);
+    const line = (pairs) => pairs.filter(p => p[1]).map(([label, value]) => `${esc(label)} <b>${esc(value)}</b>`).join(' · ');
+    els.forEach(el => {
+      const it = itemFacts.get(el.dataset.itemDetail);
+      if (!it || !el.isConnected) return;
+      const lines = [
+        line([['Design No', it.design_no], ['Combination ID', it.code], ['Barcode', it.barcode !== it.code ? it.barcode : '']]),
+        line((it.attrs || []).map(a => [a.label || a.code, a.value])),
+      ].filter(Boolean);
+      if (lines.length) el.innerHTML = lines.map(l => `<span class="item-detail">${l}</span>`).join('');
+    });
   }
 
   function itemHTML(it) {
@@ -788,8 +820,10 @@
           ${it.image ? `<img class="item-img" src="${esc(it.image)}" alt="">` : ''}
           <div>
             <h2 class="item-name">${esc(it.name)}</h2>
-            <div class="item-code">${esc(it.code)}</div>
-            ${it.barcode && it.barcode !== it.code ? `<div class="item-code">${esc(it.barcode)}</div>` : ''}
+            <div data-item-detail="${esc(it.code)}">
+              <div class="item-code">${esc(it.code)}</div>
+              ${it.barcode && it.barcode !== it.code ? `<div class="item-code">${esc(it.barcode)}</div>` : ''}
+            </div>
             ${tags}
           </div>
         </div>
@@ -1106,12 +1140,12 @@
     inspect: 'store-inspect.js',
   };
   const loadedModules = {};
-  const loadModule = (file) => loadedModules[file] || (loadedModules[file] = import(`./${file}?v=4`).catch((e) => { delete loadedModules[file]; throw e; }));
+  const loadModule = (file) => loadedModules[file] || (loadedModules[file] = import(`./${file}?v=5`).catch((e) => { delete loadedModules[file]; throw e; }));
 
   // ctx is what a module may use of the shell.
   const ctx = {
     api, esc, words, money, qty, fmtDate, ago, toast, setBar, panelError, main, ls, newKey, ICON,
-    scanBox, openCamera, closeCamera, AppError, routeName,
+    scanBox, openCamera, closeCamera, AppError, routeName, itemDetail,
     state, workingStore, storeName, isManager, pinSession,
     lookupItem: (code) => api(`/api/v1/store-app/item?code=${encodeURIComponent(code)}`),
   };

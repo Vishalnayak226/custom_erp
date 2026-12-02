@@ -16,6 +16,11 @@
 // --merge (335.3) joins the --out files of runs that each measured some profiles with
 // --no-server (GitHub runs one job per profile, side by side), then probes the server
 // once over every API URL the parts called, scores and records as one run would.
+// --part i/n (365.7) measures only the i-th of n even shares of each profile's runs
+// (runs 1..R in order; 3 runs and 3 parts = one run per part), so GitHub can run one
+// job per run: a job takes ~5 minutes instead of ~11. --merge puts a profile's runs
+// back together and scores them as one profile; a profile that lacks some of its runs
+// is scored but not recorded as gate evidence.
 // tokens.txt: one bearer token per line, at least (runs x profiles) + 4 lines (each
 // run uses its own token because the limiter is 60 calls/min per token; the server
 // probe uses the rest). Mint them with `go run ./cmd/minttoken <user> "<role>"`.
@@ -63,10 +68,11 @@ const { resolvePlaywright } = require('../guides/capture-screenshots.js');
 
 // gateEvidence maps a finished run to the release gate's evidence: { result, note }, or
 // { skip } when the run cannot stand for the candidate. Pure, so a test can call it.
-function gateEvidence(result, declaredProfiles, ranProfiles, withServer) {
+function gateEvidence(result, declaredProfiles, ranProfiles, withServer, incomplete = []) {
   if (!withServer) return { skip: 'a run with --no-server is not release evidence (the server budgets were not measured)' };
   const missing = declaredProfiles.filter(p => !ranProfiles.includes(p));
   if (missing.length) return { skip: `a run without the declared profile(s) ${missing.join(', ')} is not release evidence` };
+  if (incomplete.length) return { skip: `profile(s) ${incomplete.join(', ')} lack some of their runs (a --part job did not report), so this is not release evidence` };
   const parts = [`perf-budget.cjs ${result.verdict}`, `${result.misses.length} miss(es)`, `${result.known.length} known`, `profiles ${ranProfiles.join('/')}`, `browser ${(result.env || {}).browser}`];
   const first = result.misses[0] || result.known[0];
   if (first) parts.push(`first: ${first.scope}.${first.key}=${first.value}`);
@@ -86,6 +92,19 @@ function parseArgs(argv) {
     if (FLAGS.has(k)) a[k] = true; else a[k] = argv[++i];
   }
   return a;
+}
+
+// partRuns (365.7) gives the 0-based indexes of the runs that part `spec` ("i/n")
+// measures: the runs in order, cut into n even shares (3 runs in 3 parts: one each;
+// in 2 parts: 2 + 1). No spec means every run.
+function partRuns(runs, spec) {
+  const all = [...Array(runs).keys()];
+  if (!spec) return all;
+  const m = /^(\d+)\/(\d+)$/.exec(String(spec));
+  const i = m ? +m[1] : 0, n = m ? +m[2] : 0;
+  if (!m || n < 1 || i < 1 || i > n) throw new Error(`--part ${spec}: want i/n with 1 <= i <= n.`);
+  if (n > runs) throw new Error(`--part ${spec}: ${n} parts is more than the ${runs} runs.`);
+  return all.filter(j => Math.floor(j * n / runs) + 1 === i);
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -240,6 +259,60 @@ async function switchTo(page, api, hash) {
   return page.evaluate(() => { const sw = window.__pb.sw; window.__pb.sw = null; return { hash: sw.hash, settled: sw.last ? sw.last - sw.t0 : null }; });
 }
 
+// 370.13: a journey is the screens one task crosses (cfg.journeys: scan to bill,
+// PO to goods receipt, open orders). Each step reports the compressed bytes it
+// downloaded and the time to its first useful screen: the first element matching
+// the step's `useful` selector that is new, visible and not a "Loading" placeholder.
+// The journeys' API URLs and errors are taken back out of `urls` and `errs`, so the
+// server probe and the error budgets measure what they did before.
+async function journeyRun(page, api, journeys, urls, errs) {
+  const urls0 = new Set(urls);
+  const errs0 = Object.fromEntries(Object.entries(errs).map(([k, v]) => [k, v.length]));
+  const out = [];
+  for (const j of journeys || []) {
+    const steps = [];
+    for (const s of j.steps) {
+      await api.pace();
+      const same = await page.evaluate(({ h, sel }) => {
+        if (location.hash === h) return true;
+        const vis = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+        const before = new Set([...document.querySelectorAll(sel)].filter(vis));
+        performance.clearResourceTimings();
+        const t0 = performance.now();
+        const J = window.__pbJ = { t0, useful: null, el: null };
+        const hit = () => {
+          for (const e of document.querySelectorAll(sel)) {
+            if (before.has(e) || !vis(e) || /^\s*Loading/i.test(e.textContent)) continue;
+            J.useful = performance.now() - t0; J.el = e.id ? '#' + e.id : e.tagName.toLowerCase();
+            return true;
+          }
+          return false;
+        };
+        const loop = () => { if (!hit() && performance.now() - t0 < 30000) requestAnimationFrame(loop); };
+        window.__pbSwitch(h);
+        requestAnimationFrame(loop);
+        return false;
+      }, { h: s.hash, sel: s.useful });
+      if (same) { steps.push({ hash: s.hash, skipped: 'already on this screen' }); continue; }
+      await page.waitForFunction(() => window.__pbJ.useful != null || performance.now() - window.__pbJ.t0 > 30000, null, { timeout: 35000, polling: 100 }).catch(() => { });
+      await viewReady(page, api).catch(() => { });
+      await sleep(120);
+      steps.push(await page.evaluate(h => {
+        const J = window.__pbJ, sw = window.__pb.sw; window.__pb.sw = null;
+        const res = performance.getEntriesByType('resource');
+        return { hash: h, usefulMs: J.useful == null ? null : Math.round(J.useful), usefulEl: J.el, settledMs: sw && sw.last ? Math.round(sw.last - sw.t0) : null,
+          bytes: res.reduce((a, r) => a + (r.transferSize || 0), 0), requests: res.length };
+      }, s.hash));
+    }
+    const ok = steps.filter(x => !x.skipped);
+    out.push({ id: j.id, steps, bytes: sum(ok.map(x => x.bytes)), requests: sum(ok.map(x => x.requests)),
+      usefulMs: ok.length && ok.every(x => x.usefulMs != null) ? sum(ok.map(x => x.usefulMs)) : null });
+  }
+  for (const u of [...urls]) if (!urls0.has(u)) urls.delete(u);
+  const errors = Object.keys(errs).flatMap(k => errs[k].splice(errs0[k] || 0).map(e => `${k}: ${e}`));
+  return { journeys: out, errors: errors.slice(0, 10) };
+}
+
 const clsOf = shifts => { // session window: gap < 1 s, window <= 5 s
   let best = 0, cur = 0, start = 0, prev = -Infinity;
   for (const s of shifts.filter(x => !x.input).sort((a, b) => a.t - b.t)) {
@@ -281,10 +354,14 @@ async function oneRun(browser, profile, token, args, cfg) {
     const coldM = await loadMetrics(page);
     const cold = { bytes: coldM.bytes, requests: coldM.requests, fcp: coldM.fcp, lcp: coldM.lcp, lcpEl: coldM.lcpEl, lcpProd: coldM.lcpProd, lcpProdEl: coldM.lcpProdEl,
       cls: clsOf(coldM.cls), longTasks: { n: coldM.longTasks.length, totalMs: sum(coldM.longTasks), maxMs: Math.max(0, ...coldM.longTasks) }, dom: coldM.dom };
+    // 370.13: the task journeys the first time after sign-in (cold HTTP cache).
+    const jCold = await journeyRun(page, api, cfg.journeys, urls, errs);
     n429 += api.n429;
+    let seen = api.times;
     await page.close();
     // CACHED: same context (warm HTTP cache), a fresh page load.
     ({ page, api, cdp } = await openPage(context, profile, urls, errs));
+    api.times.push(...seen); await api.pace(20); // the token's bucket remembers the cold page's calls
     await page.goto(args.base + '/?r=1#/view/home', { waitUntil: 'load' });
     await viewReady(page, api);
     await sleep(1500);
@@ -326,8 +403,25 @@ async function oneRun(browser, profile, token, args, cfg) {
     const pm = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(x => [x.name, x.value]));
     const memory = { heapMB: +(pm.JSHeapUsedSize / 1048576).toFixed(1), nodes: pm.Nodes, listeners: pm.JSEventListeners };
     n429 += api.n429;
+    // 370.13: the same journeys in a later session (warm HTTP cache), on a page of
+    // their own, so the heap, nodes and layout shifts above do not move.
+    let jWarm = { journeys: [], errors: [] };
+    if ((cfg.journeys || []).length) {
+      seen = api.times;
+      await page.close();
+      const e0 = Object.fromEntries(Object.entries(errs).map(([k, v]) => [k, v.length]));
+      ({ page, api } = await openPage(context, profile, urls, errs));
+      api.times.push(...seen); await api.pace(20);
+      await page.goto(args.base + '/?r=1#/view/home', { waitUntil: 'load' });
+      await viewReady(page, api);
+      await sleep(800);
+      jWarm = await journeyRun(page, api, cfg.journeys, urls, errs);
+      jWarm.errors = Object.keys(errs).flatMap(k => errs[k].splice(e0[k] || 0).map(e => `${k}: ${e}`)).concat(jWarm.errors);
+      n429 += api.n429;
+    }
     return {
       cold, cached, inp, memory,
+      journeys: { cold: jCold.journeys, warm: jWarm.journeys, errors: jCold.errors.concat(jWarm.errors).slice(0, 10) },
       switches: switches.filter(s => s.settled != null).map(s => ({ hash: s.hash, ms: r1(s.settled) })),
       sweep, cls: clsOf(tail.shifts), longTasks: { n: tail.longtasks.length, totalMs: Math.round(sum(tail.longtasks)), maxMs: Math.round(Math.max(0, ...tail.longtasks)) },
       errors: { http: errs.http, console: errs.console, page: errs.page, failed: errs.failed }, rateLimited: n429, apiUrls: [...urls],
@@ -369,8 +463,24 @@ function summarize(runs) {
   const sweepMax = f => Math.max(0, ...runs.map(r => sum(r.sweep.map(f))));
   const lcpOf = k => per(r => r.cold[k]).filter(x => x != null);
   const inps = per(r => r.inp.value).filter(x => x != null);
+  // 370.13: per journey, cold (first time after sign-in) and warm (a later
+  // session); the flat keys are the worst journey, cold, for a budget to name.
+  const journeys = {};
+  for (const r of runs) for (const side of ['cold', 'warm']) for (const j of (r.journeys || {})[side] || []) {
+    const t = journeys[j.id] || (journeys[j.id] = { cold: { bytes: [], ms: [], missed: 0 }, warm: { bytes: [], ms: [], missed: 0 } });
+    t[side].bytes.push(j.bytes);
+    if (j.usefulMs == null) t[side].missed++; else t[side].ms.push(j.usefulMs);
+  }
+  for (const [id, t] of Object.entries(journeys)) {
+    const side = x => ({ bytes: pct(x.bytes, 50), usefulP75Ms: x.ms.length ? Math.round(pct(x.ms, 75)) : null, missed: x.missed });
+    journeys[id] = { coldBytes: side(t.cold).bytes, coldUsefulP75Ms: side(t.cold).usefulP75Ms, warmBytes: side(t.warm).bytes, warmUsefulP75Ms: side(t.warm).usefulP75Ms, notUseful: t.cold.missed + t.warm.missed };
+  }
+  const jv = Object.values(journeys);
+  const worst = f => { const xs = jv.map(f).filter(x => x != null); return xs.length ? Math.max(...xs) : null; };
   return {
     runs: runs.length,
+    journeys, journeyColdBytes: worst(j => j.coldBytes), journeyUsefulP75Ms: worst(j => j.coldUsefulP75Ms),
+    journeyNotUseful: jv.length ? sum(jv.map(j => j.notUseful)) : null,
     coldBytes: pct(per(r => r.cold.bytes), 50), cachedBytes: pct(per(r => r.cached.bytes), 50), coldRequests: pct(per(r => r.cold.requests), 50),
     lcpP75Ms: lcpOf('lcpProd').length ? Math.round(pct(lcpOf('lcpProd'), 75)) : null,
     lcpWithBannerP75Ms: lcpOf('lcp').length ? Math.round(pct(lcpOf('lcp'), 75)) : null,
@@ -425,21 +535,35 @@ function score(summaries, server, cfg, ratchetOn) {
 // per profile, each with --no-server) into one run: every part's profiles, the union
 // of the API URLs they called (the server probe's list) and the first part's
 // environment. A profile in two parts, or a part with no URL list, is refused.
+// 365.7: a profile measured in --part shares is put back together - its runs in
+// order, scored as one profile; `incomplete` names a profile that lacks some runs.
+// The same run in two parts is refused.
 function mergeParts(files) {
   if (!files.length) throw new Error('--merge needs at least one part file.');
   const result = { when: new Date().toISOString(), env: null, profiles: {}, server: null };
   const urls = new Set();
+  const byName = new Map();
   for (const f of files) {
     const p = JSON.parse(fs.readFileSync(f, 'utf8'));
     if (!Array.isArray(p.apiUrls)) throw new Error(`${f} has no apiUrls: not a part this version of perf-budget.cjs wrote.`);
     for (const [n, prof] of Object.entries(p.profiles || {})) {
-      if (result.profiles[n]) throw new Error(`Profile ${n} is in two parts.`);
-      result.profiles[n] = prof;
+      if (!byName.has(n)) byName.set(n, []);
+      byName.get(n).push(prof);
     }
     p.apiUrls.forEach(u => urls.add(u));
     if (!result.env) result.env = { ...p.env, parts: files.length };
   }
-  return { result, urls: [...urls].sort() };
+  const incomplete = [];
+  for (const [n, profs] of byName) {
+    if (profs.length === 1 && !profs[0].part) { result.profiles[n] = profs[0]; continue; }
+    if (profs.some(x => !x.part || !Array.isArray(x.runs))) throw new Error(`Profile ${n} is in two parts.`);
+    const runs = profs.flatMap(x => x.runs).sort((a, b) => a.run - b.run);
+    const seen = new Set();
+    for (const r of runs) { if (seen.has(r.run)) throw new Error(`Profile ${n} has run ${r.run} in two parts.`); seen.add(r.run); }
+    if (runs.length < Math.max(...profs.map(x => x.of || 0))) incomplete.push(n);
+    result.profiles[n] = { label: profs[0].label, summary: summarize(runs), runs, parts: profs.map(x => x.part).sort() };
+  }
+  return { result, urls: [...urls].sort(), incomplete };
 }
 
 async function main() {
@@ -453,9 +577,9 @@ async function main() {
   }
   const cfg = JSON.parse(fs.readFileSync(args.budgets, 'utf8'));
   const tokens = args.tokens ? fs.readFileSync(args.tokens, 'utf8').replace(/^﻿/, '').split(/\r?\n/).map(s => s.trim()).filter(Boolean) : [];
-  let names, result, urls, ti = 0;
+  let names, result, urls, ti = 0, incomplete = [];
   if (args.merge) {
-    ({ result, urls } = mergeParts(args.merge.split(',').map(s => s.trim()).filter(Boolean)));
+    ({ result, urls, incomplete } = mergeParts(args.merge.split(',').map(s => s.trim()).filter(Boolean)));
     for (const n of Object.keys(result.profiles)) if (!cfg.profiles[n]) throw new Error(`Unknown profile ${n}.`);
     names = Object.keys(cfg.profiles).filter(n => result.profiles[n]);
     if (probe && tokens.length < 4) throw new Error(`Need 4 token lines for the server probe; got ${tokens.length}.`);
@@ -463,7 +587,9 @@ async function main() {
     names = (args.profiles ? args.profiles.split(',') : Object.keys(cfg.profiles)).map(s => s.trim());
     for (const n of names) if (!cfg.profiles[n]) throw new Error(`Unknown profile ${n}.`);
     const runs = +(args.runs || cfg.runs || 3);
-    const need = names.length * runs + (probe ? 4 : 0);
+    if (args.part && probe) throw new Error('--part measures a share of the runs: use it with --no-server and join the parts with --merge.');
+    const mine = partRuns(runs, args.part);
+    const need = names.length * mine.length + (probe ? 4 : 0);
     if (tokens.length < need) throw new Error(`Need ${need} token lines (one per run, 4 for the server probe); got ${tokens.length}.`);
     const pw = resolvePlaywright();
     const browser = await pw.chromium.launch(args.channel ? { channel: args.channel } : {});
@@ -472,14 +598,14 @@ async function main() {
     try {
       for (const name of names) {
         const profile = cfg.profiles[name]; const rs = [];
-        for (let i = 0; i < runs; i++) {
+        for (const i of mine) {
           process.stderr.write(`[perf] ${name} run ${i + 1}/${runs}\n`);
           const r = await oneRun(browser, profile, tokens[ti++], args, cfg);
           r.apiUrls.forEach(u => urlSet.add(u));
-          delete r.apiUrls; rs.push(r);
+          delete r.apiUrls; r.run = i + 1; rs.push(r);
           process.stderr.write(`[perf]   LCP ${Math.round(r.cold.lcpProd)} ms cold, bytes ${r.cold.bytes}/${r.cached.bytes}, INP ${r.inp.value && Math.round(r.inp.value)} ms, heap ${r.memory.heapMB} MB, nodes ${r.memory.nodes}, errors ${r.errors.http.length + r.errors.console.length + r.errors.page.length}\n`);
         }
-        result.profiles[name] = { label: profile.label, summary: summarize(rs), runs: rs };
+        result.profiles[name] = { label: profile.label, summary: summarize(rs), runs: rs, ...(args.part ? { part: args.part, of: runs } : {}) };
       }
     } finally { await browser.close(); }
     urls = [...urlSet].sort();
@@ -499,6 +625,7 @@ async function main() {
     console.log(`\n${n}: ${cfg.profiles[n].label}`);
     console.log(`  bytes cold ${s.coldBytes} / cached ${s.cachedBytes}; requests ${s.coldRequests}; LCP p75 ${s.lcpP75Ms} ms (with env banner ${s.lcpWithBannerP75Ms}); cached LCP p75 ${s.cachedLcpP75Ms}; FCP p75 ${s.fcpP75Ms}`);
     console.log(`  LCP element: ${s.lcpElement}`);
+    for (const [id, j] of Object.entries(s.journeys || {})) console.log(`  journey ${id}: first useful p75 ${j.coldUsefulP75Ms} ms cold / ${j.warmUsefulP75Ms} ms warm; bytes ${j.coldBytes} cold / ${j.warmBytes} warm${j.notUseful ? `; ${j.notUseful} never useful` : ''}`);
     console.log(`  INP p75 ${s.inpP75Ms} ms (${s.inpInteractions} interactions); view switch p50 ${s.switchP50Ms} / p95 ${s.switchP95Ms} ms; CLS max ${s.clsMax}`);
     console.log(`  long tasks: cold max ${s.longTasksColdMaxMs} ms, cold total ${s.longTasksColdTotalMs} ms, run max ${s.longTasksRunMaxMs} ms; DOM nodes max ${s.domNodesMax}; tab after the session ${s.jsHeapMBMax} MB heap, ${s.tabNodesMax} nodes`);
     console.log(`  errors: http ${s.httpErrors}, console ${s.consoleErrors}, page ${s.pageErrors}; overflowing views ${s.viewportOverflow}; unnamed controls ${s.unnamedControls}; unlabelled fields ${s.unlabelledFields}; img no alt ${s.imagesWithoutAlt}; duplicate ids ${s.duplicateIds}; low contrast ${s.lowContrast}; rate-limited ${s.rateLimited}`);
@@ -512,7 +639,7 @@ async function main() {
   for (const m of sc.known) console.log(`KNOWN ${m.scope}.${m.key} = ${m.value} (budget ${m.budget}, ceiling ${m.ceiling})`);
   console.log(`PERF-BUDGET RESULT: ${result.verdict} misses=${sc.misses.length} known=${sc.known.length} out=${args.out || '-'}`);
   if (args['record-gate']) {
-    const ge = gateEvidence(result, Object.keys(cfg.profiles), names, !args['no-server']);
+    const ge = gateEvidence(result, Object.keys(cfg.profiles), names, !args['no-server'], incomplete);
     if (ge.skip) console.log(`gate evidence: not recorded - ${ge.skip}`);
     else {
       const rr = recordGate(path.resolve(args['record-gate']), ge);
@@ -526,4 +653,4 @@ async function main() {
 if (require.main === module) {
   main().then(c => { process.exitCode = c; }).catch(e => { console.error(e.stack || e.message); console.log('PERF-BUDGET RESULT: ERROR misses=0 known=0 out=-'); process.exitCode = 2; });
 }
-module.exports = { gateEvidence, mergeParts, summarize, score, endpointKey, pct, parseArgs, main };
+module.exports = { gateEvidence, mergeParts, partRuns, summarize, score, endpointKey, pct, parseArgs, main };

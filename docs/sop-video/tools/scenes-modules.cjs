@@ -644,7 +644,7 @@ module.exports = {
       await page.waitForTimeout(1200);
     }, '#pos-coupon-code');
     const total = Number((await page.locator('#pos-cart-total').innerText()).replace(/[^0-9.]/g, '')) || 0;
-    await h.step(`The offer appears above the total, by name, with what it took off: ${before.toFixed(2)} becomes ${total.toFixed(2)}.`, async () => {}, '#pos-offers-row');
+    await h.step(`The offer appears in the Savings panel under the items, by name, with what it took off: ${before.toFixed(2)} becomes ${total.toFixed(2)}.`, async () => {}, '#pos-offers-row');
     await h.step('Cash payment.', () => h.type('#pos-cash-tendered', String(Math.ceil(total / 100) * 100 || 100)), '#pos-cash-tendered');
     await h.step('Complete the sale. The discount is recomputed by the server - the till cannot inflate it.', () => h.post('/api/v1/checkout', () => page.locator('#pos-checkout-btn').click()), '#pos-checkout-btn');
     await page.locator('#pos-completed-sale:not(.hidden)').waitFor().catch(() => {});

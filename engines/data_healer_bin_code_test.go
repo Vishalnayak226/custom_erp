@@ -2,6 +2,7 @@ package engines
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"custom_erp/db"
@@ -97,6 +98,23 @@ func TestDataHealBinCodePerBusiness(t *testing.T) {
 		t.Fatalf("a refused run renamed HB-2 to %s", c)
 	}
 	exec(`UPDATE %s.documents SET status = 'Closed' WHERE id = 'HP-S3'`)
+
+	// 370.2: S1 and S2 both have SKU-X on hand and share bin A-01, so the
+	// A-01 SKU-X row cannot be split between them: the list says count it,
+	// the run is refused, and nothing changes until S2 has none left.
+	exec(`INSERT INTO %s.inventory_availability (sku, location_code, on_hand, available) VALUES
+		('SKU-X', 'S1', 5, 5), ('SKU-X', 'S2', 2, 2)`)
+	if _, recs, err := HealRecords(tenant, healBinCode); err != nil || len(recs) == 0 || recs[0].Label != "A-01 at S2 · count SKU-X first" {
+		t.Fatalf("unclear stock not shown: %v %+v", err, recs)
+	}
+	_, err = RunHeal(tenant, healBinCode, "tester", nil)
+	if err == nil || !strings.Contains(err.Error(), "SKU-X in bin A-01 (stores S1, S2)") {
+		t.Fatalf("the heal ran over unclear bin stock: %v", err)
+	}
+	if c := binCodeOf("HB-2"); c != "A-01" {
+		t.Fatalf("a refused run renamed HB-2 to %s", c)
+	}
+	exec(`UPDATE %s.inventory_availability SET on_hand = 0, available = 0 WHERE sku = 'SKU-X' AND location_code = 'S2'`)
 
 	// A typed code another bin has is refused.
 	if _, err := RunHeal(tenant, healBinCode, "tester", map[string]string{"Bin/HB-9": "C-03"}); err == nil {

@@ -52,7 +52,7 @@ async function loadStores() {
     if (!res || !res.ok) return [];
     const rows = await res.json();
     return (Array.isArray(rows) ? rows : [])
-      .map(r => ({ code: r.code || r.id, name: r.name || r.code || r.id }))
+      .map(r => ({ code: r.code || r.id, name: r.name || r.code || r.id, state: r.state || '', region: r.region || '' }))
       .sort((a, b) => String(a.name).localeCompare(String(b.name)));
   } catch (_) { return []; }
 }
@@ -87,7 +87,7 @@ async function renderAPIAccessPanel(container) {
   list.className = 'table-panel api-pad';
   list.innerHTML = `<div class="api-bar">
       ${isAdmin ? '<select class="form-select" id="api-f-scope" aria-label="Whose keys"><option value="mine">Mine</option><option value="all">All</option></select>' : ''}
-      <select class="form-select" id="api-f-status" aria-label="Status"><option value="">Any status</option><option value="active">Active</option><option value="expiring">Expires soon</option><option value="owner_inactive">Owner inactive</option><option value="rotating">Rotating</option><option value="pending_claim">Waiting for developer</option><option value="expired">Expired</option><option value="revoked">Revoked</option></select></div>
+      <select class="form-select" id="api-f-status" aria-label="Status"><option value="">Any status</option><option value="active">Active</option><option value="expiring">Expires soon</option><option value="owner_inactive">Owner inactive</option><option value="rotating">Rotating</option><option value="pending_claim">Waiting for developer</option><option value="paused">Paused</option><option value="expired">Expired</option><option value="revoked">Revoked</option></select></div>
     <div id="api-att"></div>
     <div id="api-list-body"><p class="api-muted">Loading…</p></div>`;
   let keys = [];
@@ -130,8 +130,7 @@ async function renderAPIAccessPanel(container) {
       <div class="form-group"><label class="form-label" for="api-n-mode">Sign-in</label><select id="api-n-mode" class="form-select"><option value="api_key">Secret key</option><option value="oauth_client">App login (OAuth)</option></select></div>
       <div class="form-group"><label class="form-label" for="api-n-exp">Expires</label><select id="api-n-exp" class="form-select">${EXPIRY.map(([v, l]) => `<option value="${v}"${v === '1y' ? ' selected' : ''}>${l}</option>`).join('')}</select>
         <input id="api-n-date" class="form-input" type="date" hidden aria-label="Expiry date"></div>
-      <div class="form-group"><label class="form-label">Stores</label>
-        <details class="api-fine"><summary id="api-n-stores-sum">All stores</summary><div class="api-fine-list" id="api-n-stores">${stores.map(s => `<label class="api-check"><input type="checkbox" value="${esc(s.code)}" data-store> ${esc(s.name)}</label>`).join('') || '<span class="api-muted">No stores.</span>'}</div></details></div>
+      <div class="form-group"><label class="form-label" for="api-n-stores">Stores</label><input id="api-n-stores" class="form-input"></div>
       <div class="form-group"><label class="form-label" for="api-n-ip">IPs</label><input id="api-n-ip" class="form-input" placeholder="Any"></div></div>
     <label class="api-check"><input type="checkbox" id="api-n-dev"> Send to developer instead</label>
     <div class="api-summary" id="api-n-sum"></div>
@@ -139,11 +138,12 @@ async function renderAPIAccessPanel(container) {
   const grid = buildModuleGrid(form.querySelector('#api-n-grid'), mods, {}, updateSummary);
 
   const q = (sel) => form.querySelector(sel);
-  const pickedStores = () => [...form.querySelectorAll('[data-store]:checked')].map(c => c.value);
+  // 389.4: stores are chosen in the shared store picker (by region, state or one by one).
+  const pickedStores = () => q('#api-n-stores').value.split(',').map(s => s.trim()).filter(Boolean);
+  loadViewModule('/view-store.js?v=1').then(m => m.attachStorePicker(q('#api-n-stores'), { stores })).catch(() => {});
 
   function updateSummary() {
     const names = pickedStores();
-    q('#api-n-stores-sum').textContent = names.length ? `${names.length} store${names.length === 1 ? '' : 's'}` : 'All stores';
     q('#api-n-date').hidden = q('#api-n-exp').value !== 'date';
     const until = expiryDate(q('#api-n-exp').value, q('#api-n-date').value);
     q('#api-n-sum').textContent = [q('#api-n-name').value.trim() || 'New key', summaryOf(grid.read(), mods),

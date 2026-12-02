@@ -1,0 +1,80 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "addon-manifest.schema.json",
+  "title": "ERP add-on manifest, version 1",
+  "description": "What an add-on needs, pasted or uploaded on Settings > Add-ons. The server checks every rule here and more (the modules must be in the client's plan, the asking admin must reach them); Test install lists each problem. Unknown fields are refused. engines/addons_sdk_test.go keeps this file in step with the server.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["manifest_version", "id", "name", "version", "publisher", "permissions"],
+  "properties": {
+    "manifest_version": { "const": 1 },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]{2,63}$",
+      "description": "Stays the same for every version of the add-on, e.g. acme.packaging-check. A manifest with an installed id is an upgrade or a rollback."
+    },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$",
+      "description": "major.minor.patch. Higher than the installed version: an upgrade. Lower: a rollback. The same: refused."
+    },
+    "publisher": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "description": { "type": "string" },
+    "requires": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "modules": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Modules that must be turned on for the client."
+        },
+        "event_contract": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "The webhook delivery contract the add-on reads (webhook-event.schema.json). The server refuses a contract newer than it sends."
+        }
+      }
+    },
+    "permissions": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "enum": ["read", "write"] },
+      "description": "Module code to read or write, e.g. {\"procurement\": \"read\"}. The add-on's key reaches these modules and nothing else."
+    },
+    "stores": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Store codes the key may reach. Empty or absent: every store the asking admin reaches."
+    },
+    "events": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^([a-z0-9_-]+\\.[A-Za-z0-9_]+\\.(created|updated|submitted|cancelled|approved)|[A-Za-z0-9_.-]*\\*)$" },
+      "description": "Events to send to webhook_url, named <module>.<DocType>.<event> in a module the add-on may read, or a name ending in * (procurement.*, procurement.GRN.*). Only events of the add-on's own modules are ever sent. Give both events and webhook_url, or neither."
+    },
+    "webhook_url": {
+      "type": "string",
+      "pattern": "^https://",
+      "description": "Where events are sent. https and public only."
+    },
+    "placements": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["doctype", "title"],
+        "properties": {
+          "doctype": { "type": "string", "description": "A document type in a module the add-on is given." },
+          "title": { "type": "string", "minLength": 1, "maxLength": 60 }
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "events": ["webhook_url"],
+    "webhook_url": ["events"]
+  }
+}

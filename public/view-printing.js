@@ -290,7 +290,11 @@ async function renderStickerPrintTab(container) {
     apiFetch('/api/v1/doc/Printer'),
     apiFetch('/api/v1/stickers/history')
   ]);
-  if (!printersRes || !historyRes) return;
+  // 411.2: a refused read (the 429 limiter, a dropped line) shows Retry, never a blank page.
+  if (!printersRes || !historyRes) {
+    renderErrorPanel(container, 'Sticker Printing could not load. Wait a minute and try again.', () => renderView('stickers'));
+    return;
+  }
 
   const printers = printersRes.ok ? await printersRes.json() : [];
   stickerPrinters = printers;
@@ -630,8 +634,8 @@ async function chooseStickerSourceDoc(force = false) {
 async function previewSourceThenPrint(indexes) {
   // 143.6: no printer yet (a new computer) - picking one opens this preview.
   stickerSourceAwaiting = document.getElementById('sticker-printer').value ? null : indexes;
-  const body = stickerSourceRequest(indexes);
-  if (body && await previewStickerRequest(body, 1, document.getElementById('sticker-source-error'))) printStickerSourceLines(indexes);
+  const groups = stickerSourceGroups(indexes);
+  if (groups && await previewStickerGroupsRequest(groups, document.getElementById('sticker-source-error'))) printStickerSourceLines(indexes);
 }
 
 // loadStickerSourcePreview loads the document's lines, all ticked; true when
@@ -702,8 +706,28 @@ const stickerSelectedPrinter = () => {
   return stickerPrinters.find(p => (p.code || p.id) === code) || null;
 };
 function stickerRoll() {
-  const id = (stickerSelectedPrinter() || {}).sticker_template || '';
+  return stickerRollOf(stickerSelectedPrinter());
+}
+function stickerRollOf(printer) {
+  const id = (printer || {}).sticker_template || '';
   return id ? stickerTemplateChoices.find(t => t.id === id) || null : null;
+}
+// 362.2 (user: "Yes, split by roll"): the other sticker printers of this store
+// (or of no store) with a roll set. A line whose template the chosen printer's
+// roll does not fit goes to the first of them whose roll fits it; a line no
+// roll fits stays on the chosen printer, which prints its roll's template.
+function stickerOtherRollPrinters() {
+  const chosen = stickerSelectedPrinter();
+  const store = (window.erpWorkingStore || {}).code || '';
+  return stickerPrinters.filter(p => p !== chosen && (p.status || 'Active') === 'Active' && p.print_role === 'Sticker' &&
+    (!store || !p.location || p.location === store) && stickerRollOf(p));
+}
+function stickerLinePrinter(i) {
+  const chosen = stickerSelectedPrinter();
+  const l = stickerSourceLines[i];
+  const id = stickerSourceTemplates[i] || (l && l.template_id) || '';
+  if (!chosen || stickerFitsRoll(id, stickerRollOf(chosen))) return chosen;
+  return stickerOtherRollPrinters().find(p => stickerFitsRoll(id, stickerRollOf(p))) || chosen;
 }
 // stickerFitsRoll mirrors the server's applyPrinterRoll: '' or 'standard' is
 // the built-in label. True when there is no roll to fit.
@@ -934,12 +958,19 @@ function renderStickerSourceLines() {
   // Stage 137.2: with a roll set on the printer, only templates that fit it
   // are offered, and a line whose rule picks one that does not fit shows the
   // roll's template - what the server prints.
+  // 362.2: a template another roll printer here fits is offered too; its
+  // lines print there, named in the Printer column.
   const roll = stickerRoll();
+  const rolls = roll ? [roll, ...stickerOtherRollPrinters().map(stickerRollOf)] : [];
+  const fitsAny = id => !roll || rolls.some(r => stickerFitsRoll(id, r));
   const choiceOptions = (selected) => [{ id: 'standard', name: 'Standard label' }, ...stickerTemplateChoices]
-    .filter(t => stickerFitsRoll(t.id, roll))
+    .filter(t => fitsAny(t.id))
     .map(t => `<option value="${escapeHTMLText(t.id)}" ${t.id === selected ? 'selected' : ''}>${escapeHTMLText(t.name)}</option>`).join('');
-  stickerSourceLines.forEach((l, i) => { if (stickerSourceTemplates[i] && !stickerFitsRoll(stickerSourceTemplates[i], roll)) stickerSourceTemplates[i] = ''; });
-  const ruleText = l => (roll && !stickerFitsRoll(l.template_id, roll)
+  stickerSourceLines.forEach((l, i) => { if (stickerSourceTemplates[i] && !fitsAny(stickerSourceTemplates[i])) stickerSourceTemplates[i] = ''; });
+  const linePrinters = stickerSourceLines.map((l, i) => stickerLinePrinter(i));
+  // The Printer column shows whenever a line goes to a printer other than the chosen one.
+  const split = linePrinters.some(p => p && p !== stickerSelectedPrinter());
+  const ruleText = l => (!fitsAny(l.template_id)
     ? `${roll.name} (printer preset)` : `${l.template_name} (${STICKER_RULE_TEXT[l.template_rule] || 'no rule'})`);
   const values = stickerSourceLines.map((l, i) => stickerSourceTemplates[i] || '');
   const runValue = values.every(v => v === values[0]) ? values[0] : '__mixed';
@@ -958,7 +989,7 @@ function renderStickerSourceLines() {
       ${keepable(runValue) && allTypes.length ? `<button type="button" class="action-btn" id="sticker-source-keep-all" title="${escapeHTMLText(keepTitle(allTypes.join(', ')))}">Keep for ${escapeHTMLText(allTypes.join(', '))}</button>` : ''}
     </label>
     <table class="s-6b1f0d">
-      <thead><tr><th><input type="checkbox" id="sticker-source-select-all" aria-label="Select all lines"></th><th>Design No</th><th>Combination ID</th><th>Name</th>${anyBatch ? '<th>Batch/Lot</th>' : ''}<th>Category</th><th>Template</th><th>Copies</th><th></th></tr></thead>
+      <thead><tr><th><input type="checkbox" id="sticker-source-select-all" aria-label="Select all lines"></th><th>Design No</th><th>Combination ID</th><th>Name</th>${anyBatch ? '<th>Batch/Lot</th>' : ''}<th class="num">MRP</th><th>Category</th><th>Template</th>${split ? '<th>Printer</th>' : ''}<th>Copies</th><th></th></tr></thead>
       <tbody>
         ${stickerSourceLines.map((l, i) => `
           <tr>
@@ -967,11 +998,13 @@ function renderStickerSourceLines() {
             <td class="s-355794">${escapeHTMLText(l.code || l.sku)}</td>
             <td>${escapeHTMLText(l.name || '')}</td>
             ${anyBatch ? `<td class="s-355794">${escapeHTMLText(l.batch_no || '')}</td>` : ''}
+            <td class="num">${escapeHTMLText(l.mrp > 0 ? formatMoney(l.mrp) : '')}</td>
             <td>${escapeHTMLText(l.category || '')}</td>
             <td><select data-source-template="${i}" class="form-input s-91cb78" aria-label="Template for ${escapeHTMLText(l.sku)}" title="Rule that picked it: ${escapeHTMLText(l.template_rule || 'Standard')}">
               <option value="">${escapeHTMLText(ruleText(l))}</option>
               ${choiceOptions(values[i])}
             </select>${keepable(values[i]) && l.product_type ? ` <button type="button" class="action-btn" data-source-keep="${i}" title="${escapeHTMLText(keepTitle(l.product_type))}">Keep for ${escapeHTMLText(l.product_type)}</button>` : ''}</td>
+            ${split ? `<td>${escapeHTMLText((linePrinters[i] && (linePrinters[i].name || linePrinters[i].code)) || '')}</td>` : ''}
             <td><input type="number" min="1" data-source-copies="${i}" class="form-input s-825185" aria-label="Copies of ${escapeHTMLText(l.sku)}" value="${escapeHTMLText(stickerSourceCopies[i] ?? l.qty)}"></td>
             <td><button class="action-btn" data-source-print-one="${i}">Print</button></td>
           </tr>
@@ -1053,6 +1086,42 @@ async function previewStickerRequest(body, copies, errorEl) {
   return previewStickerLabels(data, { printer, copies, apiFetch });
 }
 
+// previewStickerGroupsRequest (362.2) previews a document print split by
+// roll: each printer's labels, one strip per printer, one Print for all.
+async function previewStickerGroupsRequest(groups, errorEl) {
+  const parts = [];
+  for (const g of groups) {
+    const res = await apiFetch('/api/v1/stickers/print', { method: 'POST', body: JSON.stringify({ ...g.body, preview: true }) });
+    if (!res) return false;
+    const data = await res.json();
+    if (!res.ok) {
+      errorEl.textContent = data.error || 'Could not prepare the preview.';
+      errorEl.classList.remove('hidden');
+      return false;
+    }
+    parts.push({ labels: data, printer: g.printer });
+  }
+  const { previewStickerGroups } = await loadStickerEngine();
+  return previewStickerGroups(parts, { copies: 1, apiFetch });
+}
+
+// stickerSourceGroups (362.2) splits the request for the chosen lines by the
+// printer each goes to (stickerLinePrinter), the chosen printer first; null
+// with the reason shown when there is nothing to print.
+function stickerSourceGroups(indexes) {
+  const body = stickerSourceRequest(indexes);
+  if (!body) return null;
+  const byCode = new Map([[body.printer_code, null]]);
+  indexes.forEach((i, n) => {
+    const p = stickerLinePrinter(i);
+    const code = p ? (p.code || p.id) : body.printer_code;
+    if (!byCode.get(code)) byCode.set(code, { printer: p, indexes: [], lines: [] });
+    byCode.get(code).indexes.push(i);
+    byCode.get(code).lines.push(body.lines[n]);
+  });
+  return [...byCode].filter(([, g]) => g).map(([code, g]) => ({ ...g, body: { ...body, lines: g.lines, printer_code: code } }));
+}
+
 // stickerSourceRequest is the request for the chosen document lines - the
 // same for Print and Preview - or null with the reason shown.
 function stickerSourceRequest(indexes) {
@@ -1069,15 +1138,16 @@ function stickerSourceRequest(indexes) {
     errorEl.classList.remove('hidden');
     return null;
   }
-  const lines = indexes
-    .map(i => stickerSourceLines[i])
-    .filter(Boolean)
-    .map((l, n) => ({
+  // One line per index, in order (stickerSourceGroups pairs them up).
+  const lines = indexes.map(i => {
+    const l = stickerSourceLines[i] || {};
+    return {
       sku: l.sku,
       batch_no: l.batch_no || '',
-      copies: stickerSourceCopies[indexes[n]] || l.qty || 1,
-      template_id: stickerSourceTemplates[indexes[n]] || ''
-    }));
+      copies: stickerSourceCopies[i] || l.qty || 1,
+      template_id: stickerSourceTemplates[i] || ''
+    };
+  });
   return {
     lines, printer_code: printerCode, reprint_reason: stickerReprintReason(),
     source_doctype: stickerSourceDoctype, source_doc_id: stickerSourceDocId
@@ -1088,21 +1158,34 @@ function stickerSourceRequest(indexes) {
 // field (sku + batch_no + copies per line) so the server can address the exact
 // lot's line; the older `skus`/`copies_override` fields are still accepted by
 // both endpoints for the manual flow and any existing client.
+// 362.2: split by roll, each printer's lines go as their own request. When
+// one fails after another printed, the printed lines are unticked and the
+// message names both, so Print again sends only what is left.
 async function printStickerSourceLines(indexes) {
   const errorEl = document.getElementById('sticker-source-error');
-  const body = stickerSourceRequest(indexes);
-  if (!body) return;
-  const printerCode = body.printer_code;
-  const res = await apiFetch('/api/v1/stickers/print', { method: 'POST', body: stickerPrintBody(body) });
-  if (!res) return;
-  const data = await res.json();
-  if (!res.ok) {
-    errorEl.textContent = data.error || 'Failed to print stickers.';
-    errorEl.classList.remove('hidden');
-    return;
+  const groups = stickerSourceGroups(indexes);
+  if (!groups) return;
+  const printed = [];
+  for (const g of groups) {
+    const printerCode = g.body.printer_code;
+    const sent = stickerPrintBody(g.body);
+    const res = await apiFetch('/api/v1/stickers/print', { method: 'POST', body: sent.body });
+    if (!res) return;
+    const data = await res.json();
+    if (!res.ok) {
+      const name = g.printer ? (g.printer.name || printerCode) : printerCode;
+      errorEl.textContent = (printed.length ? `Printed on ${printed.map(p => p.name).join(', ')}. ${name}: ` : '') + (data.error || 'Failed to print stickers.');
+      errorEl.classList.remove('hidden');
+      if (printed.length) {
+        printed.forEach(p => p.indexes.forEach(i => { stickerSourceSelected[i] = false; }));
+        renderStickerSourceLines();
+      }
+      return;
+    }
+    stickerPendingPrint.delete(sent.key);
+    await printStickerRun(data, { printerCode, copies: 1, jobRef: stickerSourceDocId });
+    printed.push({ name: g.printer ? (g.printer.name || printerCode) : printerCode, indexes: g.indexes });
   }
-  stickerPendingPrint = null;
-  await printStickerRun(data, { printerCode, copies: 1, jobRef: stickerSourceDocId });
   (await loadTxnScreen()).txnDone('sticker-print');
   if (stickerSourceQueue.length) {
     const [next, ...rest] = stickerSourceQueue;
@@ -1144,7 +1227,7 @@ async function printScannedSticker(code) {
   }
   const copies = parseInt(document.getElementById('sticker-copies').value, 10) || 1;
   const { body, line } = stickerScanBody(code, printerCode, copies);
-  const res = await apiFetch('/api/v1/stickers/print', { method: 'POST', body: stickerPrintBody(body) });
+  const res = await apiFetch('/api/v1/stickers/print', { method: 'POST', body: stickerPrintBody(body).body });
   if (!res) return;
   const data = await res.json();
   if (!res.ok) {
@@ -1152,7 +1235,7 @@ async function printScannedSticker(code) {
     errorEl.classList.remove('hidden');
     return;
   }
-  stickerPendingPrint = null;
+  stickerPendingPrint.clear();
   await printStickerRun(data, { printerCode, copies: line ? 1 : copies, jobRef: line ? stickerSourceDocId : '' });
   if (listEl) listEl.textContent = `Printed ${copies} × ${line ? line.sku : code}${line && line.batch_no ? ` (lot ${line.batch_no})` : ''}. Scan the next one.`;
   document.getElementById('sticker-sku-input').focus();
@@ -1244,7 +1327,7 @@ async function printStickers() {
   // the labels go silently to a thermal printer or to the print dialog.
   const res = await apiFetch('/api/v1/stickers/print', {
     method: 'POST',
-    body: stickerPrintBody({ skus: stickerSKUs, printer_code: printerCode, reprint_reason: reprintReason, copies })
+    body: stickerPrintBody({ skus: stickerSKUs, printer_code: printerCode, reprint_reason: reprintReason, copies }).body
   });
   if (!res) return;
   const data = await res.json();
@@ -1253,7 +1336,7 @@ async function printStickers() {
     errorEl.classList.remove('hidden');
     return;
   }
-  stickerPendingPrint = null;
+  stickerPendingPrint.clear();
 
   await printStickerRun(data, { printerCode, copies });
   stickerSKUs = [];
@@ -1362,12 +1445,13 @@ export { renderAgentSetupPanel, agentRefreshStatus, agentDetectPrinters, agentTe
 // Stage 55.19: a print request carries a key that survives a failed or
 // timed-out attempt at the same selection, so pressing Print again re-sends
 // the same key and the server writes the print history once. Cleared on
-// success; a different selection gets a new key.
-let stickerPendingPrint = null;
+// success; a different selection gets a new key. 362.2: one key per request
+// (a print split by roll sends one per printer), so it returns { body, key }.
+const stickerPendingPrint = new Map(); // request JSON -> its key
 function stickerPrintBody(payload) {
-  const body = JSON.stringify(payload);
-  if (!stickerPendingPrint || stickerPendingPrint.body !== body) {
-    stickerPendingPrint = { body, key: (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`) };
+  const json = JSON.stringify(payload);
+  if (!stickerPendingPrint.has(json)) {
+    stickerPendingPrint.set(json, crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
   }
-  return JSON.stringify({ ...payload, request_key: stickerPendingPrint.key });
+  return { body: JSON.stringify({ ...payload, request_key: stickerPendingPrint.get(json) }), key: json };
 }

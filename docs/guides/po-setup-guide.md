@@ -37,7 +37,7 @@ This is the order in which to set up an organisation so that its first purchase 
 - [ ] **Your company's registration:** each GSTIN you hold (one per state you are registered in), with its registered name and address.
 - [ ] **Your places:** every store, warehouse and head office with its address, state and PIN code, and a 2–4 letter short code for each (*BDR*, *JPN*, *HO*). The short code prints inside every PO number.
 - [ ] **Your teams:** the departments people work in (Purchase, Accounts, Stores, Sales...).
-- [ ] **Your vendors:** name, GSTIN (or at least the state), email, phone, address, bank account and IFSC; and the TDS sections you deduct under, if any.
+- [ ] **Your vendors:** name, GSTIN (URP for a supplier not registered for GST), state, email, phone, address, bank account and IFSC; and the TDS sections you deduct under, if any.
 - [ ] **What you buy:** categories (*Antique*, *Cotton*), product types (*Necklace*, *Kurta*), the HSN code and GST rate of each, and the attributes you buy in (*Colour*, *Size*, *Purity*...) with their values.
 - [ ] **Who does what:** who raises POs, who approves them (and up to what amount), who receives goods, who checks prices and sets MRP, who pays vendors.
 
@@ -194,7 +194,7 @@ Create these in this order. Each one uses the one before it.
 **Procurement → Vendors → New Vendor.**
 
 - [ ] **Vendor Name** (required).
-- [ ] **GSTIN**, or at least **State**. Without either, the PO cannot tell CGST + SGST from IGST and shows an amber banner.
+- [ ] **GSTIN** and **State** (both required). Type **URP** in GSTIN for a supplier not registered for GST, and choose the State. A real GSTIN fills the State itself. The State lets the PO choose CGST + SGST or IGST.
 - [ ] **Contact Email**: **Send to Vendor** emails the PO here. With none, the buyer downloads the PDF instead.
 - [ ] **Address, City, PIN**: print on the PO.
 - [ ] **Bank Account Number** and **Bank IFSC**: for paying the vendor.
@@ -308,7 +308,7 @@ The full walk of each screen is in the [User Guide](user-guide.md), §6 (PO) and
 
 | You see | Why | Fix |
 |---|---|---|
-| Amber banner: *... has no state — choose it* | The vendor, or the billing store and its Legal Entity, have no GSTIN or State | Choose the state in the banner and click **Save to vendor** / **Save to store**; it is saved on that record for every later PO. Or add it to the vendor (step 10) or the legal entity (step 2), or click **Open store** to fix the store in **Settings › Stores**. |
+| Amber chip **No vendor state** / **No store state** in the top bar | The vendor, or the billing store and its Legal Entity, have no GSTIN or State | Click the chip, choose the state in the popup and click **Save to vendor** / **Save to store**; it is saved on that record for every later PO. Or add it to the vendor (step 10) or the legal entity (step 2), or click **Open store** to fix the store in **Settings › Stores**. |
 | A PO line turns red | That item has no HSN code or GST rate | Fix the item (or its item name) in Setup. |
 | *enter the purchase price* | A line has no purchase price | Every PO line needs one. |
 | *has no approval rule configured* | The PO amount falls in a gap between bands | Close the gap (step 14). |

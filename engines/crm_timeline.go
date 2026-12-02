@@ -78,9 +78,27 @@ func GetCRMTimeline(tenantID, customerID, before string, limit int, kinds []stri
 		"voucher": fmt.Sprintf(`SELECT v.created_at, 'voucher', 'Voucher ' || COALESCE(v.data->>'code', v.id),
 			COALESCE(v.data->>'discount_value', '') || CASE WHEN v.data->>'discount_type' = 'Flat' THEN ' off' ELSE '%% off' END || ' · ' || v.status,
 			NULL::numeric, 'Voucher', v.id FROM %s.documents v WHERE v.doctype = 'Voucher' AND v.deleted_at IS NULL AND v.data->>'customer_id' = $1`, s),
+		// 396.2: a message says where it came from and every status it went
+		// through, from its own history - nothing extra is stored. An SMS
+		// sent because the step's WhatsApp message failed says so (396.3).
 		"message": fmt.Sprintf(`SELECT m.created_at, 'message', m.channel || ' ' || m.purpose || ' message · ' || m.status,
-			COALESCE(m.reason_code || ': ' || COALESCE(m.reason_detail, ''), left(COALESCE(m.rendered_body, ''), 160)),
-			m.cost_actual, 'CRMSend', m.id FROM %s.crm_sends m WHERE m.customer_id = $1`, s),
+			concat_ws(' · ',
+				CASE m.run_kind
+					WHEN 'journey' THEN 'Journey ' || COALESCE((SELECT jj.name FROM %[1]s.crm_journey_runs jr JOIN %[1]s.crm_journeys jj ON jj.id = jr.journey_id
+						WHERE jr.id = regexp_replace(m.run_id, ':[0-9]+$', '')), '')
+					WHEN 'campaign' THEN 'Campaign ' || COALESCE((SELECT d.data->>'name' FROM %[1]s.crm_campaign_runs cr JOIN %[1]s.documents d ON d.id = cr.campaign_id AND d.doctype = 'Campaign'
+						WHERE cr.id = m.run_id), '')
+					ELSE initcap(replace(m.run_kind, '_', ' ')) END,
+				CASE WHEN m.run_kind = 'journey' AND m.channel = 'SMS' AND EXISTS (SELECT 1 FROM %[1]s.crm_sends w WHERE w.run_kind = 'journey'
+					AND w.run_id = m.run_id AND w.customer_id = m.customer_id AND w.channel = 'WhatsApp' AND w.status = 'Failed') THEN 'instead of WhatsApp' END,
+				m.reason_code || ': ' || COALESCE(m.reason_detail, ''),
+				%[2]s,
+				CASE WHEN m.reason_code IS NULL THEN NULLIF(left(COALESCE(m.rendered_body, ''), 160), '') END),
+			m.cost_actual, 'CRMSend', m.id FROM %[1]s.crm_sends m WHERE m.customer_id = $1`, s, crmTrailSQL("m.history", "h.e->>'status'")),
+		// 396.2: the customer's own WhatsApp / SMS replies.
+		"reply": fmt.Sprintf(`SELECT cm.created_at, 'reply', c.channel || ' reply', left(COALESCE(cm.body, ''), 160), NULL::numeric, 'CRMConversation', c.id
+			FROM %[1]s.crm_conversation_messages cm JOIN %[1]s.crm_conversations c ON c.id = cm.conversation_id
+			WHERE c.customer_id = $1 AND cm.direction = 'in'`, s),
 		"ticket": fmt.Sprintf(`SELECT t.created_at, 'ticket', 'Ticket ' || COALESCE(NULLIF(t.data->>'code', ''), t.id) || ' · ' || t.status,
 			left(COALESCE(t.data->>'description', ''), 160), NULL::numeric, 'ServiceTicket', t.id
 			FROM %s.documents t WHERE t.doctype = 'ServiceTicket' AND t.deleted_at IS NULL AND t.data->>'customer' = $1`, s),
@@ -97,8 +115,11 @@ func GetCRMTimeline(tenantID, customerID, before string, limit int, kinds []stri
 			FROM %s.crm_tasks k WHERE k.customer_id = $1`, s),
 		"tier": fmt.Sprintf(`SELECT e.occurred_at, 'tier', 'Tier ' || COALESCE(NULLIF(e.payload->>'from', ''), 'none') || ' to ' || COALESCE(NULLIF(e.payload->>'to', ''), 'none'),
 			'', NULL::numeric, NULL::text, NULL::text FROM %s.crm_events e WHERE e.customer_id = $1 AND e.event_type = 'tier_changed'`, s),
-		"journey": fmt.Sprintf(`SELECT j.started_at, 'journey', 'Journey ' || COALESCE(jj.name, j.journey_id) || ' · ' || j.state, COALESCE(j.exit_reason, ''), NULL::numeric, 'CRMJourney', j.journey_id
-			FROM %s.crm_journey_runs j LEFT JOIN %s.crm_journeys jj ON jj.id = j.journey_id WHERE j.customer_id = $1`, s, s),
+		// 396.2: a journey run shows each step it took, from its own history.
+		"journey": fmt.Sprintf(`SELECT j.started_at, 'journey', 'Journey ' || COALESCE(jj.name, j.journey_id) || ' · ' || j.state,
+			COALESCE(%[2]s, NULLIF(j.exit_reason, ''), ''), NULL::numeric, 'CRMJourney', j.journey_id
+			FROM %[1]s.crm_journey_runs j LEFT JOIN %[1]s.crm_journeys jj ON jj.id = j.journey_id WHERE j.customer_id = $1`, s,
+			crmTrailSQL("j.history", "COALESCE(NULLIF(h.e->>'detail', ''), h.e->>'status')")),
 	}
 	if phone != "" {
 		parts["order"] = fmt.Sprintf(`SELECT o.created_at, 'order', 'Order ' || COALESCE(NULLIF(o.data->>'channel_order_id', ''), o.id) || ' · ' || COALESCE(o.data->>'channel', ''),
@@ -114,7 +135,7 @@ func GetCRMTimeline(tenantID, customerID, before string, limit int, kinds []stri
 		}
 	}
 	var selects []string
-	for _, k := range []string{"bill", "return", "order", "invoice", "points", "voucher", "message", "ticket", "note", "consent", "feedback", "appointment", "task", "journey", "tier"} {
+	for _, k := range []string{"bill", "return", "order", "invoice", "points", "voucher", "message", "reply", "ticket", "note", "consent", "feedback", "appointment", "task", "journey", "tier"} {
 		q, ok := parts[k]
 		if !ok || (len(want) > 0 && !want[k]) {
 			continue
@@ -130,10 +151,11 @@ func GetCRMTimeline(tenantID, customerID, before string, limit int, kinds []stri
 	} else {
 		args = append(args, "")
 	}
-	args = append(args, cutoff.UTC().Format("2006-01-02 15:04:05.999999"), limit+1)
-	// $2 is referenced only by the order part; keep it bound either way.
+	args = append(args, cutoff.UTC().Format("2006-01-02 15:04:05.999999"), limit+1, crmTrailZone(schema))
+	// $2 is referenced only by the order part and $5 only by the trails; keep
+	// both bound either way.
 	query := fmt.Sprintf(`SELECT at, kind, title, COALESCE(detail, ''), amount, COALESCE(ref_doctype, ''), COALESCE(ref_id, '') FROM (%s) t(at, kind, title, detail, amount, ref_doctype, ref_id)
-		WHERE at < $3::timestamp AND ($2::text IS NOT NULL) ORDER BY at DESC LIMIT $4`, strings.Join(selects, " UNION ALL "))
+		WHERE at < $3::timestamp AND ($2::text IS NOT NULL) AND ($5::text IS NOT NULL) ORDER BY at DESC LIMIT $4`, strings.Join(selects, " UNION ALL "))
 	rows, err := db.DB.Query(query, args...)
 	if err != nil {
 		return nil, err
@@ -161,4 +183,25 @@ func GetCRMTimeline(tenantID, customerID, before string, limit int, kinds []stri
 		out.Next = out.Entries[limit-1].At.Format(time.RFC3339Nano)
 	}
 	return out, nil
+}
+
+// crmTrailSQL (396.2) turns a history array ({at, status, detail} entries,
+// crmHistoryEntry) into one line, "label DD Mon HH24:MI → ...", in the
+// customer time zone ($5). An entry without a proper time shows its label
+// alone, so an odd row can never break the timeline.
+func crmTrailSQL(col, label string) string {
+	return fmt.Sprintf(`(SELECT string_agg(concat_ws(' ', %s,
+			CASE WHEN h.e->>'at' ~ '^\d{4}-\d{2}-\d{2}T' THEN to_char((h.e->>'at')::timestamptz AT TIME ZONE $5::text, 'DD Mon HH24:MI') END), ' → ' ORDER BY h.n)
+		FROM jsonb_array_elements(CASE WHEN jsonb_typeof(%s) = 'array' THEN %s ELSE '[]'::jsonb END) WITH ORDINALITY h(e, n))`, label, col, col)
+}
+
+// crmTrailZone is the CRM time zone as a name Postgres knows. crmLocation
+// falls back to a fixed "IST" zone, which Postgres reads as Israel time, so
+// anything Go cannot load as a real zone becomes Asia/Kolkata.
+func crmTrailZone(schema string) string {
+	name := strings.TrimSpace(GetSettingStringForSchema(schema, "crm.time_zone"))
+	if _, err := time.LoadLocation(name); err != nil || name == "" || name == "Local" {
+		return "Asia/Kolkata"
+	}
+	return name
 }

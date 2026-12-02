@@ -22,7 +22,8 @@ func TestStage374BudgetingCreditDunning(t *testing.T) {
 	}
 	cleanupIDs := func(ids ...string) {
 		for _, id := range ids {
-			db.DB.Exec("DELETE FROM "+schema+".gl_postings WHERE document_type='SalesInvoice' AND document_id = $1", id)
+			// 365.8: every posting of the id, not only an invoice's - the voucher's left Rs 900 of expense behind.
+			db.DB.Exec("DELETE FROM "+schema+".gl_postings WHERE document_id = $1", id)
 			db.DB.Exec("DELETE FROM "+schema+".documents WHERE id = $1", id)
 		}
 	}

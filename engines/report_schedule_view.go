@@ -52,9 +52,13 @@ type ReportScheduleView struct {
 	TargetLabel    string   `json:"target_label"` // report label, or layout name
 	Frequency      string   `json:"frequency"`
 	RunAsRole      string   `json:"run_as_role"`
-	Status         string   `json:"status"`   // "Active" or "Paused" (any other stored status as-is)
-	NextRun        string   `json:"next_run"` // the worker's next_run_date
-	Due            bool     `json:"due"`      // the worker runs it on its next tick
+	Status         string   `json:"status"`               // "Active" or "Paused" (any other stored status as-is)
+	NextRun        string   `json:"next_run"`             // the worker's next_run_date
+	RunTime        string   `json:"run_time,omitempty"`   // 424.6: "HH:MM", blank = start of the day
+	StartDate      string   `json:"start_date,omitempty"` // 424.6
+	EndDate        string   `json:"end_date,omitempty"`   // 424.7: blank = never ends
+	Ended          bool     `json:"ended,omitempty"`      // 424.7: the next run falls after the end date
+	Due            bool     `json:"due"`                  // the worker runs it on its next tick
 	FollowingRun   string   `json:"following_run,omitempty"`
 	LastRunAt      string   `json:"last_run_at"`
 	LastResult     string   `json:"last_result"` // "ok", "error", "running", or "" when never run
@@ -72,7 +76,7 @@ func ListReportSchedules(tenantID, userID, role string) ([]ReportScheduleView, e
 	if err != nil {
 		return nil, err
 	}
-	today := BusinessToday()
+	now := scheduleNow()
 	// scheduleDueSQL's columns are unqualified; they resolve to d, the only
 	// table in the outer FROM.
 	rows, err := db.DB.Query(fmt.Sprintf(`
@@ -85,7 +89,7 @@ func ListReportSchedules(tenantID, userID, role string) ([]ReportScheduleView, e
 		WHERE doctype IN ('ScheduledReport', 'DashboardDigest') AND deleted_at IS NULL
 		  AND ($2 OR created_by = $3)
 		ORDER BY doctype DESC, created_at DESC
-		LIMIT 500`, schema, schema), today, HasFullAccess(role), userID)
+		LIMIT 500`, schema, schema), now, HasFullAccess(role), userID)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +107,9 @@ func ListReportSchedules(tenantID, userID, role string) ([]ReportScheduleView, e
 		v := ReportScheduleView{
 			ID: id, Owner: owner, Frequency: str("frequency"), RunAsRole: str("requested_role"),
 			Status: status, NextRun: str("next_run_date"), Due: due, LastRunAt: str("last_run_at"),
+			RunTime: str("run_time"), StartDate: str("start_date"), EndDate: str("end_date"),
 		}
+		v.Ended = v.EndDate != "" && v.NextRun > v.EndDate
 		if v.Frequency == "" {
 			v.Frequency = "Daily" // advanceScheduleDate's own default
 		}
@@ -119,7 +125,7 @@ func ListReportSchedules(tenantID, userID, role string) ([]ReportScheduleView, e
 			}
 		}
 		if due {
-			v.FollowingRun = advanceScheduleDate(v.NextRun, v.Frequency)
+			v.FollowingRun = advanceScheduleRun(v.NextRun, v.RunTime, v.Frequency)
 		}
 		switch last := str("last_run_status"); {
 		case last == "":

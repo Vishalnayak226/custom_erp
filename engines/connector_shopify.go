@@ -2,13 +2,17 @@ package engines
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log"
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
+	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -126,6 +130,174 @@ func callShopifyGraphQL(ctx context.Context, shopDomain, accessToken, query stri
 	return &parsed, nil
 }
 
+// --- 381.2 the login: a Dev Dashboard app's client ID and secret ----------------
+//
+// Since 2026-01-01 a shop can no longer make a "Develop apps" custom app, so
+// its fixed Admin API token is gone for new shops. A Dev Dashboard app gives
+// a client ID and secret instead, which Shopify swaps for a token that lasts
+// 24 hours (the client credentials grant, for a shop in the app's own
+// organisation). The connector asks for that token itself, keeps it in
+// memory and asks again 10 minutes before it runs out. A fixed token saved
+// before still works as it is.
+
+// shopifyTokenURL is where the swap happens. A var so tests use a fake.
+var shopifyTokenURL = func(shopDomain string) string {
+	return fmt.Sprintf("https://%s/admin/oauth/access_token", shopDomain)
+}
+
+type shopifyCachedToken struct {
+	token   string
+	expires time.Time
+}
+
+var (
+	shopifyTokenMu    sync.Mutex
+	shopifyTokenCache = map[string]shopifyCachedToken{}
+)
+
+// shopifyUsesClientCredentials: the login is a client ID and secret.
+func shopifyUsesClientCredentials(cred map[string]string) bool {
+	return strings.TrimSpace(cred["client_id"]) != "" && strings.TrimSpace(cred["client_secret"]) != ""
+}
+
+// shopifyTokenKey keeps one token per shop and app; a new secret gets a new
+// token (only a hash of the secret is held).
+func shopifyTokenKey(cred map[string]string) string {
+	sum := sha256.Sum256([]byte(strings.TrimSpace(cred["client_secret"])))
+	return strings.ToLower(strings.TrimSpace(cred["shop_domain"])) + "|" + strings.TrimSpace(cred["client_id"]) + "|" + hex.EncodeToString(sum[:8])
+}
+
+func forgetShopifyToken(cred map[string]string) {
+	shopifyTokenMu.Lock()
+	delete(shopifyTokenCache, shopifyTokenKey(cred))
+	shopifyTokenMu.Unlock()
+}
+
+// shopifyAccessToken is the Admin API token for a saved login: the kept
+// 24-hour token, a new one when it is near its end, or the fixed token.
+func shopifyAccessToken(ctx context.Context, cred map[string]string) (string, error) {
+	shop := strings.TrimSpace(cred["shop_domain"])
+	if !shopifyUsesClientCredentials(cred) {
+		if t := strings.TrimSpace(cred["access_token"]); t != "" && shop != "" {
+			return t, nil
+		}
+		// CONN-0224 (Stage 25.6): "Live connector credentials missing."
+		return "", &ValidationError{Code: "CONN-0224", Message: "shopify credential missing shop_domain and a login (client_id and client_secret, or access_token) - save them on the channel's Shopify page"}
+	}
+	if shop == "" {
+		return "", &ValidationError{Code: "CONN-0224", Message: "shopify credential missing shop_domain - save it on the channel's Shopify page"}
+	}
+	key := shopifyTokenKey(cred)
+	shopifyTokenMu.Lock()
+	kept, ok := shopifyTokenCache[key]
+	shopifyTokenMu.Unlock()
+	if ok && time.Until(kept.expires) > 10*time.Minute {
+		return kept.token, nil
+	}
+	form := url.Values{"grant_type": {"client_credentials"}, "client_id": {strings.TrimSpace(cred["client_id"])}, "client_secret": {strings.TrimSpace(cred["client_secret"])}}.Encode()
+	headers := map[string]string{"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"}
+	status, body, err := doConnectorRequest(ctx, 20*time.Second, http.MethodPost, shopifyTokenURL(shop), headers, []byte(form), "shopify")
+	if err != nil {
+		if verr, ok := err.(*ValidationError); ok {
+			return "", verr
+		}
+		return "", &ValidationError{Code: "CONN-0226", Message: fmt.Sprintf("shopify token request failed: %v", err)}
+	}
+	var got struct {
+		AccessToken string `json:"access_token"`
+		ExpiresIn   int    `json:"expires_in"`
+	}
+	if status < 200 || status >= 300 || json.Unmarshal(body, &got) != nil || got.AccessToken == "" {
+		return "", &ValidationError{Code: "CONN-0226", Message: shopifyTokenRefusal(status, body)}
+	}
+	life := time.Duration(got.ExpiresIn) * time.Second
+	if got.ExpiresIn <= 0 {
+		life = time.Hour // no life given: ask again soon rather than guess a long one
+	}
+	shopifyTokenMu.Lock()
+	shopifyTokenCache[key] = shopifyCachedToken{token: got.AccessToken, expires: time.Now().Add(life)}
+	shopifyTokenMu.Unlock()
+	return got.AccessToken, nil
+}
+
+// shopifyTokenRefusal turns Shopify's refusal (JSON or an HTML page) into
+// what the administrator does next.
+func shopifyTokenRefusal(status int, body []byte) string {
+	text := strings.ToLower(string(body))
+	switch {
+	case strings.Contains(text, "app_not_installed"):
+		return "the Shopify app is not installed on this shop - in the Dev Dashboard open the app, choose Install app and approve it on Shopify's own page"
+	case strings.Contains(text, "shop_not_permitted"):
+		return "this Shopify app belongs to another organisation - make the app in the Dev Dashboard of the organisation that owns this shop"
+	case strings.Contains(text, "invalid_client") || status == http.StatusUnauthorized:
+		return "Shopify refused the client ID or secret - copy both again from the Dev Dashboard, the app's Settings"
+	}
+	snippet := strings.TrimSpace(string(body))
+	if len(snippet) > 200 {
+		snippet = snippet[:200]
+	}
+	return fmt.Sprintf("Shopify gave no token (HTTP %d): %s", status, snippet)
+}
+
+// MergeShopifyLogin merges one typed login into the saved fields. A blank
+// box keeps what was saved. A client ID or secret typed replaces a fixed
+// token, and a fixed token typed alone replaces the client ID and secret, so
+// the login just typed is the one used. A Dev Dashboard app signs its
+// webhooks with its client secret, so that is the webhook secret unless
+// another is typed. prefix is "" for the main login. It returns what is
+// still missing, or "".
+func MergeShopifyLogin(fields map[string]string, prefix, clientID, clientSecret, accessToken, webhookSecret string) string {
+	clientID, clientSecret = strings.TrimSpace(clientID), strings.TrimSpace(clientSecret)
+	accessToken, webhookSecret = strings.TrimSpace(accessToken), strings.TrimSpace(webhookSecret)
+	switch {
+	case clientID != "" || clientSecret != "":
+		if clientID != "" {
+			fields[prefix+"client_id"] = clientID
+		}
+		if clientSecret != "" {
+			fields[prefix+"client_secret"] = clientSecret
+			if webhookSecret == "" {
+				webhookSecret = clientSecret
+			}
+		}
+		delete(fields, prefix+"access_token")
+	case accessToken != "":
+		fields[prefix+"access_token"] = accessToken
+		delete(fields, prefix+"client_id")
+		delete(fields, prefix+"client_secret")
+	}
+	if webhookSecret != "" {
+		fields[prefix+"webhook_secret"] = webhookSecret
+	}
+	hasID, hasSecret := fields[prefix+"client_id"] != "", fields[prefix+"client_secret"] != ""
+	switch {
+	case hasID != hasSecret:
+		return "both the client ID and the client secret are needed"
+	case !hasID && fields[prefix+"access_token"] == "":
+		return "the app's client ID and client secret are needed"
+	}
+	return ""
+}
+
+// shopifyCall runs one GraphQL request with a saved login. When Shopify
+// refuses a kept token (401: the app was reinstalled or its secret rotated)
+// the token is forgotten and a new one asked for, once.
+func shopifyCall(ctx context.Context, cred map[string]string, query string, vars map[string]interface{}) (*shopifyGraphQLResponse, error) {
+	token, err := shopifyAccessToken(ctx, cred)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := callShopifyGraphQL(ctx, cred["shop_domain"], token, query, vars)
+	if err != nil && shopifyUsesClientCredentials(cred) && strings.Contains(err.Error(), "HTTP 401") {
+		forgetShopifyToken(cred)
+		if token, err = shopifyAccessToken(ctx, cred); err != nil {
+			return nil, err
+		}
+		return callShopifyGraphQL(ctx, cred["shop_domain"], token, query, vars)
+	}
+	return resp, err
+}
+
 var shopifyProductSetMutation = strings.Join([]string{
 	"mutation productSet($input: ProductSetInput!) {",
 	"  productSet(input: $input, synchronous: true) {",
@@ -137,10 +309,9 @@ var shopifyProductSetMutation = strings.Join([]string{
 
 func (shopifyConnector) PublishProduct(ctx context.Context, cred map[string]string, payload ChannelProductPayload) (string, error) {
 	shopDomain := cred["shop_domain"]
-	accessToken := cred["access_token"]
-	if shopDomain == "" || accessToken == "" {
-		// CONN-0224 (Stage 25.6): "Live connector credentials missing."
-		return "", &ValidationError{Code: "CONN-0224", Message: "shopify credential missing shop_domain/access_token, configure it via POST /api/v1/pim/channels/{code}/credentials"}
+	accessToken, err := shopifyAccessToken(ctx, cred) // 381.2: fixed or 24-hour token
+	if err != nil {
+		return "", err
 	}
 
 	metafields := []map[string]interface{}{}
@@ -327,21 +498,16 @@ var shopifyProductQuery = strings.Join([]string{
 // compare "what the channel holds" against "what we would send" field by
 // field without a second payload shape to keep in sync.
 func (shopifyConnector) FetchProductState(ctx context.Context, cred map[string]string, externalID string) (ChannelProductPayload, error) {
-	shopDomain := cred["shop_domain"]
-	accessToken := cred["access_token"]
-	if shopDomain == "" || accessToken == "" {
-		return ChannelProductPayload{}, &ValidationError{Code: "CONN-0224", Message: "shopify credential missing shop_domain/access_token, configure it via POST /api/v1/pim/channels/{code}/credentials"}
-	}
-	resp, err := callShopifyGraphQL(ctx, shopDomain, accessToken, shopifyProductQuery, map[string]interface{}{"id": externalID})
+	resp, err := shopifyCall(ctx, cred, shopifyProductQuery, map[string]interface{}{"id": externalID})
 	if err != nil {
 		return ChannelProductPayload{}, err
 	}
 	var result struct {
 		Product *struct {
-			Title           string `json:"title"`
-			DescriptionHTML string `json:"descriptionHtml"`
-			Vendor          string `json:"vendor"`
-			ProductType     string `json:"productType"`
+			Title           string   `json:"title"`
+			DescriptionHTML string   `json:"descriptionHtml"`
+			Vendor          string   `json:"vendor"`
+			ProductType     string   `json:"productType"`
 			Tags            []string `json:"tags"`
 			Metafields      struct {
 				Edges []struct {

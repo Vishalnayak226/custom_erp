@@ -16,38 +16,90 @@
 // at once and is saved for the user when the chooser closes. Reset goes back
 // to the default; Save for everyone (admin, Store Manager) sets the default.
 // Styles: shell-steady.css (.col-chooser).
+//
+// 370.7: a saved view per role. Between a person's own and the default for
+// everyone sits the view for one role (scope Role, the role in `role`): an
+// admin or Store Manager saves it from the chooser's "Save for" box. A view
+// also keeps its rows' density: Compact rows (table.list-compact) fit more
+// rows on a small screen. Shared saved searches are in shortcuts.js.
 
 const PROFILE = '/api/v1/doc/ReportColumnProfile';
 const esc = s => window.escapeHTMLText(String(s ?? ''));
-const cache = new Map(); // listId -> Promise<{mine, everyone}>
+const cache = new Map(); // listId -> Promise<{mine, role, everyone}>
 const me = () => localStorage.getItem('erp_username') || '';
+export const myRole = () => localStorage.getItem('erp_role') || '';
 
-function canSetDefault() {
-  const role = localStorage.getItem('erp_role') || '';
+export function canSetDefault() {
+  const role = myRole();
   return isAdminRoleName(role) || role === 'Store Manager';
 }
 
-// loadColumnChoice: this user's own choice and the default for everyone
-// (either may be null). Read once a session per list; a save updates it.
+// rolesToShare: the roles a manager may save a view for. An admin reads the
+// client's roles; a Store Manager (who may not) gets the two seeded store
+// roles. The list is read once a session.
+let rolesPromise = null;
+export function rolesToShare() {
+  if (!rolesPromise) {
+    rolesPromise = (async () => {
+      if (isAdminRoleName(myRole())) {
+        try {
+          const res = await apiFetch('/api/v1/admin/roles');
+          if (res && res.ok) {
+            const list = await res.json();
+            if (Array.isArray(list) && list.length) return list.map(String).filter(r => !isAdminRoleName(r)).sort();
+          }
+        } catch (_) { /* fall back below */ }
+      }
+      return ['Cashier', 'Store Manager'];
+    })();
+  }
+  return rolesPromise;
+}
+
+// loadColumnChoice: this user's own choice, their role's view and the default
+// for everyone (any may be null). Read once a session per list; a save
+// updates it.
 export function loadColumnChoice(listId) {
   if (!cache.has(listId)) cache.set(listId, fetchChoice(listId));
   return cache.get(listId);
 }
 
+async function fetchProfiles(reportId) {
+  const res = await apiFetch(`${PROFILE}?report_id=${encodeURIComponent(reportId)}&limit=100`);
+  if (!res || !res.ok) return null;
+  return (await res.json()).filter(p => p.status !== 'Inactive')
+    .sort((a, b) => String(b.id).localeCompare(String(a.id))); // newest first
+}
+
+const isPersonal = p => p.scope !== 'Universal' && p.scope !== 'Role';
+
 async function fetchChoice(listId) {
-  const none = { mine: null, everyone: null };
+  const none = { mine: null, role: null, everyone: null };
   try {
-    const res = await apiFetch(`${PROFILE}?report_id=${encodeURIComponent('list:' + listId)}&limit=50`);
-    if (!res || !res.ok) return none;
-    const rows = (await res.json()).filter(p => p.status !== 'Inactive')
-      .sort((a, b) => String(b.id).localeCompare(String(a.id))); // newest first
+    const rows = await fetchProfiles('list:' + listId);
+    if (!rows) return none;
     return {
-      mine: rows.find(p => p.scope !== 'Universal' && p.owner === me()) || null,
+      mine: rows.find(p => isPersonal(p) && p.owner === me()) || null,
+      role: rows.find(p => p.scope === 'Role' && p.role === myRole()) || null,
       everyone: rows.find(p => p.scope === 'Universal') || null,
     };
   } catch (_) {
     return none;
   }
+}
+
+// chosenDensity: 'Compact' when the view in force says so. Like the columns,
+// the person's own choice wins, then their role's, then everyone's.
+export function chosenDensity(choice) {
+  for (const p of [choice?.mine, choice?.role, choice?.everyone]) {
+    if (p && p.density) return p.density === 'Compact' ? 'Compact' : '';
+  }
+  return '';
+}
+
+// applyDensity: draw a list's rows compact or not.
+export function applyDensity(table, density) {
+  table?.classList.toggle('list-compact', density === 'Compact');
 }
 
 function savedColumns(profile) {
@@ -60,12 +112,13 @@ function savedColumns(profile) {
   }
 }
 
-// chosenKeys: the keys to show, in order - the user's own choice, else the
-// default for everyone, else defaultKeys. A column the choice does not know
-// (added to the list since) stays off; a choice that shows nothing is ignored.
+// chosenKeys: the keys to show, in order - the user's own choice, else their
+// role's view, else the default for everyone, else defaultKeys. A column the
+// choice does not know (added to the list since) stays off; a choice that
+// shows nothing is ignored.
 export function chosenKeys(choice, allKeys, defaultKeys) {
   const known = new Set(allKeys);
-  for (const saved of [savedColumns(choice?.mine), savedColumns(choice?.everyone)]) {
+  for (const saved of [savedColumns(choice?.mine), savedColumns(choice?.role), savedColumns(choice?.everyone)]) {
     if (!saved) continue;
     const keys = saved.filter(c => c && c.visible !== false && known.has(c.key)).map(c => c.key);
     if (keys.length) return [...new Set(keys)];
@@ -73,17 +126,23 @@ export function chosenKeys(choice, allKeys, defaultKeys) {
   return defaultKeys;
 }
 
-async function saveChoice(listId, scope, shown, allKeys) {
+// saveChoice: scope Personal (mine), Role (role, for every user of it) or
+// Universal (everyone). The view keeps its density too.
+async function saveChoice(listId, scope, shown, allKeys, { role = '', density = 'Comfortable' } = {}) {
   const choice = await loadColumnChoice(listId);
-  const existing = scope === 'Universal' ? choice.everyone : choice.mine;
+  let existing = scope === 'Universal' ? choice.everyone : scope === 'Personal' ? choice.mine : null;
+  if (scope === 'Role') {
+    // Another role's view is not in this user's choice: look it up.
+    existing = role === myRole() ? choice.role
+      : ((await fetchProfiles('list:' + listId).catch(() => null)) || []).find(p => p.scope === 'Role' && p.role === role) || null;
+  }
   const columns = JSON.stringify([
     ...shown.map(key => ({ key, visible: true })),
     ...allKeys.filter(k => !shown.includes(k)).map(key => ({ key, visible: false })),
   ]);
-  const record = {
-    report_id: 'list:' + listId, name: scope === 'Universal' ? 'Default for everyone' : 'My columns',
-    owner: me(), scope, columns, status: 'Active',
-  };
+  const name = scope === 'Universal' ? 'Default for everyone' : scope === 'Role' ? `Default for ${role}` : 'My columns';
+  const record = { report_id: 'list:' + listId, name, owner: me(), scope, columns, density, status: 'Active' };
+  if (scope === 'Role') record.role = role;
   const id = existing ? existing.id : `RCP-${Date.now()}`;
   const res = await apiFetch(existing ? `${PROFILE}/${encodeURIComponent(id)}` : PROFILE, {
     method: 'POST', body: JSON.stringify(existing ? record : { id, ...record }),
@@ -93,8 +152,8 @@ async function saveChoice(listId, scope, shown, allKeys) {
     await showApiError(res, 'Your columns were not saved.');
     return false;
   }
-  const next = { ...choice, [scope === 'Universal' ? 'everyone' : 'mine']: { ...record, id } };
-  cache.set(listId, Promise.resolve(next));
+  const slot = scope === 'Universal' ? 'everyone' : scope === 'Personal' ? 'mine' : role === myRole() ? 'role' : '';
+  if (slot) cache.set(listId, Promise.resolve({ ...choice, [slot]: { ...record, id } }));
   return true;
 }
 
@@ -120,8 +179,10 @@ export function columnsButtonHTML(id) {
 
 // openColumnChooser: columns is [{key, label}] in the list's own order; shown
 // the keys on screen now, in order; defaultKeys what Reset shows when there is
-// no default for everyone. onChange(keys) redraws the list.
-export async function openColumnChooser(button, { listId, columns, shown, defaultKeys, onChange }) {
+// no default for everyone. onChange(keys) redraws the list. densityTarget is
+// the element Compact rows marks: the table a screen drew, else the record
+// list's wrapper (view-documents.js redraws its table inside it).
+export async function openColumnChooser(button, { listId, columns, shown, defaultKeys, onChange, densityTarget }) {
   document.querySelector('.col-chooser')?.remove();
   const labels = new Map(columns.map(c => [c.key, c.label]));
   const allKeys = columns.map(c => c.key);
@@ -129,7 +190,20 @@ export async function openColumnChooser(button, { listId, columns, shown, defaul
   const on = new Set(shown);
   const visible = () => order.filter(k => on.has(k));
   const start = visible().join('\n');
-  let settled = false; // saved, reset or saved for everyone - nothing left to save on close
+  let settled = false; // saved, reset or saved for a role or everyone - nothing left to save on close
+  const host = densityTarget || document.getElementById('doc-table-wrapper');
+  const startDense = chosenDensity(await loadColumnChoice(listId)) === 'Compact';
+  let dense = startDense;
+  const density = () => (dense ? 'Compact' : 'Comfortable');
+  const manager = canSetDefault();
+  const roles = manager ? await rolesToShare() : [];
+  let forRole = ''; // the manager's "Save for" pick; '' is everyone
+  // Back to this user's own view, after a save for another role or a Reset.
+  const showMine = async () => {
+    const choice = await loadColumnChoice(listId);
+    onChange(chosenKeys(choice, allKeys, defaultKeys));
+    applyDensity(host, chosenDensity(choice));
+  };
 
   const panel = document.createElement('div');
   panel.className = 'col-chooser';
@@ -144,15 +218,31 @@ export async function openColumnChooser(button, { listId, columns, shown, defaul
         <button type="button" class="action-btn" data-cc-move="-1" data-cc-at="${i}" aria-label="Move ${esc(labels.get(k))} up"${i === 0 ? ' disabled' : ''}>&uarr;</button>
         <button type="button" class="action-btn" data-cc-move="1" data-cc-at="${i}" aria-label="Move ${esc(labels.get(k))} down"${i === order.length - 1 ? ' disabled' : ''}>&darr;</button>
       </div>`).join('')}</div>
+      <label class="col-chooser-dense"><input type="checkbox" data-cc-dense${dense ? ' checked' : ''}> Compact rows</label>
+      ${manager ? `<div class="col-chooser-share">
+        <button type="button" class="btn btn-outline btn-sm" data-cc="share" title="The view a role or everyone sees until they choose their own">Save for</button>
+        <select class="form-select" data-cc-for aria-label="Save for">
+          <option value="">Everyone</option>
+          ${roles.map(r => `<option value="${esc(r)}"${r === forRole ? ' selected' : ''}>${esc(r)}</option>`).join('')}
+        </select>
+      </div>` : ''}
       <div class="col-chooser-foot">
         <button type="button" class="btn btn-outline btn-sm" data-cc="reset">Reset</button>
-        ${canSetDefault() ? '<button type="button" class="btn btn-outline btn-sm" data-cc="everyone" title="The columns everyone sees until they choose their own">Save for everyone</button>' : ''}
         <button type="button" class="btn btn-primary btn-sm" data-cc="done">Done</button>
       </div>`;
   };
   draw();
 
   panel.addEventListener('change', e => {
+    if (e.target.matches('[data-cc-dense]')) {
+      dense = e.target.checked;
+      applyDensity(host, density());
+      return;
+    }
+    if (e.target.matches('[data-cc-for]')) {
+      forRole = e.target.value;
+      return;
+    }
     const k = e.target.dataset?.ccKey;
     if (k === undefined) return;
     if (e.target.checked) on.add(k); else on.delete(k);
@@ -172,19 +262,21 @@ export async function openColumnChooser(button, { listId, columns, shown, defaul
     }
     const act = e.target.closest('[data-cc]')?.dataset.cc;
     if (act === 'done') panel.hidePopover();
-    if (act === 'everyone') {
-      if (!await saveChoice(listId, 'Universal', visible(), allKeys)) return;
-      // The one who sets the default sees it too.
-      await dropMine(listId);
+    if (act === 'share') {
+      const role = forRole;
+      if (!await saveChoice(listId, role ? 'Role' : 'Universal', visible(), allKeys, { role, density: density() })) return;
       settled = true;
-      showToast('Columns saved for everyone.', { variant: 'success' });
+      // The one who sets everyone's or their own role's view sees it too;
+      // after saving another role's, they go back to their own.
+      if (!role || role === myRole()) await dropMine(listId);
+      else await showMine();
+      showToast(`View saved for ${role || 'everyone'}.`, { variant: 'success' });
       panel.hidePopover();
     }
     if (act === 'reset') {
       if (!await dropMine(listId)) return;
       settled = true;
-      const choice = await loadColumnChoice(listId);
-      onChange(chosenKeys(choice, allKeys, defaultKeys));
+      await showMine();
       panel.hidePopover();
     }
   });
@@ -193,7 +285,7 @@ export async function openColumnChooser(button, { listId, columns, shown, defaul
     panel.remove();
     button.setAttribute('aria-expanded', 'false');
     button.focus({ preventScroll: true });
-    if (!settled && visible().join('\n') !== start) saveChoice(listId, 'Personal', visible(), allKeys);
+    if (!settled && (visible().join('\n') !== start || dense !== startDense)) saveChoice(listId, 'Personal', visible(), allKeys, { density: density() });
   });
 
   document.body.appendChild(panel);
@@ -249,7 +341,9 @@ export async function tableColumns(table, listId, off = []) {
       row.appendChild(c);
     });
   };
-  let current = chosenKeys(await loadColumnChoice(listId), allKeys, defaultKeys);
+  const choice = await loadColumnChoice(listId);
+  let current = chosenKeys(choice, allKeys, defaultKeys);
+  applyDensity(table, chosenDensity(choice)); // 370.7
   const apply = keys => {
     current = keys;
     const shownIdx = keys.map(k => indexOf.get(k)).filter(i => i !== undefined);
@@ -268,7 +362,7 @@ export async function tableColumns(table, listId, off = []) {
   }
   return {
     open: button => openColumnChooser(button, {
-      listId, columns: columns.map(c => ({ key: c.key, label: c.key })), shown: current, defaultKeys, onChange: apply,
+      listId, columns: columns.map(c => ({ key: c.key, label: c.key })), shown: current, defaultKeys, onChange: apply, densityTarget: table,
     }),
   };
 }

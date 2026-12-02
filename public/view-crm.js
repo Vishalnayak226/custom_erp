@@ -322,8 +322,8 @@ export async function crmCustomerPage(host, id) {
           { label: '', html: w => `<button class="action-btn" data-hold="${crmEsc(w.item_code)}">Ask the store to keep it</button> <button class="action-btn" data-unwish="${w.id}">Remove</button>` }], c.wishlist, { empty: 'Nothing on the wish list.' })}</section>
     </div>
     <h3 class="crm-section">Timeline</h3>
-    <div class="crm-filters">${crmField('cp-tk', 'Show', crmSelect('cp-tk', [['', 'Everything'], ['bill,return,order,invoice', 'Bills and returns'], ['points,voucher', 'Points and vouchers'],
-      ['message', 'Messages'], ['ticket,feedback', 'Tickets and feedback'], ['note,task,appointment', 'Notes, tasks, appointments'], ['consent', 'Consent'], ['journey', 'Journeys']]))}</div>
+    <div class="crm-filters">${crmField('cp-tk', 'Show', crmSelect('cp-tk', [['', 'Everything'], ['bill,return,order,invoice', 'Bills and returns'], ['points,voucher', 'Points and coupons'],
+      ['message,reply', 'Messages'], ['ticket,feedback', 'Tickets and feedback'], ['note,task,appointment', 'Notes, tasks, appointments'], ['consent', 'Consent'], ['journey', 'Journeys']]))}</div>
     <ol class="crm-timeline" id="cp-tl"></ol><button class="btn btn-outline btn-sm" type="button" id="cp-more" hidden>Show older</button>`;
   body.querySelectorAll('[data-cust]').forEach(a => a.addEventListener('click', (e) => { e.preventDefault(); crmGo('customers', 'customer', { id: a.dataset.cust }); }));
   host.querySelector('#cp-edit').addEventListener('click', () => crmGo('customers', 'profile', { id }));

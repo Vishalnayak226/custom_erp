@@ -322,6 +322,10 @@ func DispatchTransferOrderOpts(tenantID, transferOrderID, userID string, opts Di
 		balances = append(balances, bal)
 	}
 
+	// Item 340.17: the value of what left goes to Stock in Transit.
+	if err := postTransitDispatchTx(tx, tenantID, schema, transferOrderID, fromWarehouse, data, dispatched); err != nil {
+		return err
+	}
 	dispatchedBytes, _ := json.Marshal(dispatched)
 	balanceBytes, _ := json.Marshal(balances)
 	data["status"] = "Dispatched"

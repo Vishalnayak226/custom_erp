@@ -38,7 +38,7 @@ The planning run works out, for every store and warehouse in one legal entity, w
 
 The run moves stock before it buys. A location that can spare stock above its display floor and its own needs gives it to a location that needs it, if both are in the same legal entity and the stock arrives in time. Otherwise the warehouse sends it, or the line becomes a purchase. Each donor piece is used once. Dead stock is never moved; it goes on the exit list.
 
-**Planning Runs** lists each run: when, by whom (*Nightly* for the night run), the transfers and purchases proposed, how many were urgent, the locations held and the exceptions. **Details** shows each exception, such as a vendor below its minimum order value.
+**Planning Runs** lists each run: when, by whom (*Nightly* for the night run), the transfers and purchases proposed, how many were urgent, the locations held and the exceptions. **Details** shows each exception, such as a vendor below its minimum order value. Its **Allocator gap** is the pieces the run bought that another choice of donors, under the same rules, could have moved from stock. 0 is normal.
 
 ## Work the proposals
 

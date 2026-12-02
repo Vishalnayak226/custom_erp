@@ -43,6 +43,7 @@ func pageInventoryFiles(root, stamp string) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	ix := buildRegressionIndex(root, routes) // 370.16
 	appJS, err := os.ReadFile(filepath.Join(root, "public", "app.js"))
 	if err != nil {
 		return nil, err
@@ -155,7 +156,7 @@ func pageInventoryFiles(root, stamp string) (map[string][]byte, error) {
 			continue
 		}
 		actionCount += len(rows)
-		writeRouteTable(&body, rows)
+		writeRouteTable(&body, rows, ix)
 	}
 
 	var uncalled []server.RouteAccess
@@ -174,10 +175,12 @@ func pageInventoryFiles(root, stamp string) (map[string][]byte, error) {
 		"A module gate also needs the module switched on for the client, and generic record routes also need the role's per-doctype grant. "+
 		"**Methods** are every method registered for the called path; the source is not parsed for which one it sends, and a path built from a base is matched to every route under that base. "+
 		"**Nothing here was inspected live** and tabs are not derived from source: 55.0F records both. "+
-		"**Failure behaviour** is one shared contract for every screen (47.10.6): a refused permission shows *No access*, a missing record *Not found*, any other load failure *Nothing was changed. Trying again is safe.* with a retry.\n\n",
+		"**Failure behaviour** is one shared contract for every screen (47.10.6): a refused permission shows *No access*, a missing record *Not found*, any other load failure *Nothing was changed. Trying again is safe.* with a retry. "+
+		"**Command** and **Tests** make this the screen-to-test index (370.16): the `engines` functions the handler calls, directly or through one server helper, leaving out shared helpers more than 25 handlers call; "+
+		"then the test files that reach the route, a server test naming its path or handler first, then an engines test calling its command. Add a screen's regression to the file listed; **none** means no test reaches the route yet.\n\n",
 		strings.Join(server.InventoryRoles(), ", "))
-	fmt.Fprintf(&b, "| Count | |\n|---|---|\n| Front-end files with screens or API calls | %d |\n| Screens in the shell registry | %d |\n| File-to-route actions | %d |\n| Registered `/api` routes | %d |\n| Routes no front-end file calls | %d |\n| Calls matching no route | %d |\n\n",
-		strings.Count(body.String(), "### `public/"), screenCount, actionCount, len(routes), len(uncalled), len(unmatched))
+	fmt.Fprintf(&b, "| Count | |\n|---|---|\n| Front-end files with screens or API calls | %d |\n| Screens in the shell registry | %d |\n| File-to-route actions | %d |\n| Registered `/api` routes | %d |\n| Routes no front-end file calls | %d |\n| Calls matching no route | %d |\n| Routes no test reaches | %d |\n\n",
+		strings.Count(body.String(), "### `public/"), screenCount, actionCount, len(routes), len(uncalled), len(unmatched), ix.untested(routes))
 	b.WriteString("## Screens and front-end files\n\n")
 	b.WriteString(body.String())
 	if len(noCalls) > 0 {
@@ -188,11 +191,11 @@ func pageInventoryFiles(root, stamp string) (map[string][]byte, error) {
 	if len(gaps) > 0 {
 		b.WriteString("| Screen | View | File | Owner | Help article |\n|---|---|---|---|---|\n" + strings.Join(gaps, "\n") + "\n\n")
 	}
-	if err := writeSetupSections(&b, root, routes); err != nil {
+	if err := writeSetupSections(&b, root, routes, ix); err != nil {
 		return nil, err
 	}
 	b.WriteString("## Routes no front-end file calls\n\nIntegration, device, webhook or customer-link routes, calls built in a way the scan cannot read, or routes nothing uses. Inspect before relying on either.\n\n")
-	writeRouteTable(&b, uncalled)
+	writeRouteTable(&b, uncalled, ix)
 	b.WriteString("## Calls matching no registered route\n\nA path in front-end source that no `/api` registration in routes.go matches: a comment, a path built from pieces, or a call that will fail.\n\n| File | Call |\n|---|---|\n")
 	for _, u := range unmatched {
 		fmt.Fprintf(&b, "| `%s` | `%s` |\n", u[0], u[1])
@@ -335,8 +338,8 @@ func segmentsMatch(call, pattern []string) (int, bool) {
 	return score, len(call) == len(pattern)
 }
 
-func writeRouteTable(b *strings.Builder, rows []server.RouteAccess) {
-	b.WriteString("| Method | Route | Handler | Gate | Capability | Roles |\n|---|---|---|---|---|---|\n")
+func writeRouteTable(b *strings.Builder, rows []server.RouteAccess, ix regressionIndex) {
+	b.WriteString("| Method | Route | Handler | Gate | Capability | Roles | Command | Tests |\n|---|---|---|---|---|---|---|---|\n")
 	for _, r := range rows {
 		gate := strings.Trim(r.ModuleGate+" / "+r.FeatureGate, " /")
 		capability := r.Capability
@@ -345,7 +348,7 @@ func writeRouteTable(b *strings.Builder, rows []server.RouteAccess) {
 		} else {
 			capability = r.Level + ": " + capability
 		}
-		fmt.Fprintf(b, "| %s | `%s` | `%s` | %s | %s | %s |\n", r.Method, r.Path, r.Handler, gate, capability, inventoryRoles(r))
+		fmt.Fprintf(b, "| %s | `%s` | `%s` | %s | %s | %s | %s | %s |\n", r.Method, r.Path, r.Handler, gate, capability, inventoryRoles(r), ix.commandCell(r.Pattern), ix.testsCell(r.Pattern))
 	}
 	b.WriteString("\n")
 }
@@ -364,7 +367,7 @@ func inventoryRoles(r server.RouteAccess) string {
 
 // writeSetupSections covers the pages generated from metadata rather than a
 // file: one generic list and form per doctype, and Settings → Configuration.
-func writeSetupSections(b *strings.Builder, root string, routes []server.RouteAccess) error {
+func writeSetupSections(b *strings.Builder, root string, routes []server.RouteAccess, ix regressionIndex) error {
 	raw, err := os.ReadFile(filepath.Join(root, "docs/data/registry-snapshot.json"))
 	if err != nil {
 		return err
@@ -393,7 +396,7 @@ func writeSetupSections(b *strings.Builder, root string, routes []server.RouteAc
 			settingRoutes = append(settingRoutes, r)
 		}
 	}
-	writeRouteTable(b, docRoutes)
+	writeRouteTable(b, docRoutes, ix)
 	b.WriteString("| Module | Record types |\n|---|---|\n")
 	for _, m := range modules {
 		names := byModule[m]
@@ -401,7 +404,7 @@ func writeSetupSections(b *strings.Builder, root string, routes []server.RouteAc
 		fmt.Fprintf(b, "| %s | %s |\n", m, strings.Join(names, ", "))
 	}
 	b.WriteString("\n## Configuration settings\n\nSettings → Configuration renders the settings registry by module, through the routes below.\n\n")
-	writeRouteTable(b, settingRoutes)
+	writeRouteTable(b, settingRoutes, ix)
 	count := map[string]int{}
 	for _, d := range engines.ListSettingDefinitions() {
 		count[d.Module]++

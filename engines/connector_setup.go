@@ -37,9 +37,10 @@ var partnerSetup = connectorSetupGuide{
 var connectorSetupGuides = map[string]connectorSetupGuide{
 	"Shopify": {fields: []ConnectorSetupField{
 		{Key: "shop_domain", Label: "Shop domain", Where: "your-store.myshopify.com - the address of your Shopify admin"},
-		{Key: "access_token", Label: "Admin API access token", Where: "Shopify admin → Settings → Apps and sales channels → Develop apps → your app → API credentials"},
-	}, steps: []string{"Create a custom app in Shopify and give it read_orders, read_products, write_products, write_inventory and write_fulfillments.",
-		"Install the app, copy the Admin API access token once, and save it here with the shop domain."}},
+		{Key: "client_id", Label: "Client ID", Where: "Shopify Dev Dashboard → Apps → your app → Settings"},
+		{Key: "client_secret", Label: "Client secret", Where: "shown with the client ID"},
+	}, steps: []string{"In the Shopify Dev Dashboard (dev.shopify.com, same organisation as the shop) create an app, then a version with the scopes in Admin Guide B.3.20; leave Use legacy install flow off.",
+		"Release the version, choose Install app and approve it on Shopify's page; then save the client ID and secret here with the shop domain - the ERP renews the 24-hour token itself. A fixed Admin API token from an older custom app still works instead."}},
 	"Amazon": {fields: []ConnectorSetupField{
 		{Key: "seller_id", Label: "Seller (merchant) ID", Where: "Seller Central → Settings → Account Info → Merchant Token"},
 		{Key: "marketplace_id", Label: "Marketplace ID", Where: "A21TJRUUN4KGV for amazon.in"},

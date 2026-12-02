@@ -51,7 +51,7 @@ func TestStage5517LoyaltyOverview(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	list, err := ListVoucherOverview(tenantID)
+	list, err := ListVoucherOverview(tenantID, "Admin")
 	if err != nil {
 		t.Fatalf("ListVoucherOverview: %v", err)
 	}

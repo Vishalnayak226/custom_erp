@@ -108,6 +108,16 @@ td.row-actions-cell, .po-row-actions { white-space: nowrap; }
 .col-chooser-row label { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px; cursor: pointer; }
 .col-chooser-row .action-btn { min-width: 26px; padding: 2px 6px; }
 .col-chooser-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding-top: 8px; margin-top: 6px; border-top: 1px solid var(--border-color); }
+/* 370.7: Compact rows, and the manager's "Save for" a role or everyone. */
+.col-chooser-dense { display: flex; align-items: center; gap: 8px; padding: 8px 4px 2px; margin-top: 6px; border-top: 1px solid var(--border-color); cursor: pointer; }
+.col-chooser-share { display: flex; align-items: center; gap: 6px; padding-top: 6px; }
+.col-chooser-share .form-select { flex: 1; min-width: 0; width: auto; }
+/* A compact list (the class sits on the table or the record list's wrapper)
+   fits more rows on a small screen. */
+.list-compact td { padding-top: 4px; padding-bottom: 4px; }
+.list-compact th { padding-top: 6px; padding-bottom: 6px; }
+/* 370.6: after Back, the row last opened on that screen (shell-steady.js). */
+tr.back-picked > td { background-color: var(--primary-light); }
 
 /* 276.9: an empty list is only as tall as its one row - styles.css lets the
    last list panel fill the window, which left a large blank box. The

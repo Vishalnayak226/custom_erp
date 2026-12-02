@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"custom_erp/db"
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"log"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -269,7 +272,7 @@ func reportRowsToCSV(def ReportDefinition, rows []map[string]interface{}) (strin
 	for _, row := range rows {
 		record := make([]string, len(keys))
 		for i, k := range keys {
-			record[i] = fmt.Sprintf("%v", row[k])
+			record[i] = reportCellText(row[k])
 		}
 		if err := w.Write(record); err != nil {
 			return "", err
@@ -277,6 +280,108 @@ func reportRowsToCSV(def ReportDefinition, rows []map[string]interface{}) (strin
 	}
 	w.Flush()
 	return buf.String(), nil
+}
+
+// reportCellText is how one report cell reads in a CSV or Excel file
+// (424.1): an empty value is a blank cell, never "<nil>", and a number keeps
+// its plain digits (1500000, not 1.5e+06).
+func reportCellText(v interface{}) string {
+	switch t := v.(type) {
+	case nil:
+		return ""
+	case string:
+		return t
+	case float64:
+		return strconv.FormatFloat(t, 'f', -1, 64)
+	case float32:
+		return strconv.FormatFloat(float64(t), 'f', -1, 32)
+	}
+	return fmt.Sprintf("%v", v)
+}
+
+// reportCodeColumnWords mark a column whose digits are a code, not an
+// amount: Excel would drop a barcode's leading zero or show a phone number
+// as 9.88E+09, so such a column stays text in the Excel download.
+var reportCodeColumnWords = []string{"code", "barcode", "ean", "sku", "phone", "mobile", "pin", "gstin", "pan", "hsn", "no", "no.", "number", "id", "account", "ifsc", "ref", "reference", "upc", "imei", "serial"}
+
+func reportCodeColumn(label string) bool {
+	for _, w := range strings.Fields(strings.ToLower(strings.NewReplacer("_", " ", "/", " ", "#", " no ").Replace(label))) {
+		for _, c := range reportCodeColumnWords {
+			if w == c {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// reportExportNumber reads an exported cell as a number Excel can add up:
+// plain digits only, no leading zero (a code) and at most 15 significant
+// digits (beyond that Excel rounds).
+func reportExportNumber(cell string) (float64, bool) {
+	t := strings.TrimSpace(cell)
+	if t == "" || t != cell {
+		return 0, false
+	}
+	digits := strings.TrimPrefix(t, "-")
+	whole, frac, _ := strings.Cut(digits, ".")
+	if whole == "" || len(whole)+len(frac) > 15 || (len(whole) > 1 && whole[0] == '0') {
+		return 0, false
+	}
+	for _, r := range whole + frac {
+		if r < '0' || r > '9' {
+			return 0, false
+		}
+	}
+	f, err := strconv.ParseFloat(t, 64)
+	return f, err == nil
+}
+
+// ReportExportCSVToXLSX turns a finished export's stored CSV into an Excel
+// workbook at download time (424.2), so one stored file serves both formats.
+// The header row is bold and stays in view, amounts become numbers, and the
+// apostrophe the CSV puts before a cell that starts like a formula is dropped
+// (an Excel text cell is never run as a formula).
+func ReportExportCSVToXLSX(csvBytes []byte, sheetName string) ([]byte, error) {
+	r := csv.NewReader(bytes.NewReader(csvBytes))
+	r.FieldsPerRecord = -1
+	records, err := r.ReadAll()
+	if err != nil {
+		return nil, err
+	}
+	sheet := XLSXSheet{Name: sheetName, FreezeRows: 1}
+	var codeCol []bool
+	for i, rec := range records {
+		row := make([]XLSXCell, len(rec))
+		for j, cell := range rec {
+			if strings.HasPrefix(cell, "'") && sanitizeCSVCell(cell[1:]) == cell {
+				cell = cell[1:]
+			}
+			if j >= len(sheet.ColWidths) {
+				sheet.ColWidths = append(sheet.ColWidths, 8)
+			}
+			if w := float64(len([]rune(cell))) + 2; w > sheet.ColWidths[j] {
+				sheet.ColWidths[j] = w
+				if w > 50 {
+					sheet.ColWidths[j] = 50
+				}
+			}
+			if i == 0 {
+				row[j] = XLSXCell{Text: cell, Header: true}
+				codeCol = append(codeCol, reportCodeColumn(cell))
+				continue
+			}
+			if j >= len(codeCol) || !codeCol[j] {
+				if f, ok := reportExportNumber(cell); ok {
+					row[j] = XLSXCell{Num: f, IsNum: true, Plain: !strings.Contains(cell, ".")}
+					continue
+				}
+			}
+			row[j] = XLSXCell{Text: cell}
+		}
+		sheet.Rows = append(sheet.Rows, row)
+	}
+	return WriteXLSX(sheet)
 }
 
 // SweepReportExportJobRetention (BLD-046) deletes terminal (Completed/

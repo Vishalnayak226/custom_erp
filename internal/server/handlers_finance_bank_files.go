@@ -17,11 +17,18 @@ func handleBankStatementImport(w http.ResponseWriter, r *http.Request) {
 		BankAccount string `json:"bank_account"`
 		Format      string `json:"format"`
 		Content     string `json:"content"`
+		Preview     bool   `json:"preview"` // 370.11: read the file, write nothing
 	}
 	if !decodeFinanceBody(w, r, &req) {
 		return
 	}
-	res, err := engines.ImportBankStatement(tenantID, req.BankAccount, req.Format, req.Content, username)
+	var res *engines.BankImportResult
+	var err error
+	if req.Preview {
+		res, err = engines.PreviewBankStatement(tenantID, req.BankAccount, req.Format, req.Content)
+	} else {
+		res, err = engines.ImportBankStatement(tenantID, req.BankAccount, req.Format, req.Content, username)
+	}
 	if err != nil {
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return

@@ -80,6 +80,10 @@ func HiddenFieldsForRole(tenantID, role, doctype string) ([]string, error) {
 	if doctype == "Customer" && !RoleSeesContacts(tenantID, role) {
 		hidden = append(hidden, "phone", "email")
 	}
+	// 403.6: nor are coupon codes a role sees masked.
+	if doctype == "Voucher" && !RoleSeesVoucherCodes(tenantID, role) {
+		hidden = append(hidden, "code")
+	}
 	return hidden, nil
 }
 
@@ -97,6 +101,9 @@ func FilterFieldsForRole(tenantID, role, doctype string, data map[string]interfa
 	// and email masked - here, so every Customer read agrees.
 	if doctype == "Customer" {
 		MaskCustomerContacts(tenantID, role, data)
+	}
+	if doctype == "Voucher" { // 403.6
+		MaskVoucherCodes(tenantID, role, data)
 	}
 	return data, nil
 }

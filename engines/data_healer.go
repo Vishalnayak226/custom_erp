@@ -24,6 +24,11 @@ import (
 // nothing to fix in a client is recorded Done the first time it is checked,
 // so a client set up after the release never sees it.
 //
+// A Repeatable heal (368.3) is the exception: it follows a setting the client
+// can change again, so it is never recorded Done. It waits whenever records
+// need it, runs as often as asked, and stays off the strip above every screen
+// (it is the client's choice, not a fix every record needs).
+//
 // A new heal is one healDef added to dataHeals.
 
 const (
@@ -52,7 +57,8 @@ type HealState struct {
 	FieldLabel string   `json:"field_label"`
 	Doctypes   []string `json:"doctypes"`
 	MaxLen     int      `json:"max_len,omitempty"`
-	ReadOnly   bool     `json:"read_only,omitempty"` // 332.10: the list takes no typed value
+	ReadOnly   bool     `json:"read_only,omitempty"`  // 332.10: the list takes no typed value
+	Repeatable bool     `json:"repeatable,omitempty"` // 368.3: never recorded Done; runs again when records need it
 	Status     string   `json:"status"`
 	Count      int      `json:"count"`
 	DoneAt     string   `json:"done_at,omitempty"`
@@ -79,6 +85,7 @@ type healDef struct {
 	Doctypes                    []string
 	MaxLen                      int
 	ReadOnly                    bool // the screen shows current and proposed as text, nothing to type
+	Repeatable                  bool // 368.3: never recorded Done - see the file comment
 	// count is how many records still need the heal.
 	count func(q healQuerier, schema string) (int, error)
 	// records lists up to limit of them with the value each would get.
@@ -92,7 +99,7 @@ type healDef struct {
 }
 
 func dataHeals() []healDef {
-	return []healDef{itemAliasHeal(), printerNameHeal(), orderRouteHeal(), binCodeHeal(), discountTypesHeal(), grniHeal()}
+	return []healDef{itemAliasHeal(), printerNameHeal(), orderRouteHeal(), binCodeHeal(), discountTypesHeal(), grniHeal(), barcodeLengthHeal()}
 }
 
 func findHeal(id string) (healDef, bool) {
@@ -112,7 +119,7 @@ func dataHealDocID(tenantID, healID string) string {
 }
 
 func (h healDef) state() HealState {
-	return HealState{ID: h.ID, Item: h.Item, Title: h.Title, FieldLabel: h.FieldLabel, Doctypes: h.Doctypes, MaxLen: h.MaxLen, ReadOnly: h.ReadOnly}
+	return HealState{ID: h.ID, Item: h.Item, Title: h.Title, FieldLabel: h.FieldLabel, Doctypes: h.Doctypes, MaxLen: h.MaxLen, ReadOnly: h.ReadOnly, Repeatable: h.Repeatable}
 }
 
 // readHealDone fills st from the heal's DataHeal record; false when it has none.
@@ -171,12 +178,18 @@ func ListHeals(tenantID string) ([]HealState, error) {
 
 func healStateOf(schema, tenantID string, h healDef) (HealState, error) {
 	st := h.state()
-	if done, err := readHealDone(db.DB, schema, dataHealDocID(tenantID, h.ID), &st); err != nil || done {
-		return st, err
+	if !h.Repeatable {
+		if done, err := readHealDone(db.DB, schema, dataHealDocID(tenantID, h.ID), &st); err != nil || done {
+			return st, err
+		}
 	}
 	n, err := h.count(db.DB, schema)
 	if err != nil {
 		return st, err
+	}
+	if n == 0 && h.Repeatable {
+		st.Status = HealStatusDone // nothing to heal now; never recorded, so it can wait again
+		return st, nil
 	}
 	if n == 0 {
 		if err := recordHealDone(db.DB, schema, tenantID, h, "system", 0, 0); err != nil {
@@ -254,7 +267,9 @@ func RunHeal(tenantID, healID, actor string, typed map[string]string) (HealRunRe
 		return res, err
 	}
 	var st HealState
-	if done, err := readHealDone(tx, schema, docID, &st); err != nil {
+	if h.Repeatable {
+		// 368.3: no Done record to check; a run with nothing left heals none.
+	} else if done, err := readHealDone(tx, schema, docID, &st); err != nil {
 		return res, err
 	} else if done {
 		res.AlreadyDone = true
@@ -266,8 +281,10 @@ func RunHeal(tenantID, healID, actor string, typed map[string]string) (HealRunRe
 	}
 	// A typed value for a record no longer in the heal is not counted.
 	res.Fixed, res.Typed = fixed, typedUsed
-	if err := recordHealDone(tx, schema, tenantID, h, actor, res.Fixed, res.Typed); err != nil {
-		return res, err
+	if !h.Repeatable {
+		if err := recordHealDone(tx, schema, tenantID, h, actor, res.Fixed, res.Typed); err != nil {
+			return res, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return res, err

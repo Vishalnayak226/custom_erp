@@ -63,9 +63,9 @@ func publicCallbackURL(r *http.Request, path string, q url.Values) string {
 	return fmt.Sprintf("%s://%s%s?%s", scheme, r.Host, path, q.Encode())
 }
 
-// handleShopifyCredentials saves the shop address, token and webhook secret
-// (admin). A field left blank keeps what was saved, so the token need not be
-// typed again to change the secret.
+// handleShopifyCredentials saves the shop address, the login and webhook
+// secret (admin). A field left blank keeps what was saved, so a secret need
+// not be typed again to change another field.
 func handleShopifyCredentials(w http.ResponseWriter, r *http.Request) {
 	if !requireHRAdmin(w, r, r.Header.Get("Resolved-Role")) {
 		return
@@ -77,9 +77,13 @@ func handleShopifyCredentials(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		ShopDomain    string  `json:"shop_domain"`
-		AccessToken   string  `json:"access_token"`
+		ClientID      string  `json:"client_id"`     // 381.2: a Dev Dashboard app
+		ClientSecret  string  `json:"client_secret"` // 381.2
+		AccessToken   string  `json:"access_token"`  // an older custom app's fixed token
 		WebhookSecret string  `json:"webhook_secret"`
 		ExpiresAt     *string `json:"expires_at"` // 49.8.5: absent keeps, "" clears
+		// 386.2: a module's own app (pim, oms, crm); a module without one uses the main login.
+		Apps map[string]engines.ShopifyLoginForm `json:"apps"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid request payload")
@@ -93,18 +97,18 @@ func handleShopifyCredentials(w http.ResponseWriter, r *http.Request) {
 	domain = strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(domain, "https://"), "http://"), "/")
 	if domain != "" {
 		if !strings.HasSuffix(domain, ".myshopify.com") || strings.ContainsAny(domain, "/ ?#") {
-			writeAPIError(w, r, "CONN-0994", "the shop address is the store's myshopify.com address, e.g. yourstore.myshopify.com")
+			writeAPIErrorDetail(w, r, "CONN-0994", "", "the shop address is the store's myshopify.com address, e.g. yourstore.myshopify.com")
 			return
 		}
 		fields["shop_domain"] = domain
 	}
-	for k, v := range map[string]string{"access_token": req.AccessToken, "webhook_secret": req.WebhookSecret} {
-		if v = strings.TrimSpace(v); v != "" {
-			fields[k] = v
-		}
+	main := engines.ShopifyLoginForm{ClientID: req.ClientID, ClientSecret: req.ClientSecret, AccessToken: req.AccessToken, WebhookSecret: req.WebhookSecret}
+	if msg := engines.MergeShopifyLogins(tenantID, fields, main, req.Apps); msg != "" {
+		writeAPIErrorDetail(w, r, "CONN-0994", "", msg)
+		return
 	}
-	if fields["shop_domain"] == "" || fields["access_token"] == "" {
-		writeAPIError(w, r, "CONN-0994", "both the shop address and the admin API access token are needed")
+	if fields["shop_domain"] == "" {
+		writeAPIErrorDetail(w, r, "CONN-0994", "", "the shop address is needed")
 		return
 	}
 	if err := engines.SaveChannelCredentialBy(tenantID, channel, fields, credentialActor(r), req.ExpiresAt); err != nil {
@@ -133,14 +137,17 @@ func handleShopifySettings(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleShopifyAction runs one of the page's buttons: check, webhooks
-// (admin), publish, link, prices, stock, pull, payouts.
+// (admin), publish, link, prices, stock, pull, payouts, locations (admin,
+// 407.2: plans, or with make makes and links, the Shopify locations).
 func handleShopifyAction(w http.ResponseWriter, r *http.Request) {
 	tenantID, channel, action := r.Header.Get("Resolved-Tenant-ID"), shopifyChannelParam(r), r.PathValue("action")
 	user := r.Header.Get("Resolved-Username")
 	var req struct {
-		Codes []string `json:"codes"`
-		SKUs  []string `json:"skus"`
-		Full  bool     `json:"full"`
+		Codes  []string `json:"codes"`
+		SKUs   []string `json:"skus"`
+		Full   bool     `json:"full"`
+		Make   bool     `json:"make"`   // 407.2
+		Layout string   `json:"layout"` // 407.2
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	ctx, cancel := shopifyCtx(r)
@@ -150,7 +157,7 @@ func handleShopifyAction(w http.ResponseWriter, r *http.Request) {
 	switch action {
 	case "check":
 		var cred map[string]string
-		if cred, err = engines.LoadConnectorCredential(tenantID, channel, "Shopify"); err == nil {
+		if cred, err = engines.LoadShopifyCredential(tenantID, channel); err == nil {
 			var chk engines.ShopifyCheck
 			if chk, err = engines.CheckShopifyChannel(ctx, tenantID, channel, cred); err == nil {
 				out = chk
@@ -172,7 +179,7 @@ func handleShopifyAction(w http.ResponseWriter, r *http.Request) {
 	case "prices":
 		var n int
 		n, err = engines.PushShopifyPrices(ctx, tenantID, channel, req.Full)
-		out = map[string]int{"sent": n}
+		out = map[string]interface{}{"sent": n, "job": engines.ShopifyRunningPriceJob(tenantID, channel)} // 405.3: a bulk job still running
 	case "stock":
 		var n int
 		n, err = engines.PushShopifyStock(ctx, tenantID, channel, req.Full, req.SKUs)
@@ -185,6 +192,11 @@ func handleShopifyAction(w http.ResponseWriter, r *http.Request) {
 		var n int
 		n, err = engines.SyncShopifyPayouts(ctx, tenantID, channel, user)
 		out = map[string]int{"lines": n}
+	case "locations":
+		if !requireHRAdmin(w, r, r.Header.Get("Resolved-Role")) {
+			return
+		}
+		out, err = engines.PlanShopifyLocations(ctx, tenantID, channel, req.Layout, req.Codes, req.Make, user)
 	default:
 		writeAPIErrorGeneric(w, r, http.StatusNotFound, "Unknown Shopify action")
 		return
@@ -237,9 +249,10 @@ func handleShopifyWebhook(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusBadRequest, "Unreadable body")
 		return
 	}
-	// 134.3: the current secret or, for a week after a change, the previous one.
+	// 134.3: the current secret or, for a week after a change, the previous
+	// one; 386.2: or a module's own app's.
 	source, eventID := "shopify:"+channel, r.Header.Get("X-Shopify-Webhook-Id")
-	if !engines.VerifyWebhookHMACAny(body, r.Header.Get("X-Shopify-Hmac-Sha256"), "", "base64", engines.GetChannelWebhookSecrets(tenantID, channel)...) {
+	if _, ok := engines.ShopifyWebhookSigner(tenantID, channel, body, r.Header.Get("X-Shopify-Hmac-Sha256")); !ok {
 		refuseWebhookSignature(w, r, source)
 		return
 	}

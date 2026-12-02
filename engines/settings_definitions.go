@@ -117,6 +117,17 @@ func init() {
 		},
 		Description: "For stock you age or rotate by arrival date. Every dated barcode still scans as its SKU, and is listed under Setup > Item Barcode.",
 	})
+	// 368.1: digits in a generated barcode - see engines/pim_barcode_length.go.
+	RegisterSetting(SettingDefinition{
+		Key: barcodeLengthSetting, Module: "Inventory",
+		Label: "Barcode length", Type: SettingTypeSelect, Default: "13",
+		Options: []SettingOption{
+			{Value: "13", Label: "13 digits (EAN-13)"},
+			{Value: "8", Label: "8 digits (EAN-8)"},
+			{Value: "6", Label: "6 digits"},
+		},
+		Description: "Digits in a new generated barcode. A category can set its own length. Receipt-date barcodes stay 13 digits.",
+	})
 	// Stage 146.3.2: a code for every piece received - see engines/piece_codes.go.
 	RegisterSetting(SettingDefinition{
 		Key: "inventory.piece_codes_stores", Module: "Inventory",
@@ -805,6 +816,12 @@ func registerStage282Settings() {
 		Label: "Concurrent requests, whole server", Type: SettingTypeInt, Default: "44", Unit: "requests",
 		Min: settingBound(1), Max: settingBound(500),
 		Description: "How many ordinary requests all clients together may have in flight at once. Keep it below the database pool (50) so sign-in and health always find a connection. Past three quarters of it, a client at its fair share waits while others under theirs still get in.",
+	})
+	RegisterSetting(SettingDefinition{
+		Key: "platform.monthly_server_cost", Module: "Platform",
+		Label: "Server cost a month", Type: SettingTypeInt, Default: "0", Unit: "rupees",
+		Min: settingBound(0), Max: settingBound(100000000),
+		Description: "What hosting costs a month, for Server load's cost per client and per 1,000 transactions (370.14). 0 hides them. Read from the default client.",
 	})
 	RegisterSetting(SettingDefinition{
 		Key: "platform.db_statement_timeout_seconds", Module: "Platform",

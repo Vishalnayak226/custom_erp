@@ -534,6 +534,9 @@ func handleCheckout(w http.ResponseWriter, r *http.Request) {
 		// A code that matches no live offer is reported back rather than
 		// silently ignored, so the cashier learns it didn't apply.
 		CouponCodes []string `json:"coupon_codes"`
+		// SkipOffers (item 358.2): automatic offers the cashier removed from
+		// this bill; the quote leaves them out and the cart records them.
+		SkipOffers []string `json:"skip_offers,omitempty"`
 		// OfflineSynced (20.13): set only by the POS screen's own offline
 		// queue when replaying a sale that was rung up while disconnected -
 		// never set by a normal live checkout. Stamped onto the stored cart
@@ -577,6 +580,10 @@ func handleCheckout(w http.ResponseWriter, r *http.Request) {
 		// StoreCredit (Stage 130.12) is how much of the customer's store
 		// credit pays the bill - redeemed with the gift cards and advances.
 		StoreCredit float64 `json:"store_credit"`
+		// 403.11: the customer's verified code for their store credit, or a
+		// store manager's reason instead (pos.store_credit_requires_otp).
+		StoreCreditChallengeID    string `json:"store_credit_challenge_id,omitempty"`
+		StoreCreditOverrideReason string `json:"store_credit_override_reason,omitempty"`
 		// Items carries SELECTION inputs only. sale_price is accepted for one
 		// narrowing purpose - an item the tenant has not priced anywhere, in
 		// pos.pricing_mode 'assisted' (see engines.ResolvePOSQuote) - and is
@@ -752,6 +759,12 @@ func handleCheckout(w http.ResponseWriter, r *http.Request) {
 	for i, item := range req.Items {
 		quoteLines[i] = engines.QuoteLineRequest{Sku: item.Sku, Qty: item.Qty, FallbackUnitPrice: item.SalePrice, MRP: item.MRP, Barcode: item.Barcode, SerialNos: item.SerialNos, BatchNo: item.BatchNo}
 	}
+	if len(req.CouponCodes) > 0 { // 403.5
+		if err := engines.CouponEntryLocked(tenantID, r.Header.Get("Resolved-User-ID")); err != nil {
+			writeEngineError(w, r, err, http.StatusTooManyRequests)
+			return
+		}
+	}
 	quote, quoteErr := engines.ResolvePOSQuote(tenantID, engines.QuoteRequest{
 		CartNumber:   req.CartNumber,
 		Location:     req.Location,
@@ -759,6 +772,7 @@ func handleCheckout(w http.ResponseWriter, r *http.Request) {
 		Interstate:   req.Interstate,
 		B2B:          req.B2B,
 		CouponCodes:  req.CouponCodes,
+		SkipOffers:   req.SkipOffers, // 358.2
 		Lines:        quoteLines,
 		RedeemPoints: req.RedeemPoints,
 		// Stage 85.E7: the cashier's bill discount comes off the price.
@@ -914,6 +928,11 @@ func handleCheckout(w http.ResponseWriter, r *http.Request) {
 		paid := 0.0
 		for _, t := range giftTenders {
 			paid += engines.PaiseToRupees(t.AmountPaise)
+		}
+		if err := engines.StoreCreditAuthorized(tenantID, role, userID, r.Header.Get("Resolved-Username"), req.CustomerID, req.CartNumber,
+			req.StoreCreditChallengeID, req.StoreCreditOverrideReason); err != nil {
+			writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+			return
 		}
 		scTenders, scErr := engines.PrepareStoreCreditTender(tenantID, role, req.CustomerID, req.StoreCredit, engines.RupeesToPaise(quote.AmountDue-paid))
 		if scErr != nil {
@@ -1203,6 +1222,9 @@ func handleCheckout(w http.ResponseWriter, r *http.Request) {
 	// reason: they are what the approval decision was actually made on.
 	storedPayload["applied_offers"] = quote.AppliedOffers
 	storedPayload["offer_discount"] = quote.OfferDiscount
+	if len(req.SkipOffers) > 0 {
+		storedPayload["skipped_offers"] = req.SkipOffers // 358.2: offers the cashier removed
+	}
 	// 215.5: the three discounts apart. Always written, so a report can tell a
 	// bill with no bill discount from one saved before the split.
 	storedPayload["item_discount"] = quote.ItemDiscount
@@ -1459,6 +1481,9 @@ func handleCheckout(w http.ResponseWriter, r *http.Request) {
 	response["bill_number"] = outcome.BillNumber
 	// 346.4: the receipt names each discount type.
 	response["discount_types"] = outcome.DiscountTypes
+	if outcome.NextCoupon != nil { // 397.4: the coupon this bill earned
+		response["next_coupon"] = outcome.NextCoupon
+	}
 	response["amount_due"] = engines.PaiseToRupees(engines.RupeesToPaise(outcome.SaleTotal - outcome.LoyaltyDiscount - quote.OfferDiscount + quote.RoundOff - giftPaid - exchangeUse)) // 94.15: to the rupee
 	response["round_off"] = quote.RoundOff
 	response["gift_card_paid"] = giftPaid
@@ -1528,11 +1553,19 @@ func handlePOSQuote(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Fields 'location' and 'items' are required")
 		return
 	}
+	userID := r.Header.Get("Resolved-User-ID")
+	if len(req.CouponCodes) > 0 { // 403.5
+		if err := engines.CouponEntryLocked(tenantID, userID); err != nil {
+			writeEngineError(w, r, err, http.StatusTooManyRequests)
+			return
+		}
+	}
 	quote, err := engines.ResolvePOSQuote(tenantID, req)
 	if err != nil {
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return
 	}
+	engines.NoteWrongCouponCodes(tenantID, userID, engines.WrongCouponCodes(tenantID, quote.UnmatchedCodes, quote.CouponMessages))
 	// Stage 72.4: the till's Packaging button shows each line's default
 	// component and the choices it may switch to; a short component is
 	// flagged before the cashier completes the sale.

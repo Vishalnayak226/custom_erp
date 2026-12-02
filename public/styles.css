@@ -1225,12 +1225,18 @@ tr:hover td {
   color: var(--danger-color);
 }
 
-/* 363.1: an item's Design No and Combination ID under its name in a table. */
+/* 363.1, 375.1: an item's detail under its name in a table, each value
+   after its label: "Design No D00004 · Colour Red". */
 .item-identity {
   display: block;
   color: var(--text-muted);
   font-size: 12px;
   font-weight: normal;
+  line-height: 1.45;
+}
+.item-identity b {
+  color: var(--text-main);
+  font-weight: 600;
 }
 
 /* Copy-to-clipboard affordance on values users commonly re-search elsewhere
@@ -1258,9 +1264,17 @@ tr:hover td {
   transition: opacity var(--transition-fast) ease, background-color var(--transition-fast) ease, color var(--transition-fast) ease;
 }
 
-.copyable-cell:hover .copy-chip,
 .copy-chip:focus-visible {
   opacity: 1;
+}
+/* 377.1: the hover reveal only where there is a mouse. iPhone Safari spends
+   a tap on a hover that reveals a button, so the first tap on a list's number
+   did nothing. A touch screen shows the chip all the time, muted. */
+@media (hover: hover) {
+  .copyable-cell:hover .copy-chip { opacity: 1; }
+}
+@media (hover: none) {
+  .copy-chip { opacity: 0.6; }
 }
 
 .copy-chip:hover {
@@ -1287,10 +1301,15 @@ tr:hover td {
   mask: var(--copy-icon) center / contain no-repeat;
   --copy-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='9' y='9' width='13' height='13' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E");
 }
-.copyable-cell:hover .copy-chip::before,
 .copy-chip:focus-visible::before,
 .copy-chip.copy-chip-done::before {
   visibility: visible;
+}
+@media (hover: hover) {
+  .copyable-cell:hover .copy-chip::before { visibility: visible; }
+}
+@media (hover: none) {
+  .copy-chip::before { visibility: visible; }
 }
 .copy-chip.copy-chip-done::before {
   --copy-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
@@ -3034,6 +3053,19 @@ td.num {
   word-break: break-all;
 }
 
+/* 375.2: the order number leads an OMS order cell. 375.3: a task's items,
+   one line each, quantity first. */
+.oms-order-no {
+  font-weight: 600;
+}
+.oms-task-item + .oms-task-item {
+  margin-top: 6px;
+}
+.oms-task-qty {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* Setup guidance (Stage 41): .setup-hint is the quiet line under a picker (shown on focus when the list has records); .setup-banner is the warning-tinted block on a screen whose prerequisites are missing. Semantic tokens only. */
 .setup-hint {
   margin-top: 6px;
@@ -3675,3 +3707,21 @@ body:has(#read-only-banner) #net-retry-strip { bottom: 46px; }
 /* 297.2: a staged import's upload and running step. */
 .ib-progress { margin: 8px 0; font-size: 13.5px; overflow-wrap: anywhere; }
 .ib-progress progress { display: block; width: 100%; height: 8px; margin-top: 4px; accent-color: var(--primary-color); }
+/* 370.8: on a touch screen the till and the receiving and picking screens -
+   any screen with a scan field - get finger-size targets (44px, WCAG 2.5.5)
+   and a larger scan box. A mouse, a keyboard and a scanner keep the compact
+   layout. */
+@media (pointer: coarse) {
+  #view-root:has(.pos-scan-input, #grn-line-sku, #rf-scan-input, #load-scan-input, [data-scan-input], [data-load-input]) :is(.btn, .action-btn, select, .form-input) { min-height: 44px; }
+  #view-root:has(.pos-scan-input, #grn-line-sku, #rf-scan-input, #load-scan-input, [data-scan-input], [data-load-input]) :is(.btn, .action-btn) { min-width: 44px; }
+  #view-root:has(.pos-scan-input, #grn-line-sku, #rf-scan-input, #load-scan-input, [data-scan-input], [data-load-input]) :is(.pos-scan-input, #grn-line-sku, #rf-scan-input, #load-scan-input, [data-scan-input], [data-load-input]) { min-height: 56px; font-size: 18px; }
+}
+
+/* 370.8: a one-line effect under the buttons that change records for good -
+   Post, Cancel, Close period, Refund and Delete - in a few words ("Adds 12
+   units to stock"). In a row's menu it is the item's second line. */
+.btn-with-effect { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; vertical-align: top; }
+.btn-effect, .row-menu-effect { display: block; font-size: 12px; font-weight: 400; line-height: 1.3; color: var(--text-muted); white-space: nowrap; }
+.btn + .btn-effect { margin-top: 4px; }
+.row-menu-effect { margin-top: 2px; }
+.oms-action-bar:has(.btn-with-effect) { align-items: flex-start; }

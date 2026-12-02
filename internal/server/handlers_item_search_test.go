@@ -141,8 +141,31 @@ func TestItemSearchByAndDescribe(t *testing.T) {
 		t.Errorf("describe: got %v, want %v", got, want)
 	}
 	for k, w := range want {
-		if got[k] != w {
-			t.Errorf("describe %s: got %+v, want %+v", k, got[k], w)
+		g := got[k]
+		if g.Code != w.Code || g.DesignNo != w.DesignNo || g.Barcode != w.Barcode || g.Name != w.Name {
+			t.Errorf("describe %s: got %+v, want %+v", k, g, w)
+		}
+	}
+	// 375.1: each attribute, labelled - the combination's own and the
+	// design's - and nothing for an item with none.
+	facts := func(k string) string {
+		var out []string
+		for _, a := range got[k].Attrs {
+			if a.Label == "" {
+				t.Errorf("describe %s: attribute %s has no label", k, a.Code)
+			}
+			out = append(out, strings.ToUpper(a.Code)+"="+a.Value)
+		}
+		sort.Strings(out)
+		return strings.Join(out, ",")
+	}
+	for k, w := range map[string]string{
+		"T363-C1":    "COLOR=Red,METAL_TYPE=Brass,POLISH=Gold,SIZE=7",
+		"T363-C2-ID": "COLOR=Blue,METAL_TYPE=Brass,POLISH=Gold,SIZE=8",
+		"T363-LONE":  "SHADE=Red",
+	} {
+		if g := facts(k); g != w {
+			t.Errorf("describe %s attributes: got %s, want %s", k, g, w)
 		}
 	}
 	if code, _ := call("/api/v1/items/describe?skus=", handleDescribeItems, ""); code != http.StatusUnprocessableEntity {

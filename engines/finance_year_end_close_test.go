@@ -35,6 +35,14 @@ func TestFinanceBalanceSheetCarriesProfitIntoEquity(t *testing.T) {
 	}
 
 	today := time.Now().Format("2006-01-02")
+	yearOn := time.Now().AddDate(1, 0, 1).Format("2006-01-02")
+	// Item 365.8: the catalog report reads the whole tenant, so it is checked
+	// against what the tenant held before this test posted, not against
+	// zero - other tests' income and expense can cancel this test's 600.
+	baseEarlier, _, err := profitAndLossInEquity(schema, yearOn, FinancialReportFilter{})
+	if err != nil {
+		t.Fatalf("baseline: %v", err)
+	}
 	post := func(narration string, lines []JournalVoucherLine) {
 		id, err := CreateJournalVoucher(tenantID, today, narration, lines, "manager1", JournalVoucherOptions{Entity: entity})
 		if err != nil {
@@ -81,20 +89,21 @@ func TestFinanceBalanceSheetCarriesProfitIntoEquity(t *testing.T) {
 		check(tomorrow, 600, 0)
 	}
 	// A year on: the same profit is earlier years', carried with no entry.
-	check(time.Now().AddDate(1, 0, 1).Format("2006-01-02"), 600, 0)
+	check(yearOn, 600, 0)
 
-	// The catalog Balance Sheet (R5013) shows the same row.
-	cat, err := catBalanceSheet.Rows(tenantID, schema, map[string]string{"to": time.Now().AddDate(1, 0, 1).Format("2006-01-02")})
+	// The catalog Balance Sheet (R5013) carries the same 600 in its row (a
+	// row whose total is zero is left out, so a missing row reads as 0).
+	cat, err := catBalanceSheet.Rows(tenantID, schema, map[string]string{"to": yearOn})
 	if err != nil {
 		t.Fatalf("catalog balance sheet: %v", err)
 	}
-	var earlierRow bool
+	var earlierRow float64
 	for _, r := range cat {
 		if r.H["account_name"] == plEarlierYearsLabel {
-			earlierRow = true
+			earlierRow = catNum(r.H["balance"])
 		}
 	}
-	if !earlierRow {
-		t.Fatalf("catalog balance sheet has no %q row", plEarlierYearsLabel)
+	if want := PaiseToRupees(baseEarlier) + 600; earlierRow != want {
+		t.Fatalf("catalog balance sheet %q = %v, want %v (%v before this test + 600)", plEarlierYearsLabel, earlierRow, want, PaiseToRupees(baseEarlier))
 	}
 }

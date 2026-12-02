@@ -67,6 +67,9 @@ type CustomerAdvance struct {
 	Status       string  `json:"status"`
 	TakenAt      string  `json:"taken_at"`
 	TakenBy      string  `json:"taken_by"`
+	// NeedsCode (403.11) is set on the till's store credit row when using it
+	// needs the customer's one-time code.
+	NeedsCode bool `json:"needs_code,omitempty"`
 }
 
 // advanceStatus reads a stored-value status the way an advance is talked about.

@@ -51,7 +51,7 @@ const disc = (v) => (Number(v) ? esc(money(v)) : '');
 // "unsplit" is the offers of an old bill the Data Healer has not split yet.
 const DISCOUNT_TYPES = [['manual_bill', 'Manual bill'], ['manual_item', 'Manual item'], ['offer_bill', 'Offer bill'],
   ['offer_item', 'Offer item'], ['coupon', 'Coupon'], ['loyalty', 'Loyalty'], ['return_redemption', 'Return redemption'],
-  ['voucher', 'Voucher'], ['unsplit', 'Offers, not split']];
+  ['voucher', 'Issued coupon'], ['unsplit', 'Offers, not split']];
 const discTypes = (t) => DISCOUNT_TYPES.filter(([k]) => t && Number(t[k])).map(([k, label]) => [label, Number(t[k])]);
 const discTotal = (t) => discTypes(t).reduce((n, [, v]) => n + v, 0);
 const discTitle = (t) => discTypes(t).map(([label, v]) => `${label} ${money(v)}`).join(' · ');
@@ -65,6 +65,13 @@ export async function renderSalesHistoryView(container) {
     slh.from = isoDay(week);
     slh.to = isoDay(today);
   }
+  // 370.9: "My work" opens a bill here by its number, whatever its date.
+  let inboxRef = '';
+  try {
+    inboxRef = sessionStorage.getItem('erp_inbox_ref:sales-history') || '';
+    sessionStorage.removeItem('erp_inbox_ref:sales-history');
+  } catch (_) { /* storage off: the inbox row names the bill */ }
+  if (inboxRef) Object.assign(slh, { q: inboxRef, from: '', to: '', kind: '', source: '', scope: 'mine', offset: 0 });
   container.innerHTML = `
     <div id="${SCREEN}" class="txn-paged txn-on-landing" data-landing="list">
       <div class="page-section-bar">

@@ -48,6 +48,7 @@ var workerOwner = map[string]string{
 	"StartPIMImportScheduleWorker":        "pim",
 	"StartPIMExportScheduleWorker":        "pim",
 	"StartLoyaltyExpiryWorker":            "crm_loyalty",
+	"StartGiftCardBreakageWorker":         "", // 403.7: gift cards are core POS; gated per client by pos.gift_card_breakage
 	"StartDunningWorker":                  "",
 	"StartPOAutoCancelWorker":             "",
 	"StartPieceHoldWorker":                "",

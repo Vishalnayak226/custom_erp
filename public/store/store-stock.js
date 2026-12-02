@@ -94,7 +94,7 @@ async function renderReceiveDoc(ctx, kind, id) {
       const [cls, label] = statusOf(counted, l.expected);
       if (counted === l.expected) done++; else issues++;
       return `<li class="count-row ${cls}" data-key="${esc(l.key)}">
-        <span>${esc(l.name)}<small>${esc(l.sku)} · expected ${qty(l.expected)} · <b>${esc(label)}</b></small></span>
+        <span>${esc(l.name)}<small data-item-detail="${esc(l.sku)}">${esc(l.sku)}</small><small>Expected ${qty(l.expected)} · <b>${esc(label)}</b></small></span>
         <span class="stepper"><button type="button" class="btn btn-small" data-step="-1" aria-label="One less">−</button>
           <input class="input qty-input" type="number" inputmode="numeric" min="0" value="${counted}" aria-label="Counted">
           <button type="button" class="btn btn-small" data-step="1" aria-label="One more">+</button></span></li>`;
@@ -114,6 +114,7 @@ async function renderReceiveDoc(ctx, kind, id) {
         persist(); draw();
       });
     });
+    ctx.itemDetail($$(main, '#rcv-lines')); // 375.4
     drawFinish();
   };
 
@@ -254,7 +255,7 @@ function renderCountSession(ctx, key) {
     const entries = Object.entries(s.lines);
     $$(main, '#cnt-summary').textContent = `${entries.length} item(s), ${qty(entries.reduce((a, [, n]) => a + n, 0))} piece(s)`;
     $$(main, '#cnt-lines').innerHTML = entries.reverse().map(([code, n]) => `<li class="count-row" data-code="${esc(code)}">
-      <span>${esc(s.names[code] || code)}<small>${esc(code)}</small></span>
+      <span>${esc(s.names[code] || code)}<small data-item-detail="${esc(code)}">${esc(code)}</small></span>
       <span class="stepper"><button type="button" class="btn btn-small" data-step="-1" aria-label="One less">−</button>
         <input class="input qty-input" type="number" inputmode="numeric" min="0" value="${n}" aria-label="Counted">
         <button type="button" class="btn btn-small" data-step="1" aria-label="One more">+</button></span></li>`).join('');
@@ -264,6 +265,7 @@ function renderCountSession(ctx, key) {
       row.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => set((s.lines[code] || 0) + Number(b.dataset.step))));
       row.querySelector('input').addEventListener('change', (e) => set(Math.max(0, Math.round(Number(e.target.value) || 0))));
     });
+    ctx.itemDetail($$(main, '#cnt-lines')); // 375.4
   };
   ctx.scanBox($$(main, '#cnt-scan'), async (code) => {
     s.lines[code] = (s.lines[code] || 0) + 1;

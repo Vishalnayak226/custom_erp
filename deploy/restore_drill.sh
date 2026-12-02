@@ -7,12 +7,20 @@
 # restores into a THROWAWAY database and compares row counts against the live
 # one, then drops the scratch database again.
 #
-#   sudo -u erp /bin/bash -c 'source /etc/erp/erp.env && /opt/erp/deploy/restore_drill.sh'
+#   Run it as root the way docs/operations/backup-restore.md ("Prove a backup
+#   actually restores") shows: as postgres with DRILL_ADMIN_URL, with the newest
+#   backup, this script and erp-server staged where postgres can read them, and
+#   erp.env exported with sudo -E so the audit key reaches -verify-restore. The
+#   app role (erp) cannot create the scratch database, so `sudo -u erp` fails.
 #
 # It never changes the live database's data; it only adds one row with its
 # own result to public.ops_run_log (330.1). The only destructive act is
 # dropping its own scratch database, whose name it also creates.
 set -euo pipefail
+# sudo keeps the caller's directory; run from /root as postgres, find cannot
+# return to it and the drill stopped with no message (ask 380). Every path
+# below is absolute.
+cd /
 
 : "${DATABASE_URL:?set DATABASE_URL (source /etc/erp/erp.env)}"
 : "${BACKUP_ENCRYPTION_KEY:?set BACKUP_ENCRYPTION_KEY in /etc/erp/erp.env}"

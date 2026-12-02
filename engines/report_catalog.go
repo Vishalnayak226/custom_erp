@@ -180,6 +180,10 @@ func init() {
 			if h == "Image URL" {
 				cols[i].Type = "image" // the item's main image, drawn as a thumbnail (75.3.4)
 			}
+			if h == "IP Address" {
+				// 424.3: personal data - shown to managers and to audit.logs holders.
+				cols[i].Sensitive, cols[i].AuditSees = true, true
+			}
 		}
 		var params []ReportParam
 		if !w.NoDates {

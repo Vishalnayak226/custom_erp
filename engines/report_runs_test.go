@@ -141,6 +141,21 @@ func TestStage49135ReconciliationFillsRequiredDates(t *testing.T) {
 	if len(reconciliationParams("no-such-report", now)) != 0 {
 		t.Fatal("an unknown report gets no params")
 	}
+	// 329.8.1: the catalog's dated money checks read this month; as-at ones
+	// (ageing, stock value, liabilities with optional dates) stay lifetime.
+	for _, id := range []string{"cat-sales-register", "cat-gst-document-tax-detail", "cat-gstr-1-hsn-summary", "cat-gstr-1-b2b-b2c-summary", "cat-hsn-tax-summary"} {
+		if _, ok := reportRegistry[id]; !ok {
+			t.Fatalf("%s is not registered", id)
+		}
+		if got := reconciliationParams(id, now); got["from"] != "2026-10-01" || got["to"] != "2026-10-26" {
+			t.Fatalf("%s params %v, want from 2026-10-01 and to 2026-10-26", id, got)
+		}
+	}
+	for _, id := range []string{"cat-ap-aging", "cat-ar-aging", "cat-stock-valuation-summary", "store-credit-liability", "advance-outstanding-ageing"} {
+		if got := reconciliationParams(id, now); len(got) != 0 {
+			t.Fatalf("%s is as-at, so the nightly check gives it no dates; got %v", id, got)
+		}
+	}
 }
 
 // Stage 49.13.7: an audit event the database refuses is counted with its

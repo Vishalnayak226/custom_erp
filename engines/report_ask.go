@@ -609,6 +609,17 @@ func AskQuestion(ctx context.Context, tenantID, role, userID, question string) (
 		askHelp(a)
 		return a, nil
 	}
+	// 348.3: a question the rules cannot read may be reworded by the
+	// operator's own model (off unless set), then read by the rules again.
+	byModel := false
+	if q.topic == "" {
+		if read := askBrainQuestion(ctx, question); read != "" {
+			if p := askParse(read, today, q.stores); p.topic != "" {
+				q.askParsed, byModel = p, true
+				a.Understood = append(a.Understood, AskChip{"Read as", read})
+			}
+		}
+	}
 	if q.topic == "" {
 		q.topic = "search"
 	}
@@ -655,6 +666,9 @@ func AskQuestion(ctx context.Context, tenantID, role, userID, question string) (
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if byModel {
+		a.Answer = askBrainAnswer(ctx, question, a.Answer)
 	}
 	if len(a.Choices) == 0 {
 		a.Choices = askFollowUps[q.topic]

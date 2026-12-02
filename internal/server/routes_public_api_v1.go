@@ -207,6 +207,19 @@ func publicAPIV1Routes() []publicAPIRoute {
 			Handler:  handlePublicRecordAction("reject"),
 		},
 		{
+			// 370.20: {type}, not {doctype}, so the middleware checks only the key and
+			// the handler asks for a read of the record, never a change.
+			Method: http.MethodPut, Path: "/api/public/v1/addon-notes/{type}/{id}", Scope: publicAPIDynamicScope, ModuleKey: "core",
+			Summary:     "Write an add-on note",
+			Description: "An active add-on's note on a record it may read, shown on the record under the add-on's placement. One note per add-on per record: writing again replaces it. Idempotency-Key is required. Body: status (Pending, Passed or Failed), summary (at most 200 characters), url (https), event_id.",
+			Params: []publicAPIParam{
+				{Name: "type", In: "path", Required: true, Type: "string", Description: "The document type, such as GRN."},
+				{Name: "id", In: "path", Required: true, Type: "string", Description: "The record id."},
+			},
+			Response: engines.AddonNote{},
+			Handler:  handlePublicAddonNote,
+		},
+		{
 			Method: http.MethodGet, Path: "/api/public/v1/actions", Scope: publicAPIKeySelfScope, ModuleKey: "core",
 			Summary:     "List actions",
 			Description: "The actions this key can run, each with its module, level and body.",

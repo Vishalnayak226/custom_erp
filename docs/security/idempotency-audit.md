@@ -50,7 +50,7 @@ loyalty and voucher redemption - through `commandKeyed` in routes.go
 `idempotency_key` body field. The findings left are commands that move an
 existing record on, guarded by that record's status.
 
-Routes audited: **735**; keyed: **40**; findings (money / stock without a key): **160**.
+Routes audited: **755**; keyed: **41**; findings (money / stock without a key): **162**.
 
 ## Findings
 
@@ -61,6 +61,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `ANY /api/v1/loyalty/adjustments` | `handleLoyaltyAdjustments` | stock |
 | `ANY /api/v1/loyalty/transfers` | `handleLoyaltyTransfers` | stock |
 | `ANY /api/v1/procurement/vendor-link/public/invoice` | `handleVendorLinkPublicInvoice` | money |
+| `POST /api/v1/addons/{id}/handover` | `handleHandOverAddon` | stock |
 | `POST /api/v1/api-access/keys/{id}/webhooks/deliveries/{d}/resend` | `handleAPIAccessWebhookResend` | stock |
 | `POST /api/v1/assets/depreciation/run` | `handleRunAssetDepreciation` | money |
 | `POST /api/v1/assets/transfer` | `handleTransferAsset` | stock |
@@ -118,6 +119,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/inventory/mrp-changes` | `handleCreateMRPChange` | stock |
 | `POST /api/v1/inventory/mrp-changes/{id}/cancel` | `handleCancelMRPChange` | stock |
 | `POST /api/v1/inventory/pieces/{doctype}/{id}/correct` | `handleCorrectPieceAttributes` | stock |
+| `POST /api/v1/loyalty/coupons/generate` | `handleCouponGenerate` | money |
 | `POST /api/v1/loyalty/transfers/{id}/confirm` | `handleLoyaltyTransferConfirm` | stock |
 | `POST /api/v1/manufacturing/complete` | `handleCompleteProductionOrder` | stock |
 | `POST /api/v1/manufacturing/confirm-operation` | `handleConfirmProductionOperation` | stock |
@@ -303,7 +305,16 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `DELETE /api/v1/me/passkeys/{id}` | `handleDeleteMyPasskey` | no | - | document |
 | `DELETE /api/v1/meta/{doctype}/fields/{id}` | `handleDeleteFieldDefinition` | no | - | document |
 | `DELETE /api/v1/oms/views/{id}` | `handleOMSDeleteSavedView` | no | - | document |
+| `POST /api/v1/addons` | `handleRequestAddon` | no | - | document |
+| `POST /api/v1/addons/check` | `handleCheckAddon` | n.a. (a question, not a command) | - | document |
+| `POST /api/v1/addons/{id}/handover` | `handleHandOverAddon` | no | - | stock |
+| `POST /api/v1/addons/{id}/pause` | `handleAddonState` | no | - | document |
+| `POST /api/v1/addons/{id}/resume` | `handleAddonState` | no | - | document |
+| `POST /api/v1/addons/{id}/revoke` | `handleAddonState` | no | - | document |
+| `POST /api/v1/addons/{id}/rollback` | `handleRollbackAddon` | no | - | document |
 | `POST /api/v1/admin/ai-access/clients` | `handleIssueAIAccessClient` | no | - | document |
+| `POST /api/v1/admin/ai-photos` | `handleSaveAIPhotos` | no | - | document |
+| `POST /api/v1/admin/ai-photos/test` | `handleTestAIPhotos` | n.a. (a question, not a command) | - | document |
 | `POST /api/v1/admin/api-credentials` | `handleIssueAPICredential` | no | - | document |
 | `POST /api/v1/admin/api-credentials/{id}/rotate` | `handleRotateAPICredential` | no | - | document |
 | `POST /api/v1/admin/audit-logs/archive` | `handleRunAuditArchive` | no | - | document |
@@ -507,6 +518,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/hr/post-payslip` | `handlePostPayslip` | no | - | stock |
 | `POST /api/v1/hr/run-payroll` | `handleRunPayroll` | yes (command key `hr.payroll.run`) | 7 days (command claim) | money |
 | `POST /api/v1/images` | `handleUploadOwnerImage` | no | - | document |
+| `POST /api/v1/images/drop` | `handleDropImage` | no | - | document |
 | `POST /api/v1/images/main` | `handleOwnerImageAction` | no | - | document |
 | `POST /api/v1/images/remove` | `handleOwnerImageAction` | no | - | document |
 | `POST /api/v1/import-batches` | `handleImportBatchCreate` | no | - | document |
@@ -559,6 +571,8 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/login` | `handleLogin` | n.a. (a question, not a command) | - | document |
 | `POST /api/v1/logs/browser-error` | `handleBrowserError` | no | - | document |
 | `POST /api/v1/logs/system/resolve` | `handleResolveSystemFault` | n.a. (a question, not a command) | - | document |
+| `POST /api/v1/loyalty/coupons/export` | `handleCouponExport` | n.a. (a question, not a command) | - | money |
+| `POST /api/v1/loyalty/coupons/generate` | `handleCouponGenerate` | no | - | money |
 | `POST /api/v1/loyalty/redeem` | `handleRedeemLoyaltyPoints` | yes (command key `loyalty.points.redeem`) | 7 days (command claim) | money |
 | `POST /api/v1/loyalty/transfers/{id}/confirm` | `handleLoyaltyTransferConfirm` | no | - | stock |
 | `POST /api/v1/manufacturing/acknowledge-bom-variance` | `handleAcknowledgeBOMVariance` | no | - | document |
@@ -574,9 +588,12 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/manufacturing/subcontract-order/receive-lines` | `handleReceiveJobWorkLines` | yes (command key `manufacturing.subcontract.receive_lines`) | 7 days (command claim) | stock |
 | `POST /api/v1/manufacturing/subcontract-order/send` | `handleSendSubcontractOrder` | yes (command key `manufacturing.subcontract.send`) | 7 days (command claim) | stock |
 | `POST /api/v1/marketplace/channels/{channel}/credentials` | `handleChannelConnectorCredentials` | no | - | document |
+| `POST /api/v1/marketplace/channels/{channel}/file-profile` | `handleChannelFileProfileSave` | no | - | document |
+| `POST /api/v1/marketplace/channels/{channel}/file-profile/sample` | `handleChannelFileSample` | no | - | document |
 | `POST /api/v1/marketplace/channels/{channel}/listings/link` | `handleChannelListingsLink` | no | - | document |
 | `POST /api/v1/marketplace/channels/{channel}/listings/pull` | `handleChannelListingsPull` | no | - | document |
 | `POST /api/v1/marketplace/channels/{channel}/listings/stock-sync` | `handleChannelListingsStockSync` | no | - | stock |
+| `POST /api/v1/marketplace/channels/{channel}/order-file` | `handleChannelOrderFile` | no | - | document |
 | `POST /api/v1/marketplace/channels/{channel}/pull-orders` | `handleChannelOrderPull` | no | - | document |
 | `POST /api/v1/marketplace/channels/{channel}/push-status` | `handleChannelStatusPush` | no | - | document |
 | `POST /api/v1/marketplace/channels/{channel}/sync-inventory` | `handleChannelInventorySync` | no | - | stock |
@@ -649,6 +666,9 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/orders/{id}/split` | `handleSplitOrder` | no | - | document |
 | `POST /api/v1/orders/{id}/submit-assistant-draft` | `handleSubmitAssistantDraft` | no | - | document |
 | `POST /api/v1/orders/{id}/switch-facility` | `handleSwitchOrderFacility` | no | - | document |
+| `POST /api/v1/pim/ai-photos/drafts/{id}/approve` | `handleApproveAIPhoto` | no | - | document |
+| `POST /api/v1/pim/ai-photos/drafts/{id}/reject` | `handleRejectAIPhoto` | no | - | document |
+| `POST /api/v1/pim/ai-photos/runs` | `handleStartAIPhotoRun` | yes (command key `pim.ai_photos.run`) | 7 days (command claim) | document |
 | `POST /api/v1/pim/assortment/bulk` | `handleAssortmentBulk` | no | - | document |
 | `POST /api/v1/pim/barcode/generate` | `handlePIMGenerateBarcode` | no | - | document |
 | `POST /api/v1/pim/bulk-edit` | `handlePIMBulkEdit` | no | - | document |
@@ -732,6 +752,8 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/pos/session/close` | `handlePOSSessionClose` | no | - | money |
 | `POST /api/v1/pos/session/open` | `handlePOSSessionOpen` | no | - | document |
 | `POST /api/v1/pos/session/takeover` | `handlePOSSessionTakeover` | no | - | document |
+| `POST /api/v1/pos/store-credit/otp/start` | `handleStoreCreditOTPStart` | no | - | document |
+| `POST /api/v1/pos/store-credit/otp/verify` | `handleStoreCreditOTPVerify` | n.a. (a question, not a command) | - | document |
 | `POST /api/v1/pos/till-series` | `handlePOSTillSeries` | no | - | document |
 | `POST /api/v1/pos/walk-in-customer` | `handlePOSWalkInCustomer` | no | - | document |
 | `POST /api/v1/pricing/endings/apply` | `handlePriceEndingsApply` | no | - | document |

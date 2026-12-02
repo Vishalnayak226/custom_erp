@@ -323,12 +323,14 @@ func GenerateManifest(tenantID, courier, locationCode string) (manifestID string
 	// its label is printed.
 	//
 	// The NULL-package branch is what keeps every pre-35.4 booking manifesting
-	// exactly as it did.
+	// exactly as it did. 376.1: a booking cancelled at the courier or by hand
+	// keeps its status, so it is skipped by its courier_cancelled_at, the
+	// same rule liveBookingForTask uses.
 	rows, err := db.DB.Query(fmt.Sprintf(`
 		SELECT lb.id
 		FROM %s.documents lb
 		JOIN %s.documents ft ON ft.doctype = 'FulfillmentTask' AND ft.id = lb.data->>'fulfillment_task_id'
-		WHERE lb.doctype = 'LogisticsBooking' AND lb.status = 'AWB Assigned'
+		WHERE lb.doctype = 'LogisticsBooking' AND lb.status = 'AWB Assigned' AND NOT (lb.data ? 'courier_cancelled_at')
 		  AND lb.data->>'carrier' = $1 AND ft.data->>'location_code' = $2
 		  AND lb.deleted_at IS NULL AND ft.deleted_at IS NULL
 		  AND (COALESCE(lb.data->>'shipping_package_id', '') = ''
@@ -359,7 +361,7 @@ func GenerateManifest(tenantID, courier, locationCode string) (manifestID string
 			SELECT COUNT(*)
 			FROM %s.documents lb
 			JOIN %s.documents ft ON ft.doctype = 'FulfillmentTask' AND ft.id = lb.data->>'fulfillment_task_id'
-			WHERE lb.doctype = 'LogisticsBooking' AND lb.status = 'AWB Assigned'
+			WHERE lb.doctype = 'LogisticsBooking' AND lb.status = 'AWB Assigned' AND NOT (lb.data ? 'courier_cancelled_at')
 			  AND lb.data->>'carrier' = $1 AND ft.data->>'location_code' = $2
 			  AND lb.deleted_at IS NULL AND ft.deleted_at IS NULL`, schema, schema), courier, locationCode).Scan(&awaiting)
 		if awaiting > 0 {
@@ -594,6 +596,9 @@ func evaluateOrderShipmentClosure(tenantID, schema, orderID, userID string) erro
 	if total == 0 {
 		return nil
 	}
+	// 402.1: every other connector channel hears of each package as it goes,
+	// even when the order's status does not move (the middle of three).
+	queueChannelShipments(tenantID, schema, orderID)
 
 	newStatus := "Partially Fulfilled"
 	if dispatched == total {

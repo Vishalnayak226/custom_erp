@@ -566,7 +566,10 @@ async function renderPeriodCloseBoard(container, periodId) {
     close.className = 'btn btn-primary';
     close.textContent = 'Close period';
     close.disabled = !b.all_signed || !b.can_manage;
-    actions.appendChild(close);
+    const closeBox = document.createElement('span'); // 370.8: what the click does
+    closeBox.className = 'btn-with-effect';
+    closeBox.append(close, Object.assign(document.createElement('small'), { className: 'btn-effect', textContent: 'Postings dated in it are refused' }));
+    actions.appendChild(closeBox);
     const why = document.createElement('span');
     why.style.cssText = 'margin-left:12px;color:var(--text-muted)';
     why.textContent = !b.can_manage ? 'An Accountant or a Super Admin closes the period.'

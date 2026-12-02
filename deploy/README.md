@@ -41,6 +41,10 @@ Files in this kit: `erp.service`, `Caddyfile`, `erp.env.example`, `migrate.sh`,
 `backup.sh`, `postgres_harden.sql` (all run on the box), and `deploy.ps1`
 (runs on your dev machine).
 
+The **Railway test copy** is not deployed from this kit. It builds from GitHub,
+and its own runbook is [railway-staging.md](../docs/operations/railway-staging.md).
+`backup-job/` holds the image that runs `backup.sh` there.
+
 ---
 
 ## Part A — one-time box setup

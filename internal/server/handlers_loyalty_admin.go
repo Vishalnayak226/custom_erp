@@ -3,6 +3,7 @@ package server
 import (
 	"custom_erp/engines"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 )
@@ -51,12 +52,78 @@ func handleLoyaltyAdjustments(w http.ResponseWriter, r *http.Request) {
 // every voucher in words - what it gives, for whom, where, its dates, whether
 // it can be used now and why not, and what it has taken off paid bills.
 func handleLoyaltyVoucherOverview(w http.ResponseWriter, r *http.Request) {
-	list, err := engines.ListVoucherOverview(r.Header.Get("Resolved-Tenant-ID"))
+	list, err := engines.ListVoucherOverview(r.Header.Get("Resolved-Tenant-ID"), r.Header.Get("Resolved-Role"))
 	if err != nil {
 		writeEngineError(w, r, err, http.StatusInternalServerError)
 		return
 	}
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{"vouchers": list})
+}
+
+// handleCouponGenerate - POST /api/v1/loyalty/coupons/generate {count, terms}
+// (397.3): N coupons with unguessable codes, returned once for printing.
+// The role must be able to create coupons; the engine checks it sees codes.
+func handleCouponGenerate(w http.ResponseWriter, r *http.Request) {
+	tenantID, role := r.Header.Get("Resolved-Tenant-ID"), r.Header.Get("Resolved-Role")
+	if ok, err := checkPermission(tenantID, role, "Voucher", "create"); err != nil || !ok {
+		writeAPIError(w, r, "GLOBAL-0011", "")
+		return
+	}
+	var in engines.CouponBatchInput
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&in); err != nil {
+		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid request")
+		return
+	}
+	out, err := engines.GenerateCoupons(tenantID, r.Header.Get("Resolved-User-ID"), r.Header.Get("Resolved-Username"), role, in)
+	if err != nil {
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+// handleCouponSlip - GET /api/v1/loyalty/coupons/{id}/slip (397.3): one
+// coupon's printed words, for a role that may read coupons and sees codes.
+func handleCouponSlip(w http.ResponseWriter, r *http.Request) {
+	tenantID, role := r.Header.Get("Resolved-Tenant-ID"), r.Header.Get("Resolved-Role")
+	if ok, err := checkPermission(tenantID, role, "Voucher", "read"); err != nil || !ok {
+		writeAPIError(w, r, "GLOBAL-0011", "")
+		return
+	}
+	out, err := engines.CouponSlip(tenantID, role, r.PathValue("id"))
+	if err != nil {
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+		return
+	}
+	engines.LogAuditEvent(tenantID, r.Header.Get("Resolved-User-ID"), "COUPON_PRINTED", "SUCCESS", "coupon "+r.PathValue("id"))
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+// handleCouponExport - POST /api/v1/loyalty/coupons/export {count} (403.6):
+// the coupon list's CSV is made in the browser, so the browser reports it
+// here first. The path makes it a bulk export: the middleware logs
+// DATA_EXPORT and the export freeze refuses it, and then nothing downloads.
+func handleCouponExport(w http.ResponseWriter, r *http.Request) {
+	tenantID, role := r.Header.Get("Resolved-Tenant-ID"), r.Header.Get("Resolved-Role")
+	if ok, err := checkPermission(tenantID, role, "Voucher", "read"); err != nil || !ok {
+		writeAPIError(w, r, "GLOBAL-0011", "")
+		return
+	}
+	var in struct {
+		Count int `json:"count"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Count < 1 {
+		writeAPIErrorGeneric(w, r, http.StatusBadRequest, "Say how many coupons are exported.")
+		return
+	}
+	codes := "masked codes"
+	if engines.RoleSeesVoucherCodes(tenantID, role) {
+		codes = "full codes"
+	}
+	engines.LogAuditEvent(tenantID, r.Header.Get("Resolved-User-ID"), "COUPON_CODES_EXPORTED", "SUCCESS",
+		fmt.Sprintf("%d coupons, %s, by %s", in.Count, codes, r.Header.Get("Resolved-Username")))
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // handleLoyaltyCampaignOverview - GET /api/v1/loyalty/campaigns (Stage

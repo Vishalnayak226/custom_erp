@@ -79,8 +79,8 @@ It is idempotent (a marker comment identifies its own crontab line, so re-runnin
 | `OFFSITE_S3_REGION` | optional, `auto` (R2) by default |
 | `OFFSITE_S3_PREFIX` | optional, the host's short name by default |
 
-- **What goes up:** `<prefix>/database/custom_erp_<ts>.dump.enc` (+ `.sha256`) each night; a tenant export goes under `<prefix>/tenant/`. The nightly also copies new or changed files under `/opt/erp/media_store` (product images, expense receipts, vendor invoice copies) to `<prefix>/media/<path>.enc` — upload-only, driven by `media_manifest_enc.tsv` in the backup folder (a file goes up once, again only if its size or time changes; nothing is deleted off-box). Give the bucket a **30-day lifecycle rule on `<prefix>/database/` and `<prefix>/tenant/` only** (and an object lock if offered) — that is the off-box retention for dumps. **Never let a lifecycle rule cover `<prefix>/media/`** (see below).
-- **Keep media out of the lifecycle rule (Stage 49.10.6c.1).** A media file goes up once and is never re-sent while it is unchanged, so a rule that expires everything after 30 days deletes the only off-box copy of every image, receipt and invoice copy older than that — the bucket would hold just the last month of uploads. The rule is set by hand in the provider's console, never by a script. In Cloudflare R2: **R2 → the bucket → Settings → Object lifecycle rules → Add rule**; name it `database-30d`, scope it to the prefix `<prefix>/database/` (not the whole bucket), have it delete objects after 30 days, save; add `tenant-30d` the same way for `<prefix>/tenant/`; then edit or delete any rule that applies to **all objects** (no prefix) or to `<prefix>/` — the default *Abort incomplete multipart uploads* rule may stay. Other providers have the same setting under *Lifecycle* (a rule with a prefix filter). Then check it from the server: `cd /opt/erp && set -a && . /etc/erp/erp.env && set +a && sudo -u erp -E bash deploy/backup.sh --check-media-retention` reads the bucket's rules (one read-only request; nothing dumped, uploaded or recorded) and answers `no expiry rule covers <prefix>/media/` (exit 0), names the rule that would delete media and its age (exit 1), or says it could not read the rules (exit 3 — a token limited to objects may not read bucket settings; check the console by hand then). The nightly runs the same check after the media copy and alerts **`BACKUP_MEDIA_EXPIRES`** while a rule covers media.
+- **What goes up:** `<prefix>/database/custom_erp_<ts>.dump.enc` (+ `.sha256`) each night; a tenant export goes under `<prefix>/tenant/`. The nightly also copies new or changed files under `/opt/erp/media_store` (product images, expense receipts, vendor invoice copies) to `<prefix>/media/<path>.enc` — upload-only, driven by `media_manifest_enc.tsv` in the backup folder (a file goes up once, again only if its size or time changes; nothing is deleted off-box). It copies the audit archive the same way (406.5): new files under `/opt/erp/audit-archives` go to `<prefix>/audit-archives/<path>.enc` (manifest `audit_archive_manifest_enc.tsv`, run scope `audit_archive`), and after a good copy the archive's key `/opt/erp/.config/custom_erp/audit_archive_key.local` goes to `<prefix>/keys/audit_archive_key.local.enc`, sealed with the dump's key. Give the bucket a **30-day lifecycle rule on `<prefix>/database/` and `<prefix>/tenant/` only** (and an object lock if offered) — that is the off-box retention for dumps. **Never let a lifecycle rule cover `<prefix>/media/`, `<prefix>/audit-archives/` or `<prefix>/keys/`** (see below).
+- **Keep media out of the lifecycle rule (Stage 49.10.6c.1).** A media file goes up once and is never re-sent while it is unchanged, so a rule that expires everything after 30 days deletes the only off-box copy of every image, receipt and invoice copy older than that — the bucket would hold just the last month of uploads. The rule is set by hand in the provider's console, never by a script. In Cloudflare R2: **R2 → the bucket → Settings → Object lifecycle rules → Add rule**; name it `database-30d`, scope it to the prefix `<prefix>/database/` (not the whole bucket), have it delete objects after 30 days, save; add `tenant-30d` the same way for `<prefix>/tenant/`; then edit or delete any rule that applies to **all objects** (no prefix) or to `<prefix>/` — the default *Abort incomplete multipart uploads* rule may stay. Other providers have the same setting under *Lifecycle* (a rule with a prefix filter). Then check it from the server: `cd /opt/erp && set -a && . /etc/erp/erp.env && set +a && sudo -u erp -E bash deploy/backup.sh --check-media-retention` reads the bucket's rules (one read-only request; nothing dumped, uploaded or recorded) and answers `no expiry rule covers <prefix>/media/ or <prefix>/audit-archives/` (exit 0), names the rule that would delete media or the audit archive copy and its age (exit 1), or says it could not read the rules (exit 3 — a token limited to objects may not read bucket settings; check the console by hand then). The nightly runs the same check after the media copy and alerts **`BACKUP_MEDIA_EXPIRES`** while a rule covers media.
 - **Media is encrypted too (Stage 49.10.6a).** Each file is sealed before it leaves, with the dump's key and cipher (`BACKUP_ENCRYPTION_KEY`, openssl AES-256-CBC, PBKDF2, salted); without the key the media copy is refused, recorded as a failed `media` run and alerted (`BACKUP_OFFSITE_FAILED`). Until this change media went up as plain files: the first nightly after the release sends every file again, encrypted, under the new manifest. Then delete the old plain objects — everything under `<prefix>/media/` whose name does not end in `.enc` — by hand: with media kept out of the lifecycle rule (49.10.6c.1) nothing ages them out.
 - **No new tool:** curl signs the requests itself (`--aws-sigv4`, curl 7.75+). The key pair is handed to curl on stdin, so it never appears in `ps`.
 - **What is recorded:** each run's `public.backup_runs` row carries `offsite_key` and `offsite_outcome` (`Success` / `Failed`, empty when no bucket is set); the media copy is its own row, scope `media`. Needs `db/migrations/migrations_stage75_1_offsite_backup.sql`.
@@ -97,6 +97,7 @@ It is idempotent (a marker comment identifies its own crontab line, so re-runnin
   ```
 
   It decrypts every `*.enc` file to the same path without `.enc`, leaves a file already there alone (so it can be re-run), skips old plain objects, and names any file that does not decrypt — a wrong key restores nothing. It ends with `media restore: N restored, N already present, N failed` and exits non-zero if any failed. Every deploy ships the script to `/opt/erp/deploy/`.
+- **Restore the audit archive (406.5)** the same way: download `<prefix>/audit-archives/` and `<prefix>/keys/`, then run `restore_media.sh /tmp/archive-download /opt/erp/audit-archives` and `restore_media.sh /tmp/keys-download /opt/erp/.config/custom_erp` as the `erp` user. Restore the key before the server reads an archive: without it every archived file fails its check, and a new key would be generated that opens none of them.
 
 ### Point-in-time recovery (item 290.2)
 
@@ -235,23 +236,39 @@ This is the Linux counterpart of `manage.ps1 restore-drill`, which only ever exi
 
 The invocation this file used to give — `sudo -u erp /bin/bash -c 'source /etc/erp/erp.env && restore_drill.sh'` — **cannot work on production and never could.** The `erp` role is correctly least-privileged (`rolcreatedb=false`, `rolsuper=false`), so it cannot create the scratch database, and the drill dies on `permission denied to create database` before restoring anything. Granting `erp` CREATEDB would weaken the running system in order to test a backup. Use the `DRILL_ADMIN_URL` override instead, with the newest backup staged where the `postgres` user can read it (`/opt/erp` is `drwxr-x--- erp:erp`, which `postgres` cannot traverse):
 
+Run it as `root` (this is the run that passed on 2026-12-01):
+
 ```bash
 STAGE=/var/lib/postgresql/drill_stage
+KEYDIR=/var/lib/postgresql/.config/custom_erp
+MARK=$(mktemp); touch "$MARK"; sleep 1
 rm -rf "$STAGE"; mkdir -p "$STAGE"
 cp /opt/erp/backups/$(ls -t /opt/erp/backups/custom_erp_*.dump.enc | head -1 | xargs basename)* "$STAGE"/
+cp /opt/erp/deploy/restore_drill.sh /opt/erp/erp-server "$STAGE"/
 sed -i -E 's#[^ ]*/([^/ ]+\.dump\.enc)$#\1#' "$STAGE"/*.sha256   # absolute -> bare filename
 chown -R postgres:postgres "$STAGE"
 
 set -a; . /etc/erp/erp.env; set +a
-sudo -u postgres env \
-  DATABASE_URL="$DATABASE_URL" \
-  BACKUP_ENCRYPTION_KEY="$BACKUP_ENCRYPTION_KEY" \
+cd "$STAGE"
+sudo -E -u postgres env HOME=/var/lib/postgresql \
   BACKUP_DIR="$STAGE" \
+  ERP_BIN="$STAGE/erp-server" \
+  DRILL_EVIDENCE_FILE="$STAGE/restore-drill-evidence.json" \
   DRILL_ADMIN_URL='postgresql://postgres@/postgres?host=/var/run/postgresql' \
-  bash /opt/erp/deploy/restore_drill.sh
+  bash "$STAGE/restore_drill.sh"
 
-rm -rf "$STAGE"
+install -o erp -g erp -m 0640 "$STAGE/restore-drill-evidence.json" /opt/erp/backups/restore-drill-evidence.json
+find "$KEYDIR" -maxdepth 1 -type f -newer "$MARK" -print -delete   # throwaway keys -verify-restore made
+rm -rf "$STAGE" "$MARK"; cd /
 ```
+
+Each step is there for a reason:
+
+- **The script and `erp-server` are staged too.** `postgres` cannot read anything under `/opt/erp`.
+- **`sudo -E`** passes the whole of `erp.env`. Without it `-verify-restore` never sees `AUDIT_SIGNING_KEY` and reports every signed audit row as failed.
+- **`cd "$STAGE"`** (and `cd /` inside the script since ask 380): `sudo` keeps root's `/root` as the working directory, which `postgres` cannot enter, and the drill stopped with no message.
+- **The evidence is copied back** to `/opt/erp/backups/`, where the Deploy click reads it.
+- **`-verify-restore` creates the key files it expects** under `postgres`'s home. They are throwaway, so they are removed.
 
 The sidecar rewrite matters: `sha256sum -c` resolves the path recorded *inside* the file, not the one it is handed, so a staged copy fails its own checksum with a misleading "the backup file is corrupted". The staging dance is a workaround, not a design — the proper fix is for the script to run as `root` and shell out to `sudo -u postgres psql` for the create/drop/restore. See `restore-drill-log.md` (2026-08-07) for the full account.
 

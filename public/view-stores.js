@@ -11,7 +11,7 @@ const esc = (s) => escapeHTMLText(String(s ?? ''));
 const VIEWS = [['all', 'All types'], ['Store', 'Stores'], ['Warehouse', 'Warehouses'], ['HO', 'HO'], ['nostate', 'No State']];
 const SECTIONS = [
   { title: 'Identity', fields: ['code', 'name', 'type', 'short_code', 'parent', 'level', 'status', 'legal_entity', 'cost_center'] },
-  { title: 'Address & GST', fields: ['address', 'address_line2', 'city', 'state', 'state_code', 'pincode'] },
+  { title: 'Address & GST', fields: ['address', 'address_line2', 'city', 'state', 'region', 'state_code', 'pincode'] }, // 389.2: Region beside State
   { title: 'Contact', fields: ['contact_phone', 'email', 'manager'] },
   { title: 'Selling', fields: ['sellable', 'salesman_mode', 'upi_id', 'items_not_sold_here', 'items_not_stocked_here'] },
   { title: 'Online orders', closed: true, fields: ['facility_code', 'ship_online', 'ship_channels', 'ship_daily_cap', 'ship_priority'] },
@@ -93,6 +93,15 @@ export async function renderStoresView(container) {
   openPane.className = 'hidden';
   section.appendChild(openPane);
   container.appendChild(section);
+  // 408.2: a store still on an old long code (Location/HQ/2026/000001) shows
+  // the Renumber line every other master list shows. Admin only.
+  if (isAdminRoleName(localStorage.getItem('erp_role'))) {
+    const recodeHost = document.createElement('div');
+    list.before(recodeHost);
+    import('./view-master-recode.js' + Q)
+      .then(m => m.renderMasterRecodePanel(recodeHost, 'Location', 'Store', again))
+      .catch(error => console.error('[408.2] code clean-up panel failed to load', error));
+  }
 
   // New Store's form is drawn when its page opens, not with every list.
   let newDrawn = false;
@@ -233,6 +242,7 @@ async function storeForm(meta, rec, ents) {
   if (!mayEdit) form.querySelectorAll('input, select, textarea').forEach(el => { el.disabled = true; });
   else {
     wireLocationCostCenter(form);
+    wireLocationRegion(form);
     if (!rec) {
       wireNewLocationDefaults(form);
       // D5: the legal entity is preselected only when there is one to choose.

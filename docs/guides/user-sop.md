@@ -351,7 +351,7 @@ Reached via the **Procurement** flyout → **Goods Receipt**. **This is the scre
 ![The Goods Receipt screen, with lines loaded from a purchase order](img/goods-receipt.png)
 
 1. The screen opens on the list of receipts, with tabs for receipts waiting at each step. Click **+ New Goods Receipt** (or **Receive goods** on the approved PO's row, which opens it with the PO already loaded).
-2. Pick the **Vendor**, tick the POs this delivery is for and click **Load ticked POs** (or type a PO number and click **Add PO & Load Items**). Every open line appears in the table with its **Ordered Qty**.
+2. Pick the **Vendor**; the **Purchase Order** box lists only that vendor's pending POs. Pick each PO this delivery is for (or type a PO number and click **Add PO & Load Items**). Every open line appears in the table with its **Ordered Qty**.
    - If the vendor sent an ASN ahead of the delivery (§15C), enter the **ASN Reference** and click **Load Items from ASN** instead — same result, prefilled from what the vendor said was coming.
    - **Add Line** adds a line by hand for anything that arrived but wasn't ordered.
 3. For each line, enter what actually turned up:

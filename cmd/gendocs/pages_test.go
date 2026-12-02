@@ -55,6 +55,45 @@ func TestPageInventoryNamesScreenOwnerRouteAndRoles(t *testing.T) {
 	}
 }
 
+// 370.16: each route names its business command and the tests that reach it.
+func TestPageInventoryNamesCommandAndTests(t *testing.T) {
+	root := t.TempDir()
+	writeDictionaryFixture(t, root)
+	writePageInventoryFixture(t, root)
+	for name, body := range map[string]string{
+		"internal/server/routes.go": "\thttp.HandleFunc(\"POST /api/v1/returns/{id}/qc\", apiMiddleware(moduleGate(\"oms\", handleApplyReturnQC)))\n" +
+			"\thttp.HandleFunc(\"GET /api/v1/returns/{id}/label\", apiMiddleware(handleReturnLabel))\n",
+		"internal/server/handlers_returns.go": "package server\n\nfunc handleApplyReturnQC(w, r) { loadReturn(r); engines.ApplyReturnQC(r) }\n" +
+			"func loadReturn(r) { engines.GetReturn(r) }\nfunc handleReturnLabel(w, r) {}\n",
+		"internal/server/returns_qc_test.go": "package server\n\nfunc TestQC() { handleApplyReturnQC(nil, nil) }\n",
+		"engines/returns_qc_test.go":         "package engines\n\nfunc TestQCRule() { ApplyReturnQC(nil) }\n",
+	} {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files, err := pageInventoryFiles(root, "2026-12-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := string(files[pageInventoryPath])
+	for _, want := range []string{
+		// Source order: the helper's call comes first.
+		"| every signed-in role | `GetReturn`, `ApplyReturnQC` | `internal/server/returns_qc_test.go` +1 |",
+		"`/api/v1/returns/{id}/label` | `handleReturnLabel` |",
+		"| - | **none** |",
+		"| Routes no test reaches | 1 |",
+	} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("inventory lacks %q", want)
+		}
+	}
+}
+
 func TestPageInventoryCallScanAndMatching(t *testing.T) {
 	src := "apiFetch(`/api/v1/doc/${encodeURIComponent(dt)}/meta?x=1`); fetch('/api/v1/doc/' + dt); const base = '/api/v1/procurement/bulk-upload';"
 	if got, want := apiCalls(src), []string{"/api/v1/doc/{}/meta", "/api/v1/doc/{}", "/api/v1/procurement/bulk-upload"}; !reflect.DeepEqual(got, want) {

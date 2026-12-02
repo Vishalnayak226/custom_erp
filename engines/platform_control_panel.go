@@ -93,6 +93,17 @@ type ControlPanel struct {
 	Certificates          []CertificateStatus `json:"certificates"`
 	CertificatesCheckedAt *time.Time          `json:"certificates_checked_at,omitempty"`
 	CertificatesNote      string              `json:"certificates_note,omitempty"`
+	// 370.15: what needs a person now, each with its owner, next step and
+	// runbook section (ops_health_findings.go); HealthOwner is who owns the
+	// platform's own findings.
+	NeedsAction []HealthFinding `json:"needs_action"`
+	HealthOwner string          `json:"health_owner"`
+	// 370.14: the load by kind and the cost per client and per 1,000
+	// transactions (platform_server_load.go), for the Server load page.
+	ServerLoad ServerLoad `json:"server_load"`
+	// 407.3: each big table's size and growth (platform_storage.go), for the
+	// Storage page.
+	Storage StorageReport `json:"storage"`
 }
 
 // controlPanelBackupMaxAge is when a client's newest backup counts as stale:
@@ -182,6 +193,9 @@ func GetControlPanel() (ControlPanel, error) {
 	}
 	out.SlowQueries = SlowQueries(20)
 	out.CapabilityMaturity = CapabilityMaturityRegistry()
+	out.NeedsAction, out.HealthOwner = SystemHealthFindings(time.Now()), PlatformOwner()
+	out.ServerLoad = ServerLoadNow()
+	out.Storage = StorageNow()
 	return out, nil
 }
 

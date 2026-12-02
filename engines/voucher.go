@@ -36,6 +36,16 @@ type Voucher struct {
 	CustomerID    string `json:"customer_id"`
 	Channel       string `json:"channel,omitempty"`
 	Status        string `json:"status"`
+	// Ask 403 limits and scope (403.2, 397.2, 403.3); blank = no limit.
+	MaxDiscount     float64 `json:"max_discount,omitempty"`
+	MinBill         float64 `json:"min_bill,omitempty"`
+	UsesPerCustomer int     `json:"uses_per_customer,omitempty"`
+	Stores          string  `json:"stores,omitempty"`
+	Cities          string  `json:"cities,omitempty"`
+	Brands          string  `json:"brands,omitempty"`
+	Categories      string  `json:"categories,omitempty"`
+	NotWithOffers   bool    `json:"not_with_offers,omitempty"`
+	CampaignID      string  `json:"campaign_id,omitempty"`
 }
 
 // Voucher channels; blank means Any.
@@ -56,6 +66,16 @@ func voucherFromData(data map[string]interface{}) Voucher {
 		CustomerID:    stringField(data, "customer_id"),
 		Channel:       stringField(data, "channel"),
 		Status:        stringField(data, "status"),
+
+		MaxDiscount:     numFromInterface(data["max_discount"]),
+		MinBill:         numFromInterface(data["min_bill"]),
+		UsesPerCustomer: int(numFromInterface(data["uses_per_customer"])),
+		Stores:          stringField(data, "stores"),
+		Cities:          stringField(data, "cities"),
+		Brands:          stringField(data, "brands"),
+		Categories:      stringField(data, "categories"),
+		NotWithOffers:   truthy(data["not_with_offers"]),
+		CampaignID:      stringField(data, "campaign_id"),
 	}
 }
 
@@ -69,23 +89,33 @@ func stringField(data map[string]interface{}, key string) string {
 // used.
 func checkVoucherUsable(v Voucher, customerID, channel string) error {
 	today := BusinessToday()
-	if v.Status != "Active" {
-		return fmt.Errorf("voucher %q is not active (status: %s)", v.Code, v.Status)
+	switch v.Status {
+	case "Active":
+	case "Paused":
+		return fmt.Errorf("coupon %q is paused", v.Code)
+	case "Ended":
+		return fmt.Errorf("coupon %q has ended", v.Code)
+	case "Draft", "Pending Approval":
+		return fmt.Errorf("coupon %q is not approved yet", v.Code)
+	case "Exhausted":
+		return fmt.Errorf("coupon %q has been used up", v.Code)
+	default:
+		return fmt.Errorf("coupon %q is not active (status: %s)", v.Code, v.Status)
 	}
 	if v.ValidFrom != "" && v.ValidFrom > today {
-		return fmt.Errorf("voucher %q can be used from %s", v.Code, v.ValidFrom)
+		return fmt.Errorf("coupon %q can be used from %s", v.Code, v.ValidFrom)
 	}
 	if v.ExpiryDate != "" && v.ExpiryDate < today {
-		return fmt.Errorf("voucher %q expired on %s", v.Code, v.ExpiryDate)
+		return fmt.Errorf("coupon %q expired on %s", v.Code, v.ExpiryDate)
 	}
 	if v.MaxUses > 0 && v.UsedCount >= v.MaxUses {
-		return fmt.Errorf("voucher %q has reached its maximum uses", v.Code)
+		return fmt.Errorf("coupon %q has reached its maximum uses", v.Code)
 	}
 	if v.CustomerID != "" && v.CustomerID != customerID {
-		return fmt.Errorf("voucher %q is restricted to a different customer", v.Code)
+		return fmt.Errorf("coupon %q is restricted to a different customer", v.Code)
 	}
 	if channel != "" && v.Channel != "" && !strings.EqualFold(v.Channel, "Any") && !strings.EqualFold(v.Channel, channel) {
-		return fmt.Errorf("voucher %q is for %s use only", v.Code, v.Channel)
+		return fmt.Errorf("coupon %q is for %s use only", v.Code, v.Channel)
 	}
 	return nil
 }
@@ -98,56 +128,25 @@ func validateVoucher(v Voucher, customerID string, cartAmount int) (discountAmou
 	if err := checkVoucherUsable(v, customerID, ""); err != nil {
 		return 0, err
 	}
-	switch v.DiscountType {
-	case "Percentage":
-		discountAmount = cartAmount * v.DiscountValue / 100
-	case "Flat":
-		discountAmount = v.DiscountValue
-	default:
-		return 0, fmt.Errorf("voucher %q has an unknown discount_type %q", v.Code, v.DiscountType)
+	if v.MinBill > 0 && float64(cartAmount) < v.MinBill {
+		return 0, fmt.Errorf("coupon %q needs a bill of at least Rs %.0f", v.Code, v.MinBill)
 	}
-	if discountAmount > cartAmount {
-		discountAmount = cartAmount
-	}
-	if discountAmount < 0 {
-		discountAmount = 0
-	}
-	return discountAmount, nil
-}
-
-// voucherDiscountPaise is what a voucher takes off a till bill of totalPaise
-// (after offers), in paise - the same rules, at the till's channel.
-func voucherDiscountPaise(v Voucher, customerID string, totalPaise int64) (int64, error) {
-	if err := checkVoucherUsable(v, customerID, VoucherChannelPOS); err != nil {
+	d, err := voucherAmountPaise(v, RupeesToPaise(float64(cartAmount)))
+	if err != nil {
 		return 0, err
 	}
-	var d int64
-	switch v.DiscountType {
-	case "Percentage":
-		d = totalPaise * int64(v.DiscountValue) / 100
-	case "Flat":
-		d = RupeesToPaise(float64(v.DiscountValue))
-	default:
-		return 0, fmt.Errorf("voucher %q has an unknown discount_type %q", v.Code, v.DiscountType)
-	}
-	if d > totalPaise {
-		d = totalPaise
-	}
-	if d < 0 {
-		d = 0
-	}
-	return d, nil
+	return int(d / 100), nil
 }
 
 func fetchVoucherByCode(schema, code string) (id string, data map[string]interface{}, err error) {
 	var dataStr string
 	if err := db.DB.QueryRow(fmt.Sprintf(
-		`SELECT id, data FROM %s.documents WHERE doctype = 'Voucher' AND UPPER(data->>'code') = UPPER($1)`, schema), code).
+		`SELECT id, data FROM %s.documents WHERE doctype = 'Voucher' AND deleted_at IS NULL AND UPPER(data->>'code') = UPPER($1)`, schema), code).
 		Scan(&id, &dataStr); err != nil {
-		return "", nil, fmt.Errorf("voucher %q not found", code)
+		return "", nil, fmt.Errorf("coupon %q not found", code)
 	}
 	if err := json.Unmarshal([]byte(dataStr), &data); err != nil {
-		return "", nil, fmt.Errorf("voucher %q has corrupt stored data: %v", code, err)
+		return "", nil, fmt.Errorf("coupon %q has corrupt stored data: %v", code, err)
 	}
 	return id, data, nil
 }
@@ -187,10 +186,10 @@ func RedeemVoucher(tenantID, code, customerID, referenceID string, cartAmount in
 	}
 	defer tx.Rollback()
 	discount := 0
-	v, err := redeemVoucherTx(tx, schema, code, customerID, referenceID, func(v Voucher) error {
+	v, err := redeemVoucherTx(tx, schema, code, customerID, referenceID, "API", func(v Voucher) (int64, error) {
 		d, err := validateVoucher(v, customerID, cartAmount)
 		discount = d
-		return err
+		return RupeesToPaise(float64(d)), err
 	})
 	if err != nil {
 		return 0, err
@@ -205,21 +204,24 @@ func RedeemVoucher(tenantID, code, customerID, referenceID string, cartAmount in
 
 // redeemVoucherTx takes one use of a voucher inside the caller's transaction:
 // the row is locked, check (the caller's rules for this redemption) runs
-// against the locked row, and the use is counted (Exhausted at max_uses). The
+// against the locked row and gives the discount in paise, the customer's
+// uses and the campaign's budget are checked (ask 403), and the use is
+// counted (Exhausted at max_uses) and written to voucher_redemptions. The
 // returned voucher carries the new count.
-func redeemVoucherTx(tx *sql.Tx, schema, code, customerID, referenceID string, check func(Voucher) error) (Voucher, error) {
+func redeemVoucherTx(tx *sql.Tx, schema, code, customerID, referenceID, channel string, check func(Voucher) (int64, error)) (Voucher, error) {
 	var id, dataStr string
 	if err := tx.QueryRow(fmt.Sprintf(
-		`SELECT id, data FROM %s.documents WHERE doctype = 'Voucher' AND UPPER(data->>'code') = UPPER($1) FOR UPDATE`, schema), code).
+		`SELECT id, data FROM %s.documents WHERE doctype = 'Voucher' AND deleted_at IS NULL AND UPPER(data->>'code') = UPPER($1) FOR UPDATE`, schema), code).
 		Scan(&id, &dataStr); err != nil {
-		return Voucher{}, fmt.Errorf("voucher %q not found", code)
+		return Voucher{}, fmt.Errorf("coupon %q not found", code)
 	}
 	var data map[string]interface{}
 	if err := json.Unmarshal([]byte(dataStr), &data); err != nil {
-		return Voucher{}, fmt.Errorf("voucher %q has corrupt stored data: %v", code, err)
+		return Voucher{}, fmt.Errorf("coupon %q has corrupt stored data: %v", code, err)
 	}
 	v := voucherFromData(data)
-	if err := check(v); err != nil {
+	discountPaise, err := check(v)
+	if err != nil {
 		return v, err
 	}
 	// Stage 101.11.2: another checkout's live hold on a single-use code wins;
@@ -229,7 +231,22 @@ func redeemVoucherTx(tx *sql.Tx, schema, code, customerID, referenceID string, c
 	} else if held {
 		return v, crmErr(CRMCodeVoucher, "this code is being used at another checkout right now - it can be used once")
 	}
+	if err := checkVoucherCustomerUses(tx, schema, v, customerID, referenceID); err != nil {
+		return v, err
+	}
+	if v.CampaignID != "" {
+		// One campaign's budget is spent one bill at a time (403.2).
+		if _, err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtext($1))`, schema+":vbudget:"+v.CampaignID); err != nil {
+			return v, err
+		}
+		if err := checkVoucherBudget(tx, schema, v, referenceID, discountPaise); err != nil {
+			return v, err
+		}
+	}
 	if err := crmCaptureVoucherTx(tx, schema, v.Code, referenceID); err != nil {
+		return v, err
+	}
+	if err := recordVoucherUseTx(tx, schema, v, customerID, referenceID, channel, discountPaise); err != nil {
 		return v, err
 	}
 	v.UsedCount++
@@ -255,13 +272,18 @@ func redeemVoucherTx(tx *sql.Tx, schema, code, customerID, referenceID string, c
 type TillVoucher struct {
 	Code          string
 	DiscountPaise int64
+	// Weights are the lines that carry it (its brands and categories only),
+	// by their value; DropOffers says the coupon replaces the bill's offers
+	// (not with offers, and it saves more - 403.3).
+	Weights    []int64
+	DropOffers bool
 }
 
 // resolveTillVoucher is the quote's look-up: the first of codes (those no
 // offer claimed) that is an issued voucher usable on this bill. Codes that
 // are vouchers but cannot be used come back with the reason, so the cashier
 // can tell the customer why.
-func resolveTillVoucher(tenantID, customerID string, codes []string, totalPaise int64) (*TillVoucher, map[string]string) {
+func resolveTillVoucher(tenantID, customerID string, codes []string, bill tillBill) (*TillVoucher, map[string]string) {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return nil, nil
@@ -277,13 +299,12 @@ func resolveTillVoucher(tenantID, customerID string, codes []string, totalPaise 
 			reasons[code] = "one voucher per bill"
 			continue
 		}
-		v := voucherFromData(data)
-		d, err := voucherDiscountPaise(v, customerID, totalPaise)
+		tv, err := priceTillVoucher(schema, voucherFromData(data), customerID, bill)
 		if err != nil {
 			reasons[code] = err.Error()
 			continue
 		}
-		found = &TillVoucher{Code: v.Code, DiscountPaise: d}
+		found = tv
 	}
 	return found, reasons
 }

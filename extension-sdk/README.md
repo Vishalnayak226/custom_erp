@@ -111,3 +111,100 @@ Authorization: Bearer <the token from POST /api/v1/admin/extension/token>
 ```
 
 Any other doctype, or any non-GET method, returns `403`.
+
+## Add-ons: the partner starter kit (370.17)
+
+An **add-on** is a partner's app installed on a client's ERP from a manifest,
+with its own API key that reaches only what the manifest asks for. A client's
+admin installs it on **Settings → Add-ons**, and a second admin approves it.
+Hooks (above) are for one-off custom work; an add-on is the way to ship the
+same app to many clients.
+
+| File | What it is |
+|---|---|
+| `addon-manifest.schema.json` | The manifest's rules (JSON Schema, draft-07) |
+| `addon-manifest.example.json` | A manifest that passes them: start from it |
+| `webhook-event.schema.json` | The body of every event delivery, contract version 1 |
+| `sample_connector.py` | A receiver that checks the signature, drops repeats, reads the record back and writes its note on a posted GRN |
+| `contract_check.py` | Run before every release of your add-on |
+
+The two Python files use the standard library only (Python 3.8+).
+
+### Build against a sandbox, never a live company
+
+1. Ask the ERP's operator for a **sandbox company**. It is a separate client
+   with its own expiry, made under Settings → Platform → Clients. It holds no
+   client data.
+2. Its admin pastes your manifest on **Settings → Add-ons**, clicks
+   **Test install** (every problem is listed), then **Send for approval**.
+   A second admin approves it in **Approvals**.
+3. The admin clicks **Hand over** and sends you the developer link (one use,
+   48 hours) and the signing secret. Open the link to get the API key; it is
+   shown once.
+4. With `ERP_BASE`, `ERP_TENANT` (the sandbox's company code), `ERP_KEY` and
+   `WEBHOOK_SECRET` set, start `sample_connector.py` and run
+   `python contract_check.py your-manifest.json --connector <your connector URL>`.
+
+The key answers only to the sandbox and only for the modules and stores the
+manifest names, at the level it names. `GET /api/public/v1/me` shows exactly
+what it reaches, and the contract check fails if that differs from the
+manifest. A key never sees another client, and it never changes on the API
+access screen: if it leaks, the admin clicks **Revoke** and installs again.
+
+### Shipping a new version
+
+Raise `version` (major.minor.patch) and give the client the new manifest. The
+admin's **Test install** shows what changes and marks anything that widens
+the key's reach; the same approval applies. A lower version is a rollback; the
+same version is refused. Before going to a real client, the client's own admin
+installs on their company, never you.
+
+### Compatibility rules
+
+- `manifest_version` is 1. A manifest with a field the server does not know
+  is refused, so add a field only when the schema here has it.
+- Event deliveries are contract version 1 (`version` in the body and
+  `X-Webhook-Version`). Version 1 changes only by adding fields: ignore a field
+  you do not know. Removing a field or changing its meaning raises the
+  version. Set `requires.event_contract` to the version you read; a server
+  that sends an older one refuses the install.
+- An event names the record, never its fields. Read the record at
+  `payload.record_url` with the key: you then get only the fields the key may
+  see, as they are now.
+- Check `X-Webhook-Signature-256` (`t=<unix seconds>,v1=<hex>`, HMAC-SHA256 of
+  `<t>.<raw body>` keyed with the signing secret) before anything else, and
+  refuse a delivery more than five minutes old.
+- A retry and a Resend carry the same `id` (also `X-Webhook-Event-Id`): handle
+  each id once. Answer 2xx quickly; any other answer is retried with backoff.
+- While the add-on is paused, no events are sent. When it resumes, read what
+  changed from the records.
+
+### Writing back to a record (370.20)
+
+An add-on never changes the client's record. It writes its own **note** on it,
+which the record's screen shows under the placement title from the manifest
+(`placements`). The first such add-on is a packaging check on a goods receipt:
+on `procurement.GRN.updated` with status `Posted`, it inspects the receipt and
+writes its answer.
+
+```
+PUT /api/public/v1/addon-notes/GRN/<id>
+Idempotency-Key: note-<event id>
+{"status": "Passed", "summary": "Cartons sealed, no damage",
+ "url": "https://partner.example/inspections/1", "event_id": "<event id>"}
+```
+
+- `status` is Pending, Passed or Failed; `summary` is at most 200 characters;
+  `url`, if sent, is an https link. Anything else is `APIKEY-0523`.
+- The key needs only read access to the document type; the record must be one
+  its owner can read. The add-on must be active and its manifest must place it
+  on that type, or the answer is `APIKEY-0522`.
+- One note per add-on per record: writing again replaces it, so a replayed
+  delivery leaves one note. Build the Idempotency-Key from the event id.
+- Receiving never waits for you: the event leaves after the GRN has posted.
+  If your service is down, the delivery is retried with backoff.
+- A paused add-on's note stays on the screen and it cannot write; a revoked
+  add-on's note leaves the screen and stays in its export.
+
+`engines/addons_sdk_test.go` holds the two schemas to the server's own types
+and payloads, so the schemas here are what the server checks and sends.

@@ -67,6 +67,12 @@
       "#/view/pos"
     ]
   },
+  "journeys": [
+    { "id": "sell", "label": "Scan to bill", "steps": [{ "hash": "#/view/pos", "useful": "#pos-sku-input" }] },
+    { "id": "receive", "label": "PO to goods receipt", "steps": [{ "hash": "#/view/purchase-orders", "useful": "#view-root tbody tr" }, { "hash": "#/view/grn", "useful": "#view-root tbody tr" }] },
+    { "id": "orders", "label": "Open orders", "steps": [{ "hash": "#/view/oms", "useful": "#view-root tbody tr" }] }
+  ],
+  "journeysNote": "370.13: each journey is the screens one task crosses. Per step the gate reads the compressed bytes it downloaded and the time to its first useful screen: the first new visible element matching `useful` (a list row or the empty-list row, the scan box), never a 'Loading' placeholder. Measured cold (first time after sign-in, on the cold page) and warm (a later session, on a page of its own after the run), with their API calls and errors kept apart, so no other figure moves. Summary keys journeyColdBytes and journeyUsefulP75Ms (the worst journey, cold) are scored once budgets.default names them; set those from the first release run that measures all four profiles.",
   "budgets": {
     "default": {
       "lcpP75Ms": 1500,

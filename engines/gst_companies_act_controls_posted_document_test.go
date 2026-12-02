@@ -157,12 +157,19 @@ func TestStage47164aEditLogOnEveryClient(t *testing.T) {
 		}
 	}
 
-	// Nothing in data changed: no row.
-	exec(`UPDATE `+schema+`.documents SET status = 'Inactive', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, id)
+	// Nothing changed: no row. A status change is a change (406.2), and one
+	// that names nobody is the system's (406.3).
+	exec(`UPDATE `+schema+`.documents SET updated_at = CURRENT_TIMESTAMP WHERE id = $1`, id)
 	exec(`UPDATE `+schema+`.documents SET data = data WHERE id = $1`, id)
 	if n := maxSeq(schema); n != since+1 {
-		t.Errorf("updates that change no field wrote %d more row(s)", n-since-1)
+		t.Errorf("updates that change nothing wrote %d more row(s)", n-since-1)
 	}
+	exec(`UPDATE `+schema+`.documents SET status = 'Inactive' WHERE id = $1`, id)
+	if err := db.DB.QueryRow(`SELECT user_id, details FROM `+schema+`.audit_logs WHERE seq > $1`, since+1).Scan(&user, &details); err != nil ||
+		user != "system" || !strings.HasPrefix(details, `Fields changed: {"status": {"new": "Inactive", "old": "Active"}} for Document ID: `+id) {
+		t.Errorf("status change: %v %q %q", err, user, details)
+	}
+	since = maxSeq(schema)
 	if n := maxSeq("tenant_default"); n != defaultSince {
 		var leaked int
 		db.DB.QueryRow(`SELECT COUNT(*) FROM tenant_default.audit_logs WHERE seq > $1 AND details LIKE '%' || $2 || '%'`, defaultSince, id).Scan(&leaked)
@@ -184,7 +191,7 @@ func TestStage47164aEditLogOnEveryClient(t *testing.T) {
 	if h := serviceStatusHistory(schema, "ST47164A"); len(h) != 1 || h[0]["change"] != `from "Draft" to "Assigned"` {
 		t.Errorf("ticket status history: %+v", h)
 	}
-	if h, err := GetTaxonomyHistory(tenantID, "ProductFamily", "PF47164A"); err != nil || len(h) != 1 || !strings.Contains(h[0].Details, `"Kurta Set"`) {
+	if h, err := GetTaxonomyHistory(tenantID, "ProductFamily", "PF47164A"); err != nil || len(h) != 2 || h[0].Action != "CREATE_ProductFamily" || !strings.Contains(h[1].Details, `"Kurta Set"`) {
 		t.Errorf("taxonomy history: %v %+v", err, h)
 	}
 
@@ -201,7 +208,7 @@ func TestStage47164aEditLogOnEveryClient(t *testing.T) {
 	}
 
 	// A client that lost the trigger gets it back from the schema sync.
-	exec(`DROP TRIGGER ` + db.DocumentEditLogTrigger + ` ON ` + schema + `.documents`)
+	exec(`DROP TRIGGER ` + db.DocumentAuditLogTrigger + ` ON ` + schema + `.documents`)
 	tx, err := db.DB.Begin()
 	if err != nil {
 		t.Fatal(err)
@@ -212,7 +219,7 @@ func TestStage47164aEditLogOnEveryClient(t *testing.T) {
 	} else {
 		tx.Rollback()
 	}
-	if err != nil || !slices.Contains(rep.TriggersAdded, "documents."+db.DocumentEditLogTrigger) {
+	if err != nil || !slices.Contains(rep.TriggersAdded, "documents."+db.DocumentAuditLogTrigger) {
 		t.Fatalf("sync: %v, triggers added %v, warnings %v", err, rep.TriggersAdded, rep.Warnings)
 	}
 	since = maxSeq(schema)

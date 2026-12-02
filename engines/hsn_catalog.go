@@ -36,6 +36,8 @@ import (
 // sequence number for them. HSNCode.code is PrepareHSNCode's "HSN-" + number.
 var serverDerivedFields = map[string]map[string]bool{
 	"HSNCode": {"code": true},
+	// 424.6: the schedule's next and last run are the worker's, shown read-only.
+	"ScheduledReport": {"next_run_date": true, "last_run_at": true, "last_run_status": true},
 }
 
 // HSNCatalogID is the catalogue record id for one HSN/SAC number.

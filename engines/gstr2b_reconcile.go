@@ -68,6 +68,12 @@ type GSTR2BImportResult struct {
 	Imported int            `json:"imported"`
 	Kept     int            `json:"kept_decisions"`
 	Summary  map[string]int `json:"summary"`
+	// 370.11: a preview writes nothing; it says how many of the month's lines
+	// the file replaces and how many decisions would be dropped (lines whose
+	// figures changed).
+	Preview  bool `json:"preview,omitempty"`
+	Replaces int  `json:"replaces,omitempty"`
+	Dropped  int  `json:"dropped_decisions,omitempty"`
 }
 
 type gstr2bFileLine struct {
@@ -269,10 +275,9 @@ type gstr2bStored struct {
 	line gstr2bFileLine
 }
 
-// ImportGSTR2B stores the month's 2B lines (replacing the month's earlier
-// ones, keeping a decision on a line that did not change) and matches them.
-func ImportGSTR2B(tenantID, month string, raw []byte, userID string) (*GSTR2BImportResult, error) {
-	month = strings.TrimSpace(month)
+// gstr2bReadFile reads a 2B file for the month: the import and its preview
+// refuse the same files.
+func gstr2bReadFile(month string, raw []byte) ([]gstr2bFileLine, error) {
 	first, _, err := gstr1Month(month)
 	if err != nil {
 		return nil, &ValidationError{Code: gstr2bBadMonthCode, Message: "give the month as YYYY-MM"}
@@ -283,6 +288,62 @@ func ImportGSTR2B(tenantID, month string, raw []byte, userID string) (*GSTR2BImp
 	}
 	if len(period) == 6 && period != first.Format("012006") {
 		return nil, &ValidationError{Code: gstr2bBadMonthCode, Message: fmt.Sprintf("the file is for %s, not %s", period, first.Format("012006"))}
+	}
+	return lines, nil
+}
+
+// PreviewGSTR2B (370.11) reads the file as ImportGSTR2B would and says what the
+// import would do to the month - lines in the file, lines it replaces,
+// decisions kept and dropped - without writing anything.
+func PreviewGSTR2B(tenantID, month string, raw []byte) (*GSTR2BImportResult, error) {
+	month = strings.TrimSpace(month)
+	lines, err := gstr2bReadFile(month, raw)
+	if err != nil {
+		return nil, err
+	}
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return nil, err
+	}
+	res := &GSTR2BImportResult{Month: month, Imported: len(lines), Preview: true, Summary: map[string]int{}}
+	if err := db.DB.QueryRow(fmt.Sprintf(`SELECT COUNT(*) FROM %s.documents WHERE doctype = $1 AND deleted_at IS NULL AND data->>'month' = $2`, schema),
+		Gstr2bLineDoctype, month).Scan(&res.Replaces); err != nil {
+		return nil, err
+	}
+	decided := map[string]bool{}
+	rows, err := db.DB.Query(fmt.Sprintf(`SELECT COALESCE(data->>'line_hash', '') FROM %s.documents WHERE doctype = $1 AND deleted_at IS NULL
+		AND data->>'month' = $2 AND data->>'source' = '2B' AND COALESCE(data->>'decision', '') <> ''`, schema), Gstr2bLineDoctype, month)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var h string
+		if rows.Scan(&h) == nil {
+			decided[h] = false
+		}
+	}
+	rows.Close()
+	for _, l := range lines {
+		if _, ok := decided[l.hash()]; ok {
+			res.Kept++
+			decided[l.hash()] = true
+		}
+	}
+	for _, found := range decided {
+		if !found {
+			res.Dropped++
+		}
+	}
+	return res, nil
+}
+
+// ImportGSTR2B stores the month's 2B lines (replacing the month's earlier
+// ones, keeping a decision on a line that did not change) and matches them.
+func ImportGSTR2B(tenantID, month string, raw []byte, userID string) (*GSTR2BImportResult, error) {
+	month = strings.TrimSpace(month)
+	lines, err := gstr2bReadFile(month, raw)
+	if err != nil {
+		return nil, err
 	}
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {

@@ -130,7 +130,7 @@ redemption already effectively consumed.
    **Customer**.
 2. At the till, type the code into the POS **Coupon code** box. One voucher
    per bill.
-3. See each voucher's use on **CRM → Loyalty → Voucher use**.
+3. See each voucher's use on **CRM → Loyalty → Coupon use**.
 
 A **Voucher** (**Setup → Master Data → Voucher**, individually or via bulk
 CSV import — both come free from the same generic doctype/import machinery
@@ -305,7 +305,7 @@ Lapsed Customer campaign needs at least one prior Paid sale to have
 **A voucher code is refused at the till.** The offers panel says why — used
 up, expired, restricted to another customer (put that customer on the sale
 first), online only, or not valid yet. Check it on **CRM → Loyalty →
-Voucher use**.
+Coupon use**.
 
 ## Where the CRM screens are
 

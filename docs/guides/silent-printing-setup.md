@@ -320,7 +320,10 @@ A GRN prints only against **accepted** quantity — a rejected or fully
 damaged line does not get a sticker, since there is nothing sellable to
 label. If a document mixes categories, each line prints with its own
 category's template, and the whole run comes off the printer grouped by
-category so it can be torn into separate stacks.
+category so it can be torn into separate stacks. With two sticker printers
+at the store, each with its own **Roll loaded** (an earring Square roll and
+a Seznik roll, say), one **Print** splits the lines between them by roll
+(see *For administrators*).
 
 ---
 
@@ -334,9 +337,18 @@ from **Detect Printers**.
 Things worth knowing:
 
 - PrintBridge prints only for the ERP. A marketplace panel needs QZ Tray.
-- On one computer both want the same local ports; whichever starts second
-  takes the next one (8282 instead of 8181). Running both on one computer has
-  not been tried with a real marketplace panel yet.
+- On one computer both want the same local ports (8182 and 8181), and a panel
+  uses the first one that answers. From PrintBridge 0.3.4, when QZ Tray is
+  installed PrintBridge leaves those two to it and takes the next ones (8283
+  and 8282), whichever program starts first. So install QZ Tray first, or
+  quit PrintBridge from its tray icon and open it again after installing QZ
+  Tray. PrintBridge's log then says "QZ Tray is installed: ports 8182 and 8181
+  are left to it".
+- The ERP finds PrintBridge on whichever port it took. It never sends QZ Tray
+  its certificate, so the ERP's own prints raise no QZ Tray prompt.
+- Running both on one computer has not been tried with a real marketplace
+  panel yet. On the first such PC, print one label from the ERP and one from
+  the panel.
 - The `override.crt` in Part 1.3 only stops QZ Tray prompting for **this
   ERP's** prints. Marketplace panels use their own certificates and will keep
   prompting unless they ship one; that is normal and not something we control.
@@ -368,6 +380,12 @@ the printer, **Open print queue**, and untick **Use Printer Offline** or
 A printer that is out of paper or jammed still takes the job: Windows clears
 that state only when a job goes through, and the label prints once the roll is
 loaded.
+
+**A marketplace panel asks "PrintBridge - allow printing?"**
+The panel reached PrintBridge instead of QZ Tray. Click **No** (PrintBridge
+prints only for the ERP), make sure QZ Tray is installed and running, then
+quit PrintBridge from its tray icon and open it again. It then leaves QZ
+Tray's ports free (PrintBridge 0.3.4 and later).
 
 **A marketplace panel shows an "Allow" prompt every time (QZ Tray)**
 `override.crt` is missing, in the wrong folder, or QZ Tray wasn't restarted
@@ -420,6 +438,15 @@ Setup is per-PC. On the failing machine, open **Printer setup on this computer**
   their existing `sticker_print_log` history on the Sticker Printing screen —
   a print made from a GRN/Transfer Order also records which document and
   which template it used, alongside every other row.
+- **Split by roll (362.2).** On a document print, a line goes to the chosen
+  printer when its roll fits the line's template, else to the working
+  store's (or no store's) first other Active Sticker printer whose roll fits
+  (`stickerLinePrinter`, `public/view-printing.js`); a line no roll fits
+  stays on the chosen printer, which prints its roll's template
+  (`applyPrinterRoll`). The template list adds templates those rolls fit.
+  Each printer gets its own `POST /api/v1/stickers/print`, `request_key`,
+  print-log rows and preview strip. No server change; a printer without a
+  roll never splits; the scan list and reprints use the chosen printer.
 - **Who can design templates.** `StickerTemplate` follows the same
   permission shape as the other print/config masters: HR/Admin has full
   control, Store Manager can create/edit (not delete), Cashier is read-only.

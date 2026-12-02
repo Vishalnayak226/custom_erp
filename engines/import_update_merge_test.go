@@ -44,9 +44,9 @@ func TestStage4713aImportUpdateKeepsWhatABlankCellLeavesOut(t *testing.T) {
 
 	// An insert is unchanged: every cell as given, a blank cell stored blank,
 	// and the marker - nothing to clear on a new record - stored blank too.
-	res := importCSV(t, "Vendor", "code,name,status,state,city,contact_phone\n"+
-		v+",Acme Traders,Active,Karnataka,Bengaluru,9876500010\n"+
-		w+",Blank Traders,Active,Karnataka,,<clear>\n")
+	res := importCSV(t, "Vendor", "code,name,status,state,gstin,city,contact_phone\n"+
+		v+",Acme Traders,Active,Karnataka,URP,Bengaluru,9876500010\n"+
+		w+",Blank Traders,Active,Karnataka,URP,,<clear>\n")
 	if res.SuccessRows != 2 || len(res.CreatedIDs) != 2 {
 		t.Fatalf("insert: %d ok, created %v, errors %+v", res.SuccessRows, res.CreatedIDs, res.Errors)
 	}
@@ -60,7 +60,7 @@ func TestStage4713aImportUpdateKeepsWhatABlankCellLeavesOut(t *testing.T) {
 	}
 
 	// An update: blank cells keep, the marker clears, a filled cell wins.
-	res = importCSV(t, "Vendor", "id,code,name,status,state,city,contact_phone\n"+v+","+v+",,,,<clear>,9876500011\n")
+	res = importCSV(t, "Vendor", "id,code,name,status,state,gstin,city,contact_phone\n"+v+","+v+",,,,,<clear>,9876500011\n")
 	if res.SuccessRows != 1 || len(res.UpdatedIDs) != 1 {
 		t.Fatalf("update: %d ok, updated %v, errors %+v", res.SuccessRows, res.UpdatedIDs, res.Errors)
 	}
@@ -82,7 +82,7 @@ func TestStage4713aImportUpdateKeepsWhatABlankCellLeavesOut(t *testing.T) {
 	}
 
 	// A master named by its code alone is updated the same way.
-	res = importCSV(t, "Vendor", "code,name,status,state,city\n"+v+",,,,Mysuru\n")
+	res = importCSV(t, "Vendor", "code,name,status,state,gstin,city\n"+v+",,,,,Mysuru\n")
 	if res.SuccessRows != 1 || len(res.UpdatedIDs) != 1 {
 		t.Fatalf("update by code: %d ok, updated %v, errors %+v", res.SuccessRows, res.UpdatedIDs, res.Errors)
 	}
@@ -91,7 +91,7 @@ func TestStage4713aImportUpdateKeepsWhatABlankCellLeavesOut(t *testing.T) {
 	}
 
 	// A required field cannot be cleared: the row is refused, the record kept.
-	res = importCSV(t, "Vendor", "id,code,name,status,state\n"+v+","+v+",<clear>,,\n")
+	res = importCSV(t, "Vendor", "id,code,name,status,state,gstin\n"+v+","+v+",<clear>,,,\n")
 	if res.FailedRows != 1 || len(res.Errors) == 0 || !strings.Contains(res.Errors[0].Message, "required") {
 		t.Errorf("clearing a required field: %d ok, %d failed %+v", res.SuccessRows, res.FailedRows, res.Errors)
 	}

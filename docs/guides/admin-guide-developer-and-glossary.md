@@ -52,6 +52,8 @@ Part 6 of 6 of the [Admin Guide](admin-guide.md). Previous: [Security events and
 
 CI (`.github/workflows/ci.yml`) runs all of the above plus a vulnerability scan (`govulncheck`) and a secrets scan (`gitleaks`) on every push automatically.
 
+**Developer sandbox and regression map (370.16).** `go run ./cmd/synthtenant -sandbox`, with `DATABASE_URL` on your local database server, makes the scratch database `erp_synth_sandbox`, applies every migration and builds an invented small client (`sandbox-dev`) with sales, returns, bins, purchase orders, online orders, production and month-end finance. No client data is used. To add a regression for a screen, look the screen up in `docs/qa/generated/page-inventory.md`: each route row names its business command and the test file that reaches it. Details are in `docs/engineering/developer-setup.md`.
+
 ### D.3 Project Layout
 
 See `README.md`'s "Project Structure" section for the full current map. In short: `cmd/server/main.go` is the real entrypoint (a thin launcher); `internal/server/` holds all HTTP handlers and middleware, split into files by domain; `engines/` holds business logic (finance, inventory, approval workflow, etc.) as its own Go package; `db/` holds the connection pool and every SQL migration file; `public/` is the hand-written frontend, served as static files.
@@ -96,7 +98,7 @@ A file at the import row limit (`platform.max_import_rows`, 20,000 by default) p
 
 **A new record is filed under your own store (Stage 49.3.8a).** A user confined to one store - a store manager, a cashier, a warehouse manager - cannot save a record of a store-scoped type (a bin, a purchase order, a stock move, a wave...) that names another store: the save answers 403 `GLOBAL-0011` with *This record is for store X - you can add records for your own store (Y) only*, and moving a record of their store to another is refused the same way. A CSV import refuses those rows with the same reason and imports the rest, and the bulk purchase and sales uploads, which save through the same path, are held too. A user who works at several stores switches store at the top of the screen first. Roles that see every store - Super Admin, Admin, HR Manager, the accounts roles, Merchandiser, Setup Operator - are not limited. A record that names no store is left to the type's own rules.
 
-**Rate limits and the per-tenant request cap (Stage 47.11.1).** Each API type has a per-minute budget, for example login 5, search 100 and reports 60, answered with 429 `SEC-0280`. Everything else is 300 a minute for a signed-in session and 60 signed out (Stage 141.4: one load of a setup screen makes 16 such calls, so 60 ran out after a few refreshes); the version and branding reads every page starts with have their own 300. Each signed-in session gets its own budget. If calls are refused, the screen shows one Rate Limit message, not one per call, and the menu keeps this browser's last copy of the user's modules and permissions. Everything else from one address shares that address's budget, including a request carrying a token this server did not issue or that has expired. Separately, each tenant may have `platform.per_tenant_max_concurrent_requests` requests in flight at once (default 15), and all tenants together may have `platform.global_max_concurrent_requests` (default 44, below the 50-connection database pool); past three quarters of that, a client at its fair share waits while one under its share still gets in. All of these are kept in the server's memory and stay bounded: An ordinary request that finds no slot waits up to 1.5 seconds for one before the 503 (Stage 47.11.3: a record list opens with its reads all at once, and 14 of 30 used to be turned away on the spot); report runs and exports do not wait, they are told to try again.
+**Rate limits and the per-tenant request cap (Stage 47.11.1).** Each API type has a per-minute budget, for example login 5, search 100 and reports 60, answered with 429 `SEC-0280`. Everything else is 300 a minute for a signed-in session and 60 signed out (Stage 141.4: one load of a setup screen makes 16 such calls, so 60 ran out after a few refreshes); the version and branding reads every page starts with have their own 300. Each signed-in session gets its own budget. If calls are refused, the screen shows one Rate Limit message, not one per call, and the menu keeps this browser's last copy of the user's modules and permissions. Everything else from one address shares that address's budget, including a request carrying a token this server did not issue or that has expired. Separately, each tenant may have `platform.per_tenant_max_concurrent_requests` requests in flight at once (default 15), and all tenants together may have `platform.global_max_concurrent_requests` (default 44, below the 50-connection database pool); past three quarters of that, a client at its fair share waits while one under its share still gets in. Sales and stock writes (checkout, POS, returns, adjustments, moves, transfers, goods-received posting) get 3 slots above both caps and skip the fair-share wait (370.14), so a burst of other work never stops the till. All of these are kept in the server's memory and stay bounded: An ordinary request that finds no slot waits up to 1.5 seconds for one before the 503 (Stage 47.11.3: a record list opens with its reads all at once, and 14 of 30 used to be turned away on the spot); report runs and exports do not wait, they are told to try again.
 - The limiter forgets callers a minute after their last request and never tracks more than 100,000 at once.
 - If a flood of new addresses fills that table, new callers share one budget per API type until it drains. Callers already being tracked keep their own budget. The server log shows `[RATE-LIMIT] key table full` while this happens.
 
@@ -107,6 +109,10 @@ If you run more than one server process behind a load balancer, each process kee
 **What a job row says (49.8.6).** Every job names its **actor**: the user whose request queued it, or `system:<worker>` for one a sweep or another job queued (`system:outbox`, `system:audit-evidence`, `system:job:<type>`). A job type nothing in this release can run is refused when something tries to queue it, not left to dead-letter. One attempt may run for at most its type's runtime bound (5 minutes unless the type sets its own); over it, the attempt is recorded as *timed out* and retried like any other failure, and the job's lease covers the bound so a second server never picks it up meanwhile. A result larger than 64 KB is stored as a marker (truncated, original size, its first bytes). A job that ignores the stop signal at its bound cannot be killed (Go has no way to), so the runner stops waiting for it 15 seconds after the bound, fails the attempt and counts it as *abandoned*; the stray work may finish in the background, which is why every job handler must watch its context (a test enforces it).
 
 **Retry storms and an exhausted database pool (49.10.5).** A failing job - an outbound webhook whose endpoint is down runs as one - waits 30 s, 60 s, 120 s and 240 s between its five attempts, then is dead-lettered; a wait never exceeds one hour whatever a job's attempt limit, and each worker pass takes at most 10 jobs, so a pile of failures is worked off slowly instead of hammering the endpoint. A provider re-sending one inbound webhook many times is processed once. If every database connection is busy (a stuck query, a runaway report), `GET /api/v1/health` answers **503** with `db_pool` (in use, maximum, waits) within 3 seconds instead of hanging, so a deploy check or load balancer sees the cause, and the server serves normally again as soon as connections free up - nothing to restart. One client waiting for a connection no longer holds up other clients' sign-in and health checks.
+
+**Interrupted work reaches a person (370.9).** **Approvals → My work** lists, under **Exceptions**, every transaction that stopped part-way, with one of five states (Saved, Pending, Posted, Failed, Outcome unknown) that read the same in every module. A command whose claim lapsed more than 10 minutes ago with no answer shows as *Outcome unknown*; one that failed in the last 72 hours and was not done since with the same reference shows as *Failed*; a bill cancel that stopped after its return shows until the cancel finishes. Each row goes to people who may work at its store, and a row with no store yet goes to the person who started it. Owners and admins (every store) also see the totals of background jobs that are dead-lettered or quarantined and partner events that failed, which open the **Background Jobs** and **Integration** logs. Nothing to set up: a role that can read till bills or see exceptions gets these rows. Each kind shows at most 25 rows, then a count of the rest.
+
+**Next step on every row, and on Home (370.6).** `GET /api/v1/inbox` gives each row a `next_step`: the order-desk queue's own next action, or a default the engine picks from the row's state and source (`inboxNextStep` in `engines/task_inbox.go`; a new source that sets none still gets *Open and resolve*). Home shows the first five rows that are not approvals, under the approvals, for every role that has **Approvals** in its menu; it asks again at most once a minute. Nothing to set up. Browser **Back** keeps each screen's scroll and last-clicked row in the tab's session storage (`erp_back_memo`, the newest 30 screens), so it is gone when the tab closes.
 
 Two additions worth knowing about (Stage 29.8):
 
@@ -122,6 +128,8 @@ Two additions worth knowing about (Stage 29.8):
 - **New master/transaction types**: use Database Schema Design (§B.3) — no code required for the common case.
 - **New business logic**: add to `engines/` as its own file, following the existing one-file-per-module convention.
 - **3rd-party integrations**: a scoped, read-only extension framework already exists (`extension-sdk/`, self-contained, meant to be handed to an external developer) for hooking into the platform without granting full core access.
+- **A button that changes records for good says what it does (370.8).** Only **Post**, **Cancel**, **Close period**, **Refund** and **Delete** carry it: wrap the button in `<span class="btn-with-effect">` with a `<small class="btn-effect">` of a few words after it, or give a `rowMenu()` item an `effect` (`public/row-actions.js`: the menu item's second line, the tooltip on a plain button). Never a sentence.
+- **Touch screens (370.8).** On `pointer: coarse` a screen whose root holds a scan field gets 44px buttons, selects and fields and a 56px scan box (the block at the end of `public/styles.css`). A new scan field adds its selector there.
 
 #### D.6.1 Public API credentials (Stage 38 foundation)
 
@@ -145,7 +153,7 @@ The curated `/api/public/v1` routes (items, inventory, order status, notificatio
    - **Secret key.** The integration sends `Authorization: Bearer erp_v2_…` on every call. The company code is inside the key, so no `X-Tenant-ID` is needed. Old `erp_v1_` keys still send `X-Tenant-ID`.
    - **App login (OAuth).** For platforms that expect OAuth2. The integration posts its client ID and client secret to `/api/public/v1/oauth/token` with `grant_type=client_credentials` (HTTP Basic, or `client_id`/`client_secret` in the body, plus `X-Tenant-ID`). It gets back a token valid for 15 minutes (`Authorization: Bearer erp_at_…`). There is no password grant and no refresh token. An OAuth client's secret is refused if sent directly as a bearer. An `X-Tenant-ID` (or `?tenant_id=`) that names no registered client is refused with **SAAS-0188**: check the client code.
 4. **Expires**: 30 days, 90 days, 1 year (the default), a date (the key works to the end of that day), or never.
-5. **Stores**: all stores, or only some. A key can reach only stores its owner can reach.
+5. **Stores**: **All stores**, or **Chosen stores** in the store picker (one by one, or by region or state; 389.4). A key can reach only stores its owner can reach.
 6. **IPs**: leave as *Any*, or list the addresses allowed to call.
 7. **Send to developer instead.** Tick it and **Create** makes a one-use link valid for 48 hours instead of showing the key. Send the link to the developer; when they open it, the key is shown to them once and never stored. Until then the key shows *Waiting for developer*.
 
@@ -198,6 +206,48 @@ The watch runs every 15 minutes on the server that runs scheduled jobs.
 - Up to 10 subscriptions per key. An address that is not https or points at a private network is refused (**APIKEY-0515**).
 - Each delivery is signed and retried with backoff. **Deliveries** lists each try with its answer, and **Resend** sends one again.
 - Nothing is sent while outside calls are switched off.
+
+**Add-ons (370.18).** **Settings → Add-ons** installs a partner's add-on from its manifest, a JSON file that says what the add-on needs. The screen needs the API credentials right (`admin.api-credentials`); only an Admin or Super Admin can ask for a change, and a second admin approves every install, upgrade and rollback in **Approvals**. Nothing changes before that approval.
+
+```json
+{
+  "manifest_version": 1,
+  "id": "acme.packaging-check",
+  "name": "Packaging check",
+  "version": "1.0.0",
+  "publisher": "Acme Labs",
+  "requires": { "modules": ["procurement"], "event_contract": 1 },
+  "permissions": { "procurement": "read" },
+  "stores": [],
+  "events": ["procurement.GRN.updated"],
+  "webhook_url": "https://acme.example/erp-events",
+  "placements": [{ "doctype": "GRN", "title": "Packaging" }]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `id` | 3-64 characters: a-z, 0-9, dot and dash. One add-on per id; a later manifest with the same id is an upgrade. |
+| `version` | major.minor.patch. Over an installed add-on, a higher number is an upgrade and a lower one a rollback; the same number is refused. |
+| `requires` | Modules that must be turned on, and the webhook event contract the add-on reads (this server sends version 1). |
+| `permissions` | Each module as `read` or `write`. The modules must be in the plan, and the admin who asks must be able to view (or change) them. |
+| `stores` | Empty for all stores, or store codes the admin works at. |
+| `events`, `webhook_url` | Both or neither. Events use the API access names; the address must be https and public. |
+| `placements` | Up to 5 document types where the add-on shows a panel, each in a module it is given. |
+
+1. **+ Install add-on**: paste the manifest or **Upload** the file, then **Test install**. Every problem is listed at once; nothing is made. A sound manifest shows whether it is an install, an upgrade or a rollback, and each change of access. **Wider access** marks a change that gives the add-on more.
+2. **Send for approval**. The add-on shows *Waiting for approval*. Another admin approves or rejects the request in **Approvals** (the admin who asked cannot approve it).
+3. On approval the add-on gets its own API key (no expiry) and, when it names events, a webhook. Open the add-on and click **Hand over**: copy the one-use developer link (valid 48 hours) and the webhook signing secret to the partner. The partner opens the link to collect the key, as for any API access. A new link can be made until the partner opens one.
+4. **Pause** stops the key (**APIKEY-0519**) and the webhook at once; **Resume** starts both again. Events raised while paused are not sent: the partner reads the records after resume.
+5. **Roll back to …** asks to return to the version before; it goes through Approvals like an upgrade.
+6. **Revoke** ends the key and the webhook for good and cancels any request still waiting. A request approved after a revoke changes nothing.
+7. **Export** saves the add-on's whole record as JSON: every version, request and approval, and recent deliveries. It never holds the key or the secret.
+
+An add-on's key is changed only through **Add-ons**: on **Settings → API access** its modules, rotation and webhooks are refused with **APIKEY-0521**. A manifest that cannot be read is **APIKEY-0520**. If the key or secret leaks, **Revoke** the add-on and install it again.
+
+**Partner starter kit (370.17).** Give a partner the `extension-sdk/` folder, not this repository, and a sandbox client (**Settings → Platform → Clients**). It holds the manifest schema and an example, the event delivery schema, a sample connector and `contract_check.py`, which checks the manifest, checks the key reaches exactly the manifest's modules, and checks the partner's connector refuses a bad signature and handles a repeat once. Its README section "Add-ons" is the partner's guide. `engines/addons_sdk_test.go` fails when a schema and the server differ.
+
+**Add-on notes (370.20).** An add-on never changes a record; it writes its own note on one, with its key: `PUT /api/public/v1/addon-notes/{type}/{id}` with an Idempotency-Key and `status` (Pending, Passed or Failed), `summary` (at most 200 characters), `url` (https) and `event_id`. The first is a packaging check on a goods receipt: when a GRN posts, the add-on gets `procurement.GRN.updated`, checks the receipt and writes Passed or Failed. The GRN shows the note under the add-on's placement title, to anyone who can open that GRN. The key needs only read access to the document type and the record must be one its owner can read; an add-on that is not active, or whose manifest has no placement on that type, is refused with **APIKEY-0522**, and a note that breaks the rules with **APIKEY-0523**. One note per add-on per record: writing again replaces it, so a replayed event leaves one note. Posting never waits for the add-on; if the partner is down, the delivery is retried. A paused add-on's note stays on the record; a revoked one's leaves the record and stays in its **Export**. An upgrade that drops the placement hides the note; rolling back shows it again.
 
 **Unused API access expires (Stage 49.2.6).** **Settings → Configuration → Security → Revoke API access unused for** (Off by default; 30, 60, 90, 180 or 365 days) revokes, about once an hour, every key or OAuth client not used for that long — exactly as **Revoke** does, tokens included — with an audit row `API_CREDENTIAL_REVOKED` *… not used for N days (unused API access policy)* under the user *system*. The time counts from the latest of its last use (or its issue, if never used) and when the setting was last changed, so turning it on revokes nothing straight away. A revoked credential cannot be brought back: issue a new one and give it to the integrator.
 
@@ -261,6 +311,29 @@ For monitoring, three registered reports are available under Reports → PIM: **
 ### D.7 Governance Model
 
 Per this project's own planning references: a small central team owns the core kernel and release process; module owners own their business rules and user acceptance; client/industry-specific needs are handled through configuration first (Database Schema Design, feature flags), scoped extension hooks second, and a core code change only when a genuinely reusable platform capability is missing — never a per-client fork of the codebase.
+
+### D.8 Ask's own model (348.3)
+
+**Reports → Ask** (User Guide §9.3) reads questions by rules and needs no AI model. An operator may add a self-hosted, open-source model to help with questions the rules cannot read. It is off unless both lines are set, and it uses no paid service.
+
+1. On a machine of its own (not the ERP server: it is too small), install [Ollama](https://ollama.com) and pull a small model, for example `ollama pull qwen2.5:1.5b` (about 1 GB of memory). llama.cpp's server works the same way.
+2. Make it reachable from the ERP server only (a private network or a firewall rule; Ollama listens on port 11434).
+3. Add both lines to the server's env file (`deploy/erp.env.example` lists them) and restart the service:
+   `ERP_ASK_MODEL_URL=http://10.0.0.5:11434` and `ERP_ASK_MODEL=qwen2.5:1.5b`.
+4. Check: ask a question the rules cannot read, in your own words (*kya bik raha hai*). The answer shows a **Read as** tag with the question the model wrote.
+
+| With the model set | What happens |
+|---|---|
+| A question the rules read | Answered as before. Nothing goes to the model. |
+| A question the rules cannot read | The model rewrites it in Ask's words, the rules read that, and the answer comes from the reports. The **Read as** tag shows the rewrite. |
+| The answer line | The model may reword it. Its wording is kept only if it has exactly the same numbers; otherwise the ERP's own line is shown. Figures and rows always come from the reports. |
+| The model is off, slow (5 seconds) or replies oddly, or the emergency switch is on | Ask answers as it does without a model. The server log says *ask model: …*. |
+
+What leaves the ERP: the question as typed and, for a question the model rewrote, the answer line. Both go only to the address set here. To turn it off, remove either line and restart.
+
+### D.9 Allocator gap: when to build a better allocator (323.30)
+
+The planning run (Network planning, in the items and stock admin guide) fills needs from spare stock one need at a time, so an early need can take the only donor a later one could use, and that piece is bought. Each run's **Details** shows the **Allocator gap**: the most any choice of donors could have moved under the same rules, less what the run moved. 0 is normal. If it stays above 0 run after run on a client's runs, report the figures: that is the measurement a best-possible allocator (item 323.30) waits on. Until then the one-need-at-a-time allocator stays.
 
 ---
 
