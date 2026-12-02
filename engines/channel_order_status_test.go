@@ -217,3 +217,105 @@ func TestChannelOrderRoundTrip(t *testing.T) {
 		t.Fatalf("a cancellation seen again changes nothing: processed=%d err=%v", processed, err)
 	}
 }
+
+// TestChannelBuyerCancelHold is 402.14 on a connector channel: an order whose
+// buyer asked the marketplace to cancel it is held so it is not packed, both
+// when the request comes with the first pull and when it comes on a later
+// one. A person may release it to ship, and the next pull does not hold it
+// again. When the marketplace then cancels it, it is cancelled here (402.1).
+func TestChannelBuyerCancelHold(t *testing.T) {
+	t.Setenv("ERP_ENABLE_EXTERNAL_SIDE_EFFECTS", "1")
+	db.InitDB(testConnStr())
+	tenantID, schema := uniqueLifecycleTenant(t)
+	defer dropLifecycleTenant(tenantID, schema)
+	if _, err := ProvisionTenantSchema(tenantID, schema, "0.1.0-test"); err != nil {
+		t.Fatalf("ProvisionTenantSchema: %v", err)
+	}
+	fixture := &statusFixtureConnector{}
+	registerOmnichannelConnector(fixture)
+	defer func() {
+		omnichannelConnectorMu.Lock()
+		delete(omnichannelConnectors, "status-fixture")
+		omnichannelConnectorMu.Unlock()
+		delete(connectorRegistry, "status-fixture")
+	}()
+
+	insert := func(id, doctype, status string, data map[string]interface{}) {
+		raw, _ := json.Marshal(data)
+		if _, err := db.DB.Exec("INSERT INTO "+schema+".documents (id, doctype, data, status, created_by) VALUES ($1, $2, $3, $4, 'system')", id, doctype, raw, status); err != nil {
+			t.Fatalf("insert %s: %v", id, err)
+		}
+	}
+	insert("ITEM-BCX-A", "Item", "Active", map[string]interface{}{"code": "BCX-A", "name": "Buyer cancel item"})
+	if _, err := db.DB.Exec("INSERT INTO " + schema + ".inventory_availability (sku, location_code, on_hand, available) VALUES ('BCX-A', 'HO', 50, 50)"); err != nil {
+		t.Fatal(err)
+	}
+	insert("BCX", "Channel", "Active", map[string]interface{}{"code": "BCX", "platform": "status-fixture", "location_code": "HO"})
+	if err := SetSetting(tenantID, SettingRequireRehearsal, "false", "system"); err != nil { // 162.19, not under test
+		t.Fatal(err)
+	}
+	if err := SaveChannelCredential(tenantID, "BCX", map[string]string{"token": "local"}); err != nil {
+		t.Fatalf("credential: %v", err)
+	}
+	order := func(id, line string) ConnectorOrder {
+		return ConnectorOrder{ChannelOrderID: id, CustomerName: "Cancel buyer", ShippingAddress: "4 Cancel Road, Pune 411001", ShippingState: "MH",
+			PaymentStatus: "Confirmed", Lines: []ConnectorOrderLine{{ChannelSKU: "BCX-A", Quantity: 1, UnitPrice: 100, ChannelLineID: line}}}
+	}
+	asked := func(o ConnectorOrder) ConnectorOrder {
+		o.CancelRequested = true
+		o.CancelReason = "Ordered by mistake"
+		return o
+	}
+	type state struct{ id, status, docStatus, hold, reason, heldAt string }
+	orderOf := func(ref string) (s state) {
+		_ = db.DB.QueryRow(`SELECT d.id, COALESCE(d.data->>'order_status', ''), d.status, COALESCE(d.data->>'hold_reason', ''),
+			COALESCE(d.data->>'buyer_cancel_reason', ''), COALESCE(d.data->>'buyer_cancel_held_at', '')
+			FROM `+schema+`.documents d WHERE d.doctype = 'SalesOrder' AND d.data->>'channel' = 'BCX' AND d.data->>'channel_order_id' = $1`, ref).
+			Scan(&s.id, &s.status, &s.docStatus, &s.hold, &s.reason, &s.heldAt)
+		return
+	}
+	pull := func(orders ...ConnectorOrder) {
+		t.Helper()
+		fixture.mu.Lock()
+		fixture.orders = orders
+		fixture.mu.Unlock()
+		if _, failed, err := PullChannelOrders(context.Background(), tenantID, "BCX"); err != nil || failed != 0 {
+			t.Fatalf("pull: failed=%d err=%v", failed, err)
+		}
+	}
+
+	// BCX-1 comes in with the request; BCX-2 comes in clean and gets one later.
+	pull(asked(order("BCX-1", "L-1")), order("BCX-2", "L-2"))
+	first := orderOf("BCX-1")
+	if first.id == "" || first.status != "On Hold" || first.docStatus != "On Hold" || first.hold != HoldBuyerCancel || first.reason != "Ordered by mistake" || first.heldAt == "" {
+		t.Fatalf("an order the buyer asked to cancel is held: %+v", first)
+	}
+	if second := orderOf("BCX-2"); second.id == "" || second.status == "On Hold" || second.reason != "" {
+		t.Fatalf("an order with no request is not held: %+v", second)
+	}
+	pull(order("BCX-1", "L-1"), asked(order("BCX-2", "L-2")))
+	if second := orderOf("BCX-2"); second.status != "On Hold" || second.hold != HoldBuyerCancel {
+		t.Fatalf("a request on a later pull holds the order already in: %+v", second)
+	}
+
+	// A person decides to ship BCX-1 after all; the request seen again does
+	// not hold it a second time.
+	if err := ReleaseOrderHoldAs(tenantID, first.id, "tester"); err != nil {
+		t.Fatalf("release: %v", err)
+	}
+	if s := orderOf("BCX-1"); s.status == "On Hold" {
+		t.Fatalf("the release takes it off hold: %+v", s)
+	}
+	pull(asked(order("BCX-1", "L-1")))
+	if s := orderOf("BCX-1"); s.status == "On Hold" {
+		t.Fatalf("a released request is not held again: %+v", s)
+	}
+
+	// The marketplace cancels BCX-2 while it is held: it is cancelled here.
+	gone := order("BCX-2", "L-2")
+	gone.Status = ChannelOrderCancelled
+	pull(gone)
+	if s := orderOf("BCX-2"); s.status != "Cancelled" {
+		t.Fatalf("the marketplace's cancellation cancels the held order: %+v", s)
+	}
+}

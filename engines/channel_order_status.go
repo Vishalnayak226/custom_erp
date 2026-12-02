@@ -116,6 +116,9 @@ func queueChannelShipments(tenantID, schema, orderID string) {
 		if rows.Scan(&taskID, &packageNo, &itemsRaw, &carrier, &tracking) != nil {
 			continue
 		}
+		if carrier == EasyShipCarrier {
+			continue // 402.5: Amazon marks an Easy Ship parcel shipped itself, at pickup
+		}
 		var taskLines []struct {
 			SKU string  `json:"sku"`
 			Qty float64 `json:"qty"`
@@ -226,4 +229,52 @@ func pushChannelShipmentJob(ctx context.Context, schema string, job Job) (map[st
 	}
 	record("Sent", "")
 	return map[string]interface{}{"sent": true}, nil
+}
+
+// HoldBuyerCancel holds a channel order whose buyer asked the marketplace to
+// cancel it (402.14), so it is not packed. The marketplace's cancellation
+// then cancels it here (402.1); a person who decides to ship it releases it.
+const HoldBuyerCancel = "BUYER_CANCEL"
+
+// holdForBuyerCancel holds an order once for its buyer's cancel request. An
+// order already shipped or cancelled is left alone. One on a credit or
+// floor-rate hold, or already with the warehouse, keeps its state and only
+// carries the request, which its order page shows. A released hold is not
+// placed again by the next pull.
+func holdForBuyerCancel(tenantID, schema, orderID, reason string) error {
+	_, data, err := fetchSalesOrder(tenantID, orderID)
+	if err != nil {
+		return err
+	}
+	status := strField(data, "order_status")
+	for _, t := range terminalOrderStatuses {
+		if status == t {
+			return nil
+		}
+	}
+	if strField(data, "buyer_cancel_held_at") != "" {
+		return nil
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	fields := map[string]interface{}{"buyer_cancel_reason": reason}
+	if strField(data, "buyer_cancel_requested_at") == "" {
+		fields["buyer_cancel_requested_at"] = now
+	}
+	held := strField(data, "hold_reason")
+	if (status == "On Hold" && (held == HoldCredit || held == HoldMargin)) || orderMutationAllowed(tenantID, status, "Hold") != nil {
+		return mergeSalesOrderData(schema, orderID, fields)
+	}
+	fields["order_status"] = "On Hold"
+	fields["hold_reason"] = HoldBuyerCancel
+	fields["hold_owner"] = ""
+	fields["hold_since"] = now
+	fields["buyer_cancel_held_at"] = now
+	if err := mergeSalesOrderData(schema, orderID, fields); err != nil {
+		return err
+	}
+	if _, err := execAsActor(channelOrderActor, fmt.Sprintf(`UPDATE %s.documents SET status = 'On Hold' WHERE doctype = 'SalesOrder' AND id = $1`, schema), orderID); err != nil {
+		return err
+	}
+	LogAuditEvent(tenantID, channelOrderActor, "ORDER_BUYER_CANCEL_HELD", "SUCCESS", orderID+": "+reason)
+	return nil
 }

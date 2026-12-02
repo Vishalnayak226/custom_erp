@@ -124,7 +124,7 @@ The POS till is the exception: it opens ready to sell, and its **Sale** / **Retu
 | **Home** | Opens directly. This is where you land when you first sign in — see "Home, your landing screen" below. |
 | **POS** | POS / Billing (§4) · POS Profiles · Offline Sync Review · Offline Queue Gaps · Offline Sales (§4.12) |
 | **Financial Accounting** | Home, Approvals (§10), then **General ledger** (Trial Balance · Chart of Accounts · Accounting Periods · Journal Vouchers) · **Payables** (Vendor Invoice · Payment Proposals · Debit Notes · Vendor Credit Notes) · **Receivables** (Sales Invoice · Customer Credit Notes · E-Invoice (IRN) · E-Invoice Settings) · **Bank** (Bank Reconciliation) |
-| **OMS** | Home (§9A) · Orders (§9A) · Pending Orders · On hold · Unsent answers (§9A.8) · Returns, then two groups that each open beside it: **Fulfilment** (Pick (§9A.9) · Pack (§9A.10) · Ship · Make manifest · Manifests · On the way (§9A.11) · Store pickup (§9A.11a)) · **Settlements & freight** (Settlements · Settlement reconciliation (§9A.12) · Carrier claims · Freight invoices (§9A.12a)). OMS's own configuration — channel connectors, SKU mapping, bundles and its lists — is **Setup → OMS → OMS settings** (§9A.13). |
+| **OMS** | Home (§9A) · Orders (§9A) · Pending Orders · On hold · Unsent answers (§9A.8) · Channels · Online selling (§9A.17) · Returns, then two groups that each open beside it: **Fulfilment** (Pick (§9A.9) · Pack (§9A.10) · Ship · Make manifest · Manifests · On the way (§9A.11) · Store pickup (§9A.11a)) · **Settlements & freight** (Settlements · Settlement reconciliation (§9A.12) · Carrier claims · Freight invoices (§9A.12a)). OMS's own configuration — channel connectors, SKU mapping, bundles and its lists — is **Setup → OMS → OMS settings** (§9A.13). |
 | **CRM** | Home · Customers · Worklist · Pipeline · Inbox, then three groups: **Marketing** (Segments · Templates · Campaigns · Journeys · Messages · Ready to send) · **Service** (Tickets · Feedback · Service desk · Service Tickets) · **Loyalty** (Customer Points · Tiers · Points Movement · Coupon use · Campaign results · Generate coupons · Coupons · Referrals), then Settings |
 | **Reports** | **Home** (live figures), then one entry per area — Sales, Procurement, Inventory, WMS, OMS, CRM, Finance, Manufacturing, PIM, HR and the rest. Point at an area and its reports open beside it (§9). **Schedules** is last. |
 | **Procurement** | Purchase Requisitions · Purchase Order (§6) · ASN · **Goods Receipt** · Gate Entry · **Purchase Return** (§6.5) · Vendors · RFQ / Quotes |
@@ -299,6 +299,8 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Sales | `PEND` | Pending Orders |
 | Sales | `OHLD` | On hold |
 | Sales | `UNS` | Unsent answers |
+| Sales | `CHN` | Channels |
+| Sales | `ONL` | Online selling |
 | Sales | `SI` | Sales Invoice |
 | Sales | `SR` | Sales Return |
 | Sales | `CN` | Credit Note |

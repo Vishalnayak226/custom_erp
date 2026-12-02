@@ -11,6 +11,10 @@ import (
 // GenerateShippingLabel first so invoice-before-label enforcement and the
 // label_generated_at stamp remain in their existing shared choke point.
 func GenerateShippingLabelPDF(tenantID, bookingID string) ([]byte, error) {
+	// 402.5: an Easy Ship parcel carries Amazon's own label.
+	if pdf, ok, err := easyShipLabelPDF(tenantID, bookingID); ok || err != nil {
+		return pdf, err
+	}
 	if _, err := GenerateShippingLabel(tenantID, bookingID); err != nil {
 		return nil, err
 	}

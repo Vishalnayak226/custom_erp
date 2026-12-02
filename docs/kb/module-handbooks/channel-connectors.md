@@ -310,6 +310,50 @@ ongoing health is watched and acted on, once credentials exist:
   optionally an external product id / location) via
   `POST /api/v1/marketplace/sku-mappings`, resolving the exception.
 
+## Every channel on one page, and each SKU's stock switch (405.4, 405.5)
+
+> [!WHAT]
+> **OMS → Channels** (`CHN`) shows each active channel's state, listed stock,
+> sales and issues on one row. **OMS → Online selling** (`ONL`) shows each SKU
+> against each channel, with a switch that sends or keeps back its stock.
+
+> [!WHY]
+> With many channels and many SKUs, you need one place to see which channel
+> is behind and one switch to stop a SKU's stock reaching a channel, without
+> opening each connector.
+
+> [!USECASE]
+> A SKU is kept for the shop counter. Turn its stock off on Amazon: the ERP
+> stops sending it, Amazon keeps the last number, and orders still come in.
+> Later, turn it on and the next sync sends the stock.
+
+> [!HOW]
+
+1. Open **OMS → Channels**. Read **State** and **Issues** on each row. Click
+   **Check difference** to compare the ERP's stock with the channel's.
+2. Open **OMS → Online selling**. Search a SKU, or narrow by channel or
+   **Stock** (On, Off, With error, Never sent).
+3. As an administrator, click a cell's switch, or tick SKUs and click
+   **Turn on** / **Turn off**. With nothing ticked, the buttons act on every
+   SKU the filters match, after you confirm the count.
+4. For thousands of SKUs, click **Sheet**, download the **Template**, fill
+   `sku,channel,stock` with `on` or `off`, and upload it. The sheet is
+   checked first. A sheet with any wrong line applies nothing.
+
+- One switch per SKU and channel, stored on the SKU mapping, the Shopify
+  link and the listing. Any one off keeps the stock back. Turning on sets
+  all three on.
+- The difference check reads Shopify live. Other channels are compared with
+  the stock last sent, or the last stock sheet. Switched-off SKUs are not
+  checked.
+- Every switch is audited as `ONLINE_STOCK_SYNC` (see the audit trail,
+  **Reports → Admin → Audit trail**).
+- APIs: `GET /api/v1/oms/online-selling`, `POST /api/v1/oms/online-selling/stock-sync`,
+  `POST /api/v1/oms/online-selling/csv` (the body is the sheet itself, `Content-Type: text/csv`;
+  `?dry_run=1` checks only),
+  `GET /api/v1/oms/channels-dashboard`, `GET /api/v1/oms/channels-dashboard/{channel}/drift`.
+- Errors: `INTEGR-4810` to `INTEGR-4815`.
+
 ## The 26.4.8 error dictionary
 
 Before this dictionary existed, every connector failure that wasn't a

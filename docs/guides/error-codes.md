@@ -9,7 +9,7 @@
 
 Every error dialog in the app shows a code like `GLOBAL-0001`. Look it up here.
 
-There are **1065** codes. Each row says what the user is shown, what to do about
+There are **1073** codes. Each row says what the user is shown, what to do about
 it, and how serious it is.
 
 **How to read an error dialog** - it has up to three lines: the *headline* (the
@@ -47,7 +47,7 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 - [Channel Connectors](#channel-connectors) - 5 codes
 - [Customer / CRM](#customer--crm) - 15 codes
 - [Data Import](#data-import) - 1 codes
-- [Data Import / Excel Upload](#data-import--excel-upload) - 20 codes
+- [Data Import / Excel Upload](#data-import--excel-upload) - 22 codes
 - [Deployment / Release](#deployment--release) - 7 codes
 - [DocType / Dynamic Metadata](#doctype--dynamic-metadata) - 8 codes
 - [Expense Management](#expense-management) - 15 codes
@@ -62,7 +62,7 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 - [Goods Receipt / GRN](#goods-receipt--grn) - 8 codes
 - [HR & Payroll](#hr--payroll) - 15 codes
 - [HR / Payroll](#hr--payroll) - 32 codes
-- [Integration / API](#integration--api) - 14 codes
+- [Integration / API](#integration--api) - 20 codes
 - [Integrations](#integrations) - 1 codes
 - [Inventory](#inventory) - 24 codes
 - [Inventory / Warehouse](#inventory--warehouse) - 29 codes
@@ -375,6 +375,8 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 | `DATAIM-0489` | Upload not found, left too long, or not complete | That upload is not available. | Choose the file again and upload it. | Low | 422 |
 | `DATAIM-0490` | Upload refused: too large, too many open, or no disk room | This file cannot be uploaded now. | Split the file, finish an open upload, or ask your administrator to free disk space. | Medium | 422 |
 | `DATAIM-0491` | Import batch step asked while another step on it is running | This batch is busy. | Its progress is in your tasks; open the batch again when it finishes. | Low | 409 |
+| `DATAIM-0492` | Column map does not fit the file or the record type (419.2) | The columns do not match this file. | Check the column the message names, then stage again. | Low | 422 |
+| `DATAIM-0493` | Same file already staged with other columns (419.2) | This file is already staged with other columns. | Reject that batch, then stage the file again. | Low | 409 |
 
 ## Deployment / Release
 
@@ -787,6 +789,12 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 | `INTEGR-4720` | Courier pickup or cancellation not confirmed - the courier may already have done it and cannot be asked | This courier pickup or cancellation is not confirmed - the courier may already have done it. | Check the booking on the courier's portal, then resolve it here as done or not done to try again. | High | 409 |
 | `INTEGR-4800` | Listings pulled from a channel whose connector cannot read its listings | This channel cannot send its product list to the ERP. | Link its SKUs one by one on the SKU mapping list. | Medium | 422 |
 | `INTEGR-4801` | Stock switch set for a listing that has not been pulled | That listing is not on the list. | Pull the channel's listings first. | Medium | 422 |
+| `INTEGR-4810` | Online selling filter Show not known | That Show choice is not known. | Pick All, On, Off, With error or Never sent. | Low | 422 |
+| `INTEGR-4811` | Online selling or Channels dashboard asked for a channel that is not active | That channel is not an active channel. | Pick an active channel, or set the channel Active on Setup, Channel. | Medium | 422 |
+| `INTEGR-4812` | Stock switch sent with no SKU | No SKU was chosen. | Tick at least one SKU, or use Turn on or Turn off for the whole filter. | Low | 422 |
+| `INTEGR-4813` | Stock switch for a filter that matches no SKU | No SKU matches the filter. | Change the filter, then try again. | Low | 422 |
+| `INTEGR-4814` | Stock switch sheet empty or without its columns | The sheet cannot be read. | Save it as CSV whose first line is sku,channel,stock. | Medium | 422 |
+| `INTEGR-4815` | Stock switch sheet over its line limit | The sheet has too many lines. | Split it into sheets of up to 5 lakh lines. | Medium | 422 |
 
 ## Integrations
 

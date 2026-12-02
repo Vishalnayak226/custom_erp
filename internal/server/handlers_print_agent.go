@@ -140,7 +140,11 @@ func handleAgentPrintPayload(w http.ResponseWriter, r *http.Request) {
 			writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'document_ref' is required for a shipping label")
 			return
 		}
-		payload, err = engines.BuildShippingLabelPayload(tenantID, req.DocumentRef, printer.Language)
+		// 402.5: an Easy Ship parcel prints Amazon's own label PDF.
+		payload, err = engines.EasyShipLabelPayload(tenantID, req.DocumentRef, printer)
+		if err == nil && payload == nil {
+			payload, err = engines.BuildShippingLabelPayload(tenantID, req.DocumentRef, printer.Language)
+		}
 		if err != nil {
 			writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 			return

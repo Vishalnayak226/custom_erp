@@ -179,11 +179,11 @@ Sales to WMS.
 
 **Parameters:**
 
-- **Store code (blank = all)** (`store`) - text, optional
+- **Store** (`store`) - text, optional
 - **From** (`from`) - date, optional
 - **To** (`to`) - date, optional
 
-**Columns:** Salesman · Bills · Sales
+**Columns:** Store · Salesman · Bills · Sales
 
 **Drill-down:** no.
 
@@ -219,11 +219,11 @@ Sales to WMS.
 
 **Parameters:**
 
-- **Store code (blank = all)** (`store`) - text, optional
+- **Store** (`store`) - text, optional
 - **From** (`from`) - date, optional
 - **To** (`to`) - date, optional
 
-**Columns:** Tender · Amount
+**Columns:** Store · Tender · Amount
 
 **Drill-down:** no.
 

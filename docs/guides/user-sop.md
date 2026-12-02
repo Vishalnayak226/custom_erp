@@ -657,6 +657,7 @@ A grid of clickable stat cards (Products, Incomplete, Pending approval, Ready to
    - **Content**: fill in Language (defaults `en`), Title (required), Short Description, Long Description, SEO Title, Tags. Click **Save Draft** to save without submitting, or **Submit for Approval** to save and immediately send it into the same Approvals queue (§6) as everything else — an admin approves or rejects it there.
    - **Media**: pick a file (jpg/png/webp/gif/pdf) and a **Role** (Main Image/Gallery/Variant Image/Lifestyle/Certificate/Internal QC/Video-Other), click **Upload**. Existing media shows as thumbnails below with a **Deactivate** button on each.
    - **Channel Publishing**: pick a **Channel**, click **Publish**. A log below shows every past publish attempt for this item with its status (Published/Failed) and external ID.
+     - **Preview** first shows what would be sent. On an Amazon channel it also shows Amazon's check: **Valid**, or **Invalid** with each issue to fix (402.3). Fix those, then **Publish**.
 
 ### 27.3 Reports tab
 

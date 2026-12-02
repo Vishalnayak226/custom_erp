@@ -7,7 +7,7 @@
 > **Generated 2026-09-10.** This page is produced from `docs/micro_checklist.md` open items, `docs/product/erp-build-checklist.md` JRN table, for this source revision.
 > It is not release or tenant assurance. Hand edits are lost on the next run - change the source instead.
 
-BLD-002: the 260 open checklist items reconciled into the business journeys they serve. Acceptance environment for every journey: Chromium at three viewports, en-IN, tenant tiers Small / Mid / Large (BLD-002 §9). Reference configurations: REF-RETAIL-IN (PIM, OMS, CRM) and REF-WAREHOUSE-IN (WMS, procurement, OMS); a journey in neither is deferred until a customer needs it, which is its exclusion rationale. Item IDs are kept as they are in the checklist.
+BLD-002: the 269 open checklist items reconciled into the business journeys they serve. Acceptance environment for every journey: Chromium at three viewports, en-IN, tenant tiers Small / Mid / Large (BLD-002 §9). Reference configurations: REF-RETAIL-IN (PIM, OMS, CRM) and REF-WAREHOUSE-IN (WMS, procurement, OMS); a journey in neither is deferred until a customer needs it, which is its exclusion rationale. Item IDs are kept as they are in the checklist.
 
 | Journey | Reference configuration | Owner | Open | Needs decision | Blocked |
 |---|---|---|---:|---:|---:|
@@ -36,9 +36,9 @@ BLD-002: the 260 open checklist items reconciled into the business journeys they
 | JRN-23 knowledge/implementation | REF-RETAIL-IN, REF-WAREHOUSE-IN | Documentation/implementation; Stage 39/47.15/48.7 | 5 | 0 | 5 |
 | Cross-journey acceptance and audits | - | - | 37 | 1 | 28 |
 | Engineering housekeeping | - | - | 1 | 0 | 1 |
-| Unmapped - place these stages | - | - | 158 | 26 | 35 |
+| Unmapped - place these stages | - | - | 167 | 28 | 35 |
 
-**Unmapped:** Stage 143 (2), Stage 146 (5), Stage 154 (2), Stage 162 (1), Stage 176 (1), Stage 177 (2), Stage 184 (1), Stage 185 (1), Stage 194 (1), Stage 203 (2), Stage 212 (1), Stage 213 (2), Stage 214 (1), Stage 234 (1), Stage 251 (1), Stage 254 (1), Stage 255 (1), Stage 258 (1), Stage 265 (1), Stage 267 (4), Stage 269 (1), Stage 275 (2), Stage 276 (1), Stage 286 (1), Stage 289 (1), Stage 290 (1), Stage 292 (4), Stage 295 (1), Stage 297 (1), Stage 310 (2), Stage 313 (1), Stage 315 (1), Stage 316 (4), Stage 320 (2), Stage 323 (2), Stage 328 (1), Stage 329 (3), Stage 332 (1), Stage 340 (1), Stage 348 (1), Stage 351 (3), Stage 352 (2), Stage 353 (3), Stage 356 (1), Stage 359 (1), Stage 365 (1), Stage 368 (1), Stage 370 (18), Stage 371 (2), Stage 373 (2), Stage 374 (2), Stage 375 (4), Stage 376 (3), Stage 377 (3), Stage 380 (3), Stage 384 (1), Stage 390 (1), Stage 395 (1), Stage 398 (1), Stage 402 (9), Stage 403 (1), Stage 405 (5), Stage 407 (2), Stage 408 (1), Stage 409 (2), Stage 411 (3), Stage 412 (2), Stage 415 (2), Stage 417 (1), Stage 419 (9), Stage 422 (1), Stage 423 (2), Stage 424 (1) - add each to `stageJourney` in `cmd/gendocs/journeys.go`.
+**Unmapped:** Stage 143 (2), Stage 146 (5), Stage 154 (2), Stage 162 (1), Stage 176 (1), Stage 177 (2), Stage 184 (1), Stage 185 (1), Stage 194 (1), Stage 203 (2), Stage 212 (1), Stage 213 (2), Stage 214 (1), Stage 234 (1), Stage 251 (1), Stage 254 (1), Stage 255 (1), Stage 258 (1), Stage 265 (1), Stage 267 (4), Stage 269 (1), Stage 275 (2), Stage 276 (1), Stage 286 (1), Stage 289 (1), Stage 290 (1), Stage 292 (4), Stage 295 (1), Stage 297 (1), Stage 310 (2), Stage 313 (1), Stage 315 (1), Stage 316 (4), Stage 320 (2), Stage 323 (2), Stage 328 (1), Stage 329 (3), Stage 332 (1), Stage 340 (1), Stage 348 (1), Stage 351 (3), Stage 352 (2), Stage 353 (3), Stage 356 (1), Stage 359 (1), Stage 365 (1), Stage 368 (1), Stage 370 (18), Stage 371 (2), Stage 373 (2), Stage 374 (2), Stage 375 (4), Stage 376 (3), Stage 377 (3), Stage 380 (3), Stage 384 (1), Stage 390 (1), Stage 395 (1), Stage 398 (1), Stage 402 (9), Stage 403 (1), Stage 405 (5), Stage 407 (2), Stage 408 (1), Stage 409 (2), Stage 411 (3), Stage 412 (2), Stage 415 (2), Stage 417 (1), Stage 419 (6), Stage 422 (1), Stage 423 (2), Stage 424 (1), Stage 428 (10), Stage 429 (2) - add each to `stageJourney` in `cmd/gendocs/journeys.go`.
 
 ## JRN-01 POS/store
 
@@ -266,11 +266,8 @@ BLD-002: the 260 open checklist items reconciled into the business journeys they
 - **405.1** A channel's safety buffer is taken once, from that channel only *(decision)*
 - **405.4** One page for what sells online *(decision)*
 - **370.11** Imports: one preview, matching, per-row fix and resume
-- **419.2** Columns are recognised, not required to match
-- **419.3** Values are read the way the source wrote them
 - **419.4** The record type of each file or sheet is recognised
 - **370.10** Blank client to first purchase, receipt and sale without a developer
-- **419.1** Decisions for smart migration *(decision)*
 - **419.8** Full history, posted without a double count
 - **419.9** Source presets
 - **419.5** Migration page: one upload, everything in order
@@ -316,6 +313,16 @@ BLD-002: the 260 open checklist items reconciled into the business journeys they
 - **365.7** GitHub run: split each browser budget profile across two jobs
 - **423.2** Make the release pass before it starts
 - **423.3** Release and push all once nothing is pending, then deploy
+- **428.1** Retired outputs stay retired when the release starts its manifests from HEAD
+- **428.2** A stopped release reruns on its own snapshot
+- **428.3** The dry run reaches the end, and its security reasons go to the owner then
+- **428.4** Work still being written at the cut-off is held at once
+- **428.5** Ready check: held hunks travel as context patches
+- **428.7** The two checks that stopped 0.35.0's tests are guard tests
+- **428.8** The secret scan sees an ask's new files before the release commits them *(decision)*
+- **428.9** Five source-reading tests stopped 0.35.0's 19:12 run; the guard runner showed reasons f...
+- **428.10** The ready check runs other packages' tests that read the ask's files *(decision)*
+- **428.11** GitHub failed two tests on 0.35.0 (run 46909378587) that the laptop never ran
 - **267.6** One evidence pack for what runs where *(blocked)*
 - **422.1** Real client address behind Railway's edge *(decision)*
 - **290.2** Point-in-time recovery: archive the write-ahead log *(blocked)*
@@ -327,6 +334,8 @@ BLD-002: the 260 open checklist items reconciled into the business journeys they
 - **292.4** Three check rounds, then close
 - **352.3** One switch stops every session
 - **352.4** One instruction resumes every session after the usage limit
+- **429.1** After the release and its deploy, free C: of only what nothing needs
+- **429.2** Keep the Go build cache from filling C: *(decision)*
 - **254.1** Guide presses Sign In itself when Edge filled the saved login
 - **214.1** Guide `journey`: the whole store journey, watched and recorded at human speed
 - **295.2** Hide Guide's badge on a walk

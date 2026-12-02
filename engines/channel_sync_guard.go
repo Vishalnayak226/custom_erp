@@ -143,16 +143,42 @@ type ConnectorInventoryEach interface {
 	PushInventoryEach(ctx context.Context, credentials map[string]string, updates []ConnectorInventoryUpdate) (results []error, err error)
 }
 
+// ConnectorStockFeed is a connector that sends a large push as one feed the
+// marketplace works through in its own time (402.2): Amazon takes a listing
+// a call, five a second, and a whole catalogue in one feed. StockFeedMin is
+// the size from which the push uses the feed.
+type ConnectorStockFeed interface {
+	StockFeedMin() int
+	SubmitStockFeed(ctx context.Context, credentials map[string]string, updates []ConnectorInventoryUpdate) (feedID string, err error)
+	// StockFeedResult says whether the marketplace is done with a feed. err
+	// means it could not be asked; ask again later.
+	StockFeedResult(ctx context.Context, credentials map[string]string, feedID string) (StockFeedOutcome, error)
+}
+
+// StockFeedOutcome is a finished feed: Failed when the marketplace refused
+// the whole feed, else the listings it refused, by their place in the feed
+// (1 is the first).
+type StockFeedOutcome struct {
+	Done    bool
+	Failed  string
+	Refused map[int]string
+}
+
+// channelStockFeedWait is how long a push waits for the marketplace to finish
+// a feed before it counts the feed as not sent and sends again.
+const channelStockFeedWait = 2 * time.Hour
+
 // channelStockSent is what a channel listing was last sent.
 type channelStockSent struct {
 	Qty     int
 	Known   bool
 	At      time.Time
 	Refused string
+	Price   float64 // 402.2; 0 when no price was sent
 }
 
 func loadChannelStockSent(schema, channel string) (map[string]channelStockSent, error) {
-	rows, err := db.DB.Query(fmt.Sprintf(`SELECT channel_sku,last_sent_qty,last_sent_at,COALESCE(last_send_error,'') FROM %s.channel_product_mapping WHERE channel=$1`, schema), channel)
+	rows, err := db.DB.Query(fmt.Sprintf(`SELECT channel_sku,last_sent_qty,last_sent_at,COALESCE(last_send_error,''),COALESCE(last_sent_price,0)::float8 FROM %s.channel_product_mapping WHERE channel=$1`, schema), channel)
 	if err != nil {
 		return nil, err
 	}
@@ -162,21 +188,22 @@ func loadChannelStockSent(schema, channel string) (map[string]channelStockSent, 
 		var sku, refused string
 		var qty sql.NullInt64
 		var at sql.NullTime
-		if err := rows.Scan(&sku, &qty, &at, &refused); err != nil {
+		var price float64
+		if err := rows.Scan(&sku, &qty, &at, &refused, &price); err != nil {
 			return nil, err
 		}
-		out[sku] = channelStockSent{Qty: int(qty.Int64), Known: qty.Valid, At: at.Time, Refused: refused}
+		out[sku] = channelStockSent{Qty: int(qty.Int64), Known: qty.Valid, At: at.Time, Refused: refused, Price: price}
 	}
 	return out, rows.Err()
 }
 
 // channelStockToSend keeps the listings a scheduled push sends: never sent,
-// changed, refused last time, or not sent for a day.
+// stock or price changed, refused last time, or not sent for a day.
 func channelStockToSend(now time.Time, updates []ConnectorInventoryUpdate, sent map[string]channelStockSent) []ConnectorInventoryUpdate {
 	out := make([]ConnectorInventoryUpdate, 0, len(updates))
 	for _, u := range updates {
 		s, ok := sent[u.ChannelSKU]
-		if !ok || !s.Known || s.Qty != u.Quantity || s.Refused != "" || now.Sub(s.At) >= channelStockResendAfter {
+		if !ok || !s.Known || s.Qty != u.Quantity || (u.Price > 0 && s.Price != u.Price) || s.Refused != "" || now.Sub(s.At) >= channelStockResendAfter {
 			out = append(out, u)
 		}
 	}
@@ -211,6 +238,7 @@ func channelStockHeld(zeroing, inStock int) bool {
 func recordChannelStockSent(schema, channel string, updates []ConnectorInventoryUpdate, results []error) error {
 	var sentSKUs, refusedSKUs, refusals []string
 	var sentQty []int64
+	var sentPrice []float64
 	for i, r := range results {
 		if i >= len(updates) {
 			break
@@ -218,13 +246,14 @@ func recordChannelStockSent(schema, channel string, updates []ConnectorInventory
 		if r == nil {
 			sentSKUs = append(sentSKUs, updates[i].ChannelSKU)
 			sentQty = append(sentQty, int64(updates[i].Quantity))
+			sentPrice = append(sentPrice, updates[i].Price)
 		} else {
 			refusedSKUs = append(refusedSKUs, updates[i].ChannelSKU)
 			refusals = append(refusals, redactAndBoundLogField(r.Error(), 300))
 		}
 	}
 	if len(sentSKUs) > 0 {
-		if _, err := db.DB.Exec(fmt.Sprintf(`UPDATE %s.channel_product_mapping m SET last_sent_qty=u.qty,last_sent_at=CURRENT_TIMESTAMP,last_send_error=NULL FROM unnest($1::text[],$2::bigint[]) AS u(sku,qty) WHERE m.channel=$3 AND m.channel_sku=u.sku`, schema), pq.Array(sentSKUs), pq.Array(sentQty), channel); err != nil {
+		if _, err := db.DB.Exec(fmt.Sprintf(`UPDATE %s.channel_product_mapping m SET last_sent_qty=u.qty,last_sent_price=CASE WHEN u.price>0 THEN u.price ELSE m.last_sent_price END,last_sent_at=CURRENT_TIMESTAMP,last_send_error=NULL FROM unnest($1::text[],$2::bigint[],$4::float8[]) AS u(sku,qty,price) WHERE m.channel=$3 AND m.channel_sku=u.sku`, schema), pq.Array(sentSKUs), pq.Array(sentQty), channel, pq.Array(sentPrice)); err != nil {
 			return err
 		}
 	}
@@ -234,6 +263,86 @@ func recordChannelStockSent(schema, channel string, updates []ConnectorInventory
 		}
 	}
 	return nil
+}
+
+// channelStockFeedPending is the feed a channel's last large push went in,
+// which the marketplace may still be working through (402.2).
+type channelStockFeedPending struct {
+	ID       string    `json:"id"`
+	SentAt   time.Time `json:"sent_at"`
+	Listings int       `json:"listings"`
+}
+
+// sendChannelStockFeed sends a large push as one feed. Each listing counts as
+// sent, and keeps the feed and its place in it, so the report's refusals land
+// on it later.
+func sendChannelStockFeed(ctx context.Context, schema, channel string, feed ConnectorStockFeed, cred map[string]string, updates []ConnectorInventoryUpdate) (int, int, error) {
+	feedID, err := feed.SubmitStockFeed(ctx, cred, updates)
+	if err != nil {
+		return 0, len(updates), err
+	}
+	if err := recordChannelStockSent(schema, channel, updates, make([]error, len(updates))); err != nil {
+		return 0, len(updates), err
+	}
+	skus := make([]string, len(updates))
+	places := make([]int64, len(updates))
+	for i, u := range updates {
+		skus[i], places[i] = u.ChannelSKU, int64(i+1)
+	}
+	if _, err := db.DB.Exec(fmt.Sprintf(`UPDATE %s.channel_product_mapping m SET last_feed_id=$1,last_feed_message=u.place FROM unnest($2::text[],$3::bigint[]) AS u(sku,place) WHERE m.channel=$4 AND m.channel_sku=u.sku`, schema), feedID, pq.Array(skus), pq.Array(places), channel); err != nil {
+		return 0, len(updates), err
+	}
+	pending := channelStockFeedPending{ID: feedID, SentAt: time.Now().UTC(), Listings: len(updates)}
+	if err := mergeDocData(schema, "Channel", channel, map[string]interface{}{"stock_feed": pending}); err != nil {
+		return 0, len(updates), err
+	}
+	return len(updates), 0, nil
+}
+
+// settleChannelStockFeed reads the result of the channel's pending feed and
+// puts each refusal on its listing, so the next push sends it again. It says
+// the push should wait while the marketplace is still working, since a
+// listing sent now could be overwritten by the older feed. A feed not done
+// after channelStockFeedWait counts as refused whole.
+func settleChannelStockFeed(ctx context.Context, schema, channel string, feed ConnectorStockFeed, cred map[string]string) (waiting *channelStockFeedPending, err error) {
+	var raw sql.NullString
+	if err := db.DB.QueryRow(fmt.Sprintf(`SELECT data->'stock_feed' FROM %s.documents WHERE doctype='Channel' AND id=$1`, schema), channel).Scan(&raw); err != nil && err != sql.ErrNoRows {
+		return nil, err
+	}
+	var pending channelStockFeedPending
+	if !raw.Valid || json.Unmarshal([]byte(raw.String), &pending) != nil || pending.ID == "" {
+		return nil, nil
+	}
+	out, askErr := feed.StockFeedResult(ctx, cred, pending.ID)
+	if askErr != nil || !out.Done {
+		if time.Since(pending.SentAt) < channelStockFeedWait {
+			return &pending, nil
+		}
+		out = StockFeedOutcome{Done: true, Failed: fmt.Sprintf("the marketplace had not finished stock feed %s after %s", pending.ID, channelStockFeedWait)}
+		if askErr != nil {
+			out.Failed += ": " + askErr.Error()
+		}
+	}
+	if out.Failed != "" {
+		if _, err := db.DB.Exec(fmt.Sprintf(`UPDATE %s.channel_product_mapping SET last_send_error=$1 WHERE channel=$2 AND last_feed_id=$3`, schema), redactAndBoundLogField(out.Failed, 300), channel, pending.ID); err != nil {
+			return nil, err
+		}
+	} else if len(out.Refused) > 0 {
+		places := make([]int64, 0, len(out.Refused))
+		reasons := make([]string, 0, len(out.Refused))
+		for place, reason := range out.Refused {
+			places = append(places, int64(place))
+			reasons = append(reasons, redactAndBoundLogField(reason, 300))
+		}
+		if _, err := db.DB.Exec(fmt.Sprintf(`UPDATE %s.channel_product_mapping m SET last_send_error=u.reason FROM unnest($1::bigint[],$2::text[]) AS u(place,reason) WHERE m.channel=$3 AND m.last_feed_id=$4 AND m.last_feed_message=u.place`, schema), pq.Array(places), pq.Array(reasons), channel, pending.ID); err != nil {
+			return nil, err
+		}
+	}
+	done := map[string]interface{}{"id": pending.ID, "sent_at": pending.SentAt, "listings": pending.Listings, "done_at": time.Now().UTC(), "refused": len(out.Refused)}
+	if out.Failed != "" {
+		done["failed"] = out.Failed
+	}
+	return nil, mergeDocData(schema, "Channel", channel, map[string]interface{}{"stock_feed": nil, "stock_feed_last": done})
 }
 
 // pushChannelStock is the stock push behind the Push ATS button (every
@@ -267,9 +376,29 @@ func pushChannelStock(ctx context.Context, tenantID, channelCode string, changes
 	if err != nil {
 		return 0, 0, err
 	}
+	// 402.2: a large push went as a feed. Its refusals come back here, and
+	// the push waits while the marketplace is still working through it.
+	feed, feeds := connector.(ConnectorStockFeed)
+	if feeds {
+		waiting, feedErr := settleChannelStockFeed(ctx, schema, channelCode, feed, cred)
+		if feedErr != nil {
+			return 0, 0, feedErr
+		}
+		if waiting != nil {
+			if changesOnly {
+				return 0, 0, nil
+			}
+			return 0, 0, fmt.Errorf("the marketplace is still working through the stock feed of %d listings sent %d minutes ago; push again once it is done", waiting.Listings, int(time.Since(waiting.SentAt).Minutes()))
+		}
+	}
 	updates, err := channelStockUpdates(tenantID, channelCode, cfg)
 	if err != nil {
 		return 0, 0, err
+	}
+	if !connector.Descriptor().PushPrice { // 402.2: only a connector that sends price compares it
+		for i := range updates {
+			updates[i].Price = 0
+		}
 	}
 	sent, err := loadChannelStockSent(schema, channelCode)
 	if err != nil {
@@ -290,6 +419,9 @@ func pushChannelStock(ctx context.Context, tenantID, channelCode string, changes
 	}
 	if len(updates) == 0 {
 		return 0, 0, nil
+	}
+	if feeds && len(updates) >= feed.StockFeedMin() {
+		return sendChannelStockFeed(ctx, schema, channelCode, feed, cred, updates)
 	}
 	each, ok := connector.(ConnectorInventoryEach)
 	if !ok {

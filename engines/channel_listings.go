@@ -447,6 +447,14 @@ func SetListingStockSync(tenantID, channel, ref string, on bool, actor string) e
 	if err != nil {
 		return err
 	}
+	if on && sku != "" {
+		// 405.4: one switch - turning a listing on also turns its SKU's
+		// mapping and Shopify link back on, so the push sends it again.
+		_, _ = db.DB.Exec(fmt.Sprintf(`UPDATE %s.channel_product_mapping SET stock_sync = TRUE, updated_at = CURRENT_TIMESTAMP WHERE channel = $1 AND sku = $2 AND NOT stock_sync`, schema), channel, sku)
+		if tableExists(schema, "shopify_links") {
+			_, _ = db.DB.Exec(fmt.Sprintf(`UPDATE %s.shopify_links SET stock_sync = TRUE, updated_at = CURRENT_TIMESTAMP WHERE channel = $1 AND sku = $2 AND NOT stock_sync`, schema), channel, sku)
+		}
+	}
 	word := "on"
 	if !on {
 		word = "off"
@@ -455,24 +463,32 @@ func SetListingStockSync(tenantID, channel, ref string, on bool, actor string) e
 	return nil
 }
 
-// listingStockOff is the ERP items whose listing on this channel has the stock
-// push switched off. Empty when nobody pulled or switched anything off.
+// listingStockOff is the ERP items whose stock push on this channel is
+// switched off: on a pulled listing (146.4.5), on the SKU mapping or on the
+// Shopify link (405.4). Any one off keeps the stock back. A table a client
+// does not have adds nothing. Empty when nothing is switched off.
 func listingStockOff(tenantID, channel string) map[string]bool {
 	out := map[string]bool{}
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return out
 	}
-	rows, err := db.DB.Query(fmt.Sprintf(`SELECT sku FROM %s.channel_listings WHERE channel = $1 AND NOT stock_sync AND sku <> ''`, schema), channel)
-	if err != nil {
-		return out
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var s string
-		if rows.Scan(&s) == nil {
-			out[s] = true
+	for _, q := range []string{
+		`SELECT sku FROM %s.channel_listings WHERE channel = $1 AND NOT stock_sync AND sku <> ''`,
+		`SELECT sku FROM %s.channel_product_mapping WHERE channel = $1 AND NOT stock_sync`,
+		`SELECT sku FROM %s.shopify_links WHERE channel = $1 AND NOT stock_sync`,
+	} {
+		rows, err := db.DB.Query(fmt.Sprintf(q, schema), channel)
+		if err != nil {
+			continue
 		}
+		for rows.Next() {
+			var s string
+			if rows.Scan(&s) == nil {
+				out[s] = true
+			}
+		}
+		rows.Close()
 	}
 	return out
 }

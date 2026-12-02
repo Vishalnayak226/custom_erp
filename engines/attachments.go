@@ -58,6 +58,8 @@ var attachmentDoctypes = map[string]map[string]bool{
 	"PurchaseReturn": {"Draft": true},
 	"GateEntry":      {"Open": true},    // Stage 146.3.8: the driver / parcel photo
 	"TDSCertificate": {"Waiting": true}, // 340.8: the Form 131 PDF from TRACES
+	// 402.5: Amazon's Easy Ship label PDF, kept when Amazon has made it.
+	"LogisticsBooking": {"AWB Assigned": true, "Manifested": true},
 }
 
 // attachmentTypes are the only contents accepted, keyed by the sniffed type,

@@ -3707,6 +3707,14 @@ body:has(#read-only-banner) #net-retry-strip { bottom: 46px; }
 /* 297.2: a staged import's upload and running step. */
 .ib-progress { margin: 8px 0; font-size: 13.5px; overflow-wrap: anywhere; }
 .ib-progress progress { display: block; width: 100%; height: 8px; margin-top: 4px; accent-color: var(--primary-color); }
+/* 419.2: a file's columns as recognised, before it is staged. */
+.ib-cols { margin: 8px 0 12px; }
+.ib-cols summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.ib-cols summary.ib-cols-open { color: var(--warning-strong); }
+.ib-cols .form-select { min-width: 150px; max-width: 260px; }
+.ib-cols-ex { font-size: 12px; max-width: 280px; overflow-wrap: anywhere; }
+.ib-cols-why { font-size: 12px; min-width: 120px; }
+.ib-cols-check td:first-child { box-shadow: inset 3px 0 0 var(--warning-strong); }
 /* 370.8: on a touch screen the till and the receiving and picking screens -
    any screen with a scan field - get finger-size targets (44px, WCAG 2.5.5)
    and a larger scan box. A mouse, a keyboard and a scanner keep the compact

@@ -187,7 +187,8 @@ func ListOrdersForConsole(tenantID string, f OrderConsoleFilter) (*OrderConsoleR
 		       COALESCE(d.data->'channel_push'->>'error', ''),
 		       COALESCE(d.data->>'hold_owner', ''),
 		       COALESCE(NULLIF(d.data->>'hold_since', ''), d.updated_at::text),
-		       COALESCE(d.data->>'risk_reasons', '')
+		       COALESCE(d.data->>'risk_reasons', ''),
+		       COALESCE(d.data->>'buyer_cancel_reason', '')
 		FROM %s.documents d
 		WHERE %s
 		ORDER BY (COALESCE(d.data->>'priority', '') = 'Expedite') DESC, d.created_at DESC
@@ -200,13 +201,13 @@ func ListOrdersForConsole(tenantID string, f OrderConsoleFilter) (*OrderConsoleR
 
 	for rows.Next() {
 		var id, orderNumber, channel, channelOrderID, customerName, customerPhone, status, holdReason, paymentStatus, priority, locations string
-		var acceptance, pushDecision, pushStatus, pushError, holdOwner, holdSince, riskReasons string
+		var acceptance, pushDecision, pushStatus, pushError, holdOwner, holdSince, riskReasons, buyerCancel string
 		var totalAmount float64
 		var lineCount, ageMinutes int
 		var createdAt time.Time
 		if err := rows.Scan(&id, &orderNumber, &channel, &channelOrderID, &customerName, &customerPhone, &status, &holdReason,
 			&paymentStatus, &totalAmount, &priority, &createdAt, &ageMinutes, &locations, &lineCount,
-			&acceptance, &pushDecision, &pushStatus, &pushError, &holdOwner, &holdSince, &riskReasons); err != nil {
+			&acceptance, &pushDecision, &pushStatus, &pushError, &holdOwner, &holdSince, &riskReasons, &buyerCancel); err != nil {
 			return nil, err
 		}
 		terminal := false
@@ -221,7 +222,7 @@ func ListOrdersForConsole(tenantID string, f OrderConsoleFilter) (*OrderConsoleR
 			"customer_name": customerName, "customer_phone": customerPhone,
 			"status": status, "hold_reason": holdReason, "payment_status": paymentStatus,
 			"hold_owner": holdOwner, "hold_since": holdSince,
-			"risk_reasons": riskReasons, // 73.4.2.4
+			"risk_reasons": riskReasons, "buyer_cancel_reason": buyerCancel, // 73.4.2.4, 402.14
 			"total_amount": totalAmount, "priority": priority, "created_at": createdAt,
 			"locations": locations, "line_count": lineCount,
 			"age_minutes": ageMinutes,

@@ -87,6 +87,7 @@ This guide is split into 6 parts so each one opens quickly. The sections of each
              - [B.3.15 Inbound: yard, RF receiving and putaway work (Stage 55.7)](admin-guide-warehouse-and-orders.md#b315-inbound-yard-rf-receiving-and-putaway-work-stage-557)
              - [B.3.18 OMS steps, the two bills, and the Inventory documents (Stage 88)](admin-guide-warehouse-and-orders.md#b318-oms-steps-the-two-bills-and-the-inventory-documents-stage-88)
              - [B.3.22 Bin rules, the bin generator and store shipping limits (Stage 146.3 and 146.4)](admin-guide-warehouse-and-orders.md#b322-bin-rules-the-bin-generator-and-store-shipping-limits-stage-1463-and-1464)
+             - [B.3.29 Online selling switches and the Channels page (405.4, 405.5)](admin-guide-warehouse-and-orders.md#b329-online-selling-switches-and-the-channels-page-4054-4055)
       - [B.4 Where to Look When Something Seems Wrong](admin-guide-finance-integrations-and-go-live.md#b4-where-to-look-when-something-seems-wrong)
 5. **[Security events and operations](admin-guide-security-and-operations.md)**
       - [B.4a Settings → Monitoring → Security Events (Stage 49.11-49.13)](admin-guide-security-and-operations.md#b4a-settings--monitoring--security-events-stage-4911-4913)

@@ -49,25 +49,37 @@ func init() {
 	})
 	RegisterReport(ReportDefinition{
 		ID: "tender-sales", Label: "Tender-wise Sales", Category: "Sales",
-		Columns: []ReportColumn{{Key: "tender", Label: "Tender"}, {Key: "amount", Label: "Amount"}},
-		Params:  []ReportParam{{Key: "store", Label: "Store code (blank = all)", Type: "text"}, {Key: "from", Label: "From", Type: "date"}, {Key: "to", Label: "To", Type: "date"}},
+		// One row per store and tender (424.8): the store column lets the
+		// store picker take several stores here.
+		Columns: []ReportColumn{{Key: "store", Label: "Store"}, {Key: "tender", Label: "Tender"}, {Key: "amount", Label: "Amount"}},
+		Params:  []ReportParam{{Key: "store", Label: "Store", Type: "text"}, {Key: "from", Label: "From", Type: "date"}, {Key: "to", Label: "To", Type: "date"}},
 		Run: func(tenantID string, params map[string]string) ([]map[string]interface{}, error) {
-			totals, err := TenderTotals(tenantID, "", params["store"], params["from"], params["to"])
+			byStore, err := TenderTotalsByStore(tenantID, "", params["store"], params["from"], params["to"])
 			if err != nil {
 				return nil, err
 			}
 			out := []map[string]interface{}{}
-			for k, v := range totals {
-				out = append(out, map[string]interface{}{"tender": k, "amount": v})
+			for store, totals := range byStore {
+				for k, v := range totals {
+					out = append(out, map[string]interface{}{"store": store, "tender": k, "amount": v})
+				}
 			}
-			sort.Slice(out, func(i, j int) bool { return out[i]["amount"].(float64) > out[j]["amount"].(float64) })
+			sort.Slice(out, func(i, j int) bool {
+				if a, b := out[i]["store"].(string), out[j]["store"].(string); a != b {
+					return a < b
+				}
+				if a, b := out[i]["amount"].(float64), out[j]["amount"].(float64); a != b {
+					return a > b
+				}
+				return out[i]["tender"].(string) < out[j]["tender"].(string)
+			})
 			return out, nil
 		},
 	})
 	RegisterReport(ReportDefinition{
 		ID: "salesman-sales", Label: "Salesman-wise Sales", Category: "Sales",
-		Columns: []ReportColumn{{Key: "salesman", Label: "Salesman"}, {Key: "bills", Label: "Bills"}, {Key: "amount", Label: "Sales"}},
-		Params:  []ReportParam{{Key: "store", Label: "Store code (blank = all)", Type: "text"}, {Key: "from", Label: "From", Type: "date"}, {Key: "to", Label: "To", Type: "date"}},
+		Columns: []ReportColumn{{Key: "store", Label: "Store"}, {Key: "salesman", Label: "Salesman"}, {Key: "bills", Label: "Bills"}, {Key: "amount", Label: "Sales"}},
+		Params:  []ReportParam{{Key: "store", Label: "Store", Type: "text"}, {Key: "from", Label: "From", Type: "date"}, {Key: "to", Label: "To", Type: "date"}},
 		Run:     salesmanSalesReport,
 	})
 	RegisterReport(ReportDefinition{
@@ -149,7 +161,8 @@ func salesmanSalesReport(tenantID string, params map[string]string) ([]map[strin
 	if err != nil {
 		return nil, err
 	}
-	q := fmt.Sprintf(`SELECT COALESCE(NULLIF(s.data->>'name', ''), NULLIF(c.data->>'salesman_id', ''), '(none)'), COUNT(*),
+	// One row per store and salesman (424.8).
+	q := fmt.Sprintf(`SELECT COALESCE(c.data->>'location', ''), COALESCE(NULLIF(s.data->>'name', ''), NULLIF(c.data->>'salesman_id', ''), '(none)'), COUNT(*),
 		COALESCE(SUM(COALESCE((c.data->>'amount_paid')::numeric, 0)), 0)
 		FROM %[1]s.documents c LEFT JOIN %[1]s.documents s ON s.doctype = 'Salesman' AND s.id = c.data->>'salesman_id'
 		WHERE c.doctype = 'POSCart' AND c.status = 'Paid' AND c.deleted_at IS NULL`, schema)
@@ -166,7 +179,7 @@ func salesmanSalesReport(tenantID string, params map[string]string) ([]map[strin
 		args = append(args, v)
 		q += fmt.Sprintf(" AND c.created_at < public.erp_day_start($%d::date + 1)", len(args))
 	}
-	q += " GROUP BY 1 ORDER BY 3 DESC"
+	q += " GROUP BY 1, 2 ORDER BY 1, 4 DESC, 2"
 	rows, err := db.DB.Query(q, args...)
 	if err != nil {
 		return nil, err
@@ -174,13 +187,13 @@ func salesmanSalesReport(tenantID string, params map[string]string) ([]map[strin
 	defer rows.Close()
 	out := []map[string]interface{}{}
 	for rows.Next() {
-		var name string
+		var store, name string
 		var n int
 		var amount float64
-		if err := rows.Scan(&name, &n, &amount); err != nil {
+		if err := rows.Scan(&store, &name, &n, &amount); err != nil {
 			return nil, err
 		}
-		out = append(out, map[string]interface{}{"salesman": name, "bills": n, "amount": round2(amount)})
+		out = append(out, map[string]interface{}{"store": store, "salesman": name, "bills": n, "amount": round2(amount)})
 	}
 	return out, rows.Err()
 }

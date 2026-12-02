@@ -266,11 +266,28 @@ func splitStoredValueTenders(data map[string]interface{}, giftPaise int64, out m
 // TenderTotals sums paid bills by tender: for one till session, or for a
 // store between two dates (blank = all).
 func TenderTotals(tenantID, sessionID, store, from, to string) (map[string]float64, error) {
+	byStore, err := TenderTotalsByStore(tenantID, sessionID, store, from, to)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]float64{}
+	for _, totals := range byStore {
+		for k, v := range totals {
+			out[k] = round2(out[k] + v)
+		}
+	}
+	return out, nil
+}
+
+// TenderTotalsByStore is TenderTotals kept apart by store (the bill's
+// location; "" when a bill has none), for the Tender-wise Sales report's one
+// row per store and tender (424.8).
+func TenderTotalsByStore(tenantID, sessionID, store, from, to string) (map[string]map[string]float64, error) {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return nil, err
 	}
-	q := fmt.Sprintf(`SELECT data FROM %s.documents WHERE doctype = 'POSCart' AND status = 'Paid' AND deleted_at IS NULL`, schema)
+	q := fmt.Sprintf(`SELECT COALESCE(data->>'location', ''), data FROM %s.documents WHERE doctype = 'POSCart' AND status = 'Paid' AND deleted_at IS NULL`, schema)
 	args := []interface{}{}
 	add := func(clause string, v string) {
 		args = append(args, v)
@@ -293,16 +310,20 @@ func TenderTotals(tenantID, sessionID, store, from, to string) (map[string]float
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string]float64{}
+	out := map[string]map[string]float64{}
 	for rows.Next() {
+		var loc string
 		var raw []byte
-		if err := rows.Scan(&raw); err != nil {
+		if err := rows.Scan(&loc, &raw); err != nil {
 			return nil, err
 		}
 		var d map[string]interface{}
 		_ = json.Unmarshal(raw, &d)
+		if out[loc] == nil {
+			out[loc] = map[string]float64{}
+		}
 		for k, v := range cartTenderTotals(d) {
-			out[k] = round2(out[k] + v)
+			out[loc][k] = round2(out[loc][k] + v)
 		}
 	}
 	return out, rows.Err()

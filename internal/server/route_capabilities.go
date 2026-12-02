@@ -847,6 +847,7 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/hr/post-payslip":                                  {LevelAuthenticated, "hr.payroll"},
 	"POST /api/v1/hr/run-payroll":                                   {LevelAuthenticated, "hr.payroll"},
 	"POST /api/v1/import/{doctype}":                                 {LevelAuthenticated, "import.default"},
+	"POST /api/v1/import/{doctype}/detect-columns":                  {LevelAuthenticated, "import.default"}, // 419.2
 	"GET /api/v1/import-jobs/{id}":                                  {LevelAuthenticated, "import.default"}, // Stage 55.11
 	"GET /api/v1/import-jobs/{id}/failed-rows.csv":                  {LevelAuthenticated, "import.default"}, // Stage 55.11
 	"POST /api/v1/import-jobs/{id}/resume":                          {LevelAuthenticated, "import.default"}, // Stage 55.11
@@ -1321,6 +1322,11 @@ var routeCapabilities = map[string]RouteClassification{
 	"GET /api/v1/marketplace/channels/{channel}/listings/link-preview": {LevelAuthenticated, "oms.default"},
 	"POST /api/v1/marketplace/channels/{channel}/listings/link":        {LevelAuthenticated, "oms.default"},
 	"POST /api/v1/marketplace/channels/{channel}/listings/stock-sync":  {LevelAuthenticated, "oms.default"},
+	"GET /api/v1/oms/online-selling":                                   {LevelAuthenticated, "oms.default"}, // 405.4
+	"POST /api/v1/oms/online-selling/stock-sync":                       {LevelAuthenticated, "oms.default"}, // 405.4, admin in the handler
+	"POST /api/v1/oms/online-selling/csv":                              {LevelAuthenticated, "oms.default"}, // 405.4, admin in the handler
+	"GET /api/v1/oms/channels-dashboard":                               {LevelAuthenticated, "oms.default"}, // 405.5
+	"GET /api/v1/oms/channels-dashboard/{channel}/drift":               {LevelAuthenticated, "oms.default"}, // 405.5
 	// 402.4: file channels; the layout change checks for an administrator in its handler.
 	"GET /api/v1/marketplace/channels/{channel}/file-profile":         {LevelAuthenticated, "oms.default"},
 	"POST /api/v1/marketplace/channels/{channel}/file-profile":        {LevelAuthenticated, "oms.default"},

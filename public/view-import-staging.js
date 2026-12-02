@@ -8,6 +8,11 @@
 // job. The batch shows the job's bar while it runs (so does the Tasks bar),
 // and a step that stopped - a failed job, a server restart - is resumed from
 // where it got to.
+//
+// 419.2: a file's headers need not be field names. Choosing a file reads its
+// first bytes (DETECT_BYTES) and shows each column as the server recognised
+// it: the field it fills and how its cells are read. A column the server is
+// not sure of waits for the user's pick, and Stage sends the map.
 
 const STEP_LABEL = {
   staging: 'Reading', parsed: 'Staged', validating: 'Checking', validated: 'Checked', previewed: 'Previewed',
@@ -41,6 +46,17 @@ function samplesHTML(title, list) {
     const what = (s.changes || []).map(c => `${escapeHTMLText(c.field)}: ${escapeHTMLText(c.from)} → ${escapeHTMLText(c.to)}`).join('; ');
     return `<li>Row ${num(s.row)} ${escapeHTMLText(s.id || '')} ${what} ${escapeHTMLText(s.message || '')}</li>`;
   }).join('')}</ul>`;
+}
+
+// columnsHTML: the column map a batch was staged with (419.2).
+function columnsHTML(b) {
+  const cols = b.columns || [];
+  if (!cols.length) return '';
+  const used = cols.filter(c => c.field);
+  return `<details class="ib-cols"><summary>Columns · ${num(used.length)} of ${num(cols.length)} used</summary><div class="table-wrapper"><table>
+    <thead><tr><th>Column</th><th>Field</th><th>Read as</th></tr></thead>
+    <tbody>${cols.map(c => `<tr><td>${escapeHTMLText(c.header)}</td><td>${c.field ? escapeHTMLText(c.field) : '<span class="text-muted">Left out</span>'}</td>
+      <td>${escapeHTMLText(c.reader || '')}</td></tr>`).join('')}</tbody></table></div></details>`;
 }
 
 function countsHTML(c) {
@@ -132,6 +148,7 @@ async function openBatch(batchID, onChange) {
       <p>${escapeHTMLText(b.file_name)} · ${stageLabel(b.stage)}${b.rules_current === false ? ' · rules changed, check again' : ''}</p>
       ${(b.declared_totals || []).length ? `<p>Stated: ${b.declared_totals.map(d => escapeHTMLText((d.label || d.field) + ' ' + d.expected)).join(' · ')}</p>` : ''}
       ${b.import_job_id ? `<p>Job ${escapeHTMLText(b.import_job_id)}</p>` : ''}
+      ${columnsHTML(b)}
       ${(b.warnings || []).map(w => `<p class="text-muted">${escapeHTMLText(w)}</p>`).join('')}
       ${workHTML(b)}
       ${countsHTML(b.counts)}
@@ -184,6 +201,7 @@ async function openBatch(batchID, onChange) {
 // file is chosen again. The bar shows here and in the Tasks bar.
 
 const RESUMABLE_MIN = 1 << 20;
+const DETECT_BYTES = 512 << 10; // engines.ImportDetectMaxBytes
 const PIECE_MIN = 64 << 10;
 const PIECE_MAX = 1 << 20;
 const PIECE_TIMEOUT_MS = 120000;
@@ -256,7 +274,7 @@ async function sendPiece(id, offset, blob, stop) {
 
 // sendFile uploads f and stages it. It returns the batch, or null when the
 // user stopped it or the server refused it (the reason already shown).
-async function sendFile(f, doctype, stated) {
+async function sendFile(f, doctype, stated, columns) {
   const key = upKey(doctype, f);
   if (sending.has(key)) { showToast('This file is going up already.'); return null; }
   const stop = new AbortController();
@@ -329,7 +347,7 @@ async function sendFile(f, doctype, stated) {
       await waitFor(WAITS_MS[Math.min(tries++, WAITS_MS.length - 1)], stop.signal);
     }
     show('Reading', 100, 0);
-    const r = await apiFetch(api(), { method: 'POST', body: JSON.stringify({ upload_id: id, doctype, expected_totals: stated || '' }) });
+    const r = await apiFetch(api(), { method: 'POST', body: JSON.stringify({ upload_id: id, doctype, expected_totals: stated || '', ...(columns ? { columns } : {}) }) });
     if (!r) return null;
     if (!r.ok) { await showApiError(r, 'Not staged.'); return null; }
     lsPut(key, null);
@@ -366,6 +384,7 @@ export async function renderImportBatchPanel(container) {
           <input id="ib-totals" class="form-input s-0fac91" placeholder="amount=125000.50" autocomplete="off"></div>
       </div>
       <p class="text-muted" id="ib-order"></p>
+      <div id="ib-cols"></div>
       <div id="ib-up"></div>
       <button class="btn btn-primary" id="ib-stage">Stage</button>`;
 
@@ -425,7 +444,108 @@ export async function renderImportBatchPanel(container) {
         if (steps.length) box.textContent = 'Load first: ' + steps.map(x => x.doctype + (x.loaded ? '' : ' (empty)')).join(', ');
       } catch (_) { /* the order is a hint only */ }
     };
-    form.querySelector('#ib-type').addEventListener('change', showOrder);
+    // 419.2: the chosen file's columns, as recognised for the record type.
+    const colBox = form.querySelector('#ib-cols');
+    let cols = null;      // {file, doctype, rep, state: [{key, field, reader}]}; field '?' = not chosen yet
+    let detecting = null; // the read under way
+    const fieldOf = name => (cols.rep.fields || []).find(f => f.field === name);
+    const readersFor = type => Object.keys(cols.rep.reader_for || {}).filter(k => cols.rep.reader_for[k] === type);
+    const readerSelect = i => {
+      const st = cols.state[i];
+      const f = st.field && st.field !== '?' ? fieldOf(st.field) : null;
+      const rs = f ? readersFor(f.type) : [];
+      if (!rs.includes(st.reader)) st.reader = '';
+      return `<select class="form-select" data-col-reader="${i}" aria-label="Read ${escapeHTMLText(cols.rep.columns[i].header)} as"${rs.length ? '' : ' disabled'}>
+        <option value="">As written</option>${rs.map(r => `<option value="${escapeHTMLText(r)}"${r === st.reader ? ' selected' : ''}>${escapeHTMLText(cols.rep.readers[r] || r)}</option>`).join('')}</select>`;
+    };
+    // colIssues: what stops Stage - a column not chosen, a field filled twice,
+    // a mandatory field no column fills (the server checks the same).
+    const colIssues = () => {
+      const out = [];
+      const open = cols.state.filter(s => s.field === '?').length;
+      if (open) out.push(`${open} to choose`);
+      const seen = {};
+      const twice = new Set();
+      cols.state.forEach(s => { if (s.field && s.field !== '?') { if (seen[s.field]) twice.add(s.field); seen[s.field] = true; } });
+      if (twice.size) out.push('Twice: ' + [...twice].map(f => (fieldOf(f) || {}).label || f).join(', '));
+      const missing = (cols.rep.fields || []).filter(f => f.mandatory && !seen[f.field] && !(f.field === 'code' && cols.doctype === 'Item' && seen.family));
+      if (missing.length) out.push('Missing: ' + missing.map(f => f.label || f.field).join(', '));
+      return out;
+    };
+    const asIs = () => cols.rep.as_is && cols.state.every((s, i) => s.field === cols.rep.columns[i].field && s.reader === (cols.rep.columns[i].reader || ''));
+    const paintSummary = () => {
+      const issues = colIssues();
+      const sum = colBox.querySelector('summary');
+      sum.textContent = `Columns · ${formatNumber(cols.state.length)}` + (issues.length ? ' · ' + issues.join(' · ') : asIs() ? ' · match' : ' · ready');
+      sum.classList.toggle('ib-cols-open', issues.length > 0);
+    };
+    const paintCols = () => {
+      const rep = cols.rep;
+      const rows = rep.columns.map((c, i) => {
+        const st = cols.state[i];
+        const likely = (c.candidates || []).filter(x => x.field).map(x => x.field);
+        const opt = (v, label) => `<option value="${escapeHTMLText(v)}"${v === st.field ? ' selected' : ''}>${escapeHTMLText(label)}</option>`;
+        const rest = (rep.fields || []).filter(f => !likely.includes(f.field));
+        return `<tr${c.needs_pick ? ' class="ib-cols-check"' : ''}>
+          <td>${escapeHTMLText(c.header)}${(c.examples || []).length ? `<div class="text-muted ib-cols-ex">${escapeHTMLText(c.examples.join(' · '))}</div>` : ''}</td>
+          <td><select class="form-select" data-col-field="${i}" aria-label="Field for ${escapeHTMLText(c.header)}">
+            ${st.field === '?' ? opt('?', 'Choose…') : ''}${opt('', 'Leave out')}
+            ${likely.length ? `<optgroup label="Likely">${likely.map(f => opt(f, (fieldOf(f) || {}).label || f)).join('')}</optgroup>` : ''}
+            <optgroup label="All fields">${rest.map(f => opt(f.field, f.label || f.field)).join('')}</optgroup></select></td>
+          <td data-col-reader-cell="${i}">${readerSelect(i)}</td>
+          <td class="text-muted ib-cols-why">${escapeHTMLText(c.note || c.reason || '')}</td></tr>`;
+      });
+      const open = !asIs() || colIssues().length > 0;
+      colBox.innerHTML = `<details class="ib-cols"${open ? ' open' : ''}><summary></summary><div class="table-wrapper"><table>
+        <thead><tr><th>Column</th><th>Field</th><th>Read as</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div></details>`;
+      paintSummary();
+      colBox.querySelectorAll('[data-col-field]').forEach(sel => sel.addEventListener('change', () => {
+        const i = Number(sel.dataset.colField);
+        const st = cols.state[i];
+        st.field = sel.value;
+        st.reader = st.field === rep.columns[i].field ? (rep.columns[i].reader || '') : '';
+        const q = sel.querySelector('option[value="?"]');
+        if (q && sel.value !== '?') q.remove();
+        colBox.querySelector(`[data-col-reader-cell="${i}"]`).innerHTML = readerSelect(i);
+        paintSummary();
+      }));
+    };
+    colBox.addEventListener('change', e => {
+      const r = e.target.closest('[data-col-reader]');
+      if (r && cols) cols.state[Number(r.dataset.colReader)].reader = r.value;
+    });
+    const detect = () => {
+      const file = form.querySelector('#ib-file').files[0];
+      const doctype = form.querySelector('#ib-type').value;
+      cols = null;
+      colBox.innerHTML = '';
+      if (!file || !doctype) { detecting = null; return null; }
+      colBox.innerHTML = '<p class="text-muted">Reading columns…</p>';
+      const run = (async () => {
+        const head = new FormData();
+        head.append('file', file.slice(0, DETECT_BYTES), file.name);
+        const r = await apiUpload('/api/v1/import/' + encodeURIComponent(doctype) + '/detect-columns', head, 30000).catch(() => null); // apiFetch would label the form JSON
+        if (detecting !== run) return; // the file or the record type changed meanwhile
+        colBox.innerHTML = '';
+        if (!r) return;
+        if (!r.ok) { await showApiError(r, 'Columns not read.'); return; }
+        const rep = await r.json();
+        cols = { file, doctype, rep, state: rep.columns.map(c => ({ key: c.key, field: c.needs_pick ? '?' : c.field, reader: c.reader || '' })) };
+        paintCols();
+      })();
+      detecting = run;
+      return run;
+    };
+    // colsForStage: the column map to send - none when the file reads as it is.
+    const colsForStage = () => {
+      if (!cols) return { columns: null };
+      const issues = colIssues();
+      if (issues.length) return { error: 'Columns: ' + issues[0] + '.' };
+      if (asIs()) return { columns: null };
+      return { columns: cols.state.map(s => ({ header: s.key, field: s.field, reader: s.reader })) };
+    };
+    form.querySelector('#ib-file').addEventListener('change', detect);
+    form.querySelector('#ib-type').addEventListener('change', () => { showOrder(); detect(); });
     showOrder();
     form.querySelector('#ib-stage').addEventListener('click', event => {
       const file = form.querySelector('#ib-file').files[0];
@@ -434,15 +554,19 @@ export async function renderImportBatchPanel(container) {
       if (!file) { showToast('Pick a file.'); return; }
       const stated = form.querySelector('#ib-totals').value.trim();
       guardAgainstDoubleSubmit(event.currentTarget, file.size > RESUMABLE_MIN ? 'Uploading…' : 'Staging…', async () => {
+        if (detecting) await detecting;
+        const picked = colsForStage();
+        if (picked.error) { showToast(picked.error); return; }
         let b;
         if (file.size > RESUMABLE_MIN) {
-          b = await sendFile(file, doctype, stated);
+          b = await sendFile(file, doctype, stated, picked.columns);
           if (!b) return;
         } else {
           const body = new FormData();
           body.append('doctype', doctype);
           body.append('file', file);
           if (stated) body.append('expected_totals', stated);
+          if (picked.columns) body.append('columns', JSON.stringify(picked.columns));
           const r = await apiUpload(api(), body);
           if (!r) return;
           if (!r.ok) { await showApiError(r, 'Not staged.'); return; }

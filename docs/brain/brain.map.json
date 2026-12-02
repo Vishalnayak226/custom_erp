@@ -774,6 +774,7 @@
         "engines/oms_payment_events.go",
         "engines/oms_risk_hold.go",
         "engines/oms_substitution.go",
+        "engines/oms_channels_dashboard.go",
         "engines/returns_centralised.go",
         "internal/server/handlers_oms_freight.go",
         "internal/server/handlers_order_backorders.go",
@@ -1045,7 +1046,7 @@
       "id": "data-io",
       "lobe": "business",
       "name": "Bulk Data I/O",
-      "role": "BulkImportCSV — the shared CSV import path (validation, error rows, formula-injection sanitisation) every line-item upload in the system is expected to reuse — plus resuming a job from its kept failed rows (Stage 55.11), staged imports of up to 1 crore rows sent as resumable uploads and read, checked and committed by a background job in resumable slices (297.2), and the Setup Workbook (Stage 128): a whole organisation's setup from one Excel file, previewed, then applied row by row through each screen's own handler.",
+      "role": "BulkImportCSV — the shared CSV import path (validation, error rows, formula-injection sanitisation) every line-item upload in the system is expected to reuse — plus resuming a job from its kept failed rows (Stage 55.11), staged imports of up to 1 crore rows sent as resumable uploads and read, checked and committed by a background job in resumable slices (297.2), a column map that reads another system's export by its headers and cells (419.2, 419.3), and the Setup Workbook (Stage 128): a whole organisation's setup from one Excel file, previewed, then applied row by row through each screen's own handler.",
       "match": [
         "engines/csv_safe_export.go",
         "engines/import.go",
@@ -1066,6 +1067,8 @@
         "engines/data_quality_queue.go",
         "engines/import_load_order.go",
         "engines/import_lookup.go",
+        "engines/import_column_match.go",
+        "engines/import_value_read.go",
         "engines/data_healer*.go",
         "internal/server/handlers_data_healer.go"
       ]
@@ -1087,6 +1090,7 @@
         "internal/server/handlers_channel_connectors.go",
         "internal/server/handlers_channel_listings.go",
         "internal/server/handlers_channel_files.go",
+        "internal/server/handlers_channel_online.go",
         "engines/shopify_sync.go",
         "engines/shopify_pim_content.go",
         "internal/server/handlers_shopify.go",

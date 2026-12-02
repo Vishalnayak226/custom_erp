@@ -50,7 +50,7 @@ loyalty and voucher redemption - through `commandKeyed` in routes.go
 `idempotency_key` body field. The findings left are commands that move an
 existing record on, guarded by that record's status.
 
-Routes audited: **755**; keyed: **41**; findings (money / stock without a key): **162**.
+Routes audited: **758**; keyed: **41**; findings (money / stock without a key): **163**.
 
 ## Findings
 
@@ -133,6 +133,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/marketplace/settlement/reconcile` | `handleMarketplaceReconcile` | money |
 | `POST /api/v1/oms/gate-passes/{id}/complete` | `handleGatePassTransition` | stock |
 | `POST /api/v1/oms/gate-passes/{id}/issue` | `handleGatePassTransition` | stock |
+| `POST /api/v1/oms/online-selling/stock-sync` | `handleOnlineStockSync` | stock |
 | `POST /api/v1/oms/settlements/reconcile` | `handleReconcileMarketplaceSettlements` | money |
 | `POST /api/v1/oms/settlements/{id}/dispute` | `handleRaiseSettlementDispute` | money |
 | `POST /api/v1/oms/settlements/{id}/write-off` | `handleWriteOffSettlementVariance` | money |
@@ -531,6 +532,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/import-batches/{id}/validate` | `handleImportBatchValidate` | n.a. (a question, not a command) | - | document |
 | `POST /api/v1/import-jobs/{id}/resume` | `handleResumeImportJob` | no | - | document |
 | `POST /api/v1/import/{doctype}` | `handleBulkImport` | no | - | document |
+| `POST /api/v1/import/{doctype}/detect-columns` | `handleImportDetectColumns` | n.a. (a question, not a command) | - | document |
 | `POST /api/v1/integration/bigcommerce/webhook/{channelCode}` | `handleBigCommerceWebhook` | no | - | document |
 | `POST /api/v1/integration/courier/{provider}/tracking` | `handleCourierTrackingWebhook` | no | - | document |
 | `POST /api/v1/integration/razorpay/subscription-webhook` | `handleSaaSSubscriptionWebhook` | no | - | document |
@@ -633,6 +635,8 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/oms/gate-passes/{id}/discard` | `handleGatePassTransition` | no | - | document |
 | `POST /api/v1/oms/gate-passes/{id}/issue` | `handleGatePassTransition` | no | - | stock |
 | `POST /api/v1/oms/gate-passes/{id}/update` | `handleUpdateGatePass` | no | - | document |
+| `POST /api/v1/oms/online-selling/csv` | `handleOnlineStockCSV` | no | - | document |
+| `POST /api/v1/oms/online-selling/stock-sync` | `handleOnlineStockSync` | no | - | stock |
 | `POST /api/v1/oms/orders/bulk` | `handleOMSBulkAction` | no | - | document |
 | `POST /api/v1/oms/orders/{id}/channel-change-done` | `handleChannelChangeDone` | no | - | document |
 | `POST /api/v1/oms/settlements/reconcile` | `handleReconcileMarketplaceSettlements` | no | - | money |

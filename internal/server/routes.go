@@ -1754,6 +1754,12 @@ func registerRoutes() {
 	http.HandleFunc("GET /api/v1/marketplace/channels/{channel}/listings/link-preview", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleChannelListingsLinkPreview))))
 	http.HandleFunc("POST /api/v1/marketplace/channels/{channel}/listings/link", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleChannelListingsLink))))
 	http.HandleFunc("POST /api/v1/marketplace/channels/{channel}/listings/stock-sync", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleChannelListingsStockSync))))
+	// 405.4 Online selling and 405.5 the Channels dashboard.
+	http.HandleFunc("GET /api/v1/oms/online-selling", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleOnlineSelling))))
+	http.HandleFunc("POST /api/v1/oms/online-selling/stock-sync", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleOnlineStockSync))))
+	http.HandleFunc("POST /api/v1/oms/online-selling/csv", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleOnlineStockCSV))))
+	http.HandleFunc("GET /api/v1/oms/channels-dashboard", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleChannelsDashboard))))
+	http.HandleFunc("GET /api/v1/oms/channels-dashboard/{channel}/drift", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleChannelStockDrift))))
 	// 402.4: a channel that runs on files - order report in, stock and dispatch sheets out.
 	http.HandleFunc("GET /api/v1/marketplace/channels/{channel}/file-profile", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleChannelFileProfile))))
 	http.HandleFunc("POST /api/v1/marketplace/channels/{channel}/file-profile", apiMiddleware(moduleGate("oms", featureGate("oms_integration", handleChannelFileProfileSave))))
@@ -2055,6 +2061,8 @@ func registerRoutes() {
 	http.HandleFunc("POST /api/v1/import/{doctype}", apiMiddleware(handleBulkImport))
 	http.HandleFunc("GET /api/v1/import/{doctype}/template", apiMiddleware(handleGetImportTemplate))
 	http.HandleFunc("GET /api/v1/import/{doctype}/load-order", apiMiddleware(handleImportLoadOrder))
+	// 419.2: a file's columns recognised before it is staged.
+	http.HandleFunc("POST /api/v1/import/{doctype}/detect-columns", apiMiddleware(handleImportDetectColumns))
 	// Stage 55.11: resume an import from its failed rows.
 	http.HandleFunc("GET /api/v1/import-jobs/{id}", apiMiddleware(handleImportJobSummary))
 	http.HandleFunc("GET /api/v1/import-jobs/{id}/failed-rows.csv", apiMiddleware(handleImportJobFailedRows))

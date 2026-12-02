@@ -26,7 +26,7 @@ func init() {
 type amazonSPConnector struct{}
 
 func (amazonSPConnector) Descriptor() ConnectorDescriptor {
-	return ConnectorDescriptor{Code: "Amazon", Kind: "marketplace", PullOrders: true, PushInventory: true, PublishCatalogue: true, PushStatus: true}
+	return ConnectorDescriptor{Code: "Amazon", Kind: "marketplace", PullOrders: true, PushInventory: true, PublishCatalogue: true, PushStatus: true, PushPrice: true}
 }
 func (amazonSPConnector) RateLimit() (int, time.Duration) { return 5, time.Second }
 func (amazonSPConnector) MapError(err error) string       { return DefaultConnectorErrorCode(err) }
@@ -84,7 +84,8 @@ func (amazonSPConnector) PullOrders(ctx context.Context, c map[string]string, re
 	q.Set("marketplaceIds", c["marketplace_id"])
 	// FULFILLMENT carries the order's status and who ships it; without it a
 	// v2026 order has no status at all (402.1).
-	q.Set("includedData", "BUYER,RECIPIENT,FULFILLMENT")
+	// CANCELLATION carries a buyer's request to cancel an item (402.14).
+	q.Set("includedData", "BUYER,RECIPIENT,FULFILLMENT,CANCELLATION")
 	if req.Limit > 0 {
 		q.Set("maxResultsPerPage", strconv.Itoa(req.Limit))
 	}
@@ -97,8 +98,9 @@ func (amazonSPConnector) PullOrders(ctx context.Context, c map[string]string, re
 	endpoint.RawQuery = q.Encode()
 	var response struct {
 		Orders []struct {
-			OrderID     string `json:"orderId"`
-			OrderStatus string `json:"orderStatus"` // older shape, read only when fulfillment is absent
+			OrderID     string   `json:"orderId"`
+			OrderStatus string   `json:"orderStatus"` // older shape, read only when fulfillment is absent
+			Programs    []string `json:"programs"`    // 402.5: AMAZON_EASY_SHIP
 			Fulfillment struct {
 				Status      string `json:"fulfillmentStatus"`
 				FulfilledBy string `json:"fulfilledBy"`
@@ -130,6 +132,15 @@ func (amazonSPConnector) PullOrders(ctx context.Context, c map[string]string, re
 						} `json:"unitPrice"`
 					} `json:"price"`
 				} `json:"product"`
+				Cancellation struct {
+					Request struct {
+						Requester string `json:"requester"`
+						Reason    string `json:"cancelReason"`
+					} `json:"cancellationRequest"`
+					Execution struct {
+						CancelledBy string `json:"cancelledBy"`
+					} `json:"cancellationExecution"`
+				} `json:"cancellation"`
 			} `json:"orderItems"`
 		} `json:"orders"`
 		Pagination struct {
@@ -165,9 +176,23 @@ func (amazonSPConnector) PullOrders(ctx context.Context, c map[string]string, re
 		}
 		// Amazon ships an FBA order from its own warehouse (402.9).
 		o.FulfilledByChannel = strings.EqualFold(row.Fulfillment.FulfilledBy, "AMAZON")
+		// Amazon's courier collects an Easy Ship order from us (402.5).
+		for _, program := range row.Programs {
+			if strings.EqualFold(program, "AMAZON_EASY_SHIP") {
+				o.ChannelShipping = EasyShipCarrier
+			}
+		}
 		for _, line := range row.Items {
 			amount, _ := strconv.ParseFloat(line.Product.Price.UnitPrice.Amount, 64)
 			o.Lines = append(o.Lines, ConnectorOrderLine{ChannelSKU: line.Product.SellerSKU, Quantity: line.Quantity, UnitPrice: amount, ChannelLineID: line.OrderItemID})
+			// A buyer's request not yet carried out holds the order (402.14);
+			// once Amazon cancels it, the status above cancels it here.
+			if req := line.Cancellation.Request; strings.EqualFold(req.Requester, "BUYER") && line.Cancellation.Execution.CancelledBy == "" && !cancelled {
+				o.CancelRequested = true
+				if o.CancelReason == "" {
+					o.CancelReason = strings.TrimSpace(req.Reason)
+				}
+			}
 		}
 		page.Orders = append(page.Orders, o)
 	}
@@ -192,7 +217,7 @@ func (amazonSPConnector) PushInventoryEach(ctx context.Context, c map[string]str
 	results := make([]error, 0, len(updates))
 	for _, u := range updates {
 		endpoint := fmt.Sprintf("%s/listings/2021-08-01/items/%s/%s?marketplaceIds=%s", amazonBase(c), url.PathEscape(c["seller_id"]), url.PathEscape(u.ChannelSKU), url.QueryEscape(c["marketplace_id"]))
-		payload := map[string]interface{}{"productType": "PRODUCT", "patches": []map[string]interface{}{{"op": "merge", "path": "/attributes/fulfillment_availability", "value": []map[string]interface{}{{"fulfillment_channel_code": "DEFAULT", "quantity": u.Quantity}}}}}
+		payload := map[string]interface{}{"productType": "PRODUCT", "patches": amazonOfferPatches(c, u)} // stock, and price (402.2)
 		sendErr := connectorJSONRequest(ctx, "Amazon", http.MethodPatch, endpoint, amazonHeaders(token), payload, nil)
 		var httpErr *ConnectorHTTPError
 		if sendErr != nil && (!errors.As(sendErr, &httpErr) || httpErr.Status == 401 || httpErr.Status == 403 || httpErr.Status == 429 || httpErr.Status >= 500) {
@@ -230,30 +255,19 @@ func (amazonSPConnector) PushOrderStatus(ctx context.Context, c map[string]strin
 	payload := map[string]interface{}{"marketplaceId": c["marketplace_id"], "packageDetail": map[string]interface{}{"packageReferenceId": strconv.Itoa(pkg), "carrierCode": u.Carrier, "carrierName": u.Carrier, "trackingNumber": u.TrackingNumber, "shipDate": time.Now().UTC().Format(time.RFC3339), "orderItems": items}}
 	return connectorJSONRequest(ctx, "Amazon", http.MethodPost, endpoint, amazonHeaders(token), payload, nil)
 }
+
+// PublishProduct lists the item by its product type's schema (402.3,
+// connector_amazon_listing.go). A listing Amazon calls INVALID, or one with
+// a value of the wrong kind, fails with the reasons.
 func (amazonSPConnector) PublishProduct(ctx context.Context, c map[string]string, p ChannelProductPayload) (string, error) {
-	token, err := amazonToken(ctx, c)
+	check, sku, err := amazonListing(ctx, c, p, false)
 	if err != nil {
 		return "", err
 	}
-	productType := c["product_type"]
-	if productType == "" {
-		productType = "PRODUCT"
+	if check.Status == "INVALID" {
+		return "", fmt.Errorf("Amazon refused listing %s (%s): %s", p.ItemCode, check.ProductType, listingErrorText(check.Issues))
 	}
-	attributes := map[string]interface{}{}
-	for k, v := range p.Attributes {
-		attributes[k] = []map[string]string{{"value": v, "marketplace_id": c["marketplace_id"]}}
-	}
-	endpoint := fmt.Sprintf("%s/listings/2021-08-01/items/%s/%s?marketplaceIds=%s", amazonBase(c), url.PathEscape(c["seller_id"]), url.PathEscape(p.ItemCode), url.QueryEscape(c["marketplace_id"]))
-	var response struct {
-		SKU string `json:"sku"`
-	}
-	if err := connectorJSONRequest(ctx, "Amazon", http.MethodPut, endpoint, amazonHeaders(token), map[string]interface{}{"productType": productType, "requirements": "LISTING", "attributes": attributes}, &response); err != nil {
-		return "", err
-	}
-	if response.SKU == "" {
-		response.SKU = p.ItemCode
-	}
-	return response.SKU, nil
+	return sku, nil
 }
 
 type flipkartConnector struct{}

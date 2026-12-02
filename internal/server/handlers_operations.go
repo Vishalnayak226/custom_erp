@@ -690,7 +690,7 @@ func handlePayVendorInvoice(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"status": res.Status, "invoice_id": req.InvoiceID, "amount_paid": res.Amount,
 			"functional_amount": res.FunctionalAmount,
-			"paid_amount": res.SettledAmount, "outstanding_amount": res.OutstandingAmount,
+			"paid_amount":       res.SettledAmount, "outstanding_amount": res.OutstandingAmount,
 			"reference": res.Reference, "replayed": res.Replayed,
 		})
 		return
@@ -830,6 +830,10 @@ func handleLogisticsBook(w http.ResponseWriter, r *http.Request) {
 	// serviceable courier is the real WMSLOG-0138 ("AWB generation failed")
 	// case the catalog reserved for this before any AWB-generation call
 	// existed to attach it to.
+	// 402.5: Amazon's own courier collects an Easy Ship order.
+	if req.Carrier == "" && engines.IsEasyShipOrder(tenantID, req.OrderID) {
+		req.Carrier = engines.EasyShipCarrier
+	}
 	if req.Carrier == "" {
 		if req.DestinationPincode == "" {
 			writeAPIError(w, r, "WMSLOG-0137", "")
@@ -852,10 +856,18 @@ func handleLogisticsBook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_ = json.NewEncoder(w).Encode(map[string]string{
-		"status":     "booked",
-		"booking_id": bookingID,
-	})
+	resp := map[string]string{"status": "booked", "booking_id": bookingID}
+	// 402.5: an Easy Ship parcel is booked with Amazon now. If Amazon refuses
+	// (no slot, the box's size missing) the booking stays, and Book with
+	// Amazon on Make manifest tries again.
+	if strings.EqualFold(req.Carrier, engines.EasyShipCarrier) {
+		if awb, errA := engines.BookEasyShip(r.Context(), tenantID, bookingID); errA != nil {
+			resp["amazon_error"] = errA.Error()
+		} else {
+			resp["awb"] = awb.AWB
+		}
+	}
+	_ = json.NewEncoder(w).Encode(resp)
 }
 
 // handleCourierServiceability (Stage 26.12.4) previews which couriers, if
@@ -1010,6 +1022,9 @@ func handleShippingLabel(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
+	}
+	if engines.IsEasyShipBooking(tenantID, bookingID) {
+		w.Header().Set("X-Label-Pdf", "amazon") // 402.5: the parcel carries Amazon's own label
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = w.Write([]byte(label))

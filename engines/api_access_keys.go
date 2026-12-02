@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"regexp"
@@ -302,6 +303,13 @@ func CheckAPIKeyCall(tenantID string, cred *APICredential, access *APIKeyAccess,
 		return nil, nil
 	}
 	module, err := ModuleForDoctype(tenantID, doctype)
+	// 428.11: a type the call names that does not exist is the caller's mistake, so it
+	// is refused like any type not shown - never a "retry later" 503 an add-on would
+	// keep retrying (0.35.0's GitHub run: PUT addon-notes/{type}/... answered 503).
+	var unknown *ValidationError
+	if errors.As(err, &unknown) {
+		module, err = "", nil
+	}
 	if err != nil {
 		return nil, err
 	}

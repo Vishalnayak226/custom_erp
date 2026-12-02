@@ -225,7 +225,8 @@ const HOLD_WORDS = {
   MARGIN: 'Below floor rate',
   ADDR_INVALID: 'Address incomplete',
   SKU_MAPPING_FAILED: 'An item is not mapped',
-  FRAUD_RISK: 'Risk check'
+  FRAUD_RISK: 'Risk check',
+  BUYER_CANCEL: 'Buyer asked to cancel' // 402.14
 };
 const holdWords = (code) => HOLD_WORDS[code] || (code ? String(code).replace(/_/g, ' ').toLowerCase() : 'On hold');
 
@@ -249,13 +250,15 @@ async function renderOnHold(container) {
         <td>${esc(o.channel || 'Manual')}${o.channel_order_id ? `<div class="oms-channel-ref">${copyableCell(o.channel_order_id, o.channel_order_id)}</div>` : ''}</td>
         <td>${esc(o.customer_name || '—')}${o.customer_phone ? `<div class="oms-channel-ref">${esc(o.customer_phone)}</div>` : ''}</td>
         <td class="num">${esc(o.line_count)}</td>
-        <td><span class="badge badge-warning" title="${esc(o.hold_reason || '')}">${esc(holdWords(o.hold_reason))}</span>${o.risk_reasons ? `<div class="oms-channel-ref">${esc(o.risk_reasons)}</div>` : ''}</td>
+        <td><span class="badge badge-warning" title="${esc(o.hold_reason || '')}">${esc(holdWords(o.hold_reason))}</span>${o.risk_reasons ? `<div class="oms-channel-ref">${esc(o.risk_reasons)}</div>` : ''}${o.buyer_cancel_reason ? `<div class="oms-channel-ref">${esc(o.buyer_cancel_reason)}</div>` : ''}</td>
         <td>${esc(o.hold_owner || '—')}</td>
         <td title="${esc(o.hold_since || o.created_at)}">${esc(ageText(o.hold_since || o.created_at))}</td>
         <td class="num">${formatMoney(o.total_amount)}</td>
         <td class="oms-step-actions">
           ${o.hold_reason === 'CREDIT' || o.hold_reason === 'MARGIN' ? '' : o.hold_reason === 'FRAUD_RISK'
             ? `<button type="button" class="btn btn-outline btn-sm" data-hold-act="retry" data-risk="${esc(o.risk_reasons || '')}" data-id="${esc(o.order_id)}">Release</button>`
+            : o.hold_reason === 'BUYER_CANCEL' // 402.14: a person decides to ship it after all
+            ? `<button type="button" class="btn btn-outline btn-sm" data-hold-act="retry" data-buyer-cancel="${esc(o.buyer_cancel_reason || '')}" data-id="${esc(o.order_id)}">Release</button>`
             : `<button type="button" class="btn btn-outline btn-sm" data-hold-act="retry" data-id="${esc(o.order_id)}" title="Try to reserve the stock again">Retry</button>`}
           <button type="button" class="action-btn" data-hold-act="open" data-id="${esc(o.order_id)}">Open</button>
         </td></tr>`).join('')}</tbody>
@@ -272,6 +275,7 @@ async function renderOnHold(container) {
     const id = btn.dataset.id;
     if (btn.dataset.holdAct === 'open') return window.openOMSOrderDetail(id);
     if (btn.dataset.risk !== undefined && !(await showCustomConfirm(`Release this order? ${btn.dataset.risk}`, 'Risk check'))) return; // 73.4.2.4
+    if (btn.dataset.buyerCancel !== undefined && !(await showCustomConfirm(`Ship it anyway? ${btn.dataset.buyerCancel}`, 'Buyer asked to cancel'))) return; // 402.14
     btn.disabled = true;
     const r = await post(`/api/v1/orders/${encodeURIComponent(id)}/release-hold`, {});
     btn.disabled = false;
@@ -733,6 +737,7 @@ function drawPackFinish(next, task, orders, say) {
   next.innerHTML = `<div class="oms-next-step oms-pack-finish">
     <strong>Every unit is in the box.</strong>
     <label class="oms-facet"><span>Weight (kg)</span><input type="number" min="0" step="0.01" class="form-input" data-pack-weight></label>
+    ${easyShipOrder(orders[task.order_id]) ? ['L', 'W', 'H'].map(d => `<label class="oms-facet"><span>${d} (cm)</span><input type="number" min="0" step="0.1" class="form-input" data-pack-dim="${d}"></label>`).join('') : ''}
     <label class="oms-pack-docs"><input type="checkbox" data-pack-docs> Bill and documents are in the box</label>
     <button type="button" class="btn btn-primary" data-pack-finish>Pack, bill and label</button>
     <div data-pack-result></div>
@@ -743,6 +748,7 @@ function drawPackFinish(next, task, orders, say) {
     try {
       await finishPack(task, orders, {
         weight: Number(next.querySelector('[data-pack-weight]').value) || 0,
+        dims: Object.fromEntries([...next.querySelectorAll('[data-pack-dim]')].map(i => [i.dataset.packDim, Number(i.value) || 0])),
         docs: next.querySelector('[data-pack-docs]').checked
       }, next.querySelector('[data-pack-result]'), say);
     } finally { btn.disabled = false; }
@@ -764,7 +770,11 @@ async function finishPack(task, orders, opts, out, say) {
   done.push('Packed');
   const pkg = await post('/api/v1/oms/shipping-packages', { fulfillment_task_id: id });
   if (pkg.error) { show(`<p class="oms-scan-bad">${esc(pkg.error)}</p>`); return; }
-  if (opts.weight) await post(`/api/v1/oms/shipping-packages/${encodeURIComponent(pkg.package_id)}/update`, { weight_kg: opts.weight });
+  // 402.5: Amazon books an Easy Ship parcel by its weight and size.
+  const size = {};
+  if (opts.weight) size.weight_kg = opts.weight;
+  if (opts.dims && opts.dims.L && opts.dims.W && opts.dims.H) Object.assign(size, { length_cm: opts.dims.L, width_cm: opts.dims.W, height_cm: opts.dims.H });
+  if (Object.keys(size).length) await post(`/api/v1/oms/shipping-packages/${encodeURIComponent(pkg.package_id)}/update`, size);
   done.push(`Package ${esc(pkg.package_id)}`);
   const bill = await post(`/api/v1/oms/shipping-packages/${encodeURIComponent(pkg.package_id)}/invoice`, {});
   if (bill.error) { show(`<p class="oms-scan-bad">The bill was not made: ${esc(bill.error)}</p>`); return; }
@@ -790,6 +800,7 @@ async function finishPack(task, orders, opts, out, say) {
       : { error: 'the order has no delivery pincode' };
     if (r.error) bookingNote = `<p class="text-muted">No courier booked yet (${esc(r.error)}) - book it on Ship.</p>`;
     else booking = await getJSON(`/api/v1/doc/LogisticsBooking/${encodeURIComponent(r.booking_id)}`, null) || { code: r.booking_id };
+    if (r.amazon_error) bookingNote = `<p class="oms-scan-bad">Amazon did not book it: ${esc(r.amazon_error)} - use Book with Amazon on Make manifest.</p>`;
   }
   if (booking) done.push(`Courier ${esc(booking.carrier || '')}, AWB ${esc(booking.awb_number || booking.code || '')}`);
   openTask('pack', '');
@@ -886,14 +897,21 @@ export async function resolveCourierStep(b, step) {
   return true;
 }
 
+// 402.5: Amazon's courier collects an Easy Ship parcel. Booking it with
+// Amazon books the pickup slot too, so it has Book with Amazon, not Pickup.
+const EASY_SHIP = 'Amazon Easy Ship';
+const easyShipOrder = (o) => !!o && o.channel_shipping === EASY_SHIP;
+const easyShipUnbooked = (b) => b.carrier === EASY_SHIP && !b.provider_awb && !courierUnconfirmed(b);
+
 function courierStepCells(b) {
   const id = esc(bookingID(b));
-  const badges = (b.pickup_reference ? ' <span class="badge badge-success">Pickup ' + (b.pickup_by_hand ? 'by hand' : esc(b.pickup_reference)) + '</span>' : '')
+  const badges = (b.pickup_reference ? ' <span class="badge badge-success">Pickup ' + (b.pickup_by_hand ? 'by hand' : b.carrier === EASY_SHIP ? 'by Amazon' : esc(b.pickup_reference)) + '</span>' : '')
     + (b.courier_cancelled_at ? ' <span class="badge badge-danger">' + (b.cancelled_by_hand ? 'Cancelled' : 'Cancelled at courier') + '</span>' : '')
     + (pickupHeld(b) ? ' <span class="badge badge-warning">Unconfirmed pickup</span>' : '')
     + (cancelHeld(b) ? ' <span class="badge badge-warning">Unconfirmed cancel</span>' : '');
   if (b.courier_cancelled_at) return { badges, buttons: '' };
-  const buttons = (pickupHeld(b) ? ' <button type="button" class="action-btn" data-courier-step-resolve="pickup" data-booking="' + id + '">Resolve</button>'
+  const buttons = (easyShipUnbooked(b) ? ' <button type="button" class="action-btn" data-easyship-book="' + id + '">Book with Amazon</button>'
+      : pickupHeld(b) ? ' <button type="button" class="action-btn" data-courier-step-resolve="pickup" data-booking="' + id + '">Resolve</button>'
       : !b.pickup_reference && !cancelHeld(b) ? ' <button type="button" class="action-btn" data-courier-pickup="' + id + '">Pickup</button>' : '')
     + (cancelHeld(b) ? ' <button type="button" class="action-btn" data-courier-step-resolve="cancel" data-booking="' + id + '">Resolve</button>'
       : !pickupHeld(b) ? ' <button type="button" class="action-btn action-btn-danger" data-courier-cancel="' + id + '">Cancel</button>' : '');
@@ -1002,6 +1020,14 @@ async function renderShip(container, part = 'ship') {
     manifestable.querySelectorAll('[data-courier-step-resolve]').forEach(btn => btn.addEventListener('click', async () => {
       const b = stepBooking(btn.dataset.booking);
       if (b && await resolveCourierStep(b, btn.dataset.courierStepResolve)) re();
+    }));
+    manifestable.querySelectorAll('[data-easyship-book]').forEach(btn => btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const r = await post('/api/v1/marketplace/couriers/' + encodeURIComponent(EASY_SHIP) + '/awb', { booking_id: btn.dataset.easyshipBook });
+      btn.disabled = false;
+      if (r.error) { await showCustomAlert(r.error, 'Book with Amazon'); return; }
+      showToast('Booked with Amazon. Its label is on the way.', { variant: 'success' });
+      re();
     }));
     manifestable.querySelectorAll('[data-manifest-carrier]').forEach(btn => btn.addEventListener('click', async () => {
       btn.disabled = true;

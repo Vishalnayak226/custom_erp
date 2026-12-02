@@ -23,6 +23,7 @@ type ConnectorDescriptor struct {
 	RequiresLocation bool   `json:"requires_location"`
 	NoSplit          bool   `json:"no_split"`
 	PrivateContract  bool   `json:"private_contract"`
+	PushPrice        bool   `json:"push_price"` // 402.2: the stock push carries the price
 }
 
 // ConnectorOrderLine is one line of a pulled order. UnitPrice is what the
@@ -66,6 +67,15 @@ type ConnectorOrder struct {
 	// FulfilledByChannel marks an order the marketplace ships from its own
 	// warehouse (Amazon FBA). It never reaches picking (402.1, 402.9).
 	FulfilledByChannel bool `json:"fulfilled_by_channel,omitempty"`
+	// CancelRequested marks an order the buyer asked to cancel that the
+	// marketplace has not cancelled yet; CancelReason is the buyer's words.
+	// The order is held so it is not packed (402.14).
+	CancelRequested bool   `json:"cancel_requested,omitempty"`
+	CancelReason    string `json:"cancel_reason,omitempty"`
+	// ChannelShipping names the marketplace's own courier when it picks the
+	// parcel up from us (Amazon Easy Ship): the order is packed here and
+	// booked with that courier on Pack (402.5).
+	ChannelShipping string `json:"channel_shipping,omitempty"`
 }
 
 // ChannelOrderCancelled is ConnectorOrder.Status for a cancelled order.
@@ -87,6 +97,9 @@ type ConnectorInventoryUpdate struct {
 	Quantity     int    `json:"quantity"`
 	LocationCode string `json:"location_code"`
 	ProductID    string `json:"product_id,omitempty"`
+	// Price is the selling price from the channel's price list, sent with the
+	// stock by a connector whose descriptor has PushPrice; 0 sends none (402.2).
+	Price float64 `json:"price,omitempty"`
 }
 
 type ConnectorStatusUpdate struct {

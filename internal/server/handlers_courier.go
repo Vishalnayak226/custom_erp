@@ -53,7 +53,14 @@ func handleCourierAllocateAWB(w http.ResponseWriter, r *http.Request) {
 	if !requireRecordInScope(w, r, "LogisticsBooking", req.BookingID, "allocate awb") { // 319.3
 		return
 	}
-	result, err := engines.AllocateCourierAWB(r.Context(), r.Header.Get("Resolved-Tenant-ID"), r.PathValue("provider"), req.BookingID, req)
+	var result engines.CourierAWB
+	var err error
+	if strings.EqualFold(r.PathValue("provider"), engines.EasyShipCarrier) {
+		// 402.5: Book with Amazon also asks Amazon for the parcel's label.
+		result, err = engines.BookEasyShip(r.Context(), r.Header.Get("Resolved-Tenant-ID"), req.BookingID)
+	} else {
+		result, err = engines.AllocateCourierAWB(r.Context(), r.Header.Get("Resolved-Tenant-ID"), r.PathValue("provider"), req.BookingID, req)
+	}
 	if err != nil {
 		writeCourierError(w, r, err)
 		return

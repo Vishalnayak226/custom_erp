@@ -260,3 +260,88 @@ func TestImportLookupsKeepTheFileBudget(t *testing.T) {
 		t.Fatalf("POST /api/v1/import/Customer = %s/%d, want bulk-upload/10", c, n)
 	}
 }
+
+// 419.2: recognising a file's columns over HTTP, and staging it under the map
+// the user confirmed. Detect needs the right to import the record type; a map
+// that does not fit the file is refused before anything is staged.
+func TestImportColumnMapAPI(t *testing.T) {
+	handler, admin := moduleHTTPFixture(t)
+	suffix := stage47UniqueID()
+	t.Cleanup(func() {
+		db.DB.Exec(`DELETE FROM tenant_default.import_staging_rows WHERE batch_id IN (SELECT id FROM tenant_default.documents WHERE doctype = 'ImportBatch' AND data->>'file_name' = 'cols.csv')`)
+		db.DB.Exec(`DELETE FROM tenant_default.documents WHERE doctype = 'ImportBatch' AND data->>'file_name' = 'cols.csv'`)
+	})
+	seq := 0
+	next := func() int { seq++; return seq }
+	csv := fmt.Sprintf("Ref No,Cart No,SKU,Qty Sold,Sale Value,Status\nR-%[1]s,C1,S1,1,\"1,250.00\",open\nR-%[1]s-2,C2,S2,2,(20),OPEN\n", suffix)
+	detect := func(token, doctype string) *httptest.ResponseRecorder {
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		fw, _ := mw.CreateFormFile("file", "cols.csv")
+		_, _ = fw.Write([]byte(csv))
+		_ = mw.Close()
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/import/"+doctype+"/detect-columns", &body)
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		req.Header.Set("X-Tenant-ID", "default")
+		req.RemoteAddr = fmt.Sprintf("198.26.%d.%d:4000", seq/250, seq%250+1)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+	stage := func(columns string) *httptest.ResponseRecorder {
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		_ = mw.WriteField("doctype", "POSCostingGap")
+		_ = mw.WriteField("columns", columns)
+		fw, _ := mw.CreateFormFile("file", "cols.csv")
+		_, _ = fw.Write([]byte(csv))
+		_ = mw.Close()
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/import-batches", &body)
+		req.Header.Set("Authorization", "Bearer "+admin)
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		req.Header.Set("X-Tenant-ID", "default")
+		req.RemoteAddr = fmt.Sprintf("198.27.%d.%d:4000", seq/250, seq%250+1)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+
+	cashierID, cleanup := seedStage47User(t, engines.RoleCashier, "")
+	t.Cleanup(cleanup)
+	next()
+	if rec := detect(stage47Token(cashierID, engines.RoleCashier, ""), "POSCostingGap"); rec.Code != http.StatusForbidden {
+		t.Fatalf("cashier detect: %d %s", rec.Code, rec.Body.String())
+	}
+	next()
+	rec := detect(admin, "POSCostingGap")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("detect: %d %s", rec.Code, rec.Body.String())
+	}
+	var rep engines.ImportColumnReport
+	if err := json.Unmarshal(rec.Body.Bytes(), &rep); err != nil || len(rep.Columns) != 6 || rep.Rows != 2 {
+		t.Fatalf("detect answer: %v %s", err, rec.Body.String())
+	}
+	for _, c := range rep.Columns {
+		if c.Key == "sale value" && (c.Field != "sale_value" || c.Reader != engines.ImportReaderAmount) {
+			t.Errorf("Sale Value: %+v", c)
+		}
+	}
+
+	// A field that does not exist is refused, and nothing is staged.
+	next()
+	if rec = stage(`[{"header":"Sale Value","field":"no_such_field"}]`); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "DATAIM-0492") {
+		t.Fatalf("bad map: %d %s", rec.Code, rec.Body.String())
+	}
+	next()
+	rec = stage(`[{"header":"Ref No"},{"header":"Cart No","field":"cart_number"},{"header":"SKU","field":"sku"},{"header":"Qty Sold","field":"qty"},` +
+		`{"header":"Sale Value","field":"sale_value","reader":"amount"},{"header":"Status","field":"status","reader":"option"}]`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("stage with map: %d %s", rec.Code, rec.Body.String())
+	}
+	var b engines.ImportBatchView
+	_ = json.Unmarshal(rec.Body.Bytes(), &b)
+	if b.ID == "" || b.Counts.Rows != 2 || len(b.Columns) != 6 {
+		t.Fatalf("staged batch: %s", rec.Body.String())
+	}
+}

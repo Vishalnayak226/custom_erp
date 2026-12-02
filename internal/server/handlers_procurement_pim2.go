@@ -548,7 +548,14 @@ func handlePIMPublishPreview(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
-	_ = json.NewEncoder(w).Encode(preview)
+	// 402.3: a marketplace that can check a listing (Amazon) is asked to,
+	// without listing it; its verdict rides along with the diff.
+	check, checkErr := engines.CheckChannelListing(tenantID, itemCode, channelCode)
+	_ = json.NewEncoder(w).Encode(struct {
+		*engines.ChannelDiffPreview
+		ListingCheck      *engines.ListingCheck `json:"listing_check,omitempty"`
+		ListingCheckError string                `json:"listing_check_error,omitempty"`
+	}{preview, check, checkErr})
 }
 
 // handlePIMPublish (Stage 15.2) queues a publish job after a readiness

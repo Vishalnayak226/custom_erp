@@ -153,6 +153,7 @@ type ImportBatchData struct {
 	UploadedBy       string                `json:"uploaded_by"`
 	UploadedAt       string                `json:"uploaded_at"`
 	Headers          []string              `json:"headers"`
+	Columns          []ImportColumnPick    `json:"columns,omitempty"` // 419.2: the confirmed column map, one pick per header; none = headers are field names
 	RulesVersion     string                `json:"rules_version"`
 	NaturalKey       string                `json:"natural_key"`
 	Counts           ImportBatchCounts     `json:"counts"`
@@ -502,6 +503,13 @@ func importFileTotals(fields []FieldMeta, docRows []map[string]interface{}, acce
 // file for the same record type is never staged twice: a repeat returns the
 // batch it made (AlreadyStaged), unless that batch was rejected or expired.
 func StageImportBatch(ctx context.Context, tenantID, doctype string, r io.Reader, fileName, userID, role string) (*ImportBatchView, error) {
+	return StageImportBatchWithColumns(ctx, tenantID, doctype, r, fileName, userID, role, nil)
+}
+
+// StageImportBatchWithColumns is StageImportBatch with the column map the user
+// confirmed (419.2): each column fills the field it was matched to, read by its
+// reader. With no map, headers must be field names, as before.
+func StageImportBatchWithColumns(ctx context.Context, tenantID, doctype string, r io.Reader, fileName, userID, role string, picks []ImportColumnPick) (*ImportBatchView, error) {
 	doctype = strings.TrimSpace(doctype)
 	if doctype == "" || doctype == ImportBatchDoctype {
 		return nil, importBatchErr("DATAIM-0481", "choose the record type to import")
@@ -535,6 +543,9 @@ func StageImportBatch(ctx context.Context, tenantID, doctype string, r io.Reader
 		if lerr != nil {
 			return nil, lerr
 		}
+		if err := importSameColumns(fields, b, picks); err != nil {
+			return nil, err
+		}
 		v := importBatchView(b)
 		v.AlreadyStaged = true
 		v.WorkLive = importWorkLive(schema, b.Work) // 297.2: that batch may still be working
@@ -556,7 +567,11 @@ func StageImportBatch(ctx context.Context, tenantID, doctype string, r io.Reader
 	for i, h := range headers {
 		headers[i] = strings.TrimSpace(strings.ToLower(h))
 	}
-	if missing := missingMandatoryColumns(tenantID, doctype, headers); len(missing) > 0 {
+	cols, err := normalizeImportColumnPicks(fields, headers, picks)
+	if err != nil {
+		return nil, err
+	}
+	if missing := missingMandatoryColumns(tenantID, doctype, importFilledFields(headers, cols)); len(missing) > 0 {
 		return nil, importBatchErr("DATAIM-0164", "uploaded file is missing mandatory column(s): %s", strings.Join(missing, ", "))
 	}
 
@@ -564,13 +579,13 @@ func StageImportBatch(ctx context.Context, tenantID, doctype string, r io.Reader
 	b := &ImportBatchData{
 		ID: id, Code: id, DoctypeName: doctype, Stage: ImportStageParsed, Status: "Draft",
 		FileName: fileName, SizeBytes: int64(len(body)), SHA256: digest, Encoding: encoding,
-		UploadedBy: userID, UploadedAt: time.Now().UTC().Format(time.RFC3339), Headers: headers,
+		UploadedBy: userID, UploadedAt: time.Now().UTC().Format(time.RFC3339), Headers: headers, Columns: cols,
 		RulesVersion: ImportRulesVersion, NaturalKey: ImportNaturalKeyRule,
 		Counts: ImportBatchCounts{Rows: len(records) - 1},
 	}
 	docRows := make([]map[string]interface{}, len(records)-1)
 	for i, rec := range records[1:] {
-		docRows[i] = transformImportRow(headers, rec)
+		docRows[i] = transformImportRowWith(headers, rec, cols)
 	}
 	b.FileTotals = importFileTotals(fields, docRows, nil)
 	data, _ := json.Marshal(b)

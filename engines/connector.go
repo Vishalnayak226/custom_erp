@@ -28,6 +28,9 @@ type ChannelProductPayload struct {
 	Description string
 	Attributes  map[string]string // target_field -> value, per ChannelFieldMap
 	Images      []ChannelImage
+	// ProductType is the channel's product type for the item's category
+	// (Channel Category Map, 146.5.13); Amazon lists by it (402.3).
+	ProductType string `json:",omitempty"`
 }
 
 type ChannelConnector interface {
@@ -172,6 +175,9 @@ func buildChannelPayload(tenantID, itemCode, channelCode string, withImages bool
 		Description: description,
 		Attributes:  map[string]string{},
 	}
+	_ = db.DB.QueryRow(fmt.Sprintf(`SELECT COALESCE(m.data->>'product_type', '') FROM %s.documents m
+		WHERE m.doctype = 'ChannelCategoryMap' AND m.deleted_at IS NULL AND m.data->>'channel' = $1
+		  AND m.data->>'erp_category' = $2 AND COALESCE(m.data->>'product_type', '') <> '' LIMIT 1`, schema), channelCode, fmt.Sprintf("%v", itemData["category"])).Scan(&payload.ProductType) // 402.3
 
 	rows, err := db.DB.Query(fmt.Sprintf(`
 		SELECT COALESCE(data->>'source_field', ''), COALESCE(data->>'target_field', ''), COALESCE(data->>'transform_rule', '') FROM %s.documents

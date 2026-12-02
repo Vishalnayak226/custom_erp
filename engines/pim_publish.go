@@ -676,6 +676,9 @@ func buildChannelDiff(itemCode, channelCode string, prior, current ChannelProduc
 	addField("title", prior.Title, current.Title)
 	addField("description", prior.Description, current.Description)
 	addField("image_count", strconv.Itoa(len(prior.Images)), strconv.Itoa(len(current.Images)))
+	if prior.ProductType != "" || current.ProductType != "" { // 402.3
+		addField("product_type", prior.ProductType, current.ProductType)
+	}
 
 	attrKeys := map[string]bool{}
 	for k := range prior.Attributes {

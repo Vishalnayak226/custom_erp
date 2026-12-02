@@ -10,7 +10,7 @@
   "outputs": [
     {
       "path": "docs/user/tenant-admin-manual.html",
-      "sha256": "499847b665a57b930cd12bda8fee74f9bacb1fc2bf374a47a401617414895901",
+      "sha256": "0bb2781a36b0ddc15d64c14028d2af7bf83878e7b0f02e5932d38e3a92e69cb9",
       "sources": [
         "docs/governance/manual-selection.json",
         "docs/kb/**/*.md",
@@ -21,7 +21,7 @@
     },
     {
       "path": "docs/user/user-manual.html",
-      "sha256": "8b30718951aaaa6aa879719eb6bd11d97010ec1b521127635dfaa052a607cd44",
+      "sha256": "66788b374138c311acacbd1c296b715872f581e91fe2c218104d9a1afebdcff5",
       "sources": [
         "docs/governance/manual-selection.json",
         "docs/kb/**/*.md",

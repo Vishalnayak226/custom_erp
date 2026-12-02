@@ -43,3 +43,5 @@ cmd/gendocs TestStage4951EveryFamilyRouteHasAnEntry - a new command route (coupo
 internal/securityscan TestNoUnreviewedCommittedSecret - a password-shaped or secret-shaped value in a committed file not in the reviewed inventory; it reads git's file list, so a new file counts only once it is added (stopped 0.35.0's G10, item 370.16, ask 428)
 internal/server TestStage139ShortCodes - a sidebar entry with no short code, or a code missing from the guides' tables (stopped 0.35.0's G10, 407's Control Panel pages, item 428.9)
 engines TestStage139EveryReportHasAPermanentNumber - a report with no permanent number in docs/specs/reports/report_numbers.tsv (stopped 0.35.0's G10, item 403.7, item 428.9)
+internal/server TestAPIDocsEveryCallWorksAsDocumented - every documented public API call answers as its docs say, never a 5xx (0.35.0's GitHub run: 370.20's add-on note answered 503, item 428.11)
+internal/server TestStage49106c1MediaRetentionCheckFindsAnExpiringMediaCopy - deploy/backup.sh's media retention check and its wording (0.35.0's GitHub run, item 428.11)

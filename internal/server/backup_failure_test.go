@@ -92,7 +92,7 @@ func TestStage49106c1MediaRetentionCheckFindsAnExpiringMediaCopy(t *testing.T) {
 		exit             int
 		says             string
 	}{
-		{"one 30-day rule on the whole bucket", "200", rule(abort + `<Rule><ID>expire-30</ID><Filter><Prefix></Prefix></Filter><Status>Enabled</Status><Expiration><Days>30</Days></Expiration></Rule>`), 1, "rule 'expire-30' (prefix '', after 30 days)"},
+		{"one 30-day rule on the whole bucket", "200", rule(abort + `<Rule><ID>expire-30</ID><Filter><Prefix></Prefix></Filter><Status>Enabled</Status><Expiration><Days>30</Days></Expiration></Rule>`), 1, "rule 'expire-30' (prefix '', after 30 days"}, // the line goes on to name what it covers (media, audit archives)
 		{"no filter at all", "200", rule("<Rule>\n  <ID>all</ID>\n  <Filter/>\n  <Status>Enabled</Status>\n  <Expiration><Days>45</Days></Expiration>\n</Rule>"), 1, "after 45 days"},
 		{"the host's whole prefix", "200", rule(`<Rule><ID>host</ID><Filter><Prefix>testhost/</Prefix></Filter><Status>Enabled</Status><Expiration><Days>30</Days></Expiration></Rule>`), 1, "prefix 'testhost/'"},
 		{"the old rule-level prefix", "200", rule(`<Rule><ID>legacy</ID><Prefix></Prefix><Status>Enabled</Status><Expiration><Days>30</Days></Expiration></Rule>`), 1, "rule 'legacy'"},

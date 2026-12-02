@@ -526,10 +526,23 @@ func postApprovedPriceListVersion(tenantID, versionID string) {
 // whose effective window contains asOfDate and returns that SKU's price -
 // ResolveExchangeRate's own findExchangeRate query shape (engines/currency.go).
 func ResolvePriceForSKU(tenantID, priceListCode, sku, asOfDate string) (price float64, found bool, err error) {
-	schema, err := db.GetTenantSchema(tenantID)
+	prices, err := PriceListPrices(tenantID, priceListCode, asOfDate)
 	if err != nil {
 		return 0, false, err
 	}
+	price, found = prices[sku]
+	return price, found, nil
+}
+
+// PriceListPrices is every SKU's price on the price list's version in force
+// on asOfDate, read once: a channel pushing a whole catalogue (402.2) asks
+// for thousands of SKUs. A list with no version in force is empty.
+func PriceListPrices(tenantID, priceListCode, asOfDate string) (map[string]float64, error) {
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return nil, err
+	}
+	prices := map[string]float64{}
 	if asOfDate == "" {
 		asOfDate = BusinessToday()
 	}
@@ -548,22 +561,22 @@ func ResolvePriceForSKU(tenantID, priceListCode, sku, asOfDate string) (price fl
 		ORDER BY data->>'effective_from' DESC LIMIT 1`, schema),
 		priceListCode, asOfDate).Scan(&itemsRaw)
 	if err != nil {
-		return 0, false, nil
+		return prices, nil
 	}
 	var items []map[string]interface{}
 	if err := json.Unmarshal([]byte(itemsRaw), &items); err != nil {
-		return 0, false, nil
+		return prices, nil
 	}
 	for _, item := range items {
 		if customerRowOnly(item) { // 148.26: a karat / weight band or quota row is the B2B resolver's
 			continue
 		}
-		if pimString(item["sku"]) == sku {
-			p, _ := parityNumber(item["price"])
-			return p, true, nil
+		sku := pimString(item["sku"])
+		if _, seen := prices[sku]; !seen { // the first row of a SKU is its price
+			prices[sku], _ = parityNumber(item["price"])
 		}
 	}
-	return 0, false, nil
+	return prices, nil
 }
 
 func init() {

@@ -51,6 +51,7 @@ async function renderOMSWorkbenchView(container) {
   if (tab === 'reconciliation') return renderOMSSettlementReconciliationView(container); // 288.2
   if (tab === 'settings') return renderOMSSettingsView(container);
   if (tab === 'home') return renderOMSHomeView(container);
+  if (tab === 'online' || tab === 'channels') return (await import('./view-oms-channels.js' + new URL(import.meta.url).search)).renderOMSChannelsView(container, tab); // 405.4, 405.5
   if (tab === 'freight' || tab === 'freight-invoices') return (await import('./view-oms-freight.js' + new URL(import.meta.url).search)).renderOMSFreightView(container, tab === 'freight' ? 'claims' : 'invoices'); // 73.4.2.6/7, 288.2
   if (tab) {
     const steps = await import('./view-oms-steps.js' + new URL(import.meta.url).search);
@@ -495,7 +496,7 @@ async function fillOMSOrders(host) {
   renderOMSOrderTable(result);
 }
 
-const OMS_HOLD_WORDS = { CREDIT: 'Over credit limit', MARGIN: 'Below floor rate', FRAUD_RISK: 'Risk check', ALLOCATION_FAILED: 'Waiting for stock' };
+const OMS_HOLD_WORDS = { CREDIT: 'Over credit limit', MARGIN: 'Below floor rate', FRAUD_RISK: 'Risk check', ALLOCATION_FAILED: 'Waiting for stock', BUYER_CANCEL: 'Buyer asked to cancel' }; // BUYER_CANCEL: 402.14
 
 function renderOMSFacets(facets) {
   const host = document.getElementById('oms-facets');
@@ -812,6 +813,7 @@ window.openOMSOrderDetail = async function(orderID) {
           ${order.customer_reference ? `<div><span class="stat-label">Customer PO / Ref</span><div>${escapeHTMLText(order.customer_reference)}</div></div>` : ''}
           <div><span class="stat-label">Payment</span><div>${escapeHTMLText(order.payment_status || '—')}${Number(order.refunded_amount) > 0 ? `<div class="oms-channel-ref">Refunded ${formatMoney(order.refunded_amount)}</div>` : ''}${order.chargeback_status ? `<div class="oms-channel-ref">Chargeback ${escapeHTMLText(order.chargeback_status)} · ${formatMoney(order.chargeback_amount)}</div>` : ''}</div></div>
           ${order.risk_reasons ? `<div><span class="stat-label">Risk</span><div>${escapeHTMLText(order.risk_reasons)}${order.risk_cleared_at ? `<div class="oms-channel-ref">Released${order.risk_cleared_by ? ` by ${escapeHTMLText(order.risk_cleared_by)}` : ''}</div>` : ''}</div></div>` : ''}
+          ${order.buyer_cancel_requested_at ? `<div><span class="stat-label">Buyer cancel</span><div>${escapeHTMLText(order.buyer_cancel_reason || 'Asked to cancel')}<div class="oms-channel-ref">${escapeHTMLText(String(order.buyer_cancel_requested_at).slice(0, 10))}</div></div></div>` : ''}
           ${order.promise_date || order.promise_reason ? `<div><span class="stat-label">Promised</span><div title="${escapeHTMLText(order.promise_reason || '')}">${escapeHTMLText(order.promise_date || '—')}${order.promise_date ? '' : `<div class="oms-channel-ref">${escapeHTMLText(order.promise_reason)}</div>`}</div></div>` : ''}
           <div><span class="stat-label">Priority</span><div>${escapeHTMLText(order.priority || 'Normal')}</div></div>
           ${order.channel_push && order.channel_push.decision ? `<div><span class="stat-label">Channel told</span><div title="${escapeHTMLText(order.channel_push.error || '')}">${escapeHTMLText(order.channel_push.decision)} · ${escapeHTMLText(order.channel_push.status || '')}</div></div>` : ''}
@@ -938,6 +940,7 @@ window.openOMSOrderDetail = async function(orderID) {
       return omsPost(`${path}/margin-release`, { reason: reason.trim() }, 'Failed to release the hold.', after);
     }
     if (action === 'release' && order.hold_reason === 'FRAUD_RISK' && !(await showCustomConfirm(`Release this order? ${order.risk_reasons || ''}`, 'Risk check'))) return; // 73.4.2.4
+    if (action === 'release' && order.hold_reason === 'BUYER_CANCEL' && !(await showCustomConfirm(`Ship it anyway? ${order.buyer_cancel_reason || ''}`, 'Buyer asked to cancel'))) return; // 402.14
     if (action === 'release') return omsPost(`${path}/release-hold`, {}, 'Failed to release the hold.', after);
     // FA-20261005-03: the Reserved order's next step - creates its pick
     // tasks, which then appear on the Pick page (Stage 88.2).
@@ -1965,6 +1968,9 @@ window.viewShippingLabel = async function(bookingId) {
     return;
   }
   const label = await res.text();
+  // 402.5: an Amazon Easy Ship parcel carries Amazon's own label; Print sends
+  // that PDF, and this button saves it.
+  const amazonPDF = res.headers.get('X-Label-Pdf') === 'amazon';
 
   document.getElementById('shipping-label-modal')?.remove();
   const overlay = document.createElement('div');
@@ -1974,9 +1980,22 @@ window.viewShippingLabel = async function(bookingId) {
     <div class="modal-container">
       <div class="modal-header"><h3 class="modal-title">Shipping Label: ${escapeHTMLText(bookingId)}</h3><button type="button" class="modal-close" aria-label="Close">×</button></div>
       <div class="modal-body"><pre class="s-1f295a">${escapeHTMLText(label)}</pre></div>
-      <div class="modal-footer"><button type="button" class="btn btn-secondary">Close</button><button type="button" class="btn btn-primary" data-label-send>Print</button></div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary">Close</button>${amazonPDF ? '<button type="button" class="btn btn-outline" data-label-pdf>Amazon label (PDF)</button>' : ''}<button type="button" class="btn btn-primary" data-label-send>Print</button></div>
     </div>`;
   document.body.appendChild(overlay);
+  overlay.querySelector('[data-label-pdf]')?.addEventListener('click', async () => {
+    const pdf = await apiFetch(`/api/v1/marketplace/logistics/label.pdf?booking_id=${encodeURIComponent(bookingId)}`);
+    if (!pdf) return;
+    if (!pdf.ok) { await showApiError(pdf, 'Amazon\'s label could not be loaded.'); return; }
+    const url = URL.createObjectURL(await pdf.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `amazon-label-${String(bookingId).replace(/[^A-Za-z0-9-]+/g, '-')}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
   const close = () => overlay.remove();
   overlay.querySelector('.modal-close').addEventListener('click', close);
   overlay.querySelector('.modal-footer .btn-secondary').addEventListener('click', close);

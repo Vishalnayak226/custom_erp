@@ -50439,6 +50439,11 @@
       "module_key": "sales",
       "columns": [
         {
+          "key": "store",
+          "label": "Store",
+          "sensitive": false
+        },
+        {
           "key": "tender",
           "label": "Tender",
           "sensitive": false
@@ -50452,9 +50457,10 @@
       "params": [
         {
           "key": "store",
-          "label": "Store code (blank = all)",
+          "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "from",
@@ -50482,6 +50488,11 @@
       "module_key": "sales",
       "columns": [
         {
+          "key": "store",
+          "label": "Store",
+          "sensitive": false
+        },
+        {
           "key": "salesman",
           "label": "Salesman",
           "sensitive": false
@@ -50500,9 +50511,10 @@
       "params": [
         {
           "key": "store",
-          "label": "Store code (blank = all)",
+          "label": "Store",
           "type": "text",
-          "required": false
+          "required": false,
+          "multi": true
         },
         {
           "key": "from",

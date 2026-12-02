@@ -278,7 +278,10 @@ func CourierProviderNames() []string {
 	courierMu.RLock()
 	defer courierMu.RUnlock()
 	names := make([]string, 0, len(courierAdapters))
-	for k := range courierAdapters {
+	for k, adapter := range courierAdapters {
+		if _, ok := adapter.(channelCourier); ok {
+			continue // 402.5: signs in with its marketplace channel, no key of its own
+		}
 		names = append(names, k)
 	}
 	sort.Strings(names)

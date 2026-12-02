@@ -115,6 +115,10 @@ func TestAPIAccessCeiling(t *testing.T) {
 		t.Fatalf("Change on %s was refused: %+v", docA, r)
 	}
 
+	// 428.11: a type that does not exist is a refusal, not an error the caller would retry.
+	t.Run("unknown document type", func(t *testing.T) {
+		want(check("NoSuchType428", "read", "203.0.113.5"), APIKeyDoctypeNotShown)
+	})
 	t.Run("module not on the key", func(t *testing.T) {
 		want(check(docB, "read", "203.0.113.5"), APIKeyModuleNotOnKey)
 	})

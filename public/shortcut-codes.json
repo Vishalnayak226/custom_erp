@@ -18,6 +18,8 @@
     { "code": "PEND", "name": "Pending Orders", "area": "Sales", "menu": "menu-oms-pending" },
     { "code": "OHLD", "name": "On hold", "area": "Sales", "menu": "menu-oms-on-hold" },
     { "code": "UNS", "name": "Unsent answers", "area": "Sales", "menu": "menu-oms-unsent" },
+    { "code": "CHN", "name": "Channels", "area": "Sales", "menu": "menu-oms-channels" },
+    { "code": "ONL", "name": "Online selling", "area": "Sales", "menu": "menu-oms-online" },
     { "code": "SI", "name": "Sales Invoice", "area": "Sales", "menu": "menu-sales-invoices", "doctype": "SalesInvoice" },
     { "code": "SR", "name": "Sales Return", "area": "Sales", "menu": "menu-returns", "doctype": "SalesReturn" },
     { "code": "CN", "name": "Credit Note", "area": "Sales", "menu": "menu-finance-cn", "doctype": "CreditNote" },

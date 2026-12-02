@@ -118,6 +118,8 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Sales | `PEND` | Pending Orders |
 | Sales | `OHLD` | On hold |
 | Sales | `UNS` | Unsent answers |
+| Sales | `CHN` | Channels |
+| Sales | `ONL` | Online selling |
 | Sales | `SI` | Sales Invoice |
 | Sales | `SR` | Sales Return |
 | Sales | `CN` | Credit Note |

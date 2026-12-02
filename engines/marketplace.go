@@ -129,6 +129,16 @@ func CreateLogisticsBooking(tenantID, orderID, fulfillmentTaskID, carrier, track
 		}
 	}
 
+	// 402.5: Amazon's courier collects an Easy Ship order wherever Amazon
+	// delivers, so it needs no service area here.
+	easyShip := strings.EqualFold(strings.TrimSpace(carrier), EasyShipCarrier)
+	if easyShip {
+		if !orderIsEasyShip(schema, orderID) {
+			return "", fmt.Errorf("order %s is not an Amazon Easy Ship order - book it with another courier", orderID)
+		}
+		carrier = EasyShipCarrier
+	}
+
 	configured, err := anyCourierServiceAreaConfigured(schema)
 	if err != nil {
 		return "", err
@@ -147,7 +157,7 @@ func CreateLogisticsBooking(tenantID, orderID, fulfillmentTaskID, carrier, track
 			return "", fmt.Errorf("no serviceable courier configured for destination pincode %q", destinationPincode)
 		}
 		resolvedCarrier = options[0].Courier
-	} else if configured {
+	} else if configured && !easyShip {
 		options, errS := CheckCourierServiceability(tenantID, destinationPincode)
 		if errS != nil {
 			return "", errS

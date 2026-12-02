@@ -366,6 +366,27 @@ func TestRequestEnvelopePassesLargeLegitimatePayloads(t *testing.T) {
 		}
 	})
 
+	t.Run("Online selling stock sheet sent as text/csv (405.4)", func(t *testing.T) {
+		var sheet strings.Builder
+		sheet.WriteString("sku,channel,stock\r\n")
+		for i := 0; sheet.Len() <= int(envelopeMaxBody); i++ {
+			fmt.Fprintf(&sheet, "ENV-SKU-%06d,AMAZON,on\r\n", i)
+		}
+		send := func(path, body string) (*httptest.ResponseRecorder, *envelopeProbe) {
+			req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+			req.Header.Set("Content-Type", "text/csv")
+			return envelopeDo(t, token, req)
+		}
+		rec, probe := send("/api/v1/oms/online-selling/csv?dry_run=1", sheet.String())
+		if !probe.reached || rec.Code != http.StatusOK || len(probe.body) != sheet.Len() {
+			t.Fatalf("a %d-byte stock sheet must reach the handler intact, got %d (%d bytes reached) %s", sheet.Len(), rec.Code, len(probe.body), rec.Body.String())
+		}
+		// Only the sheet route takes a raw CSV body; the switch route stays JSON.
+		if rec, probe := send("/api/v1/oms/online-selling/stock-sync", "sku,channel,stock\r\nA,AMAZON,on\r\n"); probe.reached || rec.Code != http.StatusUnsupportedMediaType {
+			t.Errorf("text/csv on the JSON switch route must be refused with 415, got %d", rec.Code)
+		}
+	})
+
 	t.Run("purchase order with 2,000 lines", func(t *testing.T) {
 		lines := make([]map[string]interface{}, 2000)
 		for i := range lines {

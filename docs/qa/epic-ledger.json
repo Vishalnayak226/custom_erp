@@ -2836,8 +2836,8 @@
     {
       "id": "release-0.35.0",
       "label": "release 0.35.0",
-      "recorded_at": "2026-12-02T14:34:51Z",
-      "commit": "1fb6c062f07c689dac34f890114a174ffed0aa7a",
+      "recorded_at": "2026-12-02T15:42:48Z",
+      "commit": "1e470cc4ca8b914d1d0cb7fec8ee1008a3712fc0",
       "root": ".",
       "metrics": {
         "backup.seconds_to_verified_restore": {
@@ -2876,31 +2876,31 @@
           "note": "directory does not exist in this environment"
         },
         "budget.binary_stripped_bytes": {
-          "value": 43085984,
+          "value": 43442336,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
         },
         "budget.cold_core_gzip_bytes": {
-          "value": 118335,
+          "value": 118504,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
         },
         "budget.embedded_kb_raw_bytes": {
-          "value": 1875209,
+          "value": 1881292,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
         },
         "budget.initial_js_gzip_bytes": {
-          "value": 71498,
+          "value": 71499,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
         },
         "budget.initial_js_plus_first_screen_gzip_bytes": {
-          "value": 91399,
+          "value": 91400,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
@@ -2912,13 +2912,13 @@
           "status": "measured"
         },
         "budget.kb_largest_topic_raw_bytes": {
-          "value": 90978,
+          "value": 91235,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
         },
         "budget.kb_search_index_raw_bytes": {
-          "value": 224405,
+          "value": 224946,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
@@ -2979,19 +2979,19 @@
           "note": "no -journeys evidence given"
         },
         "static.public_bytes": {
-          "value": 8585501,
+          "value": 8621224,
           "unit": "bytes",
           "source": "files under public/",
           "status": "measured"
         },
         "static.public_files": {
-          "value": 236,
+          "value": 237,
           "unit": "files",
           "source": "files under public/",
           "status": "measured"
         },
         "static.public_gzip_bytes": {
-          "value": 4564144,
+          "value": 4574895,
           "unit": "bytes",
           "source": "each file gzipped on its own, summed (what a browser downloads)",
           "status": "measured"
@@ -3023,7 +3023,7 @@
           "note": "the product has no support queue, so there is nothing to count"
         },
         "support.routes_with_permission": {
-          "value": 1151,
+          "value": 1157,
           "unit": "routes",
           "source": "method-and-path entries in the route capability registry",
           "status": "measured"

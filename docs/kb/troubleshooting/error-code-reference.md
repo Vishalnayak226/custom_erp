@@ -19,7 +19,7 @@ applies_to: source registries; not release acceptance
 
 # Error code reference
 
-Every refusal in this application carries a code. There are **1065** of them,
+Every refusal in this application carries a code. There are **1073** of them,
 across **85** areas. This page is produced from the running catalog, so it
 cannot describe a code the application does not have, or miss one it does.
 
@@ -65,7 +65,7 @@ open the right page.
 - [Channel Connectors](#channel-connectors) - 5 codes
 - [Customer / CRM](#customer-crm) - 15 codes
 - [Data Import](#data-import) - 1 codes
-- [Data Import / Excel Upload](#data-import-excel-upload) - 20 codes
+- [Data Import / Excel Upload](#data-import-excel-upload) - 22 codes
 - [Deployment / Release](#deployment-release) - 7 codes
 - [DocType / Dynamic Metadata](#doctype-dynamic-metadata) - 8 codes
 - [Expense Management](#expense-management) - 15 codes
@@ -80,7 +80,7 @@ open the right page.
 - [Goods Receipt / GRN](error-code-reference-2.md#goods-receipt-grn) - 8 codes
 - [HR & Payroll](error-code-reference-2.md#hr-payroll) - 15 codes
 - [HR / Payroll](error-code-reference-2.md#hr-payroll) - 32 codes
-- [Integration / API](error-code-reference-2.md#integration-api) - 14 codes
+- [Integration / API](error-code-reference-2.md#integration-api) - 20 codes
 - [Integrations](error-code-reference-2.md#integrations) - 1 codes
 - [Inventory](error-code-reference-2.md#inventory) - 24 codes
 - [Inventory / Warehouse](error-code-reference-3.md#inventory-warehouse) - 29 codes
@@ -391,6 +391,8 @@ open the right page.
 | `DATAIM-0489` | Upload not found, left too long, or not complete | That upload is not available. | Choose the file again and upload it. | Low | 422 |
 | `DATAIM-0490` | Upload refused: too large, too many open, or no disk room | This file cannot be uploaded now. | Split the file, finish an open upload, or ask your administrator to free disk space. | Medium | 422 |
 | `DATAIM-0491` | Import batch step asked while another step on it is running | This batch is busy. | Its progress is in your tasks; open the batch again when it finishes. | Low | 409 |
+| `DATAIM-0492` | Column map does not fit the file or the record type (419.2) | The columns do not match this file. | Check the column the message names, then stage again. | Low | 422 |
+| `DATAIM-0493` | Same file already staged with other columns (419.2) | This file is already staged with other columns. | Reject that batch, then stage the file again. | Low | 409 |
 
 ## Deployment / Release
 

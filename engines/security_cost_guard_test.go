@@ -38,6 +38,7 @@ var reviewedCaches = map[string]string{
 	"aiPhotoCache":           "tenant; the AI photo settings, kept a minute and dropped on save (413)",
 	"aiPhotoBalanceCache":    "tenant; that client's own portal balance, kept a minute, dropped on save and when a run hits the balance (413)",
 	"aiPhotoModelsCache":     "tenant; the portal's model list as that client's key sees it, kept ten minutes and dropped on save (413)",
+	"amazonSchemaCache":      "Amazon host + marketplace + seller id + product type; Amazon's own listing schema for that seller, no client data, kept a day (402.3)",
 }
 
 func securitySourceFiles(t *testing.T) []string {

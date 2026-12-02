@@ -5283,11 +5283,11 @@ table has the same shape whoever runs it.
 
 **Parameters:**
 
-- **Store code (blank = all)** (`store`) - text, optional
+- **Store** (`store`) - text, optional
 - **From** (`from`) - date, optional
 - **To** (`to`) - date, optional
 
-**Columns:** Salesman · Bills · Sales
+**Columns:** Store · Salesman · Bills · Sales
 
 **Drill-down:** no.
 
@@ -5323,11 +5323,11 @@ table has the same shape whoever runs it.
 
 **Parameters:**
 
-- **Store code (blank = all)** (`store`) - text, optional
+- **Store** (`store`) - text, optional
 - **From** (`from`) - date, optional
 - **To** (`to`) - date, optional
 
-**Columns:** Tender · Amount
+**Columns:** Store · Tender · Amount
 
 **Drill-down:** no.
 

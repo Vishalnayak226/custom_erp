@@ -551,6 +551,12 @@ func enqueueImportJob(ctx context.Context, q importQuerier, schema, tenantID str
 // background job, then checked, which the batch and the user's tasks show.
 // The same file for the same record type is never staged twice.
 func StageImportBatchFromUpload(ctx context.Context, tenantID, doctype, uploadID, userID, role, declaredRaw string) (*ImportBatchView, error) {
+	return StageImportBatchFromUploadWithColumns(ctx, tenantID, doctype, uploadID, userID, role, declaredRaw, nil)
+}
+
+// StageImportBatchFromUploadWithColumns is StageImportBatchFromUpload with the
+// column map the user confirmed (419.2).
+func StageImportBatchFromUploadWithColumns(ctx context.Context, tenantID, doctype, uploadID, userID, role, declaredRaw string, picks []ImportColumnPick) (*ImportBatchView, error) {
 	doctype = strings.TrimSpace(doctype)
 	if doctype == "" || doctype == ImportBatchDoctype {
 		return nil, importBatchErr("DATAIM-0481", "choose the record type to import")
@@ -598,6 +604,9 @@ func StageImportBatchFromUpload(ctx context.Context, tenantID, doctype, uploadID
 		if lerr != nil {
 			return nil, lerr
 		}
+		if err := importSameColumns(fields, b, picks); err != nil {
+			return nil, err
+		}
 		// This upload's bytes are not needed - unless that batch is the one
 		// still reading them.
 		if u.Status == uploadComplete && (b.Work == nil || b.Work.UploadID != uploadID) {
@@ -619,7 +628,11 @@ func StageImportBatchFromUpload(ctx context.Context, tenantID, doctype, uploadID
 	if err != nil {
 		return nil, err
 	}
-	if missing := missingMandatoryColumns(tenantID, doctype, hd.headers); len(missing) > 0 {
+	cols, err := normalizeImportColumnPicks(fields, hd.headers, picks)
+	if err != nil {
+		return nil, err
+	}
+	if missing := missingMandatoryColumns(tenantID, doctype, importFilledFields(hd.headers, cols)); len(missing) > 0 {
 		return nil, importBatchErr("DATAIM-0164", "uploaded file is missing mandatory column(s): %s", strings.Join(missing, ", "))
 	}
 
@@ -627,7 +640,7 @@ func StageImportBatchFromUpload(ctx context.Context, tenantID, doctype, uploadID
 	b := &ImportBatchData{
 		ID: id, Code: id, DoctypeName: doctype, Stage: ImportStageStaging, Status: "Draft",
 		FileName: u.FileName, SizeBytes: u.Size, SHA256: u.SHA256, Encoding: hd.enc,
-		UploadedBy: userID, UploadedAt: time.Now().UTC().Format(time.RFC3339), Headers: hd.headers,
+		UploadedBy: userID, UploadedAt: time.Now().UTC().Format(time.RFC3339), Headers: hd.headers, Columns: cols,
 		RulesVersion: ImportRulesVersion, NaturalKey: ImportNaturalKeyRule, Declared: decl,
 	}
 	jobID, err := enqueueImportJob(ctx, tx, schema, tenantID, b)
@@ -1083,7 +1096,7 @@ func (r *importStepRun) stageRows(path string, base int64) error {
 				batch = append(batch, importBadRow(rawCells, fmt.Sprintf("row %d has %d cells and the header has %d - it was left out", rowNo, len(cells), len(headers))))
 				continue
 			}
-			norm := transformImportRow(headers, cells)
+			norm := transformImportRowWith(headers, cells, b.Columns)
 			rj, _ := json.Marshal(rawCells)
 			nj, _ := json.Marshal(norm)
 			batch = append(batch, importStagedIn{raw: string(rj), norm: string(nj), data: norm})
@@ -1265,7 +1278,7 @@ func (r *importStepRun) validate() error {
 				for i, h := range b.Headers {
 					rec[i] = cells[h]
 				}
-				cr.data = transformImportRow(b.Headers, rec)
+				cr.data = transformImportRowWith(b.Headers, rec, b.Columns)
 				nj, _ := json.Marshal(cr.data)
 				cr.norm = string(nj)
 			} else {

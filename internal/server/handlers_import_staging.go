@@ -61,9 +61,10 @@ func writeImportBatch(w http.ResponseWriter, v *engines.ImportBatchView, err err
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// POST /api/v1/import-batches (multipart: doctype, file - a small file in one
-// request) or JSON {upload_id, doctype, expected_totals} - a file of any size
-// sent first as a resumable upload (297.2); its rows are read in the background.
+// POST /api/v1/import-batches (multipart: doctype, file, columns - a small file
+// in one request) or JSON {upload_id, doctype, expected_totals, columns} - a
+// file of any size sent first as a resumable upload (297.2); its rows are read
+// in the background. columns (419.2) is the column map the user confirmed.
 func handleImportBatchCreate(w http.ResponseWriter, r *http.Request) {
 	if refuseExtensionToken(w, r) {
 		return
@@ -71,18 +72,19 @@ func handleImportBatchCreate(w http.ResponseWriter, r *http.Request) {
 	tenantID, userID, role := r.Header.Get("Resolved-Tenant-ID"), r.Header.Get("Resolved-User-ID"), r.Header.Get("Resolved-Role")
 	if strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "application/json") {
 		var in struct {
-			UploadID       string `json:"upload_id"`
-			Doctype        string `json:"doctype"`
-			ExpectedTotals string `json:"expected_totals"`
+			UploadID       string                     `json:"upload_id"`
+			Doctype        string                     `json:"doctype"`
+			ExpectedTotals string                     `json:"expected_totals"`
+			Columns        []engines.ImportColumnPick `json:"columns"`
 		}
-		if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&in); err != nil || strings.TrimSpace(in.UploadID) == "" {
+		if err := json.NewDecoder(io.LimitReader(r.Body, 256<<10)).Decode(&in); err != nil || strings.TrimSpace(in.UploadID) == "" {
 			writeAPIError(w, r, "GLOBAL-0007", "")
 			return
 		}
 		if !requireImportPermission(w, r, tenantID, role, in.Doctype) {
 			return
 		}
-		v, err := engines.StageImportBatchFromUpload(r.Context(), tenantID, in.Doctype, in.UploadID, userID, role, in.ExpectedTotals)
+		v, err := engines.StageImportBatchFromUploadWithColumns(r.Context(), tenantID, in.Doctype, in.UploadID, userID, role, in.ExpectedTotals, in.Columns)
 		writeImportBatch(w, v, err, r)
 		return
 	}
@@ -101,11 +103,53 @@ func handleImportBatchCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer file.Close()
-	v, err := engines.StageImportBatch(r.Context(), tenantID, doctype, file, header.Filename, userID, role)
+	picks, err := engines.ParseImportColumnPicks(r.FormValue("columns"))
+	if err != nil {
+		writeImportBatch(w, nil, err, r)
+		return
+	}
+	v, err := engines.StageImportBatchWithColumns(r.Context(), tenantID, doctype, file, header.Filename, userID, role, picks)
 	if err == nil && v != nil && strings.TrimSpace(r.FormValue("expected_totals")) != "" {
 		v, err = engines.SetImportBatchDeclaredTotals(tenantID, v.ID, r.FormValue("expected_totals"))
 	}
 	writeImportBatch(w, v, err, r)
+}
+
+// POST /api/v1/import/{doctype}/detect-columns (419.2): a multipart form whose
+// 'file' is the first bytes of a CSV - the screen sends at most
+// ImportDetectMaxBytes, so a file of any size is recognised before it is
+// uploaded. Multipart, as staging, keeps the envelope's body types unchanged. The answer is each column as
+// recognised for the record type, and what the user still has to pick.
+func handleImportDetectColumns(w http.ResponseWriter, r *http.Request) {
+	if refuseExtensionToken(w, r) {
+		return
+	}
+	tenantID, role := r.Header.Get("Resolved-Tenant-ID"), r.Header.Get("Resolved-Role")
+	doctype := r.PathValue("doctype")
+	if !requireImportPermission(w, r, tenantID, role, doctype) {
+		return
+	}
+	if err := r.ParseMultipartForm(1 << 20); err != nil {
+		writeAPIError(w, r, "GLOBAL-0007", "")
+		return
+	}
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Attach the first part of the CSV as 'file'.")
+		return
+	}
+	defer file.Close()
+	head, err := io.ReadAll(io.LimitReader(file, engines.ImportDetectMaxBytes))
+	if err != nil {
+		writeAPIError(w, r, "GLOBAL-0007", "")
+		return
+	}
+	rep, err := engines.DetectImportColumnsFromHead(r.Context(), tenantID, doctype, head)
+	if err != nil {
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(rep)
 }
 
 // GET /api/v1/import-batches

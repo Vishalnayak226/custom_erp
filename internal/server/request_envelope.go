@@ -127,6 +127,9 @@ var envelopeRoutes = []envelopeRoute{
 	// The import hook takes a raw CSV body from a scheduled external sender,
 	// limited to 5 MiB by the handler itself.
 	{pattern: "/api/v1/pim/import/hook", maxBody: 5 << 20, extraTypes: []string{"text/csv", "text/plain", "application/octet-stream"}},
+	// 405.4: the Online selling stock sheet (sku, channel, stock) is sent as
+	// it is, up to the handler's own 32 MB cap.
+	{pattern: "/api/v1/oms/online-selling/csv", maxBody: 32 << 20, extraTypes: []string{"text/csv"}},
 	// 297.2: one piece of a resumable upload - at most 1 MiB of the file's
 	// bytes, sent as they are.
 	{pattern: "/api/v1/uploads/*", maxBody: 1<<20 + 4096, extraTypes: []string{"application/octet-stream"}},

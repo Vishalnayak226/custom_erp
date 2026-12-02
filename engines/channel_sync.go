@@ -28,6 +28,8 @@ type ChannelRuntimeConfig struct {
 	// until an admin ticks Send Held Stock Once (ReleaseHeldStock).
 	ReleaseHeldStock bool `json:"release_held_stock"`
 	StockHeld        bool `json:"stock_held"`
+	// 402.2: the price list whose prices go with the stock, blank for none.
+	PriceList string `json:"price_list_code"`
 }
 type ChannelSKUMapping struct {
 	SKU               string    `json:"sku"`
@@ -120,6 +122,7 @@ func LoadChannelRuntimeConfig(tenantID, channelCode string) (ChannelRuntimeConfi
 	cfg.PauseStockPush = channelBool(data["pause_stock_push"])
 	cfg.ReleaseHeldStock = channelBool(data["release_held_stock"])
 	cfg.StockHeld = data["stock_push_held"] != nil
+	cfg.PriceList = strings.TrimSpace(pimString(data["price_list_code"]))
 	return cfg, nil
 }
 
@@ -131,7 +134,7 @@ func UpsertChannelSKUMapping(tenantID string, m ChannelSKUMapping) error {
 	if err != nil {
 		return err
 	}
-	_, err = db.DB.Exec(fmt.Sprintf(`INSERT INTO %s.channel_product_mapping (sku,channel,channel_sku,external_product_id,location_code,updated_at) VALUES ($1,$2,$3,$4,$5,CURRENT_TIMESTAMP) ON CONFLICT (sku,channel) DO UPDATE SET last_sent_qty=CASE WHEN channel_product_mapping.channel_sku=EXCLUDED.channel_sku THEN channel_product_mapping.last_sent_qty END,channel_sku=EXCLUDED.channel_sku,external_product_id=EXCLUDED.external_product_id,location_code=EXCLUDED.location_code,updated_at=CURRENT_TIMESTAMP`, schema), m.SKU, m.Channel, m.ChannelSKU, m.ExternalProductID, m.LocationCode)
+	_, err = db.DB.Exec(fmt.Sprintf(`INSERT INTO %s.channel_product_mapping (sku,channel,channel_sku,external_product_id,location_code,updated_at) VALUES ($1,$2,$3,$4,$5,CURRENT_TIMESTAMP) ON CONFLICT (sku,channel) DO UPDATE SET last_sent_qty=CASE WHEN channel_product_mapping.channel_sku=EXCLUDED.channel_sku THEN channel_product_mapping.last_sent_qty END,last_sent_price=CASE WHEN channel_product_mapping.channel_sku=EXCLUDED.channel_sku THEN channel_product_mapping.last_sent_price END,channel_sku=EXCLUDED.channel_sku,external_product_id=EXCLUDED.external_product_id,location_code=EXCLUDED.location_code,updated_at=CURRENT_TIMESTAMP`, schema), m.SKU, m.Channel, m.ChannelSKU, m.ExternalProductID, m.LocationCode)
 	if err == nil {
 		_, err = db.DB.Exec(fmt.Sprintf(`UPDATE %s.documents SET status='Resolved',data=data || jsonb_build_object('status','Resolved','resolved_sku',$1::text,'resolved_at',$2::text),updated_at=CURRENT_TIMESTAMP WHERE doctype='ChannelSKUException' AND data->>'channel'=$3 AND data->>'channel_sku'=$4 AND status='Open'`, schema), m.SKU, time.Now().UTC().Format(time.RFC3339), m.Channel, m.ChannelSKU)
 	}
@@ -300,6 +303,16 @@ func importConnectorOrder(tenantID, schema, channelCode string, cfg ChannelRunti
 	if o.MarketplaceInvoiceNo != "" && orderID != "" && schema != "" {
 		_ = mergeDocData(schema, "SalesOrder", orderID, map[string]interface{}{"marketplace_invoice_no": o.MarketplaceInvoiceNo})
 	}
+	// 402.5: the marketplace's courier collects it (Amazon Easy Ship).
+	if o.ChannelShipping != "" && orderID != "" && schema != "" {
+		_ = mergeDocData(schema, "SalesOrder", orderID, map[string]interface{}{"channel_shipping": o.ChannelShipping})
+	}
+	// 402.14: the buyer asked to cancel; hold it so it is not packed.
+	if o.CancelRequested && orderID != "" && schema != "" {
+		if err := holdForBuyerCancel(tenantID, schema, orderID, o.CancelReason); err != nil {
+			return "", err
+		}
+	}
 	return "imported", nil
 }
 
@@ -337,6 +350,12 @@ func channelStockUpdates(tenantID, channelCode string, cfg ChannelRuntimeConfig)
 	}
 	updates := make([]ConnectorInventoryUpdate, 0, len(mappings))
 	off := listingStockOff(tenantID, channelCode) // 146.4.5: a listing switched off is not pushed
+	prices := map[string]float64{}                // 402.2: a SKU not on the channel's price list keeps its marketplace price
+	if cfg.PriceList != "" {
+		if prices, err = PriceListPrices(tenantID, cfg.PriceList, BusinessToday()); err != nil {
+			return nil, err
+		}
+	}
 	for _, m := range mappings {
 		if off[m.SKU] {
 			continue
@@ -353,7 +372,7 @@ func channelStockUpdates(tenantID, channelCode string, cfg ChannelRuntimeConfig)
 		if quantity < 0 {
 			quantity = 0
 		}
-		updates = append(updates, ConnectorInventoryUpdate{ChannelSKU: m.ChannelSKU, Quantity: quantity, LocationCode: location, ProductID: m.ExternalProductID})
+		updates = append(updates, ConnectorInventoryUpdate{ChannelSKU: m.ChannelSKU, Quantity: quantity, LocationCode: location, ProductID: m.ExternalProductID, Price: round2(prices[m.SKU])})
 	}
 	return updates, nil
 }

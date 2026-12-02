@@ -40,6 +40,14 @@ type CourierShipmentRequest struct {
 	RecipientAddress   string `json:"recipient_address"`
 	WeightGrams        int    `json:"weight_grams"`
 	CODAmount          int    `json:"cod_amount"`
+	// 402.5: a marketplace's own courier (Amazon Easy Ship) books the order
+	// on the marketplace. AllocateCourierAWB fills these from the order and
+	// the packed box; a caller never sends them.
+	ChannelOrderID string                `json:"-"`
+	ChannelItems   []ConnectorStatusLine `json:"-"`
+	LengthCM       float64               `json:"-"`
+	WidthCM        float64               `json:"-"`
+	HeightCM       float64               `json:"-"`
 }
 
 type CourierAWB struct {
@@ -47,6 +55,9 @@ type CourierAWB struct {
 	TrackingNumber   string `json:"tracking_number"`
 	RemoteShipmentID string `json:"remote_shipment_id,omitempty"`
 	ChargePaise      int    `json:"charge_paise"`
+	// Extra is what else the courier settled, kept on the booking (402.5:
+	// Amazon's pickup slot and invoice).
+	Extra map[string]interface{} `json:"-"`
 }
 
 type CourierPickupRequest struct {
@@ -127,8 +138,12 @@ func SaveCourierCredentialBy(tenantID, provider string, fields map[string]string
 	if err := checkConnectorRehearsal(tenantID, "courier", provider, savedBy); err != nil {
 		return err
 	}
-	if _, err := courierAdapter(provider); err != nil {
+	adapter, err := courierAdapter(provider)
+	if err != nil {
 		return err
+	}
+	if _, ok := adapter.(channelCourier); ok { // 402.5
+		return fmt.Errorf("%s signs in with the order's marketplace channel - it has no key of its own", adapter.Code())
 	}
 	if len(fields) == 0 {
 		return errors.New("credential fields are required")
@@ -152,7 +167,7 @@ func AllocateCourierAWB(ctx context.Context, tenantID, provider, bookingID strin
 	if err != nil {
 		return CourierAWB{}, err
 	}
-	cred, err := courierCredentials(tenantID, provider)
+	cred, err := courierCredentialsFor(tenantID, provider, bookingID)
 	if err != nil {
 		return CourierAWB{}, fmt.Errorf("%s credentials pending: %w", provider, err)
 	}
@@ -162,6 +177,12 @@ func AllocateCourierAWB(ctx context.Context, tenantID, provider, bookingID strin
 		return existing, err
 	}
 	data := claim.data
+	if _, ok := adapter.(channelCourier); ok { // 402.5
+		if err := fillChannelCourierRequest(claim.schema, bookingID, data, cred, &req); err != nil {
+			claim.undo(bookingID)
+			return CourierAWB{}, err
+		}
+	}
 	req.BookingID, req.Reference = bookingID, claim.ref
 	if req.OrderID == "" {
 		req.OrderID = courierDataString(data, "order_id")
@@ -186,7 +207,7 @@ func AllocateCourierAWB(ctx context.Context, tenantID, provider, bookingID strin
 			if found.RemoteShipmentID == "" {
 				found.RemoteShipmentID = req.RemoteShipmentID
 			}
-			return recordCourierAWB(tenantID, claim.schema, provider, bookingID, found, "COURIER_AWB_ADOPTED", "system", nil)
+			return recordCourierAWB(tenantID, claim.schema, provider, bookingID, found, "COURIER_AWB_ADOPTED", "system", found.Extra)
 		}
 		// The courier confirms it has none: book it.
 	}
@@ -198,7 +219,7 @@ func AllocateCourierAWB(ctx context.Context, tenantID, provider, bookingID strin
 	if err != nil {
 		return CourierAWB{}, settleFailedCourierBooking(tenantID, claim, provider, bookingID, canLookup, wrote.Load(), err)
 	}
-	return recordCourierAWB(tenantID, claim.schema, provider, bookingID, awb, "COURIER_AWB_ALLOCATED", "system", nil)
+	return recordCourierAWB(tenantID, claim.schema, provider, bookingID, awb, "COURIER_AWB_ALLOCATED", "system", awb.Extra)
 }
 
 // CourierPickupByHand is the pickup reference of a pickup recorded here for a
@@ -276,7 +297,7 @@ func ScheduleCourierPickup(ctx context.Context, tenantID, provider, bookingID, p
 	if err != nil {
 		return "", err
 	}
-	cred, err := courierCredentials(tenantID, provider)
+	cred, err := courierCredentialsFor(tenantID, provider, bookingID)
 	if err != nil {
 		return "", err
 	}
@@ -345,7 +366,7 @@ func CancelCourierShipment(ctx context.Context, tenantID, provider, bookingID st
 	if err != nil {
 		return err
 	}
-	cred, err := courierCredentials(tenantID, provider)
+	cred, err := courierCredentialsFor(tenantID, provider, bookingID)
 	if err != nil {
 		return err
 	}

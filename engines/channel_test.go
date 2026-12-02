@@ -118,8 +118,9 @@ func TestStage356AmazonOrderContract(t *testing.T) {
 			t.Errorf("path = %s", r.URL.Path)
 		}
 		query := r.URL.Query()
-		// 402.1: FULFILLMENT carries a v2026 order's status and who ships it.
-		if query.Get("includedData") != "BUYER,RECIPIENT,FULFILLMENT" || query.Get("paginationToken") != "NEXT-1" || query.Get("nextToken") != "" || query.Get("maxResultsPerPage") != "50" {
+		// 402.1: FULFILLMENT carries a v2026 order's status and who ships it;
+		// 402.14: CANCELLATION carries a buyer's request to cancel.
+		if query.Get("includedData") != "BUYER,RECIPIENT,FULFILLMENT,CANCELLATION" || query.Get("paginationToken") != "NEXT-1" || query.Get("nextToken") != "" || query.Get("maxResultsPerPage") != "50" {
 			t.Errorf("query = %s", r.URL.RawQuery)
 		}
 		if r.Header.Get("x-amz-access-token") != "token" {
@@ -137,7 +138,11 @@ func TestStage356AmazonOrderContract(t *testing.T) {
 			`{"orderId":"AMZ-PEND","fulfillment":{"fulfillmentStatus":"PENDING","fulfilledBy":"MERCHANT"},` + item("OI-5") + `},` +
 			`{"orderId":"AMZ-AVAIL","fulfillment":{"fulfillmentStatus":"PENDING_AVAILABILITY","fulfilledBy":"MERCHANT"},` + item("OI-6") + `},` +
 			`{"orderId":"AMZ-UNF","fulfillment":{"fulfillmentStatus":"UNFULFILLABLE","fulfilledBy":"MERCHANT"},` + item("OI-7") + `},` +
-			`{"orderId":"AMZ-SHIP","fulfillment":{"fulfillmentStatus":"SHIPPED","fulfilledBy":"MERCHANT"},` + item("OI-8") + `}` +
+			`{"orderId":"AMZ-SHIP","fulfillment":{"fulfillmentStatus":"SHIPPED","fulfilledBy":"MERCHANT"},` + item("OI-8") + `},` +
+			`{"orderId":"AMZ-ASK","fulfillment":{"fulfillmentStatus":"UNSHIPPED","fulfilledBy":"MERCHANT"},"orderItems":[` +
+			`{"orderItemId":"OI-9","quantityOrdered":1,"product":{"sellerSku":"AMZ-SKU"},"cancellation":{"cancellationRequest":{"requester":"BUYER","cancelReason":" Ordered by mistake "}}}]},` +
+			`{"orderId":"AMZ-DONE","fulfillment":{"fulfillmentStatus":"UNSHIPPED","fulfilledBy":"MERCHANT"},"orderItems":[` +
+			`{"orderItemId":"OI-10","quantityOrdered":1,"product":{"sellerSku":"AMZ-SKU"},"cancellation":{"cancellationRequest":{"requester":"BUYER","cancelReason":"Late"},"cancellationExecution":{"cancelledBy":"BUYER"}}}]}` +
 			`],"pagination":{"nextToken":"NEXT-2"}}`))
 	}))
 	defer server.Close()
@@ -151,8 +156,8 @@ func TestStage356AmazonOrderContract(t *testing.T) {
 		got[o.ChannelOrderID] = o
 	}
 	// Not paid, not fulfillable or already shipped: not returned at all.
-	if len(page.Orders) != 4 {
-		t.Fatalf("orders = %v, want AMZ-356, AMZ-PART, AMZ-CXL and AMZ-FBA", got)
+	if len(page.Orders) != 6 {
+		t.Fatalf("orders = %v, want AMZ-356, AMZ-PART, AMZ-CXL, AMZ-FBA, AMZ-ASK and AMZ-DONE", got)
 	}
 	order := got["AMZ-356"]
 	if order.CustomerName != "Buyer" || order.ShippingState != "KA" || order.Lines[0].ChannelSKU != "AMZ-SKU" || order.Lines[0].UnitPrice != 199.5 {
@@ -169,6 +174,14 @@ func TestStage356AmazonOrderContract(t *testing.T) {
 	}
 	if o := got["AMZ-FBA"]; !o.FulfilledByChannel || o.Lines[0].ChannelLineID != "OI-4" {
 		t.Fatalf("an FBA order must be marked shipped by the channel: %#v", o)
+	}
+	// 402.14: a buyer's request not yet carried out is read with its reason;
+	// one already carried out, or an order with no request, is not.
+	if o := got["AMZ-ASK"]; !o.CancelRequested || o.CancelReason != "Ordered by mistake" || o.Status != "" {
+		t.Fatalf("a buyer's cancel request must be read: %#v", o)
+	}
+	if got["AMZ-DONE"].CancelRequested || order.CancelRequested || got["AMZ-CXL"].CancelRequested {
+		t.Fatalf("only an open buyer request is read: done=%#v plain=%#v", got["AMZ-DONE"], order)
 	}
 }
 

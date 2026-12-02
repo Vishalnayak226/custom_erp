@@ -26,7 +26,7 @@ Part 7 of 9 of the [User Guide](user-guide.md). Previous: [Master data](user-gui
 2. To look for one instead, open any report and type the question in **Find a report** — *who owes us*, *stock value*, *who posted* — and the list narrows to the reports that answer it; each report shows its question beside its name. **[report-catalog.md](report-catalog.md)** lists every one, what it answers, and what it needs from you.
 3. Set any filters the report offers (date range, store, vendor…). A required date starts on this month to date (or today for an "as of" date). The filters you last ran a report with come back when you return to it.
    - **Period.** A report with a From and To date has a **Period** list above them: *Today*, *Yesterday*, *This week* / *Last week* (weeks start on Monday), *Last 7 days*, *This month* / *Last month*, *Last 30 days*, *This quarter* / *Last quarter*, *This financial year* / *Last financial year* (April to March), *This year* / *Last year*, or *Custom*. A period fills both dates; typing a date yourself turns it back to *Custom*. A saved period is worked out again each time, so *Yesterday* is always the day before.
-   - **Several stores.** A **Store** filter that can take more than one opens the store picker: **All stores**, or **Chosen stores** ticked one by one or with **Add a region** / **Add a state** (a region or state pick switches to **Chosen stores**). The report shows the rows of the stores you ticked. A report that adds up the whole company and cannot split by store takes one store at a time; a list there answers *reads one store at a time* (GLOBAL-0002). **View Details** on a figure that is not split by store asks you to pick one store.
+   - **Several stores.** A **Store** filter that can take more than one opens the store picker: **All stores**, or **Chosen stores** ticked one by one or with **Add a region** / **Add a state** (a region or state pick switches to **Chosen stores**). The report shows the rows of the stores you ticked. **Tender-wise Sales** and **Salesman-wise Sales** show a **Store** column, one row per store, so they take several stores too (424.8). A report that adds up the whole company and cannot split by store takes one store at a time; a list there answers *reads one store at a time* (GLOBAL-0002). **View Details** on a figure that is not split by store asks you to pick one store.
    - **Your stores only.** If you work at some stores rather than all (your store access on the User or Role screen), every report, export and **View Details** shows only those stores' rows, and a store filter naming another store is refused (*You can only see reports for your own stores*). Accountants, auditors and admins see every store.
    - A report with an **image** column shows each item's main picture; one marked with a total sums that column on a **Total** line under the table.
 4. **Run.** A line above the results says exactly what was run: the filters, the number of rows, when, and your time zone; amounts are in rupees. A cell with nothing in it is blank, on screen and in a download.
@@ -312,7 +312,7 @@ A queue holding more than 1,000 rows shows its count with a **+** (*1000+*) and 
 | **Failing** | The last sync failed, or half of the last day's did | Read the error under the state |
 | **Live** | Syncing | None |
 
-Under the state is the last sync's time, with the error of a failed or held sync (passwords and tokens are masked). **N not sent** counts listings the marketplace refused at the last stock push; point at it to see their SKUs. **24h failures** counts failed syncs in the last day.
+Under the state is the last sync's time, with the error of a failed or held sync (passwords and tokens are masked). **N not sent** counts listings the marketplace refused at the last stock push; point at it to see their SKUs. **24h failures** counts failed syncs in the last day. A push of 200 Amazon listings or more goes as one feed (402.2). Until Amazon has worked through it, **Push ATS** says so; push again later. Its refusals then count under **N not sent**.
 
 **Bundles** are on **OMS settings** too (§9A.13). **Manage definitions** lists your bundles. To make one, click **New Product Bundle**, pick the **Bundle SKU** (the item customers order), a name, the fulfilment and pricing modes, then under **Components** click **+ Add Line** for each item in the bundle with its **Quantity**. The list shows the components as *SKU × quantity*. A bundle cannot contain its own SKU.
 
@@ -359,7 +359,7 @@ To answer many at once, tick them — the header box ticks the page — and use 
 
 **Accept orders automatically.** A business that does not want this step turns on **Accept channel orders automatically** (**Settings → Configuration → OMS**): channel orders are then accepted as they arrive and go straight to Pick.
 
-**OMS → On hold** is every order that arrived but could not be reserved yet: **No stock to reserve**, **Payment not confirmed**, **Address incomplete** or **An item is not mapped**. So a marketplace or website order is always on this page from the moment it comes in - waiting for your answer on **Pending Orders**, or on **On hold**. An order held for **Over credit limit** shows its owner and since when; it has no Retry, because the Store Manager approves its release in the approval inbox. An order held for **Risk check** (73.4.2.4, when your administrator switched it on) shows why under the badge, for example "COD above 5000" or "blocked PIN code"; call the customer, then press **Release** and confirm, or cancel the order. Releasing records your name on the order. An order held for something else first (payment, say) that also tripped the risk check stops at **Risk check** when that hold is released. Fix the cause (receive the stock, confirm the payment on the order's Edit, complete the address, map the channel SKU in OMS settings) and click **Retry**: the stock is reserved again and the order moves to **Pending Orders**; if it cannot be, the message says why it is still on hold. **Open** shows the order.
+**OMS → On hold** is every order that arrived but could not be reserved yet: **No stock to reserve**, **Payment not confirmed**, **Address incomplete** or **An item is not mapped**. So a marketplace or website order is always on this page from the moment it comes in - waiting for your answer on **Pending Orders**, or on **On hold**. An order held for **Over credit limit** shows its owner and since when; it has no Retry, because the Store Manager approves its release in the approval inbox. An order held for **Risk check** (73.4.2.4, when your administrator switched it on) shows why under the badge, for example "COD above 5000" or "blocked PIN code"; call the customer, then press **Release** and confirm, or cancel the order. Releasing records your name on the order. An order held for **Buyer asked to cancel** (402.14) is a marketplace order whose buyer wants it cancelled: see §9A.15. An order held for something else first (payment, say) that also tripped the risk check stops at **Risk check** when that hold is released. Fix the cause (receive the stock, confirm the payment on the order's Edit, complete the address, map the channel SKU in OMS settings) and click **Retry**: the stock is reserved again and the order moves to **Pending Orders**; if it cannot be, the message says why it is still on hold. **Open** shows the order.
 
 ### 9A.9 Pick
 
@@ -461,7 +461,13 @@ Once an administrator has connected the marketplace (Admin Guide B.3.20b), its o
 
 - **Orders the marketplace ships itself** (Amazon FBA) and orders it has already cancelled never arrive here.
 - **Cancelled in the marketplace** after the order arrived: the order here is cancelled too, with your first **Cancellation** reason code. If it can no longer be cancelled (it has shipped), or you have no Cancellation reason code, it appears in **OMS → Channel changes**. Deal with it by hand, then click **Done**.
+- **The buyer asked to cancel** (Amazon, 402.14): the order goes to **OMS → On hold** as **Buyer asked to cancel**, with the buyer's reason under the badge, so it is not packed. Cancel the request in the seller panel; the order here is then cancelled at the next sync. To ship it after all, press **Release** and confirm. The request is held once: a released order is not held again. An order already with the warehouse (its pick is out) is not held; its order page shows **Buyer cancel** with the reason and date.
 - **When you ship:** each package that is handed to the courier or dispatched goes to the marketplace once, with its items, carrier and tracking number. A split order sends each package as it leaves. The order shows **Shipment told**: *Sent*, *Failed* (point at it for the reason; it is retried by itself) or *Simulated* on a test server.
+- **Amazon Easy Ship** (402.5): Amazon's courier collects the parcel.
+  1. On **Pack**, enter the weight and the box's **L**, **W** and **H** (cm) before **Pack, bill and label**. Amazon books the pickup by them.
+  2. The courier is **Amazon Easy Ship**, booked with Amazon in its earliest pickup slot. If Amazon refused, the reason shows under the steps. Fix it (often the box size), then press **Book with Amazon** on **Ship → Make manifest**.
+  3. The parcel shows **Pickup by Amazon**. **Print label** prints Amazon's own label. A minute after booking, Amazon has made it. Until then, Print says to try again shortly. **Amazon label (PDF)** on the label saves the file.
+  4. Amazon marks the order shipped at pickup. To cancel, cancel the order in Seller Central; the booking here is cancelled when you press **Cancel** after that.
 
 ### 9A.16 A marketplace without keys: order report in, stock and dispatch sheets out (402.4)
 
@@ -486,3 +492,42 @@ A marketplace the ERP has no keys for (Myntra until its API, or any channel whos
 **Dispatch sheet.** Choose the from and to dates (today by default) and click **Dispatch sheet**. Each line dispatched to this channel on those days is listed under the marketplace's order id and order item id, with its quantity, ship date, carrier and tracking number. Upload the file in the seller panel's shipment confirmation upload. A channel without keys sends no shipment by itself, so upload the dispatch sheet after each dispatch run.
 
 **Layout.** Shows which column of the marketplace's files holds what. Until an administrator saves it, each order report's columns are found by their names, and the result says **layout guessed**.
+
+### 9A.17 Every channel on one page, and each SKU's stock switch (405.4, 405.5)
+
+**OMS → Channels** (short code **CHN**) has one row per active channel:
+
+- **State**: Live, Waiting, Failing, Paused, Stock held, Map SKUs, Sign in again, By file or Not connected, with the last sync time.
+- **Listed**: the SKUs on the channel, the units last sent, and their value at the selling price. Shopify uses its last stock and price.
+- **Today**, **7 days**, **30 days**: order value and order count, leaving out cancelled orders.
+- **Open**: orders not yet shipped.
+- **Issues**: orders on hold, channel changes waiting, SKUs to map, syncs failed in the last 24 hours, stock not sent, and SKUs whose stock is switched off. Every issue is a badge. **None** means nothing waits.
+
+The last row adds up every channel.
+
+**Check difference** compares the ERP's stock with the channel's:
+
+- **Shopify**: the stock is read back from Shopify for each store.
+- **A marketplace**: the stock is compared with the stock last sent to it.
+- **A channel worked by files**: the stock is compared with the last stock sheet.
+
+Only the SKUs that differ are listed. The **Note** says why: **Never sent**, **Refused** (with the channel's reason), or **Changed since sent**, which the next sync sends. A SKU whose stock is switched off is not checked. **Download** saves the list as a CSV.
+
+**OMS → Online selling** (short code **ONL**) lists one row per SKU and one column per channel. Each cell shows:
+
+- whether the SKU's stock is sent to that channel (**On** or **Off**);
+- the channel price;
+- the units last sent;
+- the last result: **OK**, **Error** (point at it for the reason), **Never sent** or **Off**.
+
+A SKU not on a channel shows a dash. Search by SKU or name, and narrow by channel or by **Stock**: **On**, **Off**, **With error** or **Never sent**.
+
+**Switching stock on or off** (administrators):
+
+- Click the switch in a cell. **Off** keeps the SKU's stock back from that channel: the ERP stops sending it, and the channel keeps the last number it was sent. Orders still arrive. **On** sends the stock at the next sync.
+- To switch many SKUs at once, tick them and click **Turn on** or **Turn off**. With nothing ticked, the buttons act on every SKU the search and filters match, after you confirm the count.
+- For a large list, use **Sheet**. Download the **Template**, or **This page** with today's switches. Fill one line per SKU and channel with **on** or **off**, then upload the CSV. The sheet is checked first:
+  - If any line is wrong, nothing is applied, and each wrong line is listed with its reason.
+  - Otherwise you see how many SKUs turn on, turn off or stay the same. Confirm to apply.
+
+Every switch is recorded in the audit trail (§9.1b), action **ONLINE_STOCK_SYNC**, with who made it and the SKUs. The **Stock sync** tick on a Shopify listing (§9A.13) is the same switch.

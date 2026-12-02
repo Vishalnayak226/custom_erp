@@ -1768,7 +1768,26 @@ async function previewPIMPublish(itemCode) {
     <table><thead><tr><th>Field</th><th>Previously Published</th><th>About to Publish</th></tr></thead><tbody>${
       (preview.fields || []).map(f => `<tr class="${f.changed ? 'u-fw6' : ''}"><td>${escapeHTMLText(f.field)}</td><td>${escapeHTMLText(f.old || '')}</td><td>${escapeHTMLText(f.new || '')}</td></tr>`).join('')
     }</tbody></table>
+    ${pimListingCheckMarkup(preview)}
   `;
+}
+
+// pimListingCheckMarkup (402.3): what the marketplace said when asked to
+// check the listing without listing it. Empty for a channel that cannot.
+function pimListingCheckMarkup(preview) {
+  if (preview.listing_check_error) {
+    return `<h4 class="s-db5726">Marketplace check</h4><span class="badge badge-danger">${escapeHTMLText(preview.listing_check_error)}</span>`;
+  }
+  const check = preview.listing_check;
+  if (!check) return '';
+  const issues = check.issues || [];
+  const ok = check.status !== 'INVALID';
+  const badge = { ERROR: 'badge-danger', WARNING: 'badge-warning' };
+  return `<h4 class="s-db5726">Marketplace check · ${escapeHTMLText(check.product_type || '')} <span class="badge ${ok ? 'badge-success' : 'badge-danger'}">${ok ? 'Valid' : 'Invalid'}</span></h4>${
+    issues.length ? `<table><thead><tr><th>Severity</th><th>Code</th><th>Issue</th><th>Attributes</th></tr></thead><tbody>${
+      issues.map(i => `<tr><td><span class="badge ${badge[i.severity] || 'badge-secondary'}">${escapeHTMLText(i.severity || '')}</span></td><td>${escapeHTMLText(i.code || '')}</td><td>${escapeHTMLText(i.message || '')}</td><td>${escapeHTMLText((i.attributes || []).join(', '))}</td></tr>`).join('')
+    }</tbody></table>` : ''
+  }`;
 }
 
 async function loadPIMContentDraft(itemCode) {

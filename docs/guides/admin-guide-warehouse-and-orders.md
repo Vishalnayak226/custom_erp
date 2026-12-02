@@ -75,3 +75,29 @@ Labour: `GET /api/v1/wms/labor/standard-preview?code=&qty=` (`engines/wms_labour
 **Pick sequence.** Set **Pick sequence** on a Bin to put it earlier or later on pick lists (lower first). Bins without one follow in the usual zone, aisle, rack, bin order.
 
 **Store shipping limits.** On each **Location**: **Ship channels** (comma list; blank = all), **Online orders** (No keeps it out of online routing), **Daily order cap** (0 = none), **Ship priority** (1 first). **Settings > OMS** holds, for each of channel, online switch, cap and distance, whether the rule is *hard* (store left out) or *soft* (store ranks lower; the default is hard), and **Farthest store to ship from** in km (0 = off). Import PIN, latitude and longitude into **PIN Code** (your own file; none is supplied). *Nearest Pincode* then uses real distance when the order's PIN and every candidate store's PIN are in the master, and the old PIN-number difference otherwise. A store with none of these set, and a tenant with no PIN master, route as before. A fixed channel store (a channel tied to one location) and return routing are not limited. The cap counts orders sent to the store since the business day began.
+
+#### B.3.29 Online selling switches and the Channels page (405.4, 405.5)
+
+**Who sees what.** **OMS → Channels** and **OMS → Online selling** open for every role with OMS and its integration feature. Only administrators can switch stock on or off, by cell, by ticked SKUs, by everything a filter matches, or by sheet. Other roles see **On** or **Off**. Both pages list active **Channel** records only. A channel whose stock push is paused shows *stock paused* under its name.
+
+**What a switch does.** Each SKU on each channel has one switch. It is stored on the channel's SKU mapping, its Shopify link and its listing. If any of the three is off, that SKU's stock is kept back from that channel:
+
+- The stock sync leaves the SKU out.
+- The **Stock sheet** of a channel worked by files leaves the SKU out.
+- The platform keeps the last number it was sent.
+
+Orders, prices and dispatch are not affected. Turning a SKU on sets all three back on, and the next sync sends its stock. The **Stock sync** tick on a Shopify listing (B.3.20) turns off the listing only. Turning it on also turns on the mapping and the link.
+
+**Sheet.** Columns `sku,channel,stock`, with stock `on` or `off`. The file can be up to 32 MB. A sheet is always checked first, and a sheet with any wrong line applies nothing. A line is wrong when:
+
+- the stock is not on or off;
+- the SKU or the channel is missing;
+- the channel is not active;
+- the SKU is not on that channel;
+- the same SKU and channel are already on an earlier line.
+
+**Audit.** Each change writes one audit row with the action **ONLINE_STOCK_SYNC**, the user, the channel and the SKUs. A switch that is already in the asked state writes nothing.
+
+**Difference check.** Shopify is read back live, for each Shopify location mapped to a store. Other channels are compared with the stock last sent, or with the last stock sheet, because those platforms are not asked for their number. The check lists up to 500 differing SKUs. A SKU that is switched off is not checked.
+
+**Error codes.** INTEGR-4810 (unknown **Stock** filter), INTEGR-4811 (channel unknown or not active), INTEGR-4812 (no SKU chosen), INTEGR-4813 (no SKU matches the filter), INTEGR-4814 (sheet empty, unreadable, or without the sku, channel and stock columns), INTEGR-4815 (sheet over 500,000 lines). See [Error codes](error-codes.md).
