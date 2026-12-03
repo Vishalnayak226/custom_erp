@@ -19,9 +19,11 @@ applies_to: source registries; not release acceptance
 
 # Release notes
 
-Generated from `docs/project_ledger.md`'s own Stage sections - the newest **204** of **430** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+Generated from `docs/project_ledger.md`'s own Stage sections - the newest **205** of **431** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
 
 ## 2026-12-03
+
+**444.1 undone: the owner's "test app" was the Windows Firewall prompt for `test.test`, not PrintBridge - the install offer is 441.2's again** *(public + guides, ask 444, erp-f8; 444.1 Built, not verified)*
 
 **"read telegram last image & see why it is asking. not other installation is problem" - no Windows Firewall question from the Go tests** *(cmd/installcheck + admin guide, ask 445, erp-6b; 445.1 Done)*
 

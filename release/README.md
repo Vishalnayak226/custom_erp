@@ -26,6 +26,7 @@ in this order:
 | **`Release.cmd`** | Runs every gate below on a snapshot of the tree, then commits and pushes - only if all pass. About 15 minutes. |
 | **`Deploy.cmd`** | Puts the released commit on production (app and minn): lists any change to client data and waits for you to type YES, takes a backup (checked against its sha256) and a rollback copy, deploys, checks every site (each gets up to 90 s after the restart - Caddy answers 503 for the first seconds, 0.9.0). A few minutes. |
 | **`Cleanup.cmd`** | Cleans the server now (`Cleanup.cmd -Deep` adds the deep pass). Not needed day to day: the server cleans itself every night at 03:30, and every 10 days a deep pass at 04:15. |
+| **`Approve.cmd`** | Your reason for each high-risk security change a dry run found (G6b). Shows each change with the reason a session drafted in `reports\security-ack-draft.txt`; **Y** adds it to `security-ack.txt`, **E** lets you type your own, **N** skips. Nothing is written without your key press (440.3). |
 
 Each run writes a report to `reports\` (kept on this machine, never committed).
 If a click stops, its last line says why.
@@ -35,6 +36,7 @@ If a click stops, its last line says why.
 ```
 release\
   Release.cmd  Deploy.cmd  Cleanup.cmd   the three clicks
+  Approve.cmd                            your security reasons, one key each (440.3)
   README.md                              this page
   config.json                            server, sites, local Postgres, Go
   hold.txt                               work that must not ship yet (you create it; not committed)
@@ -44,6 +46,7 @@ release\
     Invoke-Release.ps1                   gates G0-G13
     Invoke-Deploy.ps1                    the deploy click (calls deploy\deploy.ps1)
     Invoke-Cleanup.ps1                   runs deploy/server_cleanup.sh on the server now
+    Approve-SecurityAck.ps1              the approve click: your reason for each security change
     ReleaseCommon.ps1                    shared: config, the client-data scan, the phone notice
     Set-PhoneNotice.ps1                  sets up the phone notices (below)
     Watch-Telegram.ps1                   the Telegram desk: work from the phone (below)

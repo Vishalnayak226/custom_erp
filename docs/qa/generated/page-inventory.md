@@ -13,7 +13,7 @@ Stage 135.5. Each front-end file, the screens the shell routes to it, and each A
 |---|---|
 | Front-end files with screens or API calls | 156 |
 | Screens in the shell registry | 90 |
-| File-to-route actions | 1439 |
+| File-to-route actions | 1438 |
 | Registered `/api` routes | 1239 |
 | Routes no front-end file calls | 244 |
 | Calls matching no route | 5 |
@@ -238,7 +238,6 @@ Owners: not in the plan's table. Live inspection: not recorded.
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/print/agent/assignments` | `handleAgentPrinterChoices` | stickers | signed-in: stickers.default | every signed-in role | `PrinterChoices`, `ListAgentPrinters` +4 | `engines/data_healer_printer_name_test.go` +2 |
 | POST | `/api/v1/print/agent/assignments` | `handleAgentPrinterChoices` | stickers | signed-in: stickers.default | every signed-in role | `PrinterChoices`, `ListAgentPrinters` +4 | `engines/data_healer_printer_name_test.go` +2 |
-| GET | `/api/v1/system/environment` | `handleGetEnvironment` |  | signed-in: system.default | every signed-in role | `ExternalSideEffectsEnabled`, `IsSandboxTenant` +2 | `internal/server/handlers_environment_sandbox_test.go` +10 |
 
 ### `public/print-template-studio.js`
 

@@ -798,13 +798,14 @@ if ($baseLines.Count -gt 0 -and $baseLines[0] -eq '{') {
             $script:ackNeeded = Join-Path $reportDir "security-ack-needed-$ts.txt"
             $script:ownerReasons = $unread
             (@("# Release $releaseVersion dry run $ts - the owner's reason for each high-risk change, before the cut-off.",
-                "# Copy each line into release\security-ack.txt and write the reason after the '|'.") + @($unread | ForEach-Object { "$_ | " })) |
+                "# The owner answers each with release\Approve.cmd (440.3: it shows a session's draft from reports\security-ack-draft.txt and adds it on Y),",
+                "# or copies the line into release\security-ack.txt and writes the reason after the '|'.") + @($unread | ForEach-Object { "$_ | " })) |
                 Set-Content -LiteralPath $script:ackNeeded -Encoding utf8
             $report.Add('    Waiting for the owner''s reason:'); foreach ($h in $unread) { $report.Add("      $h") }
-            Note "security impact: $($unread.Count) high-risk change(s) need the owner's reason before the cut-off: $($script:ackNeeded) (the dry run goes on)"
-            Send-PhoneNotice "ERP release $releaseVersion dry run: $($unread.Count) security reason(s) needed from the owner before the cut-off - $($script:ackNeeded)" | Out-Null
+            Note "security impact: $($unread.Count) high-risk change(s) need the owner's reason before the cut-off - owner: double-click release\Approve.cmd; session: draft each reason in release\reports\security-ack-draft.txt ($($script:ackNeeded); the dry run goes on)"
+            Send-PhoneNotice "ERP release $releaseVersion dry run: $($unread.Count) security reason(s) needed from the owner before the cut-off - double-click release\Approve.cmd" | Out-Null
         } elseif ($unread.Count) {
-            Stop-Release ("security impact: {0} high-risk change(s) have no reason in release\security-ack.txt. Add one line each, '<change> | <reason>':`n{1}" -f $unread.Count, (($unread | ForEach-Object { "    $_ | " }) -join "`n"))
+            Stop-Release ("security impact: {0} high-risk change(s) have no reason in release\security-ack.txt. The owner double-clicks release\Approve.cmd, or adds one line each, '<change> | <reason>':`n{1}" -f $unread.Count, (($unread | ForEach-Object { "    $_ | " }) -join "`n"))
         }
         $report.Add('    Accepted by the owner (release\security-ack.txt):')
         foreach ($h in $highLines) { if ($acks.ContainsKey($h)) { $report.Add("      $h - $($acks[$h])") } }

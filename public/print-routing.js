@@ -275,35 +275,11 @@ function neverReached() {
 
 const onWindows = () => /\bwin/i.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || '');
 
-// 444.1 (user, 2026-12-03: "not to ask the test server installation stop
-// not other thing"): the install is offered by itself only on a live client
-// site. PrintBridge's universal build answers wholeops.in addresses only, so on
-// a test copy (Railway, localhost, a sandbox client) it never answers and the
-// page took it for missing. A live site is a wholeops.in address, or a server
-// that runs ENV=production with outside calls on (Railway runs production with
-// them off). There a sticker Print offers it until PrintBridge answers (441.2)
-// and other prints once per browser (203.1).
-export function isLiveSite(host, env) {
-  if (/(^|\.)wholeops\.in$/i.test(String(host || ''))) return true;
-  return !!env && env.env === 'production' && env.external_side_effects === true && !env.sandbox;
-}
-let liveSite = null;
-async function onLiveSite() {
-  if (liveSite === null) {
-    let env = null;
-    const host = window.location?.hostname || '';
-    if (!isLiveSite(host, null)) {
-      try {
-        const res = await window.apiFetch('/api/v1/system/environment');
-        env = res && res.ok ? await res.json() : null;
-      } catch (_) { /* no answer: not live */ }
-    }
-    liveSite = isLiveSite(host, env);
-  }
-  return liveSite;
-}
-async function shouldOffer(kind) {
-  if (!onWindows() || !await onLiveSite()) return false;
+// 441.2 (user, 2026-12-03: "Never fail print bridge required"): stickers go
+// through PrintBridge, so every sticker Print offers it until it answers;
+// other prints are offered it once per browser, as before.
+function shouldOffer(kind) {
+  if (!onWindows()) return false;
   if (printKindFor(kind) === 'Sticker') return true;
   if (offeredNow) return false;
   try { return !localStorage.getItem(OFFERED_KEY); } catch (_) { return false; }
@@ -395,7 +371,7 @@ export async function printNoDialog(kind, location, trySilent, browserPrint) {
     // (resolveAgentPrinter falls back to one) does not mean this computer can
     // print to it; "did not print" is for a computer that has had PrintBridge.
     if (neverReached()) {
-      if (await shouldOffer(kind) && await offerInstall()) continue; // installed - print silently now
+      if (shouldOffer(kind) && await offerInstall()) continue; // installed - print silently now
       lastPrint.channel = 'browser'; await browserPrint(); return true;
     }
     if (!await silentSetUp(kind, location)) {
