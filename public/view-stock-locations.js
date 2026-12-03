@@ -206,9 +206,20 @@ function drawTxns() {
 
 // --- Move Stock -------------------------------------------------------------
 
+// moveItemCell is a move's item, or its item count and source when it moved a
+// document's lines together (ask 432).
+function moveItemCell(m) {
+  let lines = m.lines;
+  if (typeof lines === 'string') { try { lines = JSON.parse(lines); } catch (e) { lines = null; } }
+  const src = m.source_doc ? ` · ${esc(m.source_doc)}` : '';
+  if (!Array.isArray(lines) || !lines.length) return `${esc(m.item_name || m.sku)}<div class="txn-hint">${esc(m.sku)}${src}</div>`;
+  const names = lines.map(l => l.item_name || l.sku).join(', ');
+  return `<span title="${esc(names)}">${lines.length} items</span><div class="txn-hint">${esc(names.length > 60 ? names.slice(0, 57) + '...' : names)}${src}</div>`;
+}
+
 export async function renderStockMovesView(container) {
   const [movesRes, data, working] = await Promise.all([
-    apiFetch('/api/v1/doc/StockMove?limit=100'),
+    apiFetch('/api/v1/doc/StockMove?sort=recent&limit=100'), // 432.1: newest first, so a saved move shows on top
     loadSetup(),
     loadViewModule('/view-store.js?v=1').then(m => m.ensureWorkingStore()).catch(() => ({ code: sessionStore() })),
   ]);
@@ -230,7 +241,7 @@ export async function renderStockMovesView(container) {
   list.innerHTML = `<table>
     <thead><tr><th>Move</th><th>Store</th><th>Item</th><th>Qty</th><th>From</th><th>To</th><th>Reason</th><th>By</th></tr></thead>
     <tbody>${(Array.isArray(moves) ? moves : []).map(m => `<tr>
-      <td>${copyableCell(m.id, m.id)}</td><td>${esc(storeName(m.location))}</td><td>${esc(m.item_name || m.sku)}<div class="txn-hint">${esc(m.sku)}</div></td>
+      <td>${copyableCell(m.id, m.id)}</td><td>${esc(storeName(m.location))}</td><td>${moveItemCell(m)}</td>
       <td>${esc(m.qty)}</td><td>${esc(name(m.from_location))}</td><td>${esc(name(m.to_location))}</td><td>${esc(m.reason || '')}</td><td>${esc(m.moved_by || '')}</td>
     </tr>`).join('') || '<tr><td colspan="8" class="s-306094">No stock moves yet.</td></tr>'}</tbody></table>`;
 
@@ -239,11 +250,17 @@ export async function renderStockMovesView(container) {
   form.style.padding = '24px';
   form.innerHTML = `
     <p class="txn-hint s-1ff0dd">At <b>${esc(storeName(store))}</b>.</p>
+    <div class="s-270dd3 s-1ff0dd">
+      <div class="form-group s-ef0b7a"><label class="form-label" for="sm-doc">By transaction</label>
+        <input type="text" id="sm-doc" class="form-input" placeholder="GRN, TI or TO number" autocomplete="off"></div>
+      <div><button type="button" class="btn btn-outline" id="sm-doc-load">Load items</button></div>
+    </div>
+    <div id="sm-doc-box" class="s-1ff0dd" hidden></div>
     <div class="s-270dd3">
-      <div class="form-group s-ef0b7a"><label class="form-label" for="sm-item-display">Item</label>
+      <div class="form-group s-ef0b7a sm-one"><label class="form-label" for="sm-item-display">Item</label>
         <input type="text" id="sm-item-display" class="form-input" placeholder="Scan or search the item" autocomplete="off">
         <input type="hidden" id="sm-item"></div>
-      <div class="form-group s-ef0b7a"><label class="form-label" for="sm-qty">Quantity</label>
+      <div class="form-group s-ef0b7a sm-one"><label class="form-label" for="sm-qty">Quantity</label>
         <input type="number" id="sm-qty" class="form-input" min="1" step="1" value="1"></div>
       <div class="form-group s-ef0b7a"><label class="form-label" for="sm-from">From</label>
         <select id="sm-from" class="form-input">${movable.map(l => `<option value="${esc(l.code)}" ${l.code === fromCode ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></div>
@@ -269,17 +286,70 @@ export async function renderStockMovesView(container) {
     el.textContent = (b.locations || []).map(l => `${l.name} ${l.qty}${l.sellable ? ' (sells)' : ''}`).join(' · ') || 'No stock of this item here.';
   };
   document.getElementById('sm-item').addEventListener('change', showBalance);
+
+  // Ask 432: by transaction - a GRN, a TI (its TO number) or a TO loads its
+  // items, and they move together under one number.
+  let doc = null;
+  const box = document.getElementById('sm-doc-box');
+  const pick = (id, code, not) => {
+    const sel = document.getElementById(id);
+    const ok = movable.some(l => l.code === code && l.code !== not);
+    const alt = (movable.find(l => l.code !== not) || {}).code;
+    if (ok) sel.value = code; else if (sel.value === not && alt) sel.value = alt;
+  };
+  const drawDoc = () => {
+    form.querySelectorAll('.sm-one').forEach(el => { el.hidden = !!doc; });
+    box.hidden = !doc;
+    if (!doc) { box.innerHTML = ''; return; }
+    const units = doc.lines.reduce((s, l) => s + (Number(l.qty) || 0), 0);
+    box.innerHTML = `<p class="txn-hint">${esc(doc.kind)} <b>${esc(doc.number)}</b> · ${doc.lines.length} item${doc.lines.length === 1 ? '' : 's'} · ${units} units
+      <button type="button" class="btn btn-outline btn-sm" data-sm-clear>Clear</button></p>
+      <table><thead><tr><th>Item</th><th class="num">Qty</th><th></th></tr></thead><tbody>${doc.lines.map((l, i) => `<tr>
+        <td>${esc(l.name || l.sku)}<div class="txn-hint">${esc(l.sku)}</div></td>
+        <td class="num"><input type="number" class="form-input" min="0" step="1" value="${esc(l.qty)}" data-sm-qty="${i}" aria-label="Qty of ${esc(l.sku)}"></td>
+        <td><button type="button" class="action-btn action-btn-danger" data-sm-remove="${i}">Remove</button></td></tr>`).join('')}</tbody></table>`;
+  };
+  box.addEventListener('click', (e) => {
+    if (e.target.closest('[data-sm-clear]')) { doc = null; drawDoc(); return; }
+    const rm = e.target.closest('[data-sm-remove]');
+    if (rm) { doc.lines.splice(Number(rm.dataset.smRemove), 1); if (!doc.lines.length) doc = null; drawDoc(); }
+  });
+  box.addEventListener('change', (e) => {
+    const q = e.target.closest('[data-sm-qty]');
+    if (q && doc) { doc.lines[Number(q.dataset.smQty)].qty = Math.max(0, parseInt(q.value, 10) || 0); drawDoc(); }
+  });
+  const loadDoc = async () => {
+    const number = document.getElementById('sm-doc').value.trim();
+    if (!number) return;
+    const res = await apiFetch(`/api/v1/stock-locations/doc-lines?for=move&store=${encodeURIComponent(store)}&doc=${encodeURIComponent(number)}`);
+    if (!res) return;
+    if (!res.ok) { await showApiError(res, 'The items were not loaded.'); return; }
+    doc = await res.json();
+    pick('sm-from', doc.from_location, '');
+    pick('sm-to', doc.to_location, document.getElementById('sm-from').value);
+    document.getElementById('sm-doc').value = '';
+    drawDoc();
+  };
+  document.getElementById('sm-doc-load').addEventListener('click', () => guardAgainstDoubleSubmit(document.getElementById('sm-doc-load'), 'Loading...', loadDoc));
+  document.getElementById('sm-doc').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('sm-doc-load').click(); } });
+
   document.getElementById('sm-save').addEventListener('click', () => guardAgainstDoubleSubmit(document.getElementById('sm-save'), 'Moving...', async () => {
     const body = {
       store, sku: document.getElementById('sm-item').value.trim(), qty: parseInt(document.getElementById('sm-qty').value, 10) || 0,
       from_location: document.getElementById('sm-from').value, to_location: document.getElementById('sm-to').value,
       reason: document.getElementById('sm-reason').value.trim(),
     };
+    if (doc) {
+      const lines = doc.lines.filter(l => Number(l.qty) > 0).map(l => ({ sku: l.sku, qty: Number(l.qty) }));
+      if (!lines.length) { showToast('Every quantity is 0: nothing to move.', { variant: 'danger' }); return; }
+      Object.assign(body, { sku: '', qty: 0, lines, source_doc: doc.number });
+    }
     const res = await apiFetch('/api/v1/stock-locations/move', { method: 'POST', body: JSON.stringify(body) });
     if (!res) return;
     if (!res.ok) { await showApiError(res, 'The stock was not moved.'); return; }
     const out = await res.json();
-    showToast(`${out.id}: ${body.qty} moved from ${name(body.from_location)} to ${name(body.to_location)}.`, { variant: 'success' });
+    const what = body.lines ? `${body.lines.length} item${body.lines.length === 1 ? '' : 's'}` : body.qty;
+    showToast(`${out.id}: ${what} moved from ${name(body.from_location)} to ${name(body.to_location)}.`, { variant: 'success' });
     txnDone('stock-moves-screen');
     renderView('stock-moves');
   }));

@@ -106,6 +106,12 @@ func (c *Config) defaults() {
 	}
 	if c.listen == nil {
 		c.listen = func(addr string) error {
+			// 445.1: Windows is only a dev or test box (96.1). There the
+			// port is tried on loopback, so Windows Firewall does not ask
+			// about each new test.test.exe that go test builds.
+			if runtime.GOOS == "windows" {
+				addr = "127.0.0.1" + addr
+			}
 			l, err := net.Listen("tcp", addr)
 			if err != nil {
 				return err

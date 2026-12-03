@@ -103,6 +103,32 @@ type opsRunRow struct {
 	Message     *string `json:"message,omitempty"`
 }
 
+// failedRunCode is the catalog code and message of a failed run in the
+// history. Item 380.2: DR-0212 (checksum mismatch) only when the run's detail
+// says the checksum did not match - restore_drill.sh and manage.ps1 both write
+// "checksum" then; any other failed restore or drill (stopped before a
+// result, an integrity check, pg_restore) is DR-0215 and shows its own detail.
+func failedRunCode(runType, detail string) (string, string) {
+	d := strings.TrimSpace(detail)
+	var code string
+	switch runType {
+	case "backup":
+		code = "DR-0211"
+	case "restore", "restore_drill":
+		code = "DR-0215"
+		if strings.Contains(strings.ToLower(d), "checksum") {
+			code = "DR-0212"
+		}
+	default:
+		return "", ""
+	}
+	msg := errorCatalog[code].UserMessage
+	if code == "DR-0215" && d != "" {
+		msg = "Restore drill failed: " + d
+	}
+	return code, msg
+}
+
 func handleBackupStatus(w http.ResponseWriter, r *http.Request) {
 	role := r.Header.Get("Resolved-Role")
 	if !requireSuperAdmin(w, r, role) {
@@ -130,17 +156,10 @@ func handleBackupStatus(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if o.Status == "failed" {
-			var code string
-			switch o.RunType {
-			case "backup":
-				code = "DR-0211" // "Backup failed"
-			case "restore", "restore_drill":
-				code = "DR-0212" // "Restore checksum mismatch" - the only DR restore-failure scenario in the catalog; Restore-Database/Invoke-RestoreDrill's other failure reasons (pg_restore error, missing backup) reuse it too since there's no separate generic-restore-failure row.
-			}
+			code, msg := failedRunCode(o.RunType, o.Detail)
 			if code != "" {
-				entry := errorCatalog[code]
 				o.Code = &code
-				o.Message = &entry.UserMessage
+				o.Message = &msg
 			}
 		}
 		history = append(history, o)

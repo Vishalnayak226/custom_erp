@@ -56,7 +56,8 @@ the next send.
    `read_locations`, `read_orders`, `write_orders`, `read_customers`,
    `write_merchant_managed_fulfillment_orders`, `write_publications` (and
    `read_shopify_payments_payouts` for payouts, `write_locations` for the
-   ERP to make locations); **Release**. **Install app**
+   ERP to make locations, `write_customers` and `write_discounts` for CRM's
+   segments and coupon codes); **Release**. **Install app**
    and approve it on Shopify's page. Copy the **Client ID** and **Client
    secret** from **Settings**. Set the shop's store currency to Indian rupee
    (INR): the ERP sends rupee prices, and a new store starts in US dollars.

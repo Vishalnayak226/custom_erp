@@ -217,7 +217,7 @@ export async function silentSetUp(kind, location) {
 // 'retry' | 'browser' | 'cancel'. Stage 133.5: a setup reason (no printer
 // chosen, no OS printer name, the server refused the print) says itself what
 // to fix; the PrintBridge advice is only for the agent and the printer.
-export function explainFailure(kind, reason, setup = false) {
+export function explainFailure(kind, reason, setup = false, canInstall = false) {
   return new Promise((resolve) => {
     const backdrop = document.getElementById('custom-dialog-container');
     if (!backdrop) { resolve('cancel'); return; }
@@ -227,7 +227,11 @@ export function explainFailure(kind, reason, setup = false) {
     document.getElementById('custom-dialog-title').textContent = `${kind} did not print`;
     document.getElementById('custom-dialog-message').textContent = setup && reason ? reason :
       `${reason || 'PrintBridge did not answer.'} Check that PrintBridge is running on this computer and the printer is on and loaded, then Retry.`;
-    extra.innerHTML = '<button type="button" class="btn btn-outline btn-sm s-56f435" id="custom-dialog-browser">Print with the browser instead</button>';
+    // 441.2: PrintBridge not answering after its wake - removed, or broken -
+    // is one click from being installed again.
+    const install = canInstall && !setup && onWindows() && window.PrintAgent && !window.PrintAgent.isConnected?.();
+    extra.innerHTML = (install ? '<button type="button" class="btn btn-outline btn-sm s-56f435" id="custom-dialog-install">Install PrintBridge</button> ' : '') +
+      '<button type="button" class="btn btn-outline btn-sm s-56f435" id="custom-dialog-browser">Print with the browser instead</button>';
     extra.classList.remove('hidden');
     ok.textContent = 'Retry';
     const cancel = document.getElementById('custom-dialog-cancel-btn');
@@ -249,6 +253,7 @@ export function explainFailure(kind, reason, setup = false) {
     cancel.addEventListener('click', () => done('cancel'));
     document.getElementById('custom-dialog-close-btn').addEventListener('click', () => done('cancel'));
     document.getElementById('custom-dialog-browser').addEventListener('click', () => done('browser'));
+    if (install) document.getElementById('custom-dialog-install').addEventListener('click', () => done('install'));
   });
 }
 
@@ -268,16 +273,46 @@ function neverReached() {
   try { return !localStorage.getItem('erp_printbridge_seen'); } catch (_) { return false; }
 }
 
-function shouldOffer() {
+const onWindows = () => /\bwin/i.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || '');
+
+// 444.1 (user, 2026-12-03: "not to ask the test server installation stop
+// not other thing"): the install is offered by itself only on a live client
+// site. PrintBridge's universal build answers wholeops.in addresses only, so on
+// a test copy (Railway, localhost, a sandbox client) it never answers and the
+// page took it for missing. A live site is a wholeops.in address, or a server
+// that runs ENV=production with outside calls on (Railway runs production with
+// them off). There a sticker Print offers it until PrintBridge answers (441.2)
+// and other prints once per browser (203.1).
+export function isLiveSite(host, env) {
+  if (/(^|\.)wholeops\.in$/i.test(String(host || ''))) return true;
+  return !!env && env.env === 'production' && env.external_side_effects === true && !env.sandbox;
+}
+let liveSite = null;
+async function onLiveSite() {
+  if (liveSite === null) {
+    let env = null;
+    const host = window.location?.hostname || '';
+    if (!isLiveSite(host, null)) {
+      try {
+        const res = await window.apiFetch('/api/v1/system/environment');
+        env = res && res.ok ? await res.json() : null;
+      } catch (_) { /* no answer: not live */ }
+    }
+    liveSite = isLiveSite(host, env);
+  }
+  return liveSite;
+}
+async function shouldOffer(kind) {
+  if (!onWindows() || !await onLiveSite()) return false;
+  if (printKindFor(kind) === 'Sticker') return true;
   if (offeredNow) return false;
-  const platform = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || '';
-  if (!/\bwin/i.test(platform)) return false;
   try { return !localStorage.getItem(OFFERED_KEY); } catch (_) { return false; }
 }
 
 // offerInstall resolves true once PrintBridge answers, false when the user
-// prints through the browser instead.
-function offerInstall() {
+// prints through the browser instead. now (441.2) starts the download at
+// once, for a box whose own button already said Install.
+function offerInstall(now = false) {
   offeredNow = true;
   try { localStorage.setItem(OFFERED_KEY, String(Date.now())); } catch (_) { /* storage blocked */ }
   return new Promise((resolve) => {
@@ -340,6 +375,7 @@ function offerInstall() {
     });
     cancel.addEventListener('click', () => done(false));
     document.getElementById('custom-dialog-close-btn').addEventListener('click', () => done(false));
+    if (now) ok.click();
   });
 }
 
@@ -359,14 +395,18 @@ export async function printNoDialog(kind, location, trySilent, browserPrint) {
     // (resolveAgentPrinter falls back to one) does not mean this computer can
     // print to it; "did not print" is for a computer that has had PrintBridge.
     if (neverReached()) {
-      if (shouldOffer() && await offerInstall()) continue; // installed - print silently now
+      if (await shouldOffer(kind) && await offerInstall()) continue; // installed - print silently now
       lastPrint.channel = 'browser'; await browserPrint(); return true;
     }
     if (!await silentSetUp(kind, location)) {
       lastPrint.channel = 'browser'; await browserPrint(); return true;
     }
-    const choice = await explainFailure(printKindFor(kind), why.reason || '', why.setup);
+    const choice = await explainFailure(printKindFor(kind), why.reason || '', why.setup, true);
     if (choice === 'retry') continue;
+    if (choice === 'install') {
+      if (await offerInstall(true)) continue; // reinstalled - print silently now
+      lastPrint.channel = 'browser'; await browserPrint(); return true;
+    }
     if (choice === 'browser') { lastPrint.channel = 'browser'; await browserPrint(); return true; }
     return false;
   }

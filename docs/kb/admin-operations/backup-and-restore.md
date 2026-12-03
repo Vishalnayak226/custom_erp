@@ -4,7 +4,7 @@ section: Admin & Operations
 order: 10
 summary: Back up every environment on a schedule, prove the backups actually restore, and know exactly what to run when you need one back.
 audience: admin
-last_verified: 2026-09-03
+last_verified: 2026-12-03
 screens: [system-status]
 doc_id: DOC-2C77FEF66D
 type: procedure
@@ -14,7 +14,7 @@ approvers: [documentation-maintainer, documentation-maintainer]
 applies_to: source documentation; scoped release acceptance required
 authority: canonical
 confidentiality: internal
-review_by: 2026-10-09
+review_by: 2027-03-03
 supersedes: none
 superseded_by: none
 verification_scope: metadata and lifecycle classification; domain acceptance pending
@@ -124,13 +124,13 @@ recorded and shows up on the **System Status** screen.
 
 Everything above is the Windows dev/test/live stack, driven by `manage.ps1`.
 The production host is a separate machine with its own installer
-(`deploy/install_backup_cron.sh`) and its own retention policy: **14 days,
-kept on that machine only** — there is deliberately no off-host copy today,
-because that would need storage credentials that do not exist yet in this
-deployment. Losing the host loses its backups with it, which is the
-trade-off that decision accepts. If your deployment needs a longer or
-off-host retention policy, that is a configuration change to make
-deliberately, not something this page can decide for you.
+(`deploy/install_backup_cron.sh`) and its own retention policy: **14 days
+on that machine**. Until the `OFFSITE_S3_*` settings are in `/etc/erp/erp.env`,
+nothing is copied off the host, so losing the host loses its backups with it.
+With them set, the nightly backup also uploads each dump to a private
+S3-compatible bucket (see the admin guide, security and operations).
+`deploy/restore_drill.sh` proves the newest backup restores into a scratch
+database.
 
 The installer is idempotent and runs one real backup immediately as part of
 installing itself — a cron line existing is not evidence that a backup

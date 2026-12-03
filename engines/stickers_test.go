@@ -193,3 +193,59 @@ func TestPickStickerTemplateRuleOrder(t *testing.T) {
 		t.Errorf("no default: got %+v by %q, want the standard label", got, rule)
 	}
 }
+
+// TestStickerPrintCarriesTemplateDesignOnce (441.1): the print's answer
+// carries each template's design on its first label, so the browser never
+// reads the template again (minn, 2026-12-03: that read was refused and the
+// print stopped). A template saved without a design still says so with "{}".
+func TestStickerPrintCarriesTemplateDesignOnce(t *testing.T) {
+	db.InitDB(testConnStr())
+	tenantID, schema := uniqueLifecycleTenant(t)
+	defer dropLifecycleTenant(tenantID, schema)
+	if _, err := ProvisionTenantSchema(tenantID, schema, "0.1.0-test"); err != nil {
+		t.Fatalf("ProvisionTenantSchema: %v", err)
+	}
+	design := `{"v":2,"settings":{"per_row":3,"direction":"vertical","flip":true},"assets":{}}`
+	docs := []struct {
+		id, doctype string
+		data        map[string]interface{}
+	}{
+		{"TPL-441A", "StickerTemplate", map[string]interface{}{"code": "TPL-441A", "name": "Seznik", "status": "Active",
+			"label_width_mm": 100, "label_height_mm": 14.3, "elements": "[]", "design": design}},
+		{"TPL-441B", "StickerTemplate", map[string]interface{}{"code": "TPL-441B", "name": "Plain", "status": "Active",
+			"label_width_mm": 50, "label_height_mm": 25, "elements": "[]"}},
+		{"ITEM-441-1", "Item", map[string]interface{}{"code": "S441-1", "name": "Ring", "sticker_template": "TPL-441A"}},
+		{"ITEM-441-2", "Item", map[string]interface{}{"code": "S441-2", "name": "Chain", "sticker_template": "TPL-441A"}},
+		{"ITEM-441-3", "Item", map[string]interface{}{"code": "S441-3", "name": "Box", "sticker_template": "TPL-441B"}},
+		{"ITEM-441-4", "Item", map[string]interface{}{"code": "S441-4", "name": "No template"}},
+		{"PRN-441", "Printer", map[string]interface{}{"code": "PRN-441", "name": "Tags", "status": "Active"}},
+	}
+	for _, d := range docs {
+		raw, _ := json.Marshal(d.data)
+		if _, err := db.DB.Exec("INSERT INTO "+schema+".documents (id, doctype, data, status, created_by) VALUES ($1, $2, $3, 'Active', 'system')", d.id, d.doctype, raw); err != nil {
+			t.Fatal(err)
+		}
+	}
+	labels, err := PrintStickers(tenantID, []string{"S441-1", "S441-2", "S441-3", "S441-4"}, "PRN-441", "admin", "", 1, StickerPrintOptions{Preview: true})
+	if err != nil || len(labels) != 4 {
+		t.Fatalf("print: %v %v", labels, err)
+	}
+	labels[1].TemplateDesign = "stale" // a value already on a later label is cleared
+	AttachStickerTemplateDesigns(tenantID, labels)
+	want := []struct{ template, design string }{
+		{"TPL-441A", design}, {"TPL-441A", ""}, {"TPL-441B", "{}"}, {"", ""},
+	}
+	for i, w := range want {
+		if labels[i].TemplateID != w.template || labels[i].TemplateDesign != w.design {
+			t.Errorf("label %d: template %q design %q, want %q %q", i, labels[i].TemplateID, labels[i].TemplateDesign, w.template, w.design)
+		}
+	}
+	raw, _ := json.Marshal(labels[0])
+	if !strings.Contains(string(raw), `"template_design":`) {
+		t.Errorf("the first label's JSON carries template_design: %s", raw)
+	}
+	raw, _ = json.Marshal(labels[1])
+	if strings.Contains(string(raw), `"template_design"`) {
+		t.Errorf("a later label of the same template carries no design: %s", raw)
+	}
+}

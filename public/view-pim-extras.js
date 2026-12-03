@@ -59,13 +59,13 @@ async function renderRelations(container, itemCode) {
     if (!res.ok) { const d = await res.json().catch(() => ({})); err.textContent = d.error || 'The relation was not saved.'; err.classList.remove('hidden'); return; }
     err.classList.add('hidden');
     txnDone(id);
-    renderView('pim');
+    renderView(`pim:${currentPIMTab}`);
   });
   list.querySelectorAll('[data-pr-del]').forEach(btn => btn.addEventListener('click', async () => {
     btn.disabled = true;
     const res = await apiFetch(`/api/v1/doc/ProductRelation/${encodeURIComponent(btn.dataset.prDel)}`, { method: 'DELETE' });
     if (res && !res.ok) { btn.disabled = false; showApiError(res, 'The relation was not removed.'); return; }
-    renderView('pim');
+    renderView(`pim:${currentPIMTab}`);
   }));
 }
 
@@ -118,14 +118,14 @@ async function renderPIMItemChanges(container, itemCode) {
     if (!res.ok) { await formError(res, err, 'The change was not saved.'); return; }
     err.classList.add('hidden');
     txnDone(id);
-    renderView('pim');
+    renderView(`pim:${currentPIMTab}`);
   });
   list.querySelectorAll('[data-sc-cancel]').forEach(btn => btn.addEventListener('click', async () => {
     btn.disabled = true;
     const row = rows.find(x => x.id === btn.dataset.scCancel);
     const res = await apiFetch(`/api/v1/doc/ScheduledItemChange/${encodeURIComponent(btn.dataset.scCancel)}`, { method: 'POST', body: JSON.stringify({ ...row, status: 'Cancelled' }) });
     if (res && !res.ok) { btn.disabled = false; showApiError(res, 'The change was not cancelled.'); return; }
-    renderView('pim');
+    renderView(`pim:${currentPIMTab}`);
   }));
 }
 
@@ -166,6 +166,6 @@ async function renderPIMItemMerge(container, itemCode) {
     if (!res) return;
     if (!res.ok) { await formError(res, err, 'The merge was not done.'); return; }
     txnDone(id);
-    renderView('pim');
+    renderView(`pim:${currentPIMTab}`);
   });
 }

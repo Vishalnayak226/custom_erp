@@ -12,9 +12,16 @@ import (
 // step's own role setting (Configuration > Procurement > "Goods receipt: who
 // may ..."), blank meaning every role that can edit goods receipts.
 
-// grnStepGate checks the GRN right and, for a step, the step's role list.
+// grnStepGate checks the GRN right, the receipt's store and, for a step, the
+// step's role list. 439.3: a store user could open and do the steps of
+// another store's receipt by sending its id; every route with an {id} now
+// holds the receipt to the read rule its list uses (requireRecordInScope),
+// so another store's receipt answers as not found.
 func grnStepGate(w http.ResponseWriter, r *http.Request, action, step string) bool {
 	if !requireDocPermission(w, r, "GRN", action, "You do not have permission to work on goods receipts") {
+		return false
+	}
+	if id := r.PathValue("id"); id != "" && !requireRecordInScope(w, r, "GRN", id, "goods receipt "+action) {
 		return false
 	}
 	if step != "" && !engines.GRNStepAllowed(r.Header.Get("Resolved-Tenant-ID"), r.Header.Get("Resolved-Role"), step) {

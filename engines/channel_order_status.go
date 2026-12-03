@@ -76,9 +76,10 @@ func applyChannelCancellation(tenantID, schema, channel, channelOrderID string) 
 // booking's carrier and tracking. It is called whenever an order's dispatch
 // count changes, so a split order sends each package as it goes.
 func queueChannelShipments(tenantID, schema, orderID string) {
-	var channel, ref string
-	_ = db.DB.QueryRow(fmt.Sprintf(`SELECT COALESCE(data->>'channel', ''), COALESCE(data->>'channel_order_id', '') FROM %s.documents WHERE doctype = 'SalesOrder' AND id = $1`, schema), orderID).Scan(&channel, &ref)
-	if channel == "" || ref == "" || isShopifyChannel(tenantID, channel) {
+	var channel, ref, fba string
+	_ = db.DB.QueryRow(fmt.Sprintf(`SELECT COALESCE(data->>'channel', ''), COALESCE(data->>'channel_order_id', ''), COALESCE(data->>'fba_location', '') FROM %s.documents WHERE doctype = 'SalesOrder' AND id = $1`, schema), orderID).Scan(&channel, &ref, &fba)
+	// 402.9: Amazon shipped an FBA order itself, so it is told nothing.
+	if channel == "" || ref == "" || fba != "" || isShopifyChannel(tenantID, channel) {
 		return
 	}
 	cfg, err := LoadChannelRuntimeConfig(tenantID, channel)

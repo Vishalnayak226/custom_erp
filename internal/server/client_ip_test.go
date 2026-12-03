@@ -116,3 +116,44 @@ func TestClientIP(t *testing.T) {
 		}
 	})
 }
+
+// 422.1: behind Railway's edge the client is in X-Real-IP, the edge node at
+// the right of X-Forwarded-For. With TRUSTED_CLIENT_IP_HEADER set, the header
+// is read - only from a trusted proxy peer, and only when it holds an address.
+func TestTrustedClientIPHeader(t *testing.T) {
+	origTrust, origNets, origHeader := trustProxy, trustedProxyNets, trustedClientIPHeader
+	defer func() { trustProxy, trustedProxyNets, trustedClientIPHeader = origTrust, origNets, origHeader }()
+	trustProxy, trustedProxyNets = true, loadTrustedProxyNets()
+	request := func(remoteAddr, xff, real string) *http.Request {
+		r := &http.Request{RemoteAddr: remoteAddr, Header: http.Header{}}
+		r.Header.Set("X-Forwarded-For", xff)
+		if real != "" {
+			r.Header.Set("X-Real-IP", real)
+		}
+		return r
+	}
+	railway := func(real string) *http.Request {
+		return request("10.0.0.2:5000", "203.0.113.9, 152.233.10.20", real)
+	}
+
+	trustedClientIPHeader = ""
+	if got := clientIP(railway("203.0.113.9")); got != "152.233.10.20" {
+		t.Fatalf("off: got %q, want today's walk (the edge node)", got)
+	}
+	trustedClientIPHeader = "X-Real-IP"
+	if got := clientIP(railway("203.0.113.9")); got != "203.0.113.9" {
+		t.Errorf("on: got %q, want the client from X-Real-IP", got)
+	}
+	if got := clientIP(railway(" 2001:db8::7 ")); got != "2001:db8::7" {
+		t.Errorf("an IPv6 client: got %q", got)
+	}
+	if got := clientIP(request("198.51.100.4:5000", "", "1.2.3.4")); got != "198.51.100.4" {
+		t.Errorf("a direct caller set the header and got %q - only a trusted proxy peer may", got)
+	}
+	if got := clientIP(railway("not-an-ip")); got != "152.233.10.20" {
+		t.Errorf("a junk header: got %q, want the walk", got)
+	}
+	if got := clientIP(railway("")); got != "152.233.10.20" {
+		t.Errorf("no header: got %q, want the walk", got)
+	}
+}

@@ -1,6 +1,7 @@
 package engines
 
 import (
+	"custom_erp/db"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -44,9 +45,27 @@ func invRows(tenantID, schema string, p map[string]string) ([]*catRow, error) {
 		}
 		out = append(out, &catRow{ID: store + "/" + sku, Created: at, H: map[string]interface{}{
 			"location": store, "sku": sku, "on_hand": onHand, "available": avail, "committed": committed, "reserved": reserved,
-			"in_transit": transit, "blocked": blocked, "qc_hold": qc, "damaged": damaged}})
+			"in_transit": transit, "blocked": blocked, "qc_hold": qc, "damaged": damaged, "current": true}})
 	}
 	return out, rows.Err()
+}
+
+// invOwnQty is the row's on-hand stock less the units a vendor still owns at
+// that store (memo units, units a GRN rejected): what every stock value
+// counts, as Inventory Valuation does (370.26). Only today's stock rows
+// (invRows) take the cut; a period's closing stock is left as it is.
+func invOwnQty(r *catRow) float64 {
+	onHand := r.hn("on_hand")
+	if r.H["current"] != true || onHand <= 0 {
+		return onHand
+	}
+	loc := r.hs("location")
+	held, ok := r.lk.extra["vendor_held/"+loc].(map[string]float64)
+	if !ok {
+		held = vendorHeldBySKU(db.DB, r.lk.schema, loc)
+		r.lk.extra["vendor_held/"+loc] = held
+	}
+	return onHand - math.Min(held[r.sku()], onHand)
 }
 
 // invBin is the first bin holding the SKU at the store (bin_stock).
@@ -163,7 +182,7 @@ var invCols = map[string]catFn{
 	"Blocked Qty":       catHN("blocked"),
 	"In-Transit Qty":    catHN("in_transit"),
 	"Closing Stock Qty": catHN("on_hand"),
-	"MRP Value":         func(r *catRow) interface{} { return r.hn("on_hand") * invMRP(r) },
+	"MRP Value":         func(r *catRow) interface{} { return invOwnQty(r) * invMRP(r) },
 	"Stock Status":      func(r *catRow) interface{} { return invStockStatus(r) },
 	"Location Code":     catStoreCode,
 	"Location Name":     catStoreName,
@@ -195,14 +214,14 @@ var invCols = map[string]catFn{
 	"Last GRN Date":                 func(r *catRow) interface{} { g, _ := invLastMoves(r); return g },
 	"Last Sale Date":                func(r *catRow) interface{} { _, s := invLastMoves(r); return s },
 	"Unique Design Count":           func(r *catRow) interface{} { return firstNonEmpty(catStr(r.item()["family"]), r.sku()) },
-	"Stock Value at Purchase Price": func(r *catRow) interface{} { return r.hn("on_hand") * catItemCost(r) },
-	"Stock Value at Landed Cost":    func(r *catRow) interface{} { return r.hn("on_hand") * catItemCost(r) },
+	"Stock Value at Purchase Price": func(r *catRow) interface{} { return invOwnQty(r) * catItemCost(r) },
+	"Stock Value at Landed Cost":    func(r *catRow) interface{} { return invOwnQty(r) * catItemCost(r) },
 	"Stock Value at Selling Price": func(r *catRow) interface{} {
-		return r.hn("on_hand") * firstPositive(catNum(r.item()["sale_price"]), invMRP(r))
+		return invOwnQty(r) * firstPositive(catNum(r.item()["sale_price"]), invMRP(r))
 	},
-	"Stock Value at MRP": func(r *catRow) interface{} { return r.hn("on_hand") * invMRP(r) },
+	"Stock Value at MRP": func(r *catRow) interface{} { return invOwnQty(r) * invMRP(r) },
 	"Stock Value Excl. Tax": func(r *catRow) interface{} {
-		return r.hn("on_hand") * invMRP(r) / (1 + catNum(r.item()["gst_rate"])/100)
+		return invOwnQty(r) * invMRP(r) / (1 + catNum(r.item()["gst_rate"])/100)
 	},
 	"Category Code":          func(r *catRow) interface{} { return r.item()["category"] },
 	"Image URL":              func(r *catRow) interface{} { return catItemImage(r) },

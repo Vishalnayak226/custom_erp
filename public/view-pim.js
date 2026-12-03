@@ -22,7 +22,16 @@ function openPIMTab(tab) {
     return;
   }
   currentPIMSelectedItem = '';
+  setViewQuery('', '');
   renderView(`pim:${tab.id}`);
+}
+
+// 431.2: the Workbench's open item is in the address (#/view/pim:workbench?item=X). Opening one
+// adds a history entry, so Back closes it, and a reload opens it again. '' shows the list alone.
+function pimOpenItem(code) {
+  currentPIMTab = 'workbench';
+  setViewQuery('pim:workbench', code ? `item=${encodeURIComponent(code)}` : '', !!code);
+  return renderView('pim:workbench');
 }
 
 function renderPIMShellHeader(container) {
@@ -40,6 +49,7 @@ async function renderPIMView(container) {
   // Stage 88.1: each working page is its own menu entry ("pim:<tab>"); the group and tab bars are gone,
   // and the setup tabs (families, attributes, channel maps, templates) are Setup > PIM lists.
   if (currentViewTab) currentPIMTab = currentViewTab;
+  if (currentPIMTab === 'workbench') currentPIMSelectedItem = viewQueryParam('pim:workbench', 'item'); // 431.2
   renderPIMShellHeader(container);
 
   if (currentPIMTab === 'dashboard') renderPIMSetupPath(container);
@@ -311,7 +321,7 @@ async function renderPIMMediaLibraryTab(container) {
 
 async function renderPIMDashboardTab(container) {
   const res = await apiFetch('/api/v1/pim/dashboard');
-  if (!res || !res.ok) { renderErrorPanel(container, 'Unable to load PIM home.', () => renderView('pim')); return; }
+  if (!res || !res.ok) { renderErrorPanel(container, 'Unable to load PIM home.', () => renderView(`pim:${currentPIMTab}`)); return; }
   const stats = await res.json();
   const cards = [
     ['total_products', 'Products', 'workbench'], ['incomplete_products', 'Incomplete', 'workbench'],
@@ -328,7 +338,7 @@ async function renderPIMDashboardTab(container) {
   panel.querySelectorAll('[data-pim-dashboard-target]').forEach(card => card.addEventListener('click', () => {
     const target = card.getAttribute('data-pim-dashboard-target');
     if (target === 'content') { currentDoctype = 'ProductContent'; currentSearchQuery = ''; currentTablePage = 1; renderView('doctype-table'); return; }
-    currentPIMTab = 'workbench'; renderView('pim');
+    pimOpenItem('');
   }));
   await renderPIMFeedsPanel(container);
 }
@@ -362,7 +372,7 @@ async function renderPIMFeedsPanel(container) {
     if (!r.ok) { showApiError(r, 'The layout was not applied.'); return; }
     const out = await r.json();
     await showCustomAlert(`${out.platform} layout ready: ${out.columns} columns, ${out.field_maps_added} field map(s).${out.attributes_created.length ? `\nNew attributes to fill on your items: ${out.attributes_created.join(', ')}.` : ''}`, 'Marketplace feeds');
-    renderView('pim');
+    renderView(`pim:${currentPIMTab}`);
   }));
   panel.querySelectorAll('[data-feed-run]').forEach(btn => btn.addEventListener('click', async () => {
     const row = btn.closest('[data-feed]');
@@ -1090,13 +1100,11 @@ async function renderPIMWorkbenchTab(container) {
   container.appendChild(filterPanel);
   filterPanel.querySelector('#pim-sku-paste').addEventListener('change', (e) => {
     pimSkuPaste = e.target.value.trim();
-    currentPIMSelectedItem = '';
-    renderView('pim');
+    pimOpenItem('');
   });
   filterPanel.querySelector('#pim-family-filter').addEventListener('change', (e) => {
     currentPIMFamilyFilter = e.target.value;
-    currentPIMSelectedItem = '';
-    renderView('pim');
+    pimOpenItem('');
   });
 
   const wbParams = new URLSearchParams();
@@ -1134,10 +1142,7 @@ async function renderPIMWorkbenchTab(container) {
   container.appendChild(listPanel);
 
   listPanel.querySelectorAll('.pim-workbench-row').forEach(row => {
-    row.addEventListener('click', () => {
-      currentPIMSelectedItem = row.getAttribute('data-item');
-      renderView('pim');
-    });
+    row.addEventListener('click', () => pimOpenItem(row.getAttribute('data-item')));
   });
 
   if (currentPIMSelectedItem) {
@@ -1145,14 +1150,21 @@ async function renderPIMWorkbenchTab(container) {
   }
 }
 
+// 431.1: the item opens on its three reads, made together; every section below then fills in
+// on its own after the screen is up (each finds its box before it waits), so one slow answer
+// no longer holds the whole screen on "Loading…".
 async function renderPIMDetailPanel(container, itemCode) {
-  const compRes = await apiFetch(`/api/v1/pim/completeness/${encodeURIComponent(itemCode)}`);
-  if (!compRes || !compRes.ok) return;
+  const [compRes, attrDefsRes, channelsForOverrideRes] = await Promise.all([
+    apiFetch(`/api/v1/pim/completeness/${encodeURIComponent(itemCode)}`),
+    apiFetch('/api/v1/doc/ProductAttributeDef'),
+    apiFetch('/api/v1/doc/Channel')
+  ]);
+  if (!compRes || !compRes.ok) {
+    renderErrorPanel(container, `Unable to open ${itemCode}.`, () => pimOpenItem(itemCode));
+    return;
+  }
   const comp = await compRes.json();
-
-  const attrDefsRes = await apiFetch('/api/v1/doc/ProductAttributeDef');
   const attrDefs = attrDefsRes && attrDefsRes.ok ? await attrDefsRes.json() : [];
-  const channelsForOverrideRes = await apiFetch('/api/v1/doc/Channel');
   const channelsForOverride = channelsForOverrideRes && channelsForOverrideRes.ok ? await channelsForOverrideRes.json() : [];
 
   const panel = document.createElement('div');
@@ -1323,7 +1335,6 @@ async function renderPIMDetailPanel(container, itemCode) {
     const o = e.target.selectedOptions[0];
     pimSwapValueControl((o && o.dataset.valueType) || 'Data', (o && o.dataset.valueOptions) || '');
   });
-  try { await (await loadViewModule('/view-pim-category-rules.js' + new URL(import.meta.url).search)).applyItemRules(panel, itemCode, attrDefs); } catch (e) { console.error('category rules', e); }
   document.getElementById('pim-attr-save-btn').addEventListener('click', () => savePIMAttributeValue(itemCode));
   document.getElementById('pim-content-assist-btn').addEventListener('click', () => runPIMContentAssist(itemCode));
   document.getElementById('pim-content-save-btn').addEventListener('click', () => savePIMContent(itemCode, 'Draft'));
@@ -1337,16 +1348,20 @@ async function renderPIMDetailPanel(container, itemCode) {
   document.getElementById('pim-publish-btn').addEventListener('click', () => publishPIMItem(itemCode));
   document.getElementById('pim-publish-preview-btn').addEventListener('click', () => previewPIMPublish(itemCode));
 
-  await loadPIMContentDraft(itemCode);
-  await renderPIMMediaGallery(itemCode);
-  await renderPIMPublishSection(itemCode);
-  await renderPIMContentHistory(itemCode);
-  await renderPIMRelatedProducts(itemCode);
   // 146.5.12 / 146.5.13: typed relations and "Live on" links (lazy module)
   const extras = document.createElement('div');
   container.appendChild(extras);
-  const x = await loadViewModule('/view-pim-extras.js' + new URL(import.meta.url).search);
-  await x.renderPIMItemExtras(extras, itemCode);
+  if (currentPIMSelectedItem !== itemCode) return; // another item was opened meanwhile
+  const q = new URL(import.meta.url).search;
+  [
+    loadViewModule('/view-pim-category-rules.js' + q).then(m => m.applyItemRules(panel, itemCode, attrDefs)),
+    loadPIMContentDraft(itemCode),
+    renderPIMMediaGallery(itemCode),
+    renderPIMPublishSection(itemCode),
+    renderPIMContentHistory(itemCode),
+    renderPIMRelatedProducts(itemCode),
+    loadViewModule('/view-pim-extras.js' + q).then(x => x.renderPIMItemExtras(extras, itemCode))
+  ].forEach(p => p.catch(e => console.error('PIM item section', e)));
 }
 
 function pimCorrectionMarkup(field, attrDefs) {
@@ -1493,10 +1508,7 @@ async function renderPIMRelatedProducts(itemCode) {
     </table>
   `;
   el.querySelectorAll('.pim-related-row').forEach(row => {
-    row.addEventListener('click', () => {
-      currentPIMSelectedItem = row.getAttribute('data-item');
-      renderView('pim');
-    });
+    row.addEventListener('click', () => pimOpenItem(row.getAttribute('data-item')));
   });
 }
 
@@ -1611,7 +1623,7 @@ async function renderPIMMediaGallery(itemCode) {
     btn.addEventListener('click', async () => {
       const mediaId = btn.getAttribute('data-deactivate-media');
       const res = await apiFetch(`/api/v1/pim/media/${encodeURIComponent(mediaId)}/deactivate`, { method: 'POST' });
-      if (res && res.ok) renderView('pim');
+      if (res && res.ok) renderView(`pim:${currentPIMTab}`);
     });
   });
 
@@ -1627,7 +1639,7 @@ async function renderPIMMediaGallery(itemCode) {
       });
       if (!res) return;
       if (!res.ok) { await showApiError(res, 'Failed to update media metadata.'); return; }
-      renderView('pim');
+      renderView(`pim:${currentPIMTab}`);
     });
   });
 }
@@ -1659,7 +1671,7 @@ async function uploadPIMMedia(itemCode) {
     errorEl.classList.remove('hidden');
     return;
   }
-  renderView('pim');
+  renderView(`pim:${currentPIMTab}`);
 }
 
 async function renderPIMPublishSection(itemCode) {
@@ -1861,7 +1873,7 @@ async function renderPIMContentHistory(itemCode) {
       });
       if (!res) return;
       if (!res.ok) { await showApiError(res, 'Failed to restore this version.'); return; }
-      renderView('pim');
+      renderView(`pim:${currentPIMTab}`);
     });
   });
 }
@@ -1948,7 +1960,7 @@ async function savePIMAttributeValue(itemCode) {
     return;
   }
   if (data.held_fields) await showCustomAlert('Sent for approval. The old value stays until it is approved.');
-  renderView('pim');
+  renderView(`pim:${currentPIMTab}`);
 }
 
 function pimContentPayload(itemCode, status) {
@@ -1995,7 +2007,7 @@ async function savePIMContent(itemCode, status) {
     errorEl.classList.remove('hidden');
     return;
   }
-  renderView('pim');
+  renderView(`pim:${currentPIMTab}`);
 }
 
 async function submitPIMContent(itemCode) {
@@ -2034,7 +2046,7 @@ async function submitPIMContent(itemCode) {
     errorEl.classList.remove('hidden');
     return;
   }
-  renderView('pim');
+  renderView(`pim:${currentPIMTab}`);
 }
 
 // Render dynamic DocType CRUD Table view

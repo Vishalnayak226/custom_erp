@@ -1264,7 +1264,10 @@ export async function openPOSMore(t) {
   document.addEventListener('keydown', onKey, true);
   await posFormDialog('More', '', html, () => picked, extra => {
     ok.classList.add('hidden');
-    extra.addEventListener('click', e => pick(e.target.closest('[data-more]')));
+    // 430.1: on the pad, which goes when the dialog clears. One on the shared
+    // extra area outlived it and pressed OK on every later open before that
+    // open's own pick was kept, so the pad closed and ran nothing.
+    extra.querySelector('.pos-pad').addEventListener('click', e => pick(e.target.closest('[data-more]')));
     extra.querySelector('[data-more]:not([disabled])')?.focus();
   });
   document.removeEventListener('keydown', onKey, true);

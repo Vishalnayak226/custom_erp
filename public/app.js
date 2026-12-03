@@ -406,7 +406,7 @@ const loadedViewModules = new Map();
 const viewModuleLoadAttempts = new Map();
 // 53.17: VIEW_MODULE_VERSION busts lazy view modules' cache after a deploy (the release bumps it
 // with index.html's app.js?v=); viewModuleCacheBust is set by Reset so it re-fetches them too.
-const VIEW_MODULE_VERSION = '109';
+const VIEW_MODULE_VERSION = '110';
 let viewModuleCacheBust = '';
 function loadViewModule(src) {
   if (loadedViewModules.has(src)) return loadedViewModules.get(src);
@@ -473,6 +473,8 @@ const LAZY_VIEW_MODULES = {
   approvals: ['view-inbox.js', 'renderTaskInboxView', 'Approvals'],
   dataquality: ['view-data-quality.js', 'renderDataQualityView', 'Data quality'],
   datahealer: ['view-data-healer.js', 'renderDataHealerView', 'Data Healer', 'txn-screen.css'],
+  migration: ['view-migration.js', 'renderMigrationView', 'Migration', 'txn-screen.css'],
+  'migration-history': ['view-migration-history.js', 'renderMigrationHistoryView', 'Migration history', 'txn-screen.css'],
   stores: ['view-stores.js', 'renderStoresView', 'Stores', 'txn-screen.css'],
   'purchase-orders': ['view-procurement.js', 'renderPurchaseOrdersView', 'Purchase Orders', 'txn-screen.css'],
   grn: ['view-procurement.js', 'renderGRNWorkbenchView', 'Goods Receipt', 'txn-screen.css'],
@@ -942,10 +944,19 @@ const NAV_STATE_KEY = 'erp_nav_state';
 // "open in new tab" callers never pass page/search and so are
 // unaffected - see deepLinkForDoctype's own comment).
 function currentScreenLink() {
-  return currentView === 'doctype-table' && currentDoctype
-    ? deepLinkForDoctype(currentDoctype, { page: currentTablePage, search: currentSearchQuery })
-    : deepLinkForView(currentViewTab ? `${currentView}:${currentViewTab}` : currentView);
+  if (currentView === 'doctype-table' && currentDoctype) return deepLinkForDoctype(currentDoctype, { page: currentTablePage, search: currentSearchQuery });
+  const route = currentViewTab ? `${currentView}:${currentViewTab}` : currentView;
+  return deepLinkForView(route, viewQuery.route === route ? viewQuery.query : '');
 }
+
+// 431.2: what a screen has open inside it, in its address (#/view/<route>?<query>) - the PIM
+// Workbench's item - so a reload keeps it and Back closes it. A screen sets it with
+// setViewQuery before renderView (push: opening it is a new history entry); a link (reload,
+// Back, a pasted address) sets it before the screen draws, and the screen reads it with
+// viewQueryParam. It belongs to one route and is dropped when another one shows.
+let viewQuery = { route: '', query: '', push: false };
+window.setViewQuery = (route, query, push) => { viewQuery = { route, query: query || '', push: !!push }; };
+window.viewQueryParam = (route, name) => (viewQuery.route === route ? new URLSearchParams(viewQuery.query).get(name) || '' : '');
 
 function saveNavState() {
   // Stage 41 / 64.6: mirror the current screen into the address bar (pushState/replaceState, so
@@ -961,12 +972,14 @@ function saveNavState() {
       const screenOf = h => String(h || '').split('?')[0];
       const freshDetour = history.state && history.state.erpSetupDetour &&
         quickCreateReturn && window.location.hash === quickCreateReturn.hash;
-      if ((parseDeepLink() || leavingHelpPath) && !freshDetour && screenOf(window.location.hash) !== screenOf(target.slice(target.indexOf('#')))) {
+      const opened = viewQuery.push && viewQuery.query; // 431.2: a screen opened something inside it
+      if ((parseDeepLink() || leavingHelpPath) && !freshDetour && (opened || screenOf(window.location.hash) !== screenOf(target.slice(target.indexOf('#'))))) {
         history.pushState(null, '', target);
       } else {
         history.replaceState(history.state, '', target); // keeps a setup detour's marker (Stage 57.2)
       }
     }
+    viewQuery.push = false;
   } catch (e) {
     // file:// or a sandboxed frame - navigation still works, it just isn't
     // addressable. Not worth failing the render over.
@@ -1205,7 +1218,9 @@ document.addEventListener('visibilitychange', () => {
   hiddenSince = 0;
 });
 document.addEventListener('click', (e) => {
-  if (e.target.closest?.('#app-sidebar .menu-item:not(.menu-item-group):not(.submenu-parent)')) navUpdateArmedAt = Date.now();
+  if (!e.target.closest?.('#app-sidebar .menu-item:not(.menu-item-group):not(.submenu-parent)')) return;
+  navUpdateArmedAt = Date.now();
+  viewQuery = { route: '', query: '', push: false }; // 431.2: a menu entry opens its screen plain
 }, true);
 // 370.6: a Back/Forward render puts the screen back as it was left
 // (shell-steady.js backMemoSave/backMemoApply); shownHash is the address of
@@ -1213,6 +1228,17 @@ document.addEventListener('click', (e) => {
 let backNavAt = 0;
 let shownHash = '';
 window.addEventListener('popstate', () => { navUpdateArmedAt = Date.now(); backNavAt = Date.now(); });
+
+// 431.2: each history entry this tab adds carries how many app screens lie behind it
+// (erpDepth), whoever adds it (a screen, a txn page, CRM, a setup detour), so the title's
+// Back arrow (shortcuts.js) shows only when Back stays in the app. A replace keeps the depth.
+(() => {
+  const push = history.pushState.bind(history), replace = history.replaceState.bind(history);
+  const depth = () => (history.state && history.state.erpDepth) || 0;
+  const obj = s => (s && typeof s === 'object' ? s : {});
+  history.pushState = (s, t, u) => push({ ...obj(s), erpDepth: depth() + 1 }, t, u);
+  history.replaceState = (s, t, u) => replace(depth() && obj(s).erpDepth == null ? { ...obj(s), erpDepth: depth() } : s, t, u);
+})();
 
 // 290.3: every read of /api/v1/doc gives each record its version. A save of
 // that record whose body still carries it sends it as expected_version, so a
@@ -1694,6 +1720,17 @@ function attachTypeahead(inputEl, doctype, opts = {}) {
     let lastGroup = null;
     const seen = {};
     items.forEach(d => { const l = labelFn(d); seen[l] = (seen[l] || 0) + 1; });
+    // 380.1: an Item row says which design it is - "imported necklace set ·
+    // D00008" - so a search by Design No echoes it. The design's code shows at
+    // once; its own Design No replaces it when /items/describe answers.
+    const itemMenu = doctype === 'Item' && typeof opts.source !== 'function';
+    const designOf = d => (itemMenu ? String(d.design_no || d.family || d.parent_product_code || '') : '');
+    const rowText = (doc, design) => {
+      const l = labelFn(doc);
+      const named = design && !l.includes(design) ? `${l} · ${design}` : l;
+      return seen[l] > 1 && (doc.code || doc.id) !== l && (doc.code || doc.id) !== design ? `${named} — ${doc.code || doc.id}` : named;
+    };
+    const rowEls = [];
     items.forEach((doc) => {
       if (groupBy) {
         const g = groupValue(doc, groupBy);
@@ -1709,8 +1746,8 @@ function attachTypeahead(inputEl, doctype, opts = {}) {
       }
       const row = document.createElement('div');
       row.className = 'typeahead-item';
-      const l = labelFn(doc);
-      row.textContent = seen[l] > 1 && (doc.code || doc.id) !== l ? `${l} — ${doc.code || doc.id}` : l;
+      row.textContent = rowText(doc, designOf(doc));
+      rowEls.push(row);
       if (opts.titleFn) row.title = opts.titleFn(doc) || ''; // Stage 66
       row.addEventListener('mousedown', (e) => { e.preventDefault(); pick(doc); });
       menu.appendChild(row);
@@ -1725,14 +1762,35 @@ function attachTypeahead(inputEl, doctype, opts = {}) {
     const typed = typedTextOf(inputEl).trim();
     const t = typed.toLowerCase();
     const master = (state.activeDoctypes || []).some(d => d.name === doctype && d.document_type === 'Master');
+    // 380.1: a Design No that matched is found, not new - no create row for it.
+    const isTyped = v => v !== undefined && v !== null && String(v).trim().toLowerCase() === t;
+    let createRow = null;
     if (t && master && typeof opts.source !== 'function' && !opts.noQuickCreate && canCreateDoctype(doctype) &&
-        !items.some(d => [labelFn(d), d.code, d.name, d.id].some(v => v !== undefined && v !== null && String(v).trim().toLowerCase() === t))) {
+        !items.some(d => [labelFn(d), d.code, d.name, d.id, designOf(d)].some(isTyped))) {
       createFor = typed;
-      const row = document.createElement('div');
+      const row = createRow = document.createElement('div');
       row.className = 'typeahead-item typeahead-item-create';
       row.textContent = `+ Create “${typed}”`;
       row.addEventListener('mousedown', (e) => { e.preventDefault(); startCreate(typed); });
       menu.appendChild(row);
+    }
+    if (itemMenu && items.length) {
+      const shown = menu;
+      itemIdentities(items.map(d => d.code || d.id).filter(Boolean)).then(ids => {
+        if (menu !== shown) return; // a newer search redrew the list
+        let matched = false;
+        items.forEach((doc, i) => {
+          const design = (ids.get(doc.code || doc.id) || {}).design_no;
+          if (!design || !rowEls[i]) return;
+          rowEls[i].textContent = rowText(doc, design);
+          matched = matched || isTyped(design);
+        });
+        if (matched && createRow) {
+          createRow.remove();
+          createFor = '';
+          if (activeIndex >= items.length) highlight(-1);
+        }
+      }).catch(() => {});
     }
     // A browse that filled its page looks identical to a browse that returned
     // everything, so a user replacing a <select> with this could reasonably
@@ -3185,7 +3243,7 @@ function deepLinkForDoctype(doctype, extra) {
   }
   return link;
 }
-function deepLinkForView(view) { return `#/view/${encodeURIComponent(view)}`; }
+function deepLinkForView(view, query) { return `#/view/${encodeURIComponent(view)}${query ? `?${query}` : ''}`; }
 
 // parseDeepLink reads the current fragment, or returns null when there isn't
 // one. Tolerant of a stale/hand-edited hash: an unrecognised shape is null,
@@ -3210,7 +3268,7 @@ function parseDeepLink() {
     }
     return link;
   }
-  if (parts[0] === 'view') return { kind: 'view', view: value };
+  if (parts[0] === 'view') return { kind: 'view', view: value, query: queryPart || '' };
   return null;
 }
 
@@ -3237,6 +3295,11 @@ async function navigateToDeepLink(link) {
     return true;
   }
   if (link.kind === 'view') {
+    // 439.2: a pasted link to a screen whose menu entry this role cannot see
+    // (operator-only, a capability, a module that is off) opened it anyway.
+    const menuId = STATIC_VIEW_MENU_IDS[link.view.split(':')[0]];
+    if (menuId && !isHomeActionVisible({ menuId })) return false;
+    viewQuery = { route: link.view, query: link.query || '', push: false }; // 431.2
     await renderView(link.view);
     restoreActiveMenuState(link.view); // Stage 64.6: browser Back/Forward lands here too
     return true;
@@ -3260,12 +3323,18 @@ window.addEventListener('hashchange', () => {
   const link = parseDeepLink();
   if (!link) return;
   navigateToDeepLink(link).then(ok => {
-    if (ok || link.kind !== 'setup') return;
+    if (ok) return;
     // 319.2: a pasted link to a list this role cannot read (or that is not
     // here) did nothing, and the address bar kept it over the screen still
-    // showing. Say why, and put the address back on that screen.
-    const known = state.activeDoctypes.some(d => d.name === link.doctype);
-    showToast(known ? `No access to ${getDoctypeLabel(link.doctype)}` : 'No such list', { variant: 'warning' });
+    // showing. Say why, and put the address back on that screen. 439.2: the
+    // same for a screen.
+    if (link.kind === 'view') {
+      const v = link.view.split(':')[0];
+      showToast(`No access to ${(LAZY_VIEW_MODULES[v] || [])[2] || 'this screen'}`, { variant: 'warning' });
+    } else {
+      const known = state.activeDoctypes.some(d => d.name === link.doctype);
+      showToast(known ? `No access to ${getDoctypeLabel(link.doctype)}` : 'No such list', { variant: 'warning' });
+    }
     history.replaceState(history.state, '', currentScreenLink());
   });
 });
@@ -4438,6 +4507,7 @@ const MENU_PERMISSION_MAP = {
   'menu-expenses': { doctypes: ['ExpenseClaim'] },
 
   'menu-manufacturing': { doctypes: ['BOM', 'ProductionOrder'] },
+  'menu-mfg-scar': { doctypes: ['SupplierCAR'] }, // 439.4: on top of data-like Manufacturing; SCAR readers only
   'menu-pim': { modules: ['PIM'] },
   // 162.4: each PIM page's own data, on top of the borrowed module rule (Dashboard, Media Library,
   // Checklists and Reports only need the module).
@@ -4845,6 +4915,18 @@ const MENU_MODULE_MAP = {
     "module": "core",
     "views": [
       "datahealer"
+    ]
+  },
+  "menu-migration": {
+    "module": "core",
+    "views": [
+      "migration"
+    ]
+  },
+  "menu-migration-history": {
+    "module": "core",
+    "views": [
+      "migration-history"
     ]
   },
   "menu-stores": {
@@ -6728,6 +6810,7 @@ async function renderViewContent(view, root) {
   // Stage 88.2: retired screens open their OMS step.
   view = ({ fulfillment: 'oms:pick', marketplace: 'oms:ship' })[view] || view;
   [view, currentViewTab = ''] = view.split(':');
+  if (viewQuery.route !== (currentViewTab ? `${view}:${currentViewTab}` : view)) viewQuery = { route: '', query: '', push: false }; // 431.2
   // Drop a pending quick-create return once navigation leaves its two screens
   // (see quickCreateReturn's declaration).
   if (quickCreateReturn) {

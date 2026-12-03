@@ -15,8 +15,11 @@ package server
 // own view of "did this return balance" cannot disagree.
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"sync"
 	"testing"
 
@@ -520,5 +523,75 @@ func TestStage474ExceptionPathsAreSupervisorOnlyAndEvidenced(t *testing.T) {
 	})
 	if status == http.StatusOK {
 		t.Errorf("a goodwill return for 5 units against 1 sold was accepted (%v); goodwill waives the window, never the quantity", resp)
+	}
+}
+
+// 370.24: a return or refund step records the signed-in user. The name the
+// request sends (here someone else's) is kept only when no user is signed in,
+// so nobody can put another person's name on a reject or a receipt.
+func TestReturnStepsRecordTheSignedInUser(t *testing.T) {
+	f := newPOSPricingFixture(t, 500)
+	reason := "R370-" + f.suffix
+	raw := fmt.Sprintf(`{"code":%q,"category":"Return","name":"370.24 test"}`, reason)
+	if _, err := db.DB.Exec(fmt.Sprintf(`INSERT INTO %s.documents (id, doctype, data, status, created_by) VALUES ($1, 'ReasonCode', $2, 'Active', 'system')`, f.schema), reason, raw); err != nil {
+		t.Fatalf("seed the reason code: %v", err)
+	}
+	t.Cleanup(func() {
+		db.DB.Exec(fmt.Sprintf(`DELETE FROM %s.documents WHERE id = $1`, f.schema), reason)
+		db.DB.Exec(fmt.Sprintf(`DELETE FROM %s.documents WHERE doctype = 'ReturnRequest' AND data->>'idempotency_key' LIKE $1`, f.schema), "R370-%-"+f.suffix)
+		db.DB.Exec(fmt.Sprintf(`DELETE FROM %s.command_idempotency WHERE command = 'returns.create'`, f.schema))
+	})
+	cart := f.soldFixture(t, 2)
+	raise := func(key string) string {
+		t.Helper()
+		status, resp := f.createReturn(f.cashierToken, map[string]interface{}{
+			"request_type": "Customer Return", "return_location": f.location, "original_order_id": cart,
+			"idempotency_key": "R370-" + key + "-" + f.suffix,
+			"items":           []map[string]interface{}{{"sku": f.sku, "qty": 1}},
+		})
+		id, _ := resp["return_request_id"].(string)
+		if status != http.StatusOK || id == "" {
+			t.Fatalf("raise the return (%d): %v", status, resp)
+		}
+		return id
+	}
+	step := func(handler http.HandlerFunc, id, action string, body map[string]interface{}) {
+		t.Helper()
+		b, _ := json.Marshal(body)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/returns/"+id+"/"+action, bytes.NewReader(b))
+		req.SetPathValue("id", id)
+		req.Header.Set("Authorization", "Bearer "+f.superviserTok)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		apiMiddleware(handler)(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("step on %s: %d %s", id, rec.Code, rec.Body.String())
+		}
+	}
+	field := func(id, name string) string {
+		var v string
+		db.DB.QueryRow(fmt.Sprintf(`SELECT COALESCE(data->>'%s', '') FROM %s.documents WHERE id = $1`, name, f.schema), id).Scan(&v)
+		return v
+	}
+
+	rejected := raise("REJ")
+	step(handleRejectReturnRequest, rejected, "reject", map[string]interface{}{"reason_code": reason, "rejected_by": "SOMEONE-ELSE"})
+	if got := field(rejected, "approved_by"); got != f.superviserID {
+		t.Errorf("the reject recorded %q, want the signed-in supervisor %q", got, f.superviserID)
+	}
+
+	received := raise("RCV")
+	step(handleApproveReturnRequest, received, "approve", map[string]interface{}{"approved_by": "SOMEONE-ELSE"})
+	if got := field(received, "approved_by"); got != f.superviserID {
+		t.Errorf("the approval recorded %q, want %q", got, f.superviserID)
+	}
+	step(handleReceiveReturnRequest, received, "receive", map[string]interface{}{"received_by": "SOMEONE-ELSE"})
+	if got := field(received, "received_by"); got != f.superviserID {
+		t.Errorf("the receipt recorded %q, want %q", got, f.superviserID)
+	}
+
+	// No signed-in user (an internal run): the typed name is what there is.
+	if got := returnStepActor(httptest.NewRequest(http.MethodPost, "/", nil), "RUNNER"); got != "RUNNER" {
+		t.Errorf("an internal run must keep its typed name, got %q", got)
 	}
 }

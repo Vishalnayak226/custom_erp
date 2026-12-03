@@ -138,7 +138,8 @@ func handleShopifySettings(w http.ResponseWriter, r *http.Request) {
 
 // handleShopifyAction runs one of the page's buttons: check, webhooks
 // (admin), publish, link, prices, stock, pull, payouts, locations (admin,
-// 407.2: plans, or with make makes and links, the Shopify locations).
+// 407.2: plans, or with make makes and links, the Shopify locations), and
+// 412.1's crm (admin: what CRM sends), segments and codes (send now).
 func handleShopifyAction(w http.ResponseWriter, r *http.Request) {
 	tenantID, channel, action := r.Header.Get("Resolved-Tenant-ID"), shopifyChannelParam(r), r.PathValue("action")
 	user := r.Header.Get("Resolved-Username")
@@ -148,6 +149,9 @@ func handleShopifyAction(w http.ResponseWriter, r *http.Request) {
 		Full   bool     `json:"full"`
 		Make   bool     `json:"make"`   // 407.2
 		Layout string   `json:"layout"` // 407.2
+		// 412.1: what CRM sends to Shopify.
+		SyncCodes bool     `json:"sync_codes"`
+		Segments  []string `json:"segments"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	ctx, cancel := shopifyCtx(r)
@@ -197,6 +201,16 @@ func handleShopifyAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out, err = engines.PlanShopifyLocations(ctx, tenantID, channel, req.Layout, req.Codes, req.Make, user)
+	case "crm": // 412.1: the coupon-code tick and the segments ticked (admin)
+		if !requireHRAdmin(w, r, r.Header.Get("Resolved-Role")) {
+			return
+		}
+		err = engines.SaveShopifyCRMSettings(tenantID, channel, req.SyncCodes, req.Segments, user)
+		out = map[string]string{"status": "saved"}
+	case "segments":
+		out, err = engines.PushShopifySegments(ctx, tenantID, channel)
+	case "codes":
+		out, err = engines.PushShopifyCodes(ctx, tenantID, channel, req.Full)
 	default:
 		writeAPIErrorGeneric(w, r, http.StatusNotFound, "Unknown Shopify action")
 		return

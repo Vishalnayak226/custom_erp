@@ -712,6 +712,16 @@ body.stk-studio-open .typeahead-menu { z-index: 2100; }
 }
 .pc-ask.open { transform: none; opacity: 1; }
 body.pc-asking #toast-container { bottom: calc(var(--pc-ask-h, 150px) + 28px); }
+/* 370.25: while it is open the page keeps that much room at its foot, so a
+   button the ask sits on (Add Line at 200% zoom or on a phone) scrolls clear. */
+body.pc-asking #view-root {
+  padding-bottom: calc(var(--pc-ask-h, 150px) + 32px);
+  scroll-padding-bottom: calc(var(--pc-ask-h, 150px) + 32px);
+}
+@media (max-height: 500px) {
+  .pc-ask .pc-face svg { width: 36px; height: 36px; }
+  .pc-ask .pc-faces { margin-top: 2px; }
+}
 .pc-ask-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pc-ask-title, .pc-again-title { font-weight: 700; font-size: 14px; }
 .pc-faces { display: flex; justify-content: space-around; gap: 6px; margin-top: 6px; }

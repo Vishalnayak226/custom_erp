@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -85,11 +86,121 @@ func TestNoStaleDoctypeScopeEntries(t *testing.T) {
 	for _, s := range seededScopeFields(t) {
 		seeded[s.doctype] = true
 	}
+	for _, s := range seededEitherStoreFields(t) {
+		seeded[s.doctype] = true // 370.22: a two-store document's first store
+	}
 	for _, doctype := range ScopedDoctypes() {
 		if !seeded[doctype] {
 			t.Errorf("doctypeScopes has %q, but no db/migrations/*.sql seed declares a scope field on it - stale entry", doctype)
 		}
 	}
+}
+
+// eitherStoreSeedRe matches a two-store document's store fields (370.22).
+var eitherStoreSeedRe = regexp.MustCompile(`\(\s*'([A-Za-z0-9_]+)'\s*,\s*'(return_location|from_warehouse|to_warehouse)'\s*,\s*'[^']*'\s*,\s*'[A-Za-z]+'\s*,\s*(TRUE|FALSE)`)
+
+func seededEitherStoreFields(t *testing.T) []seededScopeField {
+	t.Helper()
+	paths, _ := filepath.Glob(filepath.Join("..", "db", "migrations", "*.sql"))
+	var out []seededScopeField
+	for _, path := range paths {
+		body, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		for _, m := range eitherStoreSeedRe.FindAllStringSubmatch(string(body), -1) {
+			if m[3] == "TRUE" { // an optional pair (TransferLossHold) is an attribute
+				out = append(out, seededScopeField{doctype: m[1], field: m[2], mandatory: true})
+			}
+		}
+	}
+	return out
+}
+
+// 370.22: every two-store document the seeds declare with a mandatory store
+// is in the registry as "either store", its first field the mandatory one,
+// and its fields are the ones its list already follows (storeViewEitherFields).
+func TestEitherStoreScopesMatchTheSeeds(t *testing.T) {
+	seeded := seededEitherStoreFields(t)
+	if len(seeded) < 3 {
+		t.Fatalf("only %d two-store fields parsed - the seed format changed", len(seeded))
+	}
+	for _, s := range seeded {
+		scope, known := ScopeForDoctype(s.doctype)
+		if !known || !scope.LocationAnyOf || !scope.LocationMandatory {
+			t.Errorf("%s declares a mandatory %q but is not an either-store scope: %+v", s.doctype, s.field, scope)
+			continue
+		}
+		found := false
+		for _, f := range scope.LocationFields {
+			found = found || f == s.field
+		}
+		if !found {
+			t.Errorf("%s: registry fields %v miss the seeded %q", s.doctype, scope.LocationFields, s.field)
+		}
+		if list := storeViewEitherFields[s.doctype]; strings.Join(list, ",") != strings.Join(scope.LocationFields, ",") {
+			t.Errorf("%s: its list follows %v, a read by id %v - the two must agree", s.doctype, list, scope.LocationFields)
+		}
+	}
+}
+
+// 370.22, the walk's case: a Store Manager at HO opens a return booked at HO
+// or taken at HO, and a transfer from or to HO; another store's return, and a
+// transfer between two other stores, are out of scope - on a read by id, in a
+// list, and on a save.
+func TestEitherStoreScopeReadListAndSave(t *testing.T) {
+	sm := session(RoleStoreManager, "u1", "HO", "")
+	for _, tc := range []struct {
+		doctype string
+		data    map[string]interface{}
+		in      bool
+	}{
+		{"ReturnRequest", map[string]interface{}{"return_location": "HO"}, true},
+		{"ReturnRequest", map[string]interface{}{"return_location": "KOR", "collected_at": "HO"}, true},
+		{"ReturnRequest", map[string]interface{}{"return_location": "KOR"}, false},
+		{"ReturnRequest", map[string]interface{}{"return_location": "KOR", "collected_at": "DEL"}, false},
+		{"ReturnRequest", map[string]interface{}{"status": "Requested"}, false}, // mandatory store missing
+		{"TransferOrder", map[string]interface{}{"from_warehouse": "HO", "to_warehouse": "KOR"}, true},
+		{"TransferOrder", map[string]interface{}{"from_warehouse": "KOR", "to_warehouse": "HO"}, true},
+		{"TransferOrder", map[string]interface{}{"from_warehouse": "KOR", "to_warehouse": "DEL"}, false},
+	} {
+		constraints, known := ScopeConstraints(tc.doctype, sm)
+		if !known || len(constraints) != 1 || !constraints[0].AnyField {
+			t.Fatalf("%s: want one either-store constraint, got %v", tc.doctype, constraints)
+		}
+		if got := DocumentMatchesScope(constraints, tc.data) == ""; got != tc.in {
+			t.Errorf("%s %v: in scope %v, want %v", tc.doctype, tc.data, got, tc.in)
+		}
+		named := LocationOutOfScope(tc.doctype, sm, tc.data)
+		if _, hasStore := tc.data[firstStoreField(tc.doctype)]; hasStore && (named == "") != tc.in {
+			t.Errorf("%s %v: save refused for %q, want allowed=%v", tc.doctype, tc.data, named, tc.in)
+		}
+	}
+	// The list renders both ends against one bound value.
+	constraints, _ := ScopeConstraints("TransferOrder", sm)
+	cond, args := constraints[0].ListCondition(3)
+	want := "(NULLIF(data->>'from_warehouse','') = $3 OR NULLIF(data->>'to_warehouse','') = $4)"
+	if cond != want || len(args) != 2 || args[0] != "HO" || args[1] != "HO" {
+		t.Errorf("list condition %q %v, want %q [HO HO]", cond, args, want)
+	}
+	// Admin holds the global location scope: nothing to match.
+	if c, _ := ScopeConstraints("TransferOrder", session(RoleAdmin, "a", "HO", "")); len(c) != 0 {
+		t.Errorf("Admin must see every transfer, got %v", c)
+	}
+	// A single-field constraint renders as before.
+	pc, _ := ScopeConstraints("PurchaseOrder", sm)
+	if cond, args := pc[0].ListCondition(1); cond != "NULLIF(data->>'location','') = $1" || len(args) != 1 {
+		t.Errorf("single-field list condition changed: %q %v", cond, args)
+	}
+}
+
+// firstStoreField is a doctype's first (mandatory) store field.
+func firstStoreField(doctype string) string {
+	s, _ := ScopeForDoctype(doctype)
+	if len(s.LocationFields) == 0 {
+		return ""
+	}
+	return s.LocationFields[0]
 }
 
 // The four personal-view doctypes carry a mandatory "owner" holding a

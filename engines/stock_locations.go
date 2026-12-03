@@ -659,7 +659,20 @@ type StockMoveRequest struct {
 	From   string `json:"from_location"`
 	To     string `json:"to_location"`
 	Reason string `json:"reason"`
+	// Ask 432: a move by transaction. Every line moves under one number, or
+	// none does; SourceDoc is the GRN, TI or TO the lines came from.
+	Lines     []StockMoveLine `json:"lines,omitempty"`
+	SourceDoc string          `json:"source_doc,omitempty"`
 }
+
+// StockMoveLine is one item of a move.
+type StockMoveLine struct {
+	SKU string `json:"sku"`
+	Qty int    `json:"qty"`
+}
+
+// stockMoveMaxLines bounds one move; the largest received TO so far had 304.
+const stockMoveMaxLines = 2000
 
 // applyBucketDeltaTx changes ONE location's quantity at a store by qty
 // (negative = out, positive = in), touching only what that location is made
@@ -706,7 +719,8 @@ func applyBucketDeltaTx(tx *sql.Tx, schema, sku, store string, l StockLocation, 
 }
 
 // MoveStock moves stock between two locations of one store, in one
-// transaction, and records it as a StockMove.
+// transaction, and records it as a StockMove. A move by transaction (ask 432)
+// carries many lines: they all move under one number, or none does.
 func MoveStock(tenantID string, req StockMoveRequest, userID, username string) (string, error) {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
@@ -714,11 +728,32 @@ func MoveStock(tenantID string, req StockMoveRequest, userID, username string) (
 	}
 	req.Store, req.SKU = strings.TrimSpace(req.Store), strings.TrimSpace(req.SKU)
 	req.From, req.To = strings.ToUpper(strings.TrimSpace(req.From)), strings.ToUpper(strings.TrimSpace(req.To))
-	if req.Store == "" || req.SKU == "" {
-		return "", stockLocationError("STKLOC-0863", "Choose the store and the item.")
+	req.SourceDoc = strings.TrimSpace(req.SourceDoc)
+	lines := req.Lines
+	if len(lines) == 0 {
+		lines = []StockMoveLine{{SKU: req.SKU, Qty: req.Qty}}
 	}
-	if req.Qty <= 0 {
-		return "", stockLocationError("STKLOC-0863", "The quantity must be more than zero.")
+	if len(lines) > stockMoveMaxLines {
+		return "", stockLocationError("STKLOC-0863", fmt.Sprintf("One move takes at most %d items.", stockMoveMaxLines))
+	}
+	// The same item twice is one line; order is the document's.
+	qty, order := map[string]int{}, []string{}
+	for _, l := range lines {
+		sku := strings.TrimSpace(l.SKU)
+		if req.Store == "" || sku == "" {
+			return "", stockLocationError("STKLOC-0863", "Choose the store and the item.")
+		}
+		if l.Qty <= 0 {
+			msg := "The quantity must be more than zero."
+			if len(lines) > 1 {
+				msg = sku + ": " + msg
+			}
+			return "", stockLocationError("STKLOC-0863", msg)
+		}
+		if _, seen := qty[sku]; !seen {
+			order = append(order, sku)
+		}
+		qty[sku] += l.Qty
 	}
 	if req.From == "" || req.To == "" || req.From == req.To {
 		return "", stockLocationError("STKLOC-0863", "Choose two different locations.")
@@ -760,38 +795,61 @@ func MoveStock(tenantID string, req StockMoveRequest, userID, username string) (
 		return "", err
 	}
 	defer tx.Rollback()
-	b, found, err := readBuckets(tx, schema, req.SKU, req.Store, true)
-	if err != nil {
-		return "", err
-	}
-	have := 0
-	if found {
-		switch from.Bucket {
-		case "available":
-			// Stock promised to an order is not free to move.
-			have = b.of("available") - b.reserved
-		case "custom":
-			_ = tx.QueryRow(fmt.Sprintf(`SELECT COALESCE(qty, 0) FROM %s.stock_location_balance WHERE sku = $1 AND location_code = $2 AND stock_location = $3 FOR UPDATE`, schema),
-				req.SKU, req.Store, from.Code).Scan(&have)
-		default:
-			have = b.of(from.Bucket)
+	// Rows are locked in item order, so two moves over the same items never
+	// wait on each other in opposite orders.
+	locking := append([]string(nil), order...)
+	sort.Strings(locking)
+	total := 0
+	for _, sku := range locking {
+		b, found, err := readBuckets(tx, schema, sku, req.Store, true)
+		if err != nil {
+			return "", err
 		}
+		have := 0
+		if found {
+			switch from.Bucket {
+			case "available":
+				// Stock promised to an order is not free to move.
+				have = b.of("available") - b.reserved
+			case "custom":
+				_ = tx.QueryRow(fmt.Sprintf(`SELECT COALESCE(qty, 0) FROM %s.stock_location_balance WHERE sku = $1 AND location_code = $2 AND stock_location = $3 FOR UPDATE`, schema),
+					sku, req.Store, from.Code).Scan(&have)
+			default:
+				have = b.of(from.Bucket)
+			}
+		}
+		if have < qty[sku] {
+			if len(order) == 1 {
+				return "", stockLocationError("STKLOC-0864", fmt.Sprintf("%s has %d of this item free at this store; %d cannot be moved.", from.Name, maxInt(have, 0), qty[sku]))
+			}
+			return "", stockLocationError("STKLOC-0864", fmt.Sprintf("%s: %s has %d free at this store; %d cannot be moved. Nothing was moved.", sku, from.Name, maxInt(have, 0), qty[sku]))
+		}
+		if err := applyBucketDeltaTx(tx, schema, sku, req.Store, *from, -qty[sku]); err != nil {
+			return "", err
+		}
+		if err := applyBucketDeltaTx(tx, schema, sku, req.Store, *to, qty[sku]); err != nil {
+			return "", err
+		}
+		total += qty[sku]
 	}
-	if have < req.Qty {
-		return "", stockLocationError("STKLOC-0864", fmt.Sprintf("%s has %d of this item free at this store; %d cannot be moved.", from.Name, maxInt(have, 0), req.Qty))
-	}
-	if err := applyBucketDeltaTx(tx, schema, req.SKU, req.Store, *from, -req.Qty); err != nil {
-		return "", err
-	}
-	if err := applyBucketDeltaTx(tx, schema, req.SKU, req.Store, *to, req.Qty); err != nil {
-		return "", err
-	}
-	var itemName string
-	_ = tx.QueryRow(fmt.Sprintf(`SELECT COALESCE(data->>'name', '') FROM %s.documents WHERE doctype = 'Item' AND (id = $1 OR data->>'code' = $1) AND deleted_at IS NULL LIMIT 1`, schema), req.SKU).Scan(&itemName)
-	record, _ := json.Marshal(map[string]interface{}{
-		"id": number, "location": req.Store, "sku": req.SKU, "item_name": itemName, "qty": req.Qty,
+	names := stockItemNames(tx, schema, order)
+	rec := map[string]interface{}{
+		"id": number, "location": req.Store, "qty": total,
 		"from_location": from.Code, "to_location": to.Code, "reason": strings.TrimSpace(req.Reason), "moved_by": username,
-	})
+	}
+	if len(order) == 1 {
+		rec["sku"], rec["item_name"] = order[0], names[order[0]]
+	} else {
+		recLines := make([]map[string]interface{}, 0, len(order))
+		for _, sku := range order {
+			recLines = append(recLines, map[string]interface{}{"sku": sku, "item_name": names[sku], "qty": qty[sku]})
+		}
+		rec["lines"], rec["line_count"] = recLines, len(order)
+	}
+	if req.SourceDoc != "" {
+		rec["source_doc"] = req.SourceDoc
+	}
+	record, _ := json.Marshal(rec)
 	if _, err := tx.Exec(fmt.Sprintf(`INSERT INTO %s.documents (id, doctype, data, status, created_by) VALUES ($1, 'StockMove', $2, 'Posted', $3)`, schema),
 		number, record, userID); err != nil {
 		return "", err
@@ -799,8 +857,39 @@ func MoveStock(tenantID string, req StockMoveRequest, userID, username string) (
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}
-	LogAuditEvent(tenantID, username, "INVENTORY", "STOCK_MOVED", fmt.Sprintf("%s: %d x %s at %s from %s to %s", number, req.Qty, req.SKU, req.Store, from.Code, to.Code))
+	what := fmt.Sprintf("%d x %s", total, order[0])
+	if len(order) > 1 {
+		what = fmt.Sprintf("%d items, %d units", len(order), total)
+	}
+	if req.SourceDoc != "" {
+		what += " (" + req.SourceDoc + ")"
+	}
+	LogAuditEvent(tenantID, username, "INVENTORY", "STOCK_MOVED", fmt.Sprintf("%s: %s at %s from %s to %s", number, what, req.Store, from.Code, to.Code))
 	return number, nil
+}
+
+// stockItemNames is each item's name, by the code or id it was asked by.
+func stockItemNames(q queryer, schema string, skus []string) map[string]string {
+	out := map[string]string{}
+	if len(skus) == 0 {
+		return out
+	}
+	rows, err := q.Query(fmt.Sprintf(`SELECT id, COALESCE(data->>'code', ''), COALESCE(data->>'name', '') FROM %s.documents
+		WHERE doctype = 'Item' AND deleted_at IS NULL AND (id = ANY($1) OR data->>'code' = ANY($1))`, schema), pq.Array(skus))
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, code, name string
+		if rows.Scan(&id, &code, &name) == nil {
+			out[id] = name
+			if code != "" {
+				out[code] = name
+			}
+		}
+	}
+	return out
 }
 
 // applyReceiptDefaultTx puts received stock where the transaction's default

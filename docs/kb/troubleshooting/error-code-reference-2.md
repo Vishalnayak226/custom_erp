@@ -20,7 +20,7 @@ applies_to: source registries; not release acceptance
 # Error code reference (part 2)
 
 This page continues the [error code reference](error-code-reference.md), which
-lists every area and explains how to read a code. It holds **312** codes, from
+lists every area and explains how to read a code. It holds **313** codes, from
 Finance & Accounting to Inventory.
 
 ## Contents
@@ -36,7 +36,7 @@ Finance & Accounting to Inventory.
 - [HR / Payroll](#hr-payroll) - 32 codes
 - [Integration / API](#integration-api) - 20 codes
 - [Integrations](#integrations) - 1 codes
-- [Inventory](#inventory) - 24 codes
+- [Inventory](#inventory) - 25 codes
 
 ## Finance & Accounting
 
@@ -408,5 +408,6 @@ Finance & Accounting to Inventory.
 | `STKLOC-0863` | Stock move incomplete or through a location that only transfers / holds change | The stock move is not complete. | Choose the item, a quantity above zero and two different locations the store uses (In-Transit and On Hold change only through transfers and hold codes). | Medium | 422 |
 | `STKLOC-0864` | Stock move larger than the free stock in the from location | There is not enough free stock in that location. | Move no more than the location holds (stock promised to an order is not free). | High | 422 |
 | `STKLOC-0865` | Stock move record written through the generic record API | Stock moves are made from Stock -> Move Stock. | Use Move Stock, which moves the stock and records it in one step. | Medium | 422 |
+| `STKLOC-0866` | By transaction: the GRN or TO number is unknown, belongs to another store, or has nothing to load yet | That transaction's items cannot be loaded here. | Check the number. A GRN must be posted, a TI received at this store, and a TO not yet dispatched from it. | Low | 422 |
 | `STORE-0855` | A transfer is created, dispatched or received at a store the user has not been given | This transfer is not at one of your stores. | Ask someone who works at the store, or an administrator to add the store in Users -> Stores. | High | 422 |
 

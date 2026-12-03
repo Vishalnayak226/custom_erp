@@ -4,7 +4,7 @@ section: Admin & Operations
 order: 20
 summary: Severity levels, what pages you automatically, where to look, and exactly what to run to roll a bad change back.
 audience: admin
-last_verified: 2026-09-03
+last_verified: 2026-12-03
 screens: [system-status]
 doc_id: DOC-313F9ADF6B
 type: procedure
@@ -14,7 +14,7 @@ approvers: [documentation-maintainer, documentation-maintainer]
 applies_to: source documentation; scoped release acceptance required
 authority: canonical
 confidentiality: internal
-review_by: 2026-10-09
+review_by: 2027-03-03
 supersedes: none
 superseded_by: none
 verification_scope: metadata and lifecycle classification; domain acceptance pending
@@ -52,7 +52,7 @@ can populate for you.
 
 ## Automated alerting
 
-Four things page you automatically, if you configure a destination for
+These page you automatically, if you configure a destination for
 them — deliberately not everything the system logs, since that would page
 you constantly for routine single-request failures rather than the handful
 of things that are genuinely urgent:
@@ -75,6 +75,9 @@ of things that are genuinely urgent:
    Only faults count (a background job failing, a crash, a server error):
    a message a user was shown and can fix, such as a required field left
    empty, does not.
+
+Other alerts follow the same route: a queue backlog, and the off-host and
+point-in-time backup checks on the Linux host.
 
 **What actually gets sent**: severity, source, and a truncated message only
 — never a full stack trace or request body, since the alert leaves this

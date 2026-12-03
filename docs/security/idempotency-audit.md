@@ -50,7 +50,7 @@ loyalty and voucher redemption - through `commandKeyed` in routes.go
 `idempotency_key` body field. The findings left are commands that move an
 existing record on, guarded by that record's status.
 
-Routes audited: **758**; keyed: **41**; findings (money / stock without a key): **163**.
+Routes audited: **769**; keyed: **41**; findings (money / stock without a key): **165**.
 
 ## Findings
 
@@ -62,6 +62,8 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `ANY /api/v1/loyalty/transfers` | `handleLoyaltyTransfers` | stock |
 | `ANY /api/v1/procurement/vendor-link/public/invoice` | `handleVendorLinkPublicInvoice` | money |
 | `POST /api/v1/addons/{id}/handover` | `handleHandOverAddon` | stock |
+| `POST /api/v1/admin/migration/history/{id}/post` | `handleHistoryRunPost` | stock |
+| `POST /api/v1/admin/migration/history/{id}/stock-values` | `handleHistoryRunStockValues` | stock |
 | `POST /api/v1/api-access/keys/{id}/webhooks/deliveries/{d}/resend` | `handleAPIAccessWebhookResend` | stock |
 | `POST /api/v1/assets/depreciation/run` | `handleRunAssetDepreciation` | money |
 | `POST /api/v1/assets/transfer` | `handleTransferAsset` | stock |
@@ -332,6 +334,17 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/admin/industry` | `handleSwitchIndustry` | no | - | document |
 | `POST /api/v1/admin/master-merges` | `handleMasterMerges` | no | - | document |
 | `POST /api/v1/admin/master-merges/{id}/undo` | `handleMasterMergeUndo` | no | - | document |
+| `POST /api/v1/admin/migration/history` | `handleHistoryRunCreate` | no | - | document |
+| `POST /api/v1/admin/migration/history/{id}/check` | `handleHistoryRunCheck` | n.a. (a question, not a command) | - | document |
+| `POST /api/v1/admin/migration/history/{id}/closing` | `handleHistoryRunClosing` | no | - | document |
+| `POST /api/v1/admin/migration/history/{id}/discard` | `handleHistoryRunDiscard` | no | - | document |
+| `POST /api/v1/admin/migration/history/{id}/finish` | `handleHistoryRunFinish` | no | - | document |
+| `POST /api/v1/admin/migration/history/{id}/post` | `handleHistoryRunPost` | no | - | stock |
+| `POST /api/v1/admin/migration/history/{id}/stock-values` | `handleHistoryRunStockValues` | no | - | stock |
+| `POST /api/v1/admin/migration/runs` | `handleMigrationRunCreate` | no | - | document |
+| `POST /api/v1/admin/migration/runs/{id}/confirm` | `handleMigrationRunConfirm` | no | - | document |
+| `POST /api/v1/admin/migration/runs/{id}/continue` | `handleMigrationRunContinue` | no | - | document |
+| `POST /api/v1/admin/migration/runs/{id}/detect` | `handleMigrationRunDetect` | n.a. (a question, not a command) | - | document |
 | `POST /api/v1/admin/patch/approve` | `handleApprovePatchProposal` | no | - | document |
 | `POST /api/v1/admin/patch/reject` | `handleRejectPatchProposal` | no | - | document |
 | `POST /api/v1/admin/privacy/legal-hold` | `handleSetSubjectLegalHold` | no | - | document |

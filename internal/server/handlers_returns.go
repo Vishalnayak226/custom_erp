@@ -178,6 +178,17 @@ func refundStepAllowed(w http.ResponseWriter, r *http.Request, refundID, what st
 	return true
 }
 
+// returnStepActor is who a return or refund step records (370.24): the
+// signed-in user, as approve has since 55.5a, so nobody can put another
+// person's name on a reject, receive, inspection or refund. The name the
+// request sends counts only when there is no signed-in user (an internal run).
+func returnStepActor(r *http.Request, typed string) string {
+	if user := r.Header.Get("Resolved-User-ID"); user != "" {
+		return user
+	}
+	return typed
+}
+
 func handleApproveReturnRequest(w http.ResponseWriter, r *http.Request) {
 	tenantID := r.Header.Get("Resolved-Tenant-ID")
 	if r.Method != http.MethodPost {
@@ -196,12 +207,8 @@ func handleApproveReturnRequest(w http.ResponseWriter, r *http.Request) {
 
 	// Stage 55.5a: the approver is the signed-in user, as the requester is in
 	// handleCreateReturnRequest - a typed name could not be held to the
-	// second-person rule. The body's approved_by is only a fallback.
-	approver := r.Header.Get("Resolved-User-ID")
-	if approver == "" {
-		approver = req.ApprovedBy
-	}
-	if err := engines.ApproveReturnRequest(tenantID, returnID, approver); err != nil {
+	// second-person rule.
+	if err := engines.ApproveReturnRequest(tenantID, returnID, returnStepActor(r, req.ApprovedBy)); err != nil {
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return
 	}
@@ -228,7 +235,7 @@ func handleRejectReturnRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := engines.RejectReturnRequest(tenantID, returnID, req.ReasonCode, req.RejectedBy); err != nil {
+	if err := engines.RejectReturnRequest(tenantID, returnID, req.ReasonCode, returnStepActor(r, req.RejectedBy)); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
@@ -251,7 +258,7 @@ func handleReceiveReturnRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
 
-	if err := engines.ReceiveReturnRequest(tenantID, returnID, req.ReceivedBy); err != nil {
+	if err := engines.ReceiveReturnRequest(tenantID, returnID, returnStepActor(r, req.ReceivedBy)); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
@@ -295,7 +302,7 @@ func handleApplyReturnQC(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	totalRefund, refundRequestID, err := engines.ApplyReturnQC(tenantID, returnID, req.Dispositions, req.QCBy, req.ExchangeFor)
+	totalRefund, refundRequestID, err := engines.ApplyReturnQC(tenantID, returnID, req.Dispositions, returnStepActor(r, req.QCBy), req.ExchangeFor)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -368,11 +375,7 @@ func handleApproveRefundRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
 
-	approver := r.Header.Get("Resolved-User-ID") // Stage 55.5a, as for a return
-	if approver == "" {
-		approver = req.ApprovedBy
-	}
-	if err := engines.ApproveRefundRequest(tenantID, refundID, approver); err != nil {
+	if err := engines.ApproveRefundRequest(tenantID, refundID, returnStepActor(r, req.ApprovedBy)); err != nil { // Stage 55.5a
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return
 	}
@@ -399,7 +402,7 @@ func handleRejectRefundRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := engines.RejectRefundRequest(tenantID, refundID, req.ReasonCode, req.RejectedBy); err != nil {
+	if err := engines.RejectRefundRequest(tenantID, refundID, req.ReasonCode, returnStepActor(r, req.RejectedBy)); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
@@ -426,7 +429,7 @@ func handleProcessRefundRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
 
-	if err := engines.ProcessRefundRequest(tenantID, refundID, req.ProcessedBy, req.RefundMethod); err != nil {
+	if err := engines.ProcessRefundRequest(tenantID, refundID, returnStepActor(r, req.ProcessedBy), req.RefundMethod); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
 	}

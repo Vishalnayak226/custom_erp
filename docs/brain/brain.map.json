@@ -231,6 +231,7 @@
         "engines/location_code_change.go",
         "engines/document_regions.go",
         "engines/master_data_validation.go",
+        "engines/master_name_case.go",
         "engines/reason_codes.go",
         "engines/reason_reports.go",
         "engines/reason_severity_hold.go",
@@ -642,6 +643,7 @@
         "engines/location_identity.go",
         "engines/stock_locations.go",
         "engines/stock_location_txn_defaults.go",
+        "engines/stock_locations_doc_lines.go",
         "engines/line_upload.go",
         "internal/server/handlers_stock_locations.go",
         "engines/optimization.go",
@@ -1046,7 +1048,7 @@
       "id": "data-io",
       "lobe": "business",
       "name": "Bulk Data I/O",
-      "role": "BulkImportCSV — the shared CSV import path (validation, error rows, formula-injection sanitisation) every line-item upload in the system is expected to reuse — plus resuming a job from its kept failed rows (Stage 55.11), staged imports of up to 1 crore rows sent as resumable uploads and read, checked and committed by a background job in resumable slices (297.2), a column map that reads another system's export by its headers and cells (419.2, 419.3), and the Setup Workbook (Stage 128): a whole organisation's setup from one Excel file, previewed, then applied row by row through each screen's own handler.",
+      "role": "BulkImportCSV — the shared CSV import path (validation, error rows, formula-injection sanitisation) every line-item upload in the system is expected to reuse — plus resuming a job from its kept failed rows (Stage 55.11), staged imports of up to 1 crore rows sent as resumable uploads and read, checked and committed by a background job in resumable slices (297.2), a column map that reads another system's export by its headers and cells (419.2, 419.3), Migration (419.4-419.9): one upload of another system's export, its source and each part's record type recognised, missing masters made first and every part loaded in order, and the Setup Workbook (Stage 128): a whole organisation's setup from one Excel file, previewed, then applied row by row through each screen's own handler.",
       "match": [
         "engines/csv_safe_export.go",
         "engines/import.go",
@@ -1069,6 +1071,8 @@
         "engines/import_lookup.go",
         "engines/import_column_match.go",
         "engines/import_value_read.go",
+        "engines/import_migration*.go",
+        "internal/server/handlers_import_migration*.go",
         "engines/data_healer*.go",
         "internal/server/handlers_data_healer.go"
       ]
@@ -1097,7 +1101,8 @@
         "engines/shopify_relations.go",
         "engines/shopify_modules.go",
         "engines/shopify_locations.go",
-        "engines/shopify_price_job.go"
+        "engines/shopify_price_job.go",
+        "engines/shopify_crm_push.go"
       ]
     },
     {

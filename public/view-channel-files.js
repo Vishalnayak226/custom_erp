@@ -3,7 +3,7 @@
 // sheets out, and the layout that reads them. Opened from the channel
 // health table in the OMS view.
 
-const STOCK_KEYS = [['sku', 'SKU'], ['quantity', 'Quantity'], ['product_id', 'Product id']];
+const STOCK_KEYS = [['sku', 'SKU'], ['quantity', 'Quantity'], ['product_id', 'Product id'], ['price', 'Price']]; // 405.2: the channel's price list
 const DISPATCH_KEYS = [['order_id', 'Order id'], ['order_item_id', 'Order item id'], ['sku', 'SKU'], ['quantity', 'Quantity'],
   ['ship_date', 'Ship date'], ['carrier', 'Carrier'], ['tracking', 'Tracking']];
 const FORMATS = [['csv', 'CSV'], ['tsv', 'Tab-separated (.txt)'], ['xlsx', 'Excel']];

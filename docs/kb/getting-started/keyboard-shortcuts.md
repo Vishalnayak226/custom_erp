@@ -252,6 +252,7 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Making | `QI` | Quality Inspection |
 | Making | `CERT` | Certificates |
 | Making | `NCR` | Non-conformance |
+| Making | `SCAR` | Supplier Actions |
 | Making | `MNT` | Maintenance Orders |
 | Products | `PIM` | PIM home |
 | Products | `PWB` | PIM Workbench |
@@ -300,6 +301,8 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Admin | `DGOV` | Data governance |
 | Admin | `DQ` | Data quality |
 | Admin | `DH` | Data Healer |
+| Admin | `MIG` | Migration |
+| Admin | `MIGH` | Migration history |
 | Admin | `USR` | Users |
 | Admin | `ROLE` | Roles |
 | Admin | `RULE` | Approval Rules |

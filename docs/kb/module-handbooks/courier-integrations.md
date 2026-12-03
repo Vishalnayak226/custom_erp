@@ -4,7 +4,7 @@ section: Module Handbooks
 order: 46
 summary: Book a shipment, check serviceability, print a label, and track it to delivery or RTO — the manual carrier-agnostic flow every warehouse uses today, and the real Delhivery/Shiprocket API layer built alongside it but not yet reachable from a screen.
 audience: warehouse operator, admin
-last_verified: 2026-09-03
+last_verified: 2026-12-03
 screens: [doctype:courierservicearea, doctype:ndrcase, doctype:couriertrackingevent, doctype:manifest, oms]
 screen_sections: [oms=day-to-day-the-oms-pack-and-shipping-pages]
 doc_id: DOC-1512253FF0
@@ -15,7 +15,7 @@ approvers: [documentation-maintainer, documentation-maintainer]
 applies_to: source documentation; scoped release acceptance required
 authority: canonical
 confidentiality: internal
-review_by: 2026-10-09
+review_by: 2027-03-03
 supersedes: none
 superseded_by: none
 verification_scope: metadata and lifecycle classification; domain acceptance pending
@@ -212,23 +212,16 @@ a screen:
   pickup step itself failed on an untyped SQL parameter.
 
 > [!WARNING]
-> **Known gap, current as of this writing.** The entire Stage 35.5 courier
-> adapter engine — credential storage, real Delhivery/Shiprocket AWB
-> allocation, pickup scheduling, cancellation, rate shopping, the NDR case
-> workflow, the vector Code128 PDF label, and the return reverse-pickup
-> endpoint — is real and tested, but **no working screen in the app calls
-> it**. Confirmed by a search of `public/` (2026-10-24):
-> `POST/GET /api/v1/marketplace/couriers/{provider}/credentials`, `/awb`,
-> `/pickup`, `/cancel`, `GET /api/v1/marketplace/couriers/rates`,
-> `POST /api/v1/marketplace/ndr/{id}/resolve` and
-> `GET /api/v1/marketplace/logistics/label.pdf` have zero callers in the
-> frontend. The one exception is `POST /api/v1/returns/{id}/reverse-pickup`,
-> which **Book Pickup** on OMS ▸ **Returns** calls (see above). `NDRCase` also has no Setup-menu entry the way `CourierServiceArea`
-> does, so an open NDR case can't currently be browsed from the app either.
-> Until a screen is built, every one of these needs a direct authenticated
-> API call by an admin or integrator. This is the courier-side counterpart
-> of the credential-configuration gap in
-> [Channel Connectors](channel-connectors.md).
+> **Known gap.** Some of the adapter engine has no screen. Credentials are set
+> under **Settings → Configuration → Credentials**. On **Make manifest**,
+> **Pickup** and **Cancel** call the connected courier, **Resolve** settles an
+> unconfirmed step, **Book with Amazon** books an Easy Ship parcel, and the
+> label can be saved as a PDF. But `GET /api/v1/marketplace/couriers/rates` and
+> `POST /api/v1/marketplace/ndr/{id}/resolve` have no caller in the frontend
+> (checked 2026-12-03). `NDRCase` also has no Setup-menu entry the way
+> `CourierServiceArea` does, so an open NDR case can't be browsed from the app.
+> Until a screen is built, those need a direct authenticated API call by an
+> admin or integrator.
 
 ## The `oms_integration` feature flag
 
@@ -284,9 +277,10 @@ on OMS → Pack and Ship is complete and is what actually ships product
 today — but it never calls a real courier account, so its AWB numbers,
 rates and carrier selection are all local approximations. The real
 Delhivery/Shiprocket integration (live AWB, live rate shopping, NDR
-workflow, reverse pickup, the proper barcode label) is built and tested but
-has no working screen except **Book Pickup** on OMS ▸ **Returns**. See the
-warning above. Bringing the two together — the
+workflow, reverse pickup, the proper barcode label) is built and tested, and its
+credentials, pickup, cancel and resolve steps and **Book Pickup** on
+OMS ▸ **Returns** have screens; live rate shopping and NDR resolve do not.
+See the warning above. Bringing the two together — the
 Pack / Ship booking calling the real adapter instead of generating a
 placeholder AWB, once credentials exist — is the natural next step and is
 flagged in `docs/micro_checklist.md`.

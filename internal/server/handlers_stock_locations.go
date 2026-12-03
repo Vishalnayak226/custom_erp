@@ -182,6 +182,44 @@ func handleMoveStock(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"status": "success", "id": number})
 }
 
+// handleStockDocLines (ask 432) is a GRN's or TO's items for a move or a
+// transfer by transaction: ?doc=<number>&for=move|transfer, and for a move
+// ?store= or the working store. The caller needs create on what it is making
+// and the store that holds the lines.
+func handleStockDocLines(w http.ResponseWriter, r *http.Request) {
+	tenantID := r.Header.Get("Resolved-Tenant-ID")
+	purpose, doctype, store := engines.StockDocForMove, "StockMove", ""
+	if r.URL.Query().Get("for") == engines.StockDocForTransfer {
+		purpose, doctype = engines.StockDocForTransfer, "TransferOrder"
+	} else {
+		store = strings.TrimSpace(r.URL.Query().Get("store"))
+		if store == "" {
+			store = r.Header.Get("Resolved-Location")
+		}
+		if !requireStoreAccess(w, r, store) {
+			return
+		}
+	}
+	allowed, err := checkPermission(tenantID, r.Header.Get("Resolved-Role"), doctype, "create")
+	if err != nil {
+		writeAPIErrorGeneric(w, r, http.StatusInternalServerError, "Failed to check permissions")
+		return
+	}
+	if !allowed {
+		writeAPIError(w, r, "GLOBAL-0011", "")
+		return
+	}
+	out, err := engines.StockDocLinesFor(tenantID, r.URL.Query().Get("doc"), store, purpose)
+	if err != nil {
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+		return
+	}
+	if !requireStoreAccess(w, r, out.Store) {
+		return
+	}
+	_ = json.NewEncoder(w).Encode(out)
+}
+
 // handleResolveLineCodes (Stage 85.E8) says which item each uploaded code is.
 func handleResolveLineCodes(w http.ResponseWriter, r *http.Request) {
 	tenantID := r.Header.Get("Resolved-Tenant-ID")

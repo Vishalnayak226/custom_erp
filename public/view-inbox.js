@@ -144,13 +144,13 @@ function openInboxItem(item) {
   if (item.view === 'pim' && item.doctype === 'PIMImportSchedule') {
     currentPIMTab = 'import-schedules';
     setActiveMenu('menu-pim');
-    renderView('pim');
+    renderView(`pim:${currentPIMTab}`);
     return;
   }
   if (item.view === 'pim') {
     currentPIMTab = 'my-work';
     setActiveMenu('menu-pim');
-    renderView('pim');
+    renderView(`pim:${currentPIMTab}`);
     return;
   }
   // 370.9: every other row opens its screen; a screen that can find one

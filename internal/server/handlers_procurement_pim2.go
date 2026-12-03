@@ -128,6 +128,8 @@ func handlePrintStickers(w http.ResponseWriter, r *http.Request) {
 	if !req.Preview {
 		engines.LogAuditEvent(tenantID, userID, "PRINT_STICKERS", "SUCCESS", fmt.Sprintf("Printed %d sticker(s) on %s", len(labels), req.PrinterCode))
 	}
+	// 441.1: the answer carries its templates, so the print needs no second read.
+	engines.AttachStickerTemplateDesigns(tenantID, labels)
 	_ = json.NewEncoder(w).Encode(labels)
 }
 

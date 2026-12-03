@@ -89,8 +89,10 @@ func scopeValueExpr(fields []string) string {
 // had none of that. 424.6: a scheduled report is made on Reports ▸ Schedules;
 // that form saves through this API (not refused here), so listing it only
 // takes New off the Setup list, whose raw form had no time or end.
+// 439.1: an add-on install request is sent from Settings ▸ Add-ons; it has
+// no form fields, so its generic save always failed (META-0196).
 var madeOnOwnScreen = []string{"ScheduledReport", "StockMove", "OMSBill", "MRPChange", "InventoryAdjustment", "TradeChargeEntry", "VendorAdvance", "VendorRebateClaim", "CustomOrderQuote", "CarrierClaim",
-	"AccessChangeRequest", "ClientDataRemoval", engines.DocumentReprintDoctype, "LogisticsBooking"}
+	"AccessChangeRequest", "ClientDataRemoval", engines.DocumentReprintDoctype, "LogisticsBooking", engines.AddonInstallDoctype}
 
 // journalVoucherSaveAllowed is 57.26(c)'s rule: a journal voucher is a
 // finance posting, saved only by a full-access role or one holding
@@ -395,29 +397,14 @@ func handleGenericDocInner(w http.ResponseWriter, r *http.Request) {
 			// Doctype Builder) keeps the original clause unchanged.
 			if constraints, known := engines.ScopeConstraints(doctype, docScope); known {
 				for _, c := range constraints {
-					expr := scopeValueExpr(c.Fields)
-					if c.Value == "" && !c.AllowMissing {
-						// Fail closed: a session whose scope value could
-						// not be resolved (no linked Employee record, no
-						// owner) sees no row of this doctype rather than
-						// every row of it.
-						whereClause += " AND FALSE"
-						continue
-					}
-					if c.NeedsMultiValue() { // 170.20 / 170.26: a list of readers or of a manager's team
-						cond, cargs := c.SQLCondition(expr, argIndex)
-						whereClause += " AND " + cond
-						args = append(args, cargs...)
-						argIndex += len(cargs)
-						continue
-					}
-					if c.AllowMissing {
-						whereClause += fmt.Sprintf(" AND (%s = $%d OR %s IS NULL)", expr, argIndex, expr)
-					} else {
-						whereClause += fmt.Sprintf(" AND %s = $%d", expr, argIndex)
-					}
-					args = append(args, c.Value)
-					argIndex++
+					// Fail closed when the session's own value is unknown (no
+					// linked Employee, no owner); a list of readers or a
+					// manager's team (170.20 / 170.26); either store of a
+					// two-store document (370.22) - all in ListCondition.
+					cond, cargs := c.ListCondition(argIndex)
+					whereClause += " AND " + cond
+					args = append(args, cargs...)
+					argIndex += len(cargs)
 				}
 			} else if !engines.HasFullAccess(role) {
 				whereClause += fmt.Sprintf(" AND (COALESCE(data->>'location', data->>'location_code') = $%d OR COALESCE(data->>'location', data->>'location_code') IS NULL)", argIndex)

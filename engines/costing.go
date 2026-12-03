@@ -477,6 +477,70 @@ func GetInventoryValuation(tenantID string) ([]map[string]interface{}, error) {
 // 348.4: params["location"] (one store or a comma list) values only their
 // stock; a piece's own cost then applies only where all its item's pieces are
 // at those stores (pieceTotal.covers), else the average.
+// grnRejectedHeldBySKU is the units a GRN rejected or found damaged that are
+// still held at the store, per SKU (370.26). They are on hand (QC-Hold or
+// Damaged) but the GRN booked only what it accepted, so they are the vendor's
+// until accepted: the stock value leaves them out, as it does memo units, and
+// ties to GL 1200. A purchase return sends them back out of the same buckets.
+// A customer return's QC-Hold units are the company's and booked, so they stay
+// in - they carry no GRN entry. Bounded by what the buckets hold now; read only
+// for SKUs with something held, through the ledger's item index.
+func grnRejectedHeldBySKU(q queryRower, schema string, stores ...string) map[string]float64 {
+	out := map[string]float64{}
+	stockCut, ledgerCut, args := "", "", []interface{}{}
+	if len(stores) > 0 {
+		stockCut, ledgerCut, args = " AND ia.location_code = ANY($1)", " AND e.data->>'warehouse_id' = ANY($1)", []interface{}{pq.Array(stores)}
+	}
+	rows, err := q.Query(fmt.Sprintf(`
+		WITH held AS (
+			SELECT ia.sku, SUM(COALESCE(ia.qc_hold, 0) + COALESCE(ia.damaged, 0)) AS n
+			FROM %[1]s.inventory_availability ia
+			WHERE COALESCE(ia.qc_hold, 0) + COALESCE(ia.damaged, 0) > 0%[2]s
+			GROUP BY ia.sku)
+		SELECT h.sku, GREATEST(LEAST(COALESCE((
+			SELECT SUM((e.data->>'qty')::numeric) FROM %[1]s.documents e
+			WHERE e.doctype = 'StockLedgerEntry' AND e.data->>'item_id' = h.sku AND e.deleted_at IS NULL%[3]s
+			  AND ((e.data->>'voucher_type' = 'GRN' AND e.data->>'to_status' IN ('QC-Hold', 'Damaged'))
+			    OR (e.data->>'voucher_type' = 'PurchaseReturn' AND e.data->>'from_status' IN ('QC-Hold', 'Damaged')))
+		), 0), h.n), 0)::float8
+		FROM held h`, schema, stockCut, ledgerCut), args...)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var sku string
+		var n float64
+		if rows.Scan(&sku, &n) == nil && n > 0 {
+			out[sku] = n
+		}
+	}
+	return out
+}
+
+// vendorHeldBySKU is the units on hand that are a vendor's, per SKU: memo
+// units (148.16) and units a GRN rejected (370.26). Every stock value leaves
+// them out - Inventory Valuation and the catalog's stock reports alike.
+func vendorHeldBySKU(q queryRower, schema string, stores ...string) map[string]float64 {
+	out := memoOpenBySKU(q, schema, stores...)
+	for sku, n := range grnRejectedHeldBySKU(q, schema, stores...) {
+		out[sku] += n
+	}
+	return out
+}
+
+// grnRejectedHeldValuePaise is those units at moving average cost - what the
+// inventory control total takes off, as memoValuePaise does for memo units.
+func grnRejectedHeldValuePaise(q queryRower, schema string) int64 {
+	var total int64
+	for sku, n := range grnRejectedHeldBySKU(q, schema) {
+		var rate int64
+		_ = q.QueryRow(fmt.Sprintf(`SELECT COALESCE(avg_unit_cost_paise, 0) FROM %s.item_cost WHERE item_code = $1`, schema), sku).Scan(&rate)
+		total += rate * int64(n)
+	}
+	return total
+}
+
 func eachInventoryValuationRow(tenantID string, params map[string]string, fn func(map[string]interface{}) error) error {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
@@ -488,7 +552,7 @@ func eachInventoryValuationRow(tenantID string, params map[string]string, fn fun
 		return err
 	}
 	stores, _ := reportSummedStores(params, ReportPage{})
-	memoOpen := memoOpenBySKU(db.DB, schema, stores...) // 148.16: a vendor's units are not our stock value
+	memoOpen := vendorHeldBySKU(db.DB, schema, stores...) // 148.16, 370.26: a vendor's units are not our stock value
 	cut, args := "", []interface{}{}
 	if len(stores) > 0 {
 		cut, args = "WHERE ia.location_code = ANY($1)", []interface{}{pq.Array(stores)}

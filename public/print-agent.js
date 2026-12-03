@@ -484,9 +484,17 @@
     }, 5000);
   }
 
+  /* 441.2: a connect within 5 s of a click (Print, opening Sticker Printing)
+   * always wakes it - the cap is for the passive first click. A browser opens
+   * the link only inside a click anyway, and one with no printbridge: handler
+   * ignores it. */
+  var clickedAt = 0;
+  global.addEventListener('pointerdown', function () { clickedAt = Date.now(); }, true);
+  global.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') clickedAt = Date.now(); }, true);
   function wake() {
     var n = seen();
-    if (!n || n > 3 || Date.now() - wokeAt < 30000 || updating()) return false;
+    var asked = Date.now() - clickedAt < 5000;
+    if (!n || (n > 3 && !asked) || Date.now() - wokeAt < 30000 || updating()) return false;
     wokeAt = Date.now();
     seen(String(n + 1));
     var f = document.createElement('iframe');

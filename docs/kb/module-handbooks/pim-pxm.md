@@ -4,7 +4,7 @@ section: Module Handbooks
 order: 50
 summary: Items, categories and attributes with locale/channel-aware values, a 0-100 completeness score every publish gate reads, and effective-dated, approval-gated price lists that the POS, the Store app and Shopify price from.
 audience: category manager, admin
-last_verified: 2026-09-03
+last_verified: 2026-12-03
 screens: [pim, doctype:item, doctype:itemname, module:pim, reports, configuration, dataquality]
 screen_sections: [dataquality=data-quality-queue]
 doc_id: DOC-12FFD46675
@@ -15,7 +15,7 @@ approvers: [documentation-maintainer, documentation-maintainer]
 applies_to: source documentation; scoped release acceptance required
 authority: canonical
 confidentiality: internal
-review_by: 2026-10-09
+review_by: 2027-03-03
 supersedes: none
 superseded_by: none
 verification_scope: metadata and lifecycle classification; domain acceptance pending
@@ -27,8 +27,11 @@ prerequisites: Signed-in account with permission for the described task; observe
 
 # Product Information Management
 
-The PIM menu holds its working pages (**Home**, **Workbench**, **PIM Reports**,
-**My Work**, **Workflow runs**, **Media Library**, **Supplier Submissions**, **Catalogs**); every
+The PIM menu holds its working pages (**Home**, **Workbench**, **My Work**,
+**Workflow runs**, **Media Library**, **AI Drafts**, **AI Photos**, **Supplier
+Submissions**, **Design Values**, **Catalogs**, **Templates**, **Feeds**,
+**Listing Drift**, **Stewardship**, **Category Rules**, **Checklists**, **Range**,
+**Markdowns**, **PIM Reports**); every
 taxonomy and channel-mapping record type is a **Setup → PIM** list, built on the generic
 document machinery — each one that isn't a bespoke screen is a plain
 doctype table with create/list/edit/RBAC/audit/CSV-import for free. This
@@ -40,7 +43,7 @@ covered in the User Guide's "Handing out PIM work" section and the
 
 ## Setting up PIM, in order
 
-PIM has 21 tabs, but you only need a few of them, in this order. Each step
+PIM has many pages, but you only need a few of them, in this order. Each step
 depends on the one before it; skip the ones marked optional until you need
 them.
 
@@ -64,7 +67,7 @@ them.
    its descriptive content (submit it for approval; only Approved content
    counts as complete) and its images (here, or in bulk from the **Media
    Library** tab).
-8. **Dashboard** and **Reports** tabs — see which items are complete and,
+8. **Home** and **PIM Reports** — see which items are complete and,
    for the rest, exactly which required values are missing.
 9. **Selling online** *(optional)* — **Channels** (one per marketplace or
    web shop), then **Category Mapping** and **Field Mapping** for each

@@ -480,6 +480,10 @@ func SendTallyOpening(tenantID, userID, userRole, csvText, asOn, fileName string
 	if _, err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtext($1))`, schema+":TallyOpening"); err != nil {
 		return none, err
 	}
+	// 419.8: with history loaded, only the opening at its start.
+	if err := historyOpeningRefusal(tx, schema, p.AsOn); err != nil {
+		return none, err
+	}
 	var curID, curStatus string
 	_ = tx.QueryRow(fmt.Sprintf(`SELECT id, status FROM %s.documents WHERE doctype = $1 AND deleted_at IS NULL AND status IN ('Draft', 'Pending Approval', 'Approved')
 		ORDER BY created_at DESC LIMIT 1`, schema), TallyOpeningDoctype).Scan(&curID, &curStatus)

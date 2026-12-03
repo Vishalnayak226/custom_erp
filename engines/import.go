@@ -426,6 +426,7 @@ type importLookups struct {
 	rules          importWriteRules
 	session        *SessionScope   // 49.3.8a: the operator's store; nil on a system path
 	voucherCodes   map[string]bool // 403.1: coupon codes earlier in this file
+	masterNames    map[string]int  // 380.3: a master name (masterNameKey) -> the earlier row that has it
 }
 
 // importWriteRules (Stage 49.3.4 / 49.3.5) are what the file's rows may do to
@@ -941,6 +942,24 @@ func importBatch(shared *sql.Tx, tenantID, schema, doctype, userID, role string,
 		if valErr != nil {
 			recordImportError(result, rowNumber, valErr.Error())
 			continue
+		}
+		// 380.3: a category, brand, product type or location name another
+		// record - or an earlier row of this file - has, ignoring case.
+		if isMasterNameCaseDoctype(doctype) {
+			if err := CheckMasterNameCase(tenantID, strField(docData, "id"), doctype, docData); err != nil {
+				recordImportError(result, rowNumber, err.Error())
+				continue
+			}
+			if k := masterNameKey(strField(docData, "name")); k != "" {
+				if lk.masterNames == nil {
+					lk.masterNames = map[string]int{}
+				}
+				if earlier, dup := lk.masterNames[k]; dup {
+					recordImportError(result, rowNumber, fmt.Sprintf("Row %d already has the name %q, ignoring case.", earlier, strField(docData, "name")))
+					continue
+				}
+				lk.masterNames[k] = rowNumber
+			}
 		}
 		// Stage 101.8: an erased customer is not imported back, and an import
 		// cannot turn a customer's "no" into a "yes".

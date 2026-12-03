@@ -119,6 +119,18 @@ func TestOnlyTheAdministratorTemplateReachesAdminRoutes(t *testing.T) {
 		"POST /api/v1/admin/setup-workbook/preview": true, "POST /api/v1/admin/setup-workbook/apply": true,
 		"GET /api/v1/admin/setup-workbook/runs": true, "GET /api/v1/admin/setup-workbook/runs/{id}": true,
 		"GET /api/v1/admin/setup-workbook/runs/{id}/file": true,
+		// 419.4: Migration loads masters from another system - setting up
+		// too. Loading also needs import rights on every record type it writes.
+		"GET /api/v1/admin/migration/runs": true, "POST /api/v1/admin/migration/runs": true,
+		"GET /api/v1/admin/migration/runs/{id}": true, "POST /api/v1/admin/migration/runs/{id}/detect": true,
+		"POST /api/v1/admin/migration/runs/{id}/confirm": true, "POST /api/v1/admin/migration/runs/{id}/continue": true,
+		// 419.8 (ask 437): the history migration is for the same people; its
+		// handler also asks finance.post to post, close, take stock values and finish.
+		"GET /api/v1/admin/migration/history": true, "POST /api/v1/admin/migration/history": true,
+		"GET /api/v1/admin/migration/history/{id}": true, "GET /api/v1/admin/migration/history/{id}/documents": true,
+		"POST /api/v1/admin/migration/history/{id}/check": true, "POST /api/v1/admin/migration/history/{id}/discard": true,
+		"POST /api/v1/admin/migration/history/{id}/post": true, "POST /api/v1/admin/migration/history/{id}/closing": true,
+		"POST /api/v1/admin/migration/history/{id}/stock-values": true, "POST /api/v1/admin/migration/history/{id}/finish": true,
 	}
 	privacyApproverAdmin := map[string]bool{
 		"GET /api/v1/admin/security/notify/decisions": true, "POST /api/v1/admin/security/notify/review": true,

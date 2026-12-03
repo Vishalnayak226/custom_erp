@@ -4,7 +4,7 @@ section: Module Handbooks
 order: 30
 summary: Turn a need into stock on the shelf — raise a requisition, shop it round vendors with an optional RFQ, commit to a fully tax-classified Purchase Order, and post the Goods Receipt that actually moves the stock.
 audience: procurement officer, store manager, admin
-last_verified: 2026-09-03
+last_verified: 2026-12-03
 screens: [purchase-orders, product-photos, purchase-requisitions, grn, gate-entry, rfq, purchase-returns, module:procurement, module:inbound, vendor-invoices, reports, approvals, configuration, doctype:vendor, asn]
 screen_sections: [product-photos=design-and-combination-id-photos-images, asn=advance-shipment-notice-asn, doctype:vendor=vendor-onboarding, purchase-requisitions=1-purchase-requisition, rfq=2-rfq-and-vendor-quote-comparison, purchase-orders=3-purchase-order-composer, gate-entry=gate-entry, grn=4-goods-receipt-grn, purchase-returns=sending-goods-back-purchase-return, vendor-invoices=after-the-grn-vendor-invoice-and-payment]
 doc_id: DOC-7252AA9770
@@ -15,7 +15,7 @@ approvers: [documentation-maintainer, documentation-maintainer]
 applies_to: source documentation; scoped release acceptance required
 authority: canonical
 confidentiality: internal
-review_by: 2026-10-09
+review_by: 2027-03-03
 supersedes: none
 superseded_by: none
 verification_scope: metadata and lifecycle classification; domain acceptance pending

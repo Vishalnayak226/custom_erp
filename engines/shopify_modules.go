@@ -42,10 +42,14 @@ var shopifyWork = map[string][]string{
 	"orders":  {shopifyOMS},             // pull, order webhooks, refunds, shipping/cancel/RTO back
 	"payouts": {shopifyOMS},
 	"carts":   {shopifyCRM}, // web-shop carts for the CRM journey
+	// 412.1: CRM's segments go as customer tags and Shopify segments, its
+	// coupons as discount codes.
+	"segments": {shopifyCRM},
+	"codes":    {shopifyCRM},
 }
 
 // shopifyWorkOrder is shopifyWork's keys in a fixed order.
-var shopifyWorkOrder = []string{"publish", "link", "prices", "stock", "orders", "payouts", "carts"}
+var shopifyWorkOrder = []string{"publish", "link", "prices", "stock", "orders", "payouts", "carts", "segments", "codes"}
 
 // shopifyWorkScopes are the access each part needs. shopifyFulfilScope stands
 // for any one of shopifyFulfilScopes. Payouts' read_shopify_payments_payouts
@@ -53,12 +57,14 @@ var shopifyWorkOrder = []string{"publish", "link", "prices", "stock", "orders", 
 const shopifyFulfilScope = "write_merchant_managed_fulfillment_orders"
 
 var shopifyWorkScopes = map[string][]string{
-	"publish": {"read_products", "write_products", "read_inventory", "write_inventory", "read_locations", "write_publications"},
-	"link":    {"read_products"},
-	"prices":  {"read_products", "write_products"},
-	"stock":   {"read_products", "read_inventory", "write_inventory", "read_locations"},
-	"orders":  {"read_orders", "write_orders", "read_customers", shopifyFulfilScope},
-	"carts":   {"read_orders"}, // Shopify sends checkout webhooks to an app with read_orders
+	"publish":  {"read_products", "write_products", "read_inventory", "write_inventory", "read_locations", "write_publications"},
+	"link":     {"read_products"},
+	"prices":   {"read_products", "write_products"},
+	"stock":    {"read_products", "read_inventory", "write_inventory", "read_locations"},
+	"orders":   {"read_orders", "write_orders", "read_customers", shopifyFulfilScope},
+	"carts":    {"read_orders"}, // Shopify sends checkout webhooks to an app with read_orders
+	"segments": {"read_customers", "write_customers"},
+	"codes":    {"read_discounts", "write_discounts"},
 }
 
 // shopifyWorkTopics are the webhooks each part listens to; every app also

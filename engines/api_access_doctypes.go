@@ -187,6 +187,7 @@ var apiDoctypeClasses = map[string]string{
 	"MaterialReturn":                 APIDoctypeRW,
 	"MediaRuleException":             APIDoctypeRW,
 	"MetalRate":                      APIDoctypeRW,
+	"MigratedVoucher":                APIDoctypeRO, // 419.8: written only by a history run
 	"NDRCase":                        APIDoctypeRW,
 	"NonConformanceReport":           APIDoctypeRW,
 	"NotificationChannelConfig":      APIDoctypeRW,

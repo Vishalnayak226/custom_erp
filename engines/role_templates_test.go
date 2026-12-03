@@ -164,6 +164,32 @@ func TestLegacyRoleNamesResolveToTheirTemplate(t *testing.T) {
 // one tenant's data: a Cashier's job never includes a colleague's salary
 // advance, and its payslip access exists only so an employee can see their
 // own (self scope, scope_policy.go).
+// 370.23: the Warehouse Manager owns receiving, so it does the GRN - receive,
+// verify, price and post - while the rest of Procurement stays read and paying
+// the supplier stays with finance (Pay needs VendorInvoice update).
+func TestWarehouseManagerTemplateDoesTheGRN(t *testing.T) {
+	db.InitDB(testConnStr())
+	template, ok := RoleTemplateFor("Warehouse Manager")
+	if !ok {
+		t.Fatal("Warehouse Manager has no template")
+	}
+	grants, err := TemplateGrants("default", template)
+	if err != nil {
+		t.Fatalf("TemplateGrants: %v", err)
+	}
+	if grants["GRN"] != AccessOperate {
+		t.Errorf("Warehouse Manager's GRN grant = %s, want operate", grants["GRN"])
+	}
+	for _, doctype := range []string{"PurchaseOrder", "VendorInvoice"} {
+		if level, held := grants[doctype]; held && level != AccessRead {
+			t.Errorf("Warehouse Manager holds %s at %s, want read", doctype, level)
+		}
+	}
+	if found := DangerousGrantsFor("Warehouse Manager", grants, CapabilitiesForRole("Warehouse Manager")); len(found) > 0 {
+		t.Errorf("the GRN grant made the role dangerous: %+v", found)
+	}
+}
+
 func TestCashierTemplateDropsTheGenericSensitiveGrants(t *testing.T) {
 	db.InitDB(testConnStr())
 	template, ok := RoleTemplateFor(RoleCashier)

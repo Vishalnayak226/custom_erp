@@ -109,7 +109,7 @@ type ChannelFileProfile struct {
 }
 
 var (
-	channelStockKeys    = []string{"sku", "quantity", "product_id"}
+	channelStockKeys    = []string{"sku", "quantity", "product_id", "price"} // price: the channel's price list (405.2), blank keeps the marketplace price
 	channelDispatchKeys = []string{"order_id", "order_item_id", "sku", "quantity", "ship_date", "carrier", "tracking"}
 )
 
@@ -121,13 +121,13 @@ func defaultChannelFileProfile(platform string) ChannelFileProfile {
 		CancelledValues:   []string{"cancelled", "canceled"},
 		SkipValues:        []string{"pending", "shipped", "delivered", "returned", "rto"},
 		ChannelShipValues: []string{"amazon", "afn"},
-		StockColumns:      map[string]string{"sku": "SKU", "quantity": "Quantity", "product_id": ""},
+		StockColumns:      map[string]string{"sku": "SKU", "quantity": "Quantity", "product_id": "", "price": ""},
 		DispatchColumns: map[string]string{"order_id": "Order ID", "order_item_id": "Order Item ID", "sku": "SKU", "quantity": "Quantity",
 			"ship_date": "Ship Date", "carrier": "Carrier", "tracking": "Tracking Number"},
 		SheetFormat: "csv",
 	}
 	if strings.Contains(strings.ToLower(platform), "amazon") {
-		p.StockColumns = map[string]string{"sku": "sku", "quantity": "quantity", "product_id": ""}
+		p.StockColumns = map[string]string{"sku": "sku", "quantity": "quantity", "product_id": "", "price": ""}
 		p.DispatchColumns = map[string]string{"order_id": "order-id", "order_item_id": "order-item-id", "sku": "", "quantity": "quantity",
 			"ship_date": "ship-date", "carrier": "carrier-name", "tracking": "tracking-number"}
 		p.SheetFormat = "tsv"
@@ -872,11 +872,15 @@ func ChannelStockSheet(tenantID, channel string) (ChannelSheet, error) {
 				row[i] = strconv.Itoa(u.Quantity)
 			case "product_id":
 				row[i] = u.ProductID
+			case "price":
+				if u.Price > 0 {
+					row[i] = strconv.FormatFloat(u.Price, 'f', -1, 64)
+				}
 			}
 		}
 		rows = append(rows, row)
 	}
-	sheet, err := writeChannelSheet(p.SheetFormat, channel+"-stock-"+BusinessToday(), headers, rows, map[int]bool{indexOf(keys, "quantity"): true})
+	sheet, err := writeChannelSheet(p.SheetFormat, channel+"-stock-"+BusinessToday(), headers, rows, map[int]bool{indexOf(keys, "quantity"): true, indexOf(keys, "price"): true})
 	if err != nil {
 		return sheet, err
 	}

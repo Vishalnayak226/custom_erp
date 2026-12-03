@@ -15,9 +15,9 @@ supersedes: none
 superseded_by: none
 section: Module Handbooks
 order: 95
-summary: The Settings screens an admin runs the business with - settings, number series, labels, data checks, heals after a release, hooks, API keys, the plan and system health.
-screens: [configuration, stores, dataquality, datahealer, prefix-configs, dynamic-labels, extension-hooks, extension-hook-log, api-access, subscription, system-status]
-screen_sections: [configuration=configuration, stores=stores, dataquality=data-quality, datahealer=data-healer, prefix-configs=prefix-configs-document-numbers, dynamic-labels=dynamic-labels, extension-hooks=extension-hooks, extension-hook-log=extension-hooks, api-access=api-access, subscription=subscription, system-status=system-status]
+summary: The Settings screens an admin runs the business with - settings, number series, labels, data checks, heals after a release, moving data in from another system, hooks, API keys, the plan and system health.
+screens: [configuration, stores, dataquality, datahealer, migration, migration-history, prefix-configs, dynamic-labels, extension-hooks, extension-hook-log, api-access, subscription, system-status]
+screen_sections: [configuration=configuration, stores=stores, dataquality=data-quality, datahealer=data-healer, migration=migration, migration-history=migration-history, prefix-configs=prefix-configs-document-numbers, dynamic-labels=dynamic-labels, extension-hooks=extension-hooks, extension-hook-log=extension-hooks, api-access=api-access, subscription=subscription, system-status=system-status]
 topic_type: how-to
 module: settings
 task: Run the business settings
@@ -139,6 +139,68 @@ again; an Ignored one stays ignored until you click **Reopen**.
 While a heal waits, the records it covers cannot be saved from their screen.
 Users who cannot run it see **Ask your admin**. Done is final. Full detail:
 [Data Healer](../admin-operations/data-healer.md).
+
+## Migration
+
+> [!WHAT]
+> **Migration** reads the export of the system you used before, works out
+> what each file holds, and loads your masters: locations, units, HSN codes,
+> categories, brands, vendors, customers, employees and items.
+
+> [!WHY]
+> Moving over by hand means retyping every master. Migration reads the files
+> as they are, shows you what it found, and changes nothing until you click
+> **Load**.
+
+> [!USECASE]
+> A shop moves from its old billing software. The owner exports its masters
+> to Excel and uploads the files. Migration finds the vendors and items,
+> asks for the State of two vendors with no GSTIN, and loads the rest.
+
+> [!HOW]
+
+1. Open **Settings → Migration** and click **New migration**.
+2. Choose the exported files (.xlsx, .csv, .txt, .xml or a .zip of them) and
+   click **Read files**.
+3. Check what each part will be loaded as. Fix a column, or give a value for
+   every row, where it asks.
+4. Click **Check again**, then **Load**.
+
+Past bills and invoices move with **Migration history** (below). Loading the
+same files again changes nothing. A run left half-way goes on from where it
+stopped when you open it and click **Continue**.
+
+## Migration history
+
+> [!WHAT]
+> **Migration history** posts the old system's past documents, from a start
+> date to the cut-over, each on its own date with its own number, then checks
+> the books against the old system's closing figures and locks those months.
+
+> [!WHY]
+> Your ledgers, stock and customer balances carry their history, and you can
+> find any old bill by its number. Nothing else happens as history posts: no
+> messages, e-invoices, loyalty points or marketplace updates.
+
+> [!USECASE]
+> A shop moves from Tally at the end of March. It loads the balances as on the
+> day before April of last year, then last year's Tally day book. Every ledger
+> agrees with Tally's closing trial balance; Finish locks the year.
+
+> [!HOW]
+
+1. Open **Settings → Migration history** and click **New history**.
+2. Give the start date and the cut-over date, choose the day book (Tally XML,
+   or a sheet of voucher lines) and click **Read**.
+3. Under **Not found**, choose an account for each ledger, and a SKU or
+   location where asked. Click **Check again**, then **Post**.
+4. Under **Closing figures**, choose the old books' closing trial balance and
+   stock summary and click **Tie out**.
+5. When nothing differs, click **Finish**. The Go-Live Cutover line *Past
+   documents tie out at cut-over* then passes.
+
+Use history or an opening at cut-over, not both. Full detail: User Guide
+§17.1.
 
 ## Prefix Configs: document numbers
 

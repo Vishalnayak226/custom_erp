@@ -27,14 +27,22 @@ export async function renderTemplatesPage(container) {
     container.appendChild(el);
     return el;
   };
-  await studio.renderPrintTemplateGallery(section('tpl-erp'), {
-    only: trade.TRANSACTIONS.map(t => t.key).filter(k => !OMS_TXNS.includes(k)), title: 'ERP documents'
-  });
+  // 411.3: the sections draw at once, so the two galleries that read the same
+  // list share one read (apiFetch merges identical reads in flight); one after
+  // another, each read it again, and every rule change redraws the page.
+  const erp = section('tpl-erp');
   const stickerHost = section('tpl-stickers');
-  await stickers.renderStickerTemplateGallery(stickerHost, { onChange: () => renderView(currentView) });
-  await stickers.renderStickerTemplateRules(stickerHost);
+  const stickerGallery = stickerHost.appendChild(document.createElement('div'));
+  const stickerRules = stickerHost.appendChild(document.createElement('div'));
   const oms = section('tpl-oms');
-  await studio.renderPrintTemplateGallery(oms, { only: OMS_TXNS, title: 'OMS' });
+  await Promise.all([
+    studio.renderPrintTemplateGallery(erp, {
+      only: trade.TRANSACTIONS.map(t => t.key).filter(k => !OMS_TXNS.includes(k)), title: 'ERP documents'
+    }),
+    stickers.renderStickerTemplateGallery(stickerGallery, { onChange: () => renderView(currentView) }),
+    stickers.renderStickerTemplateRules(stickerRules),
+    studio.renderPrintTemplateGallery(oms, { only: OMS_TXNS, title: 'OMS' })
+  ]);
   // The courier label is the one print with no designer: a thermal printer
   // gets ZPL with the AWB as a Code 128 barcode (engines.BuildShippingLabelPayload).
   [...oms.querySelectorAll('.pts-gallery')].pop()?.insertAdjacentHTML('afterend', `

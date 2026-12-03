@@ -19,7 +19,7 @@ applies_to: source registries; not release acceptance
 
 # Error code reference
 
-Every refusal in this application carries a code. There are **1073** of them,
+Every refusal in this application carries a code. There are **1078** of them,
 across **85** areas. This page is produced from the running catalog, so it
 cannot describe a code the application does not have, or miss one it does.
 
@@ -42,7 +42,7 @@ open the right page.
 - [Admin / Configuration](#admin-configuration) - 21 codes
 - [Approvals / Workflow](#approvals-workflow) - 8 codes
 - [Audit & Compliance](#audit-compliance) - 2 codes
-- [Backup / DR](#backup-dr) - 4 codes
+- [Backup / DR](#backup-dr) - 5 codes
 - [CRM](#crm) - 1 codes
 - [CRM / Appointments](#crm-appointments) - 1 codes
 - [CRM / Campaigns](#crm-campaigns) - 1 codes
@@ -65,7 +65,7 @@ open the right page.
 - [Channel Connectors](#channel-connectors) - 5 codes
 - [Customer / CRM](#customer-crm) - 15 codes
 - [Data Import](#data-import) - 1 codes
-- [Data Import / Excel Upload](#data-import-excel-upload) - 22 codes
+- [Data Import / Excel Upload](#data-import-excel-upload) - 24 codes
 - [Deployment / Release](#deployment-release) - 7 codes
 - [DocType / Dynamic Metadata](#doctype-dynamic-metadata) - 8 codes
 - [Expense Management](#expense-management) - 15 codes
@@ -82,12 +82,12 @@ open the right page.
 - [HR / Payroll](error-code-reference-2.md#hr-payroll) - 32 codes
 - [Integration / API](error-code-reference-2.md#integration-api) - 20 codes
 - [Integrations](error-code-reference-2.md#integrations) - 1 codes
-- [Inventory](error-code-reference-2.md#inventory) - 24 codes
+- [Inventory](error-code-reference-2.md#inventory) - 25 codes
 - [Inventory / Warehouse](error-code-reference-3.md#inventory-warehouse) - 29 codes
 - [Item Master](error-code-reference-3.md#item-master) - 4 codes
 - [Manufacturing](error-code-reference-3.md#manufacturing) - 7 codes
 - [Manufacturing / Production](error-code-reference-3.md#manufacturing-production) - 16 codes
-- [Master Data](error-code-reference-3.md#master-data) - 52 codes
+- [Master Data](error-code-reference-3.md#master-data) - 53 codes
 - [Mobile App / Device](error-code-reference-3.md#mobile-app-device) - 7 codes
 - [Notifications](error-code-reference-3.md#notifications) - 6 codes
 - [Observability / Incident](error-code-reference-3.md#observability-incident) - 3 codes
@@ -206,6 +206,7 @@ open the right page.
 | `DR-0212` | Restore checksum mismatch | Backup restore failed because checksum verification did not match. | Use another backup and investigate corruption. | Critical | 422 |
 | `DR-0213` | Restore drill overdue | Restore drill is overdue. Please complete and record a recovery test. | Schedule and complete restore drill. | High | 200 |
 | `DR-0214` | RPO breach detected | Recovery-point target is breached. Recent backup coverage is insufficient. | Run backup and investigate missed schedule. | Critical | 422 |
+| `DR-0215` | Restore drill failed for a reason other than a checksum mismatch: it stopped before a result, the restored copy failed its check, or the restore itself errored | Restore drill failed. | Read the run's detail, fix the cause and run the drill again. | Critical | 422 |
 
 ## CRM
 
@@ -393,6 +394,8 @@ open the right page.
 | `DATAIM-0491` | Import batch step asked while another step on it is running | This batch is busy. | Its progress is in your tasks; open the batch again when it finishes. | Low | 409 |
 | `DATAIM-0492` | Column map does not fit the file or the record type (419.2) | The columns do not match this file. | Check the column the message names, then stage again. | Low | 422 |
 | `DATAIM-0493` | Same file already staged with other columns (419.2) | This file is already staged with other columns. | Reject that batch, then stage the file again. | Low | 409 |
+| `DATAIM-0494` | History migration refused: dates, opening, another run, names to fix, or not at that step (419.8) | The history cannot do that now. | Read the reason, fix what it names, then try again. | Low | 422 |
+| `DATAIM-0495` | History tie-out differs from the old system's closing figures (419.8) | The books do not agree with the old system's closing figures. | Fix each difference listed, then finish again. Nothing was locked. | Medium | 422 |
 
 ## Deployment / Release
 

@@ -393,3 +393,43 @@ Later, open the key from the list:
 - **Revoke** ends it at once.
 
 If a key starts failing, you get an email, and the key shows on the API access list and on Home with the reason, for example *needs View on Inventory*. **Fix** gives it that access, if you hold it yourself. Before a key expires, you get an email 30, 7 and 1 day ahead. If you leave the company, your keys stop until an Admin takes them over.
+
+## 17. Move your data from another system
+
+Use **Settings → Migration** to bring your lists over from Tally, Busy, Marg, Zoho Books or Inventory, Vyapar, Shopify, or any Excel or CSV files. You send everything at once. ERP works out what each file holds and loads it in the right order. You need the Setup Workbook right (Admins have it) and the right to import each kind of record it loads.
+
+1. Export your lists from the old system as Excel (`.xlsx`), CSV, or Tally XML. Several files, one workbook with a sheet per list, or a zip of them are all fine, up to 10 MB together. Save an old `.xls` file as `.xlsx` first.
+2. Open **Settings → Migration** and press **New migration**. Choose the files and press **Read files**.
+3. The migration opens on what ERP found:
+   - **The source system** and how it was recognised, for example by its sheet names or Tally's XML.
+   - **Each table** with its rows and what it will load as: Locations, Units, HSN codes, Categories, Product types, Brands, Vendors, Customers, Employees or Items, and why. A Tally ledger list is split by group: *Sundry Creditors* become vendors and *Sundry Debtors* become customers. Bank, cash and other ledgers are left out. A title above the header row and a total row at the end are skipped. If a table was read wrongly, change **Load as**, or choose **Leave out**.
+   - **Columns** under each table: the field each column fills and how its values are read, as on a staged import (section 15). A column ERP is not sure of shows *Choose… (left out)*. Pick its field, or it is left out.
+   - **A box marked *every row*** for each required field that no column gives. What you type goes into every row of that table. For example, vendors need a **State**. Vendors in India also need a **GSTIN**: type `URP` for suppliers not registered for GST, or add a GSTIN column to the file.
+   - **Not in the ERP yet**: the categories, brands, units, HSN codes and locations that rows name but neither ERP nor your files hold, with how many rows name each. They are made when you press **Load**. Vendors, customers and items are never made this way; they come from their own file.
+   - **Notes** on what is not loaded, such as Tally vouchers. Past documents move with **Migration history** (17.1).
+4. After a change, press **Check again** to see the result. **Load** checks again first by itself.
+5. Press **Load** and confirm. If a table still lacks a required field, **Load** stops first and names the table and the field: fill its *every row* box, or set the table to **Leave out**. Each table goes through its own staged import, in order: a master before the records that name it, and a category tree level by level. Each table shows its progress. Keep the page open while it loads. If you leave, open the migration from the list and press **Continue**; it carries on from where it stopped.
+6. If your company has an approval rule for Import Batch, the migration waits (*Waiting approval*) until a second person approves that table's batch in **Import Batch**. Then press **Continue**.
+7. At the end it says **Done**, with the rows loaded and the rows not loaded. A refused row is in its table's batch in **Import Batch**, with the reason.
+
+Rows name a linked record (a category, unit or HSN code) by its code or by its name in any letter case. Loading the same files again changes nothing: what is already in ERP is not made twice.
+
+### 17.1 Past documents: Migration history
+
+Use **Settings → Migration history** to post the old system's past documents (sales, purchases, receipts, payments, credit and debit notes, journals and stock movements), so your ledgers and stock carry their history. Move your lists first (above). You need the Setup Workbook right to load and check a history, and the right to post to the books (Admins and Accountants have it) to post and finish.
+
+Start your books one way, not both:
+
+- **Opening at cut-over**: only the balances on the old books' last day (**Finance > Tally Opening**). No past documents.
+- **History from a start date**: the balances on the day before the start (**Finance > Tally Opening**, as on that day), then every document from the start to the cut-over. While a history is loaded, an opening at any other date is refused, and a history is refused while an opening at another date is loaded: both would count the same balances twice.
+
+1. Export the day book from the start date to the cut-over. From Tally: **Display > Day Book**, set the period, export as XML. To bring the stock you held before the start, export the stock items in the same XML or zip. Or use a sheet with one row per voucher line: **Date, Voucher Type, Voucher No, Ledger, Debit, Credit**, and for stock **Item, Qty, Value, Godown**. A row with no date, type and number belongs to the voucher above it. On a receipt, payment or note line, **Against** names the bill it settles. A row of type **Opening stock** is stock held on the day before the start. Up to 20 MB; zip a larger file.
+2. Open **Settings → Migration history** and press **New history**. Give the **Start date** (the first day of the history) and the **Cut-over date** (the old books' last day), choose the file and press **Read**.
+3. The run shows the documents by type and their dates. **Not found** lists what ERP cannot place: a ledger with no ERP account, a voucher type it does not know, an item, a godown. Choose an account or a kind of voucher, or type the SKU or location code. A ledger named like a customer or vendor is that party's account. **Problems** lists documents that do not balance, fall outside the dates, or have part quantities (stock here is whole units).
+4. Press **Check again**. When nothing is listed, press **Post** and confirm. Each document posts on its own date with its own number. Keep the page open; if you leave, open the run and press **Continue**. If a document cannot post (its month is closed, say), the run stops there and says why; fix that and press **Continue**. Nothing posts twice.
+5. Posting history does nothing else: no messages, e-invoices, e-way bills, loyalty points, marketplace stock updates, reorders or approvals.
+6. Export the old books' closing **trial balance** and **stock summary** at the cut-over. One sheet with **Section** (TB or STOCK), **Name, Debit, Credit, Qty, Value**, or a trial balance (**Name, Debit, Credit**, or one **Closing Balance** with Dr or Cr) and a stock summary (**Name, Qty, Value**). Choose it under **Closing figures** and press **Tie out**.
+7. The tie-out lists each ledger and SKU that differs. Ledgers must agree to the paisa, stock quantities exactly, stock value within ₹1 a SKU. Where only the value differs (the old system values stock another way), **Use old stock values** starts those SKUs at the old books' value.
+8. Press **Finish** and confirm. When everything agrees, the bills still open at the cut-over are carried, to settle as usual, and every period from the start to the cut-over is locked. Any difference stops it, and nothing is locked. Until it is finished, the Go-Live **Cutover** pack's line *Past documents tie out at cut-over* stays open.
+
+**Find a document** finds a past document by number, party or type. A run that has posted nothing can be **Discarded**. A company loads its history once.

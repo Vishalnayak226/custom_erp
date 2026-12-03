@@ -27,10 +27,11 @@ async function call(path, body) {
 export async function renderShopifyPage(root, channel, from) {
   if (!root) return;
   const base = `/api/v1/shopify/${encodeURIComponent(channel)}`;
-  const [ov, storesRes, linksRes] = await Promise.all([
+  const [ov, storesRes, linksRes, segRes] = await Promise.all([
     call(base),
     apiFetch('/api/v1/doc/Location?limit=500').then(r => (r && r.ok ? r.json() : [])).catch(() => []),
-    apiFetch(`${base}/links`).then(r => (r && r.ok ? r.json() : { links: [] })).catch(() => ({ links: [] }))
+    apiFetch(`${base}/links`).then(r => (r && r.ok ? r.json() : { links: [] })).catch(() => ({ links: [] })),
+    apiFetch('/api/v1/crm/segments').then(r => (r && r.ok ? r.json() : { segments: [] })).catch(() => ({ segments: [] })) // 412.1
   ]);
   if (!ov) return;
   const stores = (storesRes || []).filter(s => (s.status || 'Active') === 'Active');
@@ -49,6 +50,15 @@ export async function renderShopifyPage(root, channel, from) {
   const apps = ov.apps || {};
   const hide = (on) => (on ? '' : ' hidden');
   const tick = (id, label, on) => `<label class="s-aad788"><input type="checkbox" id="${id}"${on ? ' checked' : ''}> ${label}</label>`;
+  // 412.1: CRM's segments, and what each is on Shopify.
+  const segs = (segRes.segments || []).filter(g => g.status !== 'Archived');
+  const segOn = new Set(s.segments || []);
+  const segNote = (id) => {
+    const l = (s.segment_links || {})[id];
+    if (!l) return '';
+    return l.error ? ` <span class="badge badge-danger" title="${esc(l.error)}">Failed</span>`
+      : ` <span class="text-muted">· ${l.tagged} tagged · ${l.not_on_shopify} not on Shopify</span>`;
+  };
   root.innerHTML = `
     <div class="page-header"><div class="page-title-section"><h1 class="page-title">Shopify — ${esc(ov.name || channel)}</h1></div>
       <div><button type="button" class="btn btn-outline" id="shp-back">← ${from === 'oms' ? 'OMS settings' : 'Channels'}</button></div></div>
@@ -130,6 +140,17 @@ export async function renderShopifyPage(root, channel, from) {
       ${ov.channel_changes ? `<p class="text-muted s-90fbed"><b>${ov.channel_changes}</b> waiting in OMS → <b>Channel changes</b>.</p>` : ''}
       <button type="button" class="btn btn-outline" id="shp-pull">Pull orders now</button>
       <button type="button" class="btn btn-outline" id="shp-payouts">Bring in payouts now</button>
+    </div>
+    <div class="table-panel s-7effd2"${hide(has('crm'))}>
+      <h2 class="card-title">6. Segments and coupon codes</h2>
+      <div class="s-f4e719">${tick('shp-sync-codes', 'Send coupon codes', !!s.sync_codes)}</div>
+      <div class="form-label">Segments sent</div>
+      <div class="s-f4e719">${segs.map(g => `<label class="s-aad788"><input type="checkbox" data-shp-seg="${esc(g.id)}"${segOn.has(g.id) ? ' checked' : ''}> ${esc(g.name)}${segNote(g.id)}</label>`).join('') || '<span class="text-muted">No segments.</span>'}</div>
+      <div class="s-75816c"><button type="button" class="btn btn-primary" id="shp-save-crm">Save</button>
+        <button type="button" class="btn btn-outline" id="shp-segments"${ov.credentials_set ? '' : ' disabled'}>Send segments now</button>
+        <button type="button" class="btn btn-outline" id="shp-codes"${ov.credentials_set ? '' : ' disabled'}>Send changed codes</button>
+        <button type="button" class="btn btn-outline" id="shp-codes-all"${ov.credentials_set ? '' : ' disabled'}>Send all codes</button></div>
+      <div id="shp-crm-out" class="s-d2c171"></div>
     </div>
     <div class="table-panel s-01b927">
       <h2 class="card-title">Recent runs</h2>
@@ -259,6 +280,29 @@ export async function renderShopifyPage(root, channel, from) {
   $('shp-stock-all').addEventListener('click', send('stock', { full: true }, 'Stock quantities sent'));
   $('shp-pull').addEventListener('click', send('pull', {}, 'Orders taken in or updated'));
   $('shp-payouts').addEventListener('click', send('payouts', {}, 'Payout lines brought in'));
+  // 412.1: segments and coupon codes.
+  const crmOut = (html) => { $('shp-crm-out').innerHTML = html; };
+  const crmErrors = (r) => ((r.errors || []).length ? `<div class="login-error">${r.errors.map(esc).join('<br>')}</div>` : '');
+  $('shp-save-crm').addEventListener('click', (e) => busy(e.currentTarget, async () => {
+    const segments = [...root.querySelectorAll('[data-shp-seg]:checked')].map(c => c.dataset.shpSeg);
+    const r = await call(`${base}/do/crm`, { sync_codes: $('shp-sync-codes').checked, segments });
+    if (r) { showToast('Saved.', { variant: 'success' }); again(); }
+  }));
+  $('shp-segments').addEventListener('click', (e) => busy(e.currentTarget, async () => {
+    crmOut('<p class="text-muted">Sending segments…</p>');
+    const r = await call(`${base}/do/segments`, {});
+    if (!r) { crmOut(''); return; }
+    crmOut(`<p>${r.segments} segment(s) sent · ${r.tagged} tagged · ${r.untagged} untagged · ${r.not_on_shopify} not on Shopify${r.removed ? ` · ${r.removed} removed` : ''}.</p>${crmErrors(r)}`);
+  }));
+  const codes = (full) => (e) => busy(e.currentTarget, async () => {
+    crmOut('<p class="text-muted">Sending codes…</p>');
+    const r = await call(`${base}/do/codes`, { full });
+    if (!r) { crmOut(''); return; }
+    crmOut(`<p>${r.sent} code(s) sent · ${r.switched_off} switched off · ${r.not_sent} not sent${r.failed ? ` · ${r.failed} failed` : ''}.</p>${crmErrors(r)}
+      ${(r.not_sent_why || []).length ? `<div class="text-muted">${r.not_sent_why.map(esc).join('<br>')}</div>` : ''}`);
+  });
+  $('shp-codes').addEventListener('click', codes(false));
+  $('shp-codes-all').addEventListener('click', codes(true));
   $('shp-mismatch').addEventListener('click', (e) => busy(e.currentTarget, async () => {
     out('<p class="text-muted">Reading Shopify…</p>');
     const r = await call(`${base}/mismatch`);

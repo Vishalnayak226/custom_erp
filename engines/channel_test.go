@@ -139,6 +139,7 @@ func TestStage356AmazonOrderContract(t *testing.T) {
 			`{"orderId":"AMZ-AVAIL","fulfillment":{"fulfillmentStatus":"PENDING_AVAILABILITY","fulfilledBy":"MERCHANT"},` + item("OI-6") + `},` +
 			`{"orderId":"AMZ-UNF","fulfillment":{"fulfillmentStatus":"UNFULFILLABLE","fulfilledBy":"MERCHANT"},` + item("OI-7") + `},` +
 			`{"orderId":"AMZ-SHIP","fulfillment":{"fulfillmentStatus":"SHIPPED","fulfilledBy":"MERCHANT"},` + item("OI-8") + `},` +
+			`{"orderId":"AMZ-FBASHIP","fulfillment":{"fulfillmentStatus":"SHIPPED","fulfilledBy":"AMAZON"},` + item("OI-11") + `},` +
 			`{"orderId":"AMZ-ASK","fulfillment":{"fulfillmentStatus":"UNSHIPPED","fulfilledBy":"MERCHANT"},"orderItems":[` +
 			`{"orderItemId":"OI-9","quantityOrdered":1,"product":{"sellerSku":"AMZ-SKU"},"cancellation":{"cancellationRequest":{"requester":"BUYER","cancelReason":" Ordered by mistake "}}}]},` +
 			`{"orderId":"AMZ-DONE","fulfillment":{"fulfillmentStatus":"UNSHIPPED","fulfilledBy":"MERCHANT"},"orderItems":[` +
@@ -155,9 +156,13 @@ func TestStage356AmazonOrderContract(t *testing.T) {
 	for _, o := range page.Orders {
 		got[o.ChannelOrderID] = o
 	}
-	// Not paid, not fulfillable or already shipped: not returned at all.
-	if len(page.Orders) != 6 {
-		t.Fatalf("orders = %v, want AMZ-356, AMZ-PART, AMZ-CXL, AMZ-FBA, AMZ-ASK and AMZ-DONE", got)
+	// Not paid, not fulfillable or already shipped by the seller: not
+	// returned at all. An FBA order Amazon has shipped is (402.9).
+	if len(page.Orders) != 7 {
+		t.Fatalf("orders = %v, want AMZ-356, AMZ-PART, AMZ-CXL, AMZ-FBA, AMZ-FBASHIP, AMZ-ASK and AMZ-DONE", got)
+	}
+	if o := got["AMZ-FBASHIP"]; !o.FulfilledByChannel || o.Status != "" {
+		t.Fatalf("a shipped FBA order comes back to be booked from the FBA location: %#v", o)
 	}
 	order := got["AMZ-356"]
 	if order.CustomerName != "Buyer" || order.ShippingState != "KA" || order.Lines[0].ChannelSKU != "AMZ-SKU" || order.Lines[0].UnitPrice != 199.5 {

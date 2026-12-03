@@ -5,7 +5,7 @@ order: 41
 summary: Why every mutating call needs an Idempotency-Key, and exactly what the server does with it.
 audience: integrator
 public: true
-last_verified: 2026-09-03
+last_verified: 2026-12-03
 doc_id: DOC-B6C3A9EEF5
 type: procedure
 status: draft
@@ -14,7 +14,7 @@ approvers: [documentation-maintainer, documentation-maintainer]
 applies_to: source documentation; scoped release acceptance required
 authority: canonical
 confidentiality: internal
-review_by: 2026-10-09
+review_by: 2027-03-03
 supersedes: none
 superseded_by: none
 verification_scope: metadata and lifecycle classification; domain acceptance pending
@@ -35,10 +35,9 @@ middleware every call already passes through - not per-endpoint, so it applies
 automatically the moment a mutating endpoint ships.
 
 > [!NOTE]
-> As of this writing the public API v1 surface itself is **read-only**
-> (`items`, `items/{code}`, `inventory`, `orders/{id}/status` - all `GET`).
-> The example below shows the contract a mutating call must follow once one
-> exists; it is illustrative, not a currently callable endpoint.
+> Most of the public API v1 is read-only (`GET`). The calls that change data,
+> such as `POST /api/public/v1/actions/{module}/{action}`, follow this
+> contract. The example below is illustrative, with a placeholder path.
 
 ## Choosing a key
 
@@ -46,7 +45,7 @@ Generate a fresh unique value per logical operation - a UUID is ideal. Reuse the
 **same** key for every retry of that operation, and never for a different one.
 
 ```
-POST <future-mutating-endpoint> HTTP/1.1
+POST <mutating-endpoint> HTTP/1.1
 Authorization: Bearer erp_v1_...
 X-Tenant-ID: your-tenant
 Idempotency-Key: 6f1c9c8e-9f7a-4a1c-9a3e-2b6c1f0d5e44

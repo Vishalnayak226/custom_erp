@@ -30,6 +30,9 @@ var bankAccountPattern = regexp.MustCompile(`^[0-9]{9,18}$`)
 // alongside the existing per-doctype checks (ValidateItemVariantUniqueness,
 // ComputePurchaseOrderGST) for the same doctype.
 func ValidateMasterDataRules(tenantID, docID, doctype string, payload map[string]interface{}) error {
+	if err := CheckMasterNameCase(tenantID, docID, doctype, payload); err != nil { // 380.3
+		return err
+	}
 	switch doctype {
 	case "DataQualityIssue":
 		return validateDataQualityIssueRules(payload)

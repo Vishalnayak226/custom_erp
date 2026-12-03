@@ -4,7 +4,7 @@ section: Module Handbooks
 order: 60
 summary: Every channel and manual order lands through one Order Engine - validated, allocated across locations by a priority-ordered rule chain, and held with a routable reason rather than ever hard-rejected.
 audience: order desk, store manager, admin
-last_verified: 2026-09-03
+last_verified: 2026-12-03
 screens: [oms]
 screen_sections: [oms=allocation-sourcing,oms=manual-order-entry]
 doc_id: DOC-C98ADC2B59
@@ -15,7 +15,7 @@ approvers: [documentation-maintainer, documentation-maintainer]
 applies_to: source documentation; scoped release acceptance required
 authority: canonical
 confidentiality: internal
-review_by: 2026-10-09
+review_by: 2027-03-03
 supersedes: none
 superseded_by: none
 verification_scope: metadata and lifecycle classification; domain acceptance pending
@@ -240,11 +240,12 @@ state machine.
 
 ## Reports
 
-12 registered reports under **Reports → OMS**: **Allocation Pending**,
+14 registered reports under **Reports → OMS**: **Allocation Pending**,
 **Order Aging**, **Reserved Stock**, **Return Aging**, **SLA Breach**,
-**Courier Performance**, **OMS Exception Queue**, **OMS Reconciliation
-Variance**, **Settlement Variance Queue**, **Orphaned Channel Orders**
-(a pre-Stage-35.1 legacy-intake cleanup aid). Full parameters/columns in the
+**Stock Mismatch**, **Courier Performance**, **OMS Exception Queue**, **OMS
+Reconciliation Variance**, **Settlement Variance Queue**, **Unsettled
+Marketplace Orders**, **Hop report**, **Store scorecard** and **Orphaned
+Channel Orders** (a pre-Stage-35.1 legacy-intake cleanup aid). Full parameters/columns in the
 [Report Catalog](report-catalog.md).
 
 ## Troubleshooting

@@ -117,3 +117,5 @@ This guide is split into 6 parts so each one opens quickly. The sections of each
    - [Glossary (technical → plain language, both directions)](admin-guide-developer-and-glossary.md#glossary-technical--plain-language-both-directions)
    - [Two-factor for sensitive actions (Stage 49.2.3)](admin-guide-developer-and-glossary.md#two-factor-for-sensitive-actions-stage-4923)
    - [Staged imports: approval rule and retention (Stage 47.13.1)](admin-guide-developer-and-glossary.md#staged-imports-approval-rule-and-retention-stage-47131)
+   - [Migration from another system (419.4-419.7)](admin-guide-developer-and-glossary.md#migration-from-another-system-4194-4197)
+   - [Migration history (419.8)](admin-guide-developer-and-glossary.md#migration-history-4198)

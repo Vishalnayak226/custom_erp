@@ -8,8 +8,11 @@ import (
 	"fmt"
 	"log"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/lib/pq"
 )
 
 type ChannelRuntimeConfig struct {
@@ -30,6 +33,8 @@ type ChannelRuntimeConfig struct {
 	StockHeld        bool `json:"stock_held"`
 	// 402.2: the price list whose prices go with the stock, blank for none.
 	PriceList string `json:"price_list_code"`
+	// 402.9: the location that stands for Amazon's warehouse, blank for none.
+	FBALocation string `json:"fba_location"`
 }
 type ChannelSKUMapping struct {
 	SKU               string    `json:"sku"`
@@ -123,6 +128,7 @@ func LoadChannelRuntimeConfig(tenantID, channelCode string) (ChannelRuntimeConfi
 	cfg.ReleaseHeldStock = channelBool(data["release_held_stock"])
 	cfg.StockHeld = data["stock_push_held"] != nil
 	cfg.PriceList = strings.TrimSpace(pimString(data["price_list_code"]))
+	cfg.FBALocation = strings.TrimSpace(pimString(data["fba_location"]))
 	return cfg, nil
 }
 
@@ -280,15 +286,19 @@ func PullChannelOrders(ctx context.Context, tenantID, channelCode string) (proce
 
 // importConnectorOrder takes one order a channel sent - by its API or in an
 // order file (402.4) - through the one import. An order the channel ships
-// itself (Amazon FBA) never reaches picking (402.9 books its sale); a
-// cancellation cancels the order already in (402.1); the rest import once
-// ("imported" also when it was already in).
+// itself (Amazon FBA) never reaches picking: with an FBA location it is booked
+// shipped from there (402.9), without one it is not taken in; a cancellation
+// cancels the order already in (402.1); the rest import once ("imported" also
+// when it was already in).
 func importConnectorOrder(tenantID, schema, channelCode string, cfg ChannelRuntimeConfig, noSplit bool, o ConnectorOrder) (string, error) {
-	if o.FulfilledByChannel {
+	if o.FulfilledByChannel && cfg.FBALocation == "" {
 		return "shipped by the channel", nil
 	}
 	if o.Status == ChannelOrderCancelled {
 		return applyChannelCancellation(tenantID, schema, channelCode, o.ChannelOrderID)
+	}
+	if o.FulfilledByChannel {
+		return importFBAOrder(tenantID, schema, channelCode, cfg, o)
 	}
 	lines := connectorOrderLines(o) // 346.7: with their discounts
 	location := o.LocationCode
@@ -351,8 +361,18 @@ func channelStockUpdates(tenantID, channelCode string, cfg ChannelRuntimeConfig)
 	updates := make([]ConnectorInventoryUpdate, 0, len(mappings))
 	off := listingStockOff(tenantID, channelCode) // 146.4.5: a listing switched off is not pushed
 	prices := map[string]float64{}                // 402.2: a SKU not on the channel's price list keeps its marketplace price
+	mrps := map[string]float64{}                  // 405.2: the MRP goes with a price (Flipkart takes both)
 	if cfg.PriceList != "" {
 		if prices, err = PriceListPrices(tenantID, cfg.PriceList, BusinessToday()); err != nil {
+			return nil, err
+		}
+		priced := make([]string, 0, len(mappings))
+		for _, m := range mappings {
+			if prices[m.SKU] > 0 {
+				priced = append(priced, m.SKU)
+			}
+		}
+		if mrps, err = itemMRPs(tenantID, priced); err != nil {
 			return nil, err
 		}
 	}
@@ -372,9 +392,52 @@ func channelStockUpdates(tenantID, channelCode string, cfg ChannelRuntimeConfig)
 		if quantity < 0 {
 			quantity = 0
 		}
-		updates = append(updates, ConnectorInventoryUpdate{ChannelSKU: m.ChannelSKU, Quantity: quantity, LocationCode: location, ProductID: m.ExternalProductID, Price: round2(prices[m.SKU])})
+		u := ConnectorInventoryUpdate{ChannelSKU: m.ChannelSKU, Quantity: quantity, LocationCode: location, ProductID: m.ExternalProductID, Price: round2(prices[m.SKU])}
+		if u.Price > 0 {
+			u.MRP = round2(mrps[m.SKU])
+		}
+		updates = append(updates, u)
 	}
 	return updates, nil
+}
+
+// itemMRPs is each SKU's MRP, the item matched by its code or its id (one
+// query for the whole channel); a SKU with no MRP is left out (405.2).
+func itemMRPs(tenantID string, skus []string) (map[string]float64, error) {
+	out := map[string]float64{}
+	if len(skus) == 0 {
+		return out, nil
+	}
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return nil, err
+	}
+	want := make(map[string]bool, len(skus))
+	for _, s := range skus {
+		want[s] = true
+	}
+	rows, err := db.DB.Query(fmt.Sprintf(`SELECT id, COALESCE(data->>'code',''), COALESCE(data->>'mrp','') FROM %s.documents
+		WHERE doctype = 'Item' AND deleted_at IS NULL AND (data->>'code' = ANY($1) OR id = ANY($1))`, schema), pq.Array(skus))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, code, raw string
+		if err := rows.Scan(&id, &code, &raw); err != nil {
+			return nil, err
+		}
+		mrp, perr := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+		if perr != nil || mrp <= 0 {
+			continue
+		}
+		if want[code] { // the code wins over another item's id
+			out[code] = mrp
+		} else if _, seen := out[id]; want[id] && !seen {
+			out[id] = mrp
+		}
+	}
+	return out, rows.Err()
 }
 
 func PushChannelOrderStatus(ctx context.Context, tenantID, channelCode string, u ConnectorStatusUpdate) error {

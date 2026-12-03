@@ -50,6 +50,8 @@ async function renderTransfersView(container) {
     <div class="txn-bar">
       ${txnPageTitle({ screen: 'transfer-screen', title: 'Stock Movement', page: 'New transfer', count: transfers.length })}
       ${txnContext()}${txnStockFromTo('Transfer Out', 'txn-main-only')}
+      <!-- 432.3: a TI by its TO number - scan or type it and its receipt opens. -->
+      <div class="txn-pair txn-landing-only"><input type="text" id="transfer-receive-doc" class="form-input" size="14" placeholder="TO number" aria-label="Receive by TO number" autocomplete="off"><button class="btn btn-outline" id="transfer-receive-btn" type="button">Receive</button></div>
       ${txnNewButton({ screen: 'transfer-screen', label: 'New Transfer' })}
       <div id="transfer-sum" class="txn-sum txn-main-only"></div>
       <!-- 410.1: freight opens in a popup from the bar. -->
@@ -88,6 +90,12 @@ async function renderTransfersView(container) {
         <button class="btn btn-outline" id="transfer-add-line-btn" type="button">Add Line</button>
         <!-- Stage 85.E8: lines from a CSV (Barcode, Qty). -->
         <button class="btn btn-outline" id="transfer-upload-btn" type="button">Upload lines</button>
+        <!-- 432.2: send on what a GRN or TI received. -->
+        <div class="form-group">
+          <label class="form-label" for="transfer-doc">By transaction</label>
+          <input type="text" id="transfer-doc" class="form-input" placeholder="GRN or TO number" autocomplete="off">
+        </div>
+        <button class="btn btn-outline" id="transfer-doc-btn" type="button">Load items</button>
       </div>
       <div class="txn-grid"><div id="transfer-lines-list"></div></div>
     </div>
@@ -152,6 +160,58 @@ async function renderTransfersView(container) {
   // Stage 106.5: the From follows the sending store.
   const syncFrom = () => mountStockFromTo(screen, document.getElementById('transfer-from').value.trim());
   document.getElementById('transfer-from').addEventListener('change', syncFrom);
+  // 432.2: a GRN's or TI's items become the lines, from the store that
+  // received them and the location the receipt put them in.
+  const loadDoc = async () => {
+    const input = document.getElementById('transfer-doc');
+    const number = input.value.trim();
+    if (!number) return;
+    const res = await apiFetch(`/api/v1/stock-locations/doc-lines?for=transfer&doc=${encodeURIComponent(number)}`);
+    if (!res) return;
+    if (!res.ok) { await showApiError(res, 'The items were not loaded.'); return; }
+    const out = await res.json();
+    const fromEl = document.getElementById('transfer-from');
+    const from = fromEl.value.trim();
+    if (from && from !== out.store && transferLineItems.length) {
+      showToast(`${out.number} was received at ${out.store}; this transfer is from ${from}.`, { variant: 'danger' });
+      return;
+    }
+    fromEl.value = out.store;
+    (out.lines || []).forEach(l => {
+      const existing = transferLineItems.find(x => x.sku === l.sku);
+      if (existing) existing.qty += l.qty; else transferLineItems.push({ sku: l.sku, qty: l.qty });
+    });
+    input.value = '';
+    renderTransferLinesList();
+    await syncFrom();
+    const side = screen.querySelector('select[data-stock-side="stock_from"]');
+    if (side && [...side.options].some(o => o.value === out.from_location)) side.value = out.from_location;
+  };
+  document.getElementById('transfer-doc-btn').addEventListener('click', () => guardAgainstDoubleSubmit(document.getElementById('transfer-doc-btn'), 'Loading...', loadDoc));
+  document.getElementById('transfer-doc').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('transfer-doc-btn').click(); } });
+  // 432.3: receive by TO number.
+  const receiveByNumber = async () => {
+    const input = document.getElementById('transfer-receive-doc');
+    const number = input.value.trim().toUpperCase();
+    if (!number) return;
+    const match = (x) => String(x.transfer_number || '').toUpperCase() === number || String(x.id || '').toUpperCase() === number;
+    let t = transfers.find(match);
+    if (!t) {
+      // Older than the list: ask for it by number.
+      const r = await apiFetch(`/api/v1/doc/TransferOrder?transfer_number=${encodeURIComponent(input.value.trim())}&limit=5`);
+      t = (r && r.ok ? await r.json().catch(() => []) : []).find(match);
+      if (t) transfers.push(t);
+    }
+    if (!t) { showToast(`No TO is numbered ${input.value.trim()}.`, { variant: 'danger' }); return; }
+    if (t.status !== 'Dispatched' && t.status !== 'Partially Received') {
+      showToast(`${t.transfer_number || t.id} is ${t.status}: only a dispatched TO is received.`, { variant: 'danger' });
+      return;
+    }
+    input.value = '';
+    receiveTransferOrder(t.id);
+  };
+  document.getElementById('transfer-receive-btn').addEventListener('click', receiveByNumber);
+  document.getElementById('transfer-receive-doc').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); receiveByNumber(); } });
   // Stage 57: the line's item was a bare text box - people had to type the
   // exact code. It picks by name now and still stores the code.
   attachLinkTypeahead(document.getElementById('transfer-line-sku'), 'Item');

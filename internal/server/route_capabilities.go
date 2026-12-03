@@ -364,6 +364,7 @@ var routeCapabilities = map[string]RouteClassification{
 	"GET /api/v1/pos/high-value-policy":                                {LevelAuthenticated, "pos.default"},
 	"GET /api/v1/stock-locations/balance":                              {LevelAuthenticated, "inventory.default"},
 	"GET /api/v1/stock-locations/txn-header":                           {LevelAuthenticated, "inventory.default"}, // Stage 106.5
+	"GET /api/v1/stock-locations/doc-lines":                            {LevelAuthenticated, "inventory.default"}, // ask 432
 	"GET /api/v1/meta/doctypes":                                        {LevelAuthenticated, "meta.default"},
 	"GET /api/v1/meta/field-formats":                                   {LevelAuthenticated, "meta.default"},
 	"GET /api/v1/master-codes/{doctype}":                               {LevelAuthenticated, "meta.default"},
@@ -1316,6 +1317,23 @@ var routeCapabilities = map[string]RouteClassification{
 	"GET /api/v1/admin/setup-workbook/runs":           {LevelAdmin, "admin.setup-workbook"},
 	"GET /api/v1/admin/setup-workbook/runs/{id}":      {LevelAdmin, "admin.setup-workbook"},
 	"GET /api/v1/admin/setup-workbook/runs/{id}/file": {LevelAdmin, "admin.setup-workbook"},
+	"GET /api/v1/admin/migration/runs":                {LevelAdmin, "admin.setup-workbook"},
+	"POST /api/v1/admin/migration/runs":               {LevelAdmin, "admin.setup-workbook"},
+	"GET /api/v1/admin/migration/runs/{id}":           {LevelAdmin, "admin.setup-workbook"},
+	"POST /api/v1/admin/migration/runs/{id}/detect":   {LevelAdmin, "admin.setup-workbook"},
+	"POST /api/v1/admin/migration/runs/{id}/confirm":  {LevelAdmin, "admin.setup-workbook"},
+	"POST /api/v1/admin/migration/runs/{id}/continue": {LevelAdmin, "admin.setup-workbook"},
+	// 419.8: history; posting, closing figures, stock values and finish also need finance.post (handler).
+	"GET /api/v1/admin/migration/history":                    {LevelAdmin, "admin.setup-workbook"},
+	"POST /api/v1/admin/migration/history":                   {LevelAdmin, "admin.setup-workbook"},
+	"GET /api/v1/admin/migration/history/{id}":               {LevelAdmin, "admin.setup-workbook"},
+	"POST /api/v1/admin/migration/history/{id}/check":        {LevelAdmin, "admin.setup-workbook"},
+	"POST /api/v1/admin/migration/history/{id}/discard":      {LevelAdmin, "admin.setup-workbook"},
+	"POST /api/v1/admin/migration/history/{id}/post":         {LevelAdmin, "admin.setup-workbook"},
+	"POST /api/v1/admin/migration/history/{id}/closing":      {LevelAdmin, "admin.setup-workbook"},
+	"POST /api/v1/admin/migration/history/{id}/stock-values": {LevelAdmin, "admin.setup-workbook"},
+	"POST /api/v1/admin/migration/history/{id}/finish":       {LevelAdmin, "admin.setup-workbook"},
+	"GET /api/v1/admin/migration/history/{id}/documents":     {LevelAdmin, "admin.setup-workbook"},
 
 	"GET /api/v1/marketplace/channels/{channel}/listings":              {LevelAuthenticated, "oms.default"},
 	"POST /api/v1/marketplace/channels/{channel}/listings/pull":        {LevelAuthenticated, "oms.default"},

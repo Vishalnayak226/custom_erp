@@ -3,6 +3,7 @@ package engines
 import (
 	"custom_erp/db"
 	"fmt"
+	"math"
 	"strings"
 )
 
@@ -120,7 +121,34 @@ func catStockValuationControls(tenantID string, p map[string]string, rows []map[
 		WHERE (ia.on_hand <> 0 OR ia.available <> 0 OR ia.in_transit <> 0) AND %[2]s`, schema, storeCond), args...).Scan(&summaryPaise); err != nil {
 		return nil, err
 	}
-	c := &ReportControlTotals{CutOff: cutOffLabel(cut), Basis: "On-hand quantity x moving average cost (standard cost where the item was never received)",
+	// 370.26: less the units a vendor owns (memo units, units a GRN
+	// rejected), store by store as the rows take them off.
+	locRows, err := tx.Query(fmt.Sprintf(`SELECT DISTINCT ia.location_code FROM %s.inventory_availability ia WHERE ia.on_hand > 0 AND %s`, schema, storeCond), args...)
+	if err != nil {
+		return nil, err
+	}
+	var locs []string
+	for locRows.Next() {
+		var loc string
+		if locRows.Scan(&loc) == nil {
+			locs = append(locs, loc)
+		}
+	}
+	locRows.Close()
+	for _, loc := range locs {
+		for sku, n := range vendorHeldBySKU(tx, schema, loc) {
+			var rate, onHand float64
+			_ = tx.QueryRow(fmt.Sprintf(`SELECT COALESCE(NULLIF(ic.avg_unit_cost_paise, 0)::numeric,
+					COALESCE(NULLIF(i.data->>'standard_cost', '')::numeric, 0) * 100)::float8, ia.on_hand::float8
+				FROM %[1]s.inventory_availability ia LEFT JOIN %[1]s.item_cost ic ON ic.item_code = ia.sku
+				LEFT JOIN %[1]s.documents i ON i.doctype = 'Item' AND i.id = ia.sku
+				WHERE ia.sku = $1 AND ia.location_code = $2`, schema), sku, loc).Scan(&rate, &onHand)
+			if onHand > 0 {
+				summaryPaise -= rate * math.Min(n, onHand)
+			}
+		}
+	}
+	c := &ReportControlTotals{CutOff: cutOffLabel(cut), Basis: "On-hand quantity x moving average cost (standard cost where the item was never received), less memo units and units a GRN rejected",
 		DetailTotal: sumRowField(rows, "stock_value_at_purchase_price"), SummaryTotal: summaryPaise / 100}
 	if len(args) == 0 {
 		ledger, err := glDebitBalanceAt(tx, schema, []string{"1200"}, cut)

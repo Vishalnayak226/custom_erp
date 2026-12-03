@@ -4,7 +4,7 @@ section: Module Handbooks
 order: 90
 summary: Track employees, attendance and leave, then run payroll against a configured salary structure and post it straight to the GL.
 audience: HR manager, admin
-last_verified: 2026-09-03
+last_verified: 2026-12-03
 screens: [hr]
 screen_sections: [hr=setting-up-an-employee]
 doc_id: DOC-70777B422A
@@ -15,7 +15,7 @@ approvers: [documentation-maintainer, documentation-maintainer]
 applies_to: source documentation; scoped release acceptance required
 authority: canonical
 confidentiality: internal
-review_by: 2026-10-09
+review_by: 2027-03-03
 supersedes: none
 superseded_by: none
 verification_scope: metadata and lifecycle classification; domain acceptance pending
@@ -112,7 +112,7 @@ A duplicate **Employee ID** is rejected outright (`HRPAYR-0149`). An
 2. Raise a **Leave** request (Casual, Sick, Earned or Unpaid, with a day
    count). A Store Manager or HR/Admin approves it.
 3. To use shifts, define a **Shift** under Setup, then assign employees on the
-   **Roster** tab.
+   **Shift Roster** page.
 
 **Attendance** records one row per employee per day: Present, Absent, Late,
 Leave, Holiday or Weekly Off. **Leave** is a separate request/approval
@@ -125,7 +125,7 @@ no effect on pay.
 
 **Shifts and the roster** are a separate opt-in layer: define a **Shift**
 (start/end time, break minutes) under Setup, then assign employees to one
-via **ShiftAssignment** on the Roster tab. An employee with at least one
+via **ShiftAssignment** on **Shift Roster**. An employee with at least one
 roster assignment is checked against it going forward (`HR-0269` if
 attendance is marked with no shift assigned that day) — an employee who has
 never been rostered is simply never checked, so adopting shifts is
@@ -168,7 +168,7 @@ ESI is simply zero for that employee.
 the PF/ESI/PT breakdown without creating anything — a preview before
 committing to a run.
 
-**HR → Payroll tab → Run Payroll** (`POST /api/v1/hr/run-payroll`, employee +
+**HRM → Payroll → Run Payroll** (`POST /api/v1/hr/run-payroll`, employee +
 period) computes and saves a **Draft Payslip**:
 
 1. Confirms attendance exists for the employee in that period at all —
@@ -198,7 +198,7 @@ period) computes and saves a **Draft Payslip**:
 ### Posting a payslip
 
 > [!WHAT]
-> **Post to GL** on the Payroll tab books a Draft payslip to the ledger. It is
+> **Post to GL** on the Payroll page books a Draft payslip to the ledger. It is
 > a separate step from computing it.
 
 > [!WHY]
@@ -213,10 +213,10 @@ period) computes and saves a **Draft Payslip**:
 > [!HOW]
 
 1. Check that the employee has a **Bank Account Number** on file.
-2. On **HR → Payroll tab**, review the Draft payslip.
+2. On **HRM → Payroll**, review the Draft payslip.
 3. Click **Post to GL**. A locked accounting period refuses it.
 
-**HR → Payroll tab → Post to GL** (`POST /api/v1/hr/post-payslip`) is a
+**HRM → Payroll → Post to GL** (`POST /api/v1/hr/post-payslip`) is a
 separate, explicit step — computing a payslip and disbursing it are
 deliberately not the same action. Posting requires the employee to have a
 **Bank Account Number** on file (`HRPAYR-0155`) — a payslip can be computed
@@ -234,7 +234,7 @@ refused outright once it's already Posted.
 
 ## Loans against salary
 
-**HR → Loans tab**, one `EmployeeLoan` record per loan: **Principal
+**HRM → Loans/Advances**, one `EmployeeLoan` record per loan: **Principal
 Amount** and **Monthly Deduction**, created as Draft. **Disburse Loan**
 (`POST /api/v1/hr/disburse-loan`) moves it to Active — debiting **Staff
 Loans Receivable** and crediting Cash/Bank for the principal, and setting
@@ -246,7 +246,7 @@ zero closes itself, with no separate "close this loan" action needed.
 
 ## Onboarding & offboarding
 
-**HR → Onboarding tab** (`OnboardingChecklist`): one record per employee per
+**HRM → Onboarding/Offboarding** (`OnboardingChecklist`): one record per employee per
 direction (Onboarding or Offboarding), holding a checklist of tasks and a
 document locker as plain JSON lists — a lightweight tracker, not a workflow
 engine with its own approval chain.
@@ -265,7 +265,7 @@ steps (User Guide §9E):
   programs**). **Enrol** an employee (or tick several and **Enrol
   selected**), then **Record result** to set Completed or Failed, the date
   and an optional score.
-- **Grievances** — an employee raises one from **My Requests → + Grievance**.
+- **Grievances** — an employee raises one from **My Requests → Submit Grievance**.
   A Super Admin opens the case, writes the **Resolution Notes** and chooses
   **Resolve - actioned** or **Close - no action**. A Store Manager sees only
   that a case exists, not what it says.

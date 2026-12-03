@@ -72,6 +72,12 @@ type ShopifySettings struct {
 	// Buffer (D3) is saved on the Channel record's inventory_buffer; nil
 	// leaves it as it is.
 	Buffer *int `json:"inventory_buffer,omitempty"`
+	// 412.1: CRM's coupon codes (on or off) and the segments ticked to go to
+	// Shopify, and what each segment is there (shopify_crm_push.go).
+	SyncCodes    bool                          `json:"sync_codes,omitempty"`
+	Segments     []string                      `json:"segments,omitempty"`
+	SegmentLinks map[string]ShopifySegmentLink `json:"segment_links,omitempty"`
+	LastSegments string                        `json:"last_segments_at,omitempty"`
 }
 
 // The two stock layouts (407.1).
@@ -121,6 +127,9 @@ func LoadShopifyChannel(tenantID, channel string) (ChannelRuntimeConfig, Shopify
 	}
 	if s.Locations == nil {
 		s.Locations = map[string]string{}
+	}
+	if s.PriceList == "" { // 405.2: the Channel form's Price List, as every other channel takes it
+		s.PriceList = cfg.PriceList
 	}
 	return cfg, s, nil
 }
@@ -1202,6 +1211,7 @@ func ImportShopifyOrder(ctx context.Context, tenantID, channel string, o Shopify
 	}
 	if customer != "" {
 		extra["customer_id"] = customer
+		rememberShopifyCustomer(schema, customer, o.CustomerID) // 412.1: a segment finds them by it
 		RecordCRMEventForTenant(tenantID, customer, CRMEventOrderPlaced, orderID, map[string]interface{}{"channel": channel, "order": o.Number, "total": o.Total})
 		if o.CheckoutToken != "" { // the cart was bought: its journey ends (Stage 101)
 			RecordCRMEventForTenant(tenantID, customer, CRMEventCartPurchased, o.CheckoutToken, map[string]interface{}{"cart": o.CheckoutToken, "order": orderID})
@@ -1737,6 +1747,13 @@ func RunShopifyScheduled(ctx context.Context, tenantID, channel string) {
 	}
 	if last, _ := time.Parse(time.RFC3339, s.LastPayouts); time.Since(last) > 20*time.Hour && shopifyDoes(tenantID, "payouts") {
 		_, _ = SyncShopifyPayouts(ctx, tenantID, channel, shopifyActor)
+	}
+	// 412.1: changed coupons every turn, the segments once a day.
+	if s.SyncCodes && shopifyDoes(tenantID, "codes") {
+		_, _ = PushShopifyCodes(ctx, tenantID, channel, false)
+	}
+	if last, _ := time.Parse(time.RFC3339, s.LastSegments); len(s.Segments)+len(s.SegmentLinks) > 0 && time.Since(last) > 20*time.Hour && shopifyDoes(tenantID, "segments") {
+		_, _ = PushShopifySegments(ctx, tenantID, channel)
 	}
 }
 

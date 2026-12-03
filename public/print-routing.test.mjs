@@ -19,7 +19,7 @@ globalThis.window = {
   },
 };
 
-const { chosenPrinter, installedHere } = await import('./print-routing.js');
+const { chosenPrinter, installedHere, isLiveSite } = await import('./print-routing.js');
 
 const reset = () => Object.assign(tray, { connected: true, printers: ['Microsoft Print to PDF', 'DP27 Label Printer (Copy 1)'], fails: false });
 
@@ -49,4 +49,19 @@ test('a record with no Windows printer name is left to the Printer Not Mapped me
   reset();
   assert.equal(await installedHere({ code: 'PRI00009', os_printer_name: '' }), true);
   assert.equal(await installedHere(null), true);
+});
+
+// 444.1 (user, 2026-12-03: "not to ask the test server installation"): the
+// PrintBridge install is offered by itself only on a live client site.
+test('the install is offered only on a live client site, never on a test copy', () => {
+  const live = { env: 'production', external_side_effects: true, sandbox: false };
+  assert.equal(isLiveSite('minn.wholeops.in', null), true, 'a client address');
+  assert.equal(isLiveSite('app.wholeops.in', null), true);
+  assert.equal(isLiveSite('erp.client-shop.com', live), true, 'a client on its own domain');
+  assert.equal(isLiveSite('customerp-production-4b1e48da.up.railway.app',
+    { env: 'production', external_side_effects: false, sandbox: false }), false, 'Railway: production with outside calls off');
+  assert.equal(isLiveSite('localhost', { env: 'development', external_side_effects: false }), false, 'a local or Guide copy');
+  assert.equal(isLiveSite('erp.client-shop.com', { env: 'SANDBOX', external_side_effects: false, sandbox: true }), false, 'a sandbox client');
+  assert.equal(isLiveSite('127.0.0.1', null), false, 'no answer from the server');
+  assert.equal(isLiveSite('wholeops.in.example.com', null), false, 'a lookalike address');
 });

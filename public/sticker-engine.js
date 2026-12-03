@@ -1530,13 +1530,32 @@ function defaultTemplate() {
 // read, a dropped line) stops the preview or print: drawing the built-in label
 // in its place sent a 50 x 25 design to a minn roll set for SEZNIK-V3.
 // Returns null after saying so; every caller stops on null.
+// 441.1: the print's own answer carries each template (template_design on its
+// first label), so a print needs no second read; that read, which shares the
+// session's 100-a-minute record budget, stopped a minn print on 2026-12-03.
+// An answer without it (an older server) reads the template, twice at most.
+export function templatesFromLabels(labels) {
+  const map = new Map();
+  for (const l of labels) {
+    if (!l.template_id || typeof l.template_design !== 'string' || map.has(l.template_id)) continue;
+    map.set(l.template_id, templateFromDoc({
+      id: l.template_id, name: l.template_name || '', label_width_mm: l.label_width_mm, label_height_mm: l.label_height_mm,
+      elements: l.template_elements, design: l.template_design
+    }));
+  }
+  return map;
+}
 async function loadTemplates(labels, apiFetch) {
   const ids = [...new Set(labels.map(l => l.template_id).filter(Boolean))];
-  const map = new Map();
-  await Promise.all(ids.map(async id => {
+  const map = templatesFromLabels(labels);
+  const read = async id => {
     const res = await apiFetch(`/api/v1/doc/StickerTemplate/${encodeURIComponent(id)}`);
     if (res && res.ok) map.set(id, templateFromDoc(await res.json()));
-  }));
+  };
+  for (let attempt = 0; attempt < 2 && ids.some(id => !map.has(id)); attempt++) {
+    if (attempt) await new Promise(r => setTimeout(r, 3000));
+    await Promise.all(ids.filter(id => !map.has(id)).map(read));
+  }
   const missing = ids.filter(id => !map.has(id));
   if (missing.length) {
     await window.showCustomAlert?.(`Template ${missing.join(', ')} could not be loaded, so nothing was printed. Wait a minute and try again.`, 'Stickers');

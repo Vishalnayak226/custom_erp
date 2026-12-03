@@ -340,3 +340,5 @@ Jump straight to the thing you're trying to do.
    - [14. Glossary](user-guide-store-app-and-help.md#14-glossary)
    - [15. Run an import through staging](user-guide-store-app-and-help.md#15-run-an-import-through-staging)
    - [16. Share your module's API](user-guide-store-app-and-help.md#16-share-your-modules-api)
+   - [17. Move your data from another system](user-guide-store-app-and-help.md#17-move-your-data-from-another-system)
+     - [17.1 Past documents: Migration history](user-guide-store-app-and-help.md#171-past-documents-migration-history)

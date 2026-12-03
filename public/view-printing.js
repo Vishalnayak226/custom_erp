@@ -286,6 +286,9 @@ async function renderStickersView(container) {
 }
 
 async function renderStickerPrintTab(container) {
+  // 441.2: PrintBridge is asked first, inside the click that opened this
+  // screen, so a stopped one is woken and is up before Print.
+  Promise.resolve(agentTryConnect()).catch(() => {});
   const [printersRes, historyRes] = await Promise.all([
     apiFetch('/api/v1/doc/Printer'),
     apiFetch('/api/v1/stickers/history')

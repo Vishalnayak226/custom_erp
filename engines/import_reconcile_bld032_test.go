@@ -123,7 +123,8 @@ func TestBLD032RepresentativeImportReconciles(t *testing.T) {
 			r[col["status"]] = "Active"
 		}
 		if r[col["name"]] == "" {
-			r[col["name"]] = "Named on correction"
+			// 380.3: each its own name; two brands may not share one.
+			r[col["name"]] = "Named on correction " + r[col["original_row"]]
 		}
 		if strings.Contains(strings.ToLower(r[col["error"]]), "duplicate") || strings.Contains(strings.ToLower(r[col["error"]]), "already") {
 			r[col["code"]] = r[col["code"]] + "-R" + r[col["original_row"]]

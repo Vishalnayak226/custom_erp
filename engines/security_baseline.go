@@ -97,6 +97,7 @@ var securityCriticalEnvVars = []string{
 	"JWT_SECRET",
 	"SHOPIFY_WEBHOOK_SECRET",
 	"STORED_VALUE_KEY",
+	"TRUSTED_CLIENT_IP_HEADER",
 	"TRUSTED_PROXY_CIDRS",
 	"TRUST_PROXY",
 }
@@ -287,6 +288,19 @@ func configurationFindings() []BaselineFinding {
 				Title:  "TRUSTED_PROXY_CIDRS entry is not a valid address or CIDR",
 				Detail: "an entry cannot be parsed as an IP address or CIDR block, so it never matches and the proxy it was meant to describe is not actually trusted",
 				Remedy: "write each entry as an IP address or a CIDR block, comma separated",
+			})
+		}
+	}
+	// 422.1: the one header an edge sets to the real client (Railway's
+	// X-Real-IP). Read only with TRUST_PROXY on and from a trusted peer; a
+	// header a client can append to (X-Forwarded-For) is never one.
+	if header := strings.TrimSpace(os.Getenv("TRUSTED_CLIENT_IP_HEADER")); header != "" {
+		if !trustProxy || strings.EqualFold(header, "X-Forwarded-For") {
+			add(BaselineFinding{
+				ID: "SB-028", Severity: BaselineWarn,
+				Title:  "TRUSTED_CLIENT_IP_HEADER is set where it is not read or not safe",
+				Detail: "the header is read only with TRUST_PROXY on, and X-Forwarded-For is not a single-address header an edge owns - so either the setting does nothing or it names a header a client can add to",
+				Remedy: "set TRUST_PROXY=1 and name the edge's own client header (Railway: X-Real-IP), or unset TRUSTED_CLIENT_IP_HEADER",
 			})
 		}
 	}

@@ -54,6 +54,9 @@ type StickerLabel struct {
 	TemplateElements json.RawMessage `json:"template_elements,omitempty"`
 	LabelWidthMM     float64         `json:"label_width_mm,omitempty"`
 	LabelHeightMM    float64         `json:"label_height_mm,omitempty"`
+	// 441.1: the template's design (roll settings and logos), on the first
+	// label of each template only - see AttachStickerTemplateDesigns.
+	TemplateDesign string `json:"template_design,omitempty"`
 
 	// Stage 58: every scalar field on the resolved Item (gross/net weight,
 	// purity, size, MRP, sale price, any industry-profile or custom field),
@@ -253,6 +256,41 @@ func activeStickerTemplates(tenantID string) ([]StickerTemplate, error) {
 		templates = append(templates, t)
 	}
 	return templates, rows.Err()
+}
+
+// AttachStickerTemplateDesigns (441.1) puts each template's design on the
+// first label that uses it, so the browser builds the template from the
+// print's own answer. It used to read every template again with
+// GET /api/v1/doc/StickerTemplate/<id>, which spends the 100-a-minute record
+// read budget the session's other screens share, and a refused read stopped
+// the print (minn, 2026-12-03). A design that cannot be read is left off
+// that label; the browser then reads the template as before.
+func AttachStickerTemplateDesigns(tenantID string, labels []StickerLabel) {
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return
+	}
+	done := map[string]bool{}
+	for i := range labels {
+		labels[i].TemplateDesign = ""
+		id := labels[i].TemplateID
+		if id == "" || done[id] {
+			continue
+		}
+		done[id] = true
+		var design string
+		if err := db.DB.QueryRow(fmt.Sprintf(`SELECT COALESCE(data->>'design', '') FROM %s.documents
+			WHERE doctype = 'StickerTemplate' AND id = $1 AND deleted_at IS NULL`, schema), id).Scan(&design); err != nil {
+			log.Printf("[STICKERS] design of template %s not attached: %v", id, err)
+			continue
+		}
+		// A template saved before designs existed has none: "{}" still says
+		// "this is the whole template", which the browser reads as defaults.
+		if strings.TrimSpace(design) == "" {
+			design = "{}"
+		}
+		labels[i].TemplateDesign = design
+	}
 }
 
 // StickerElement is one positioned field on a StickerTemplate's label,

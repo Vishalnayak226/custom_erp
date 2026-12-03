@@ -455,6 +455,7 @@ func registerRoutes() {
 	http.HandleFunc("GET /api/v1/stock-locations/balance", apiMiddleware(handleStockLocationBalance))
 	http.HandleFunc("GET /api/v1/stock-locations/txn-header", apiMiddleware(handleStockTxnHeader)) // Stage 106.5
 	http.HandleFunc("POST /api/v1/stock-locations/move", apiMiddleware(handleMoveStock))
+	http.HandleFunc("GET /api/v1/stock-locations/doc-lines", apiMiddleware(handleStockDocLines)) // ask 432
 	// Stage 88.5: Inventory ▸ Dashboard, MRP Change and Stock Adjustment (handlers_inventory_erp.go).
 	http.HandleFunc("GET /api/v1/inventory/dashboard", apiMiddleware(moduleGate("inventory", handleInventoryDashboard)))
 	http.HandleFunc("GET /api/v1/inventory/stock", apiMiddleware(moduleGate("inventory", handleInventoryStock))) // Stage 145
@@ -536,6 +537,24 @@ func registerRoutes() {
 	http.HandleFunc("GET /api/v1/admin/setup-workbook/runs", apiMiddleware(handleSetupWorkbookRuns))
 	http.HandleFunc("GET /api/v1/admin/setup-workbook/runs/{id}", apiMiddleware(handleSetupWorkbookRun))
 	http.HandleFunc("GET /api/v1/admin/setup-workbook/runs/{id}/file", apiMiddleware(handleSetupWorkbookRunFile))
+	// 419.4-419.7: a migration - another system's export recognised and loaded.
+	http.HandleFunc("GET /api/v1/admin/migration/runs", apiMiddleware(handleMigrationRuns))
+	http.HandleFunc("POST /api/v1/admin/migration/runs", apiMiddleware(handleMigrationRunCreate))
+	http.HandleFunc("GET /api/v1/admin/migration/runs/{id}", apiMiddleware(handleMigrationRun))
+	http.HandleFunc("POST /api/v1/admin/migration/runs/{id}/detect", apiMiddleware(handleMigrationRunDetect))
+	http.HandleFunc("POST /api/v1/admin/migration/runs/{id}/confirm", apiMiddleware(handleMigrationRunConfirm))
+	http.HandleFunc("POST /api/v1/admin/migration/runs/{id}/continue", apiMiddleware(handleMigrationRunContinue))
+	// 419.8: full history - past documents posted, tied out, periods locked.
+	http.HandleFunc("GET /api/v1/admin/migration/history", apiMiddleware(handleHistoryRuns))
+	http.HandleFunc("POST /api/v1/admin/migration/history", apiMiddleware(handleHistoryRunCreate))
+	http.HandleFunc("GET /api/v1/admin/migration/history/{id}", apiMiddleware(handleHistoryRun))
+	http.HandleFunc("POST /api/v1/admin/migration/history/{id}/check", apiMiddleware(handleHistoryRunCheck))
+	http.HandleFunc("POST /api/v1/admin/migration/history/{id}/discard", apiMiddleware(handleHistoryRunDiscard))
+	http.HandleFunc("POST /api/v1/admin/migration/history/{id}/post", apiMiddleware(handleHistoryRunPost))
+	http.HandleFunc("POST /api/v1/admin/migration/history/{id}/closing", apiMiddleware(handleHistoryRunClosing))
+	http.HandleFunc("POST /api/v1/admin/migration/history/{id}/stock-values", apiMiddleware(handleHistoryRunStockValues))
+	http.HandleFunc("POST /api/v1/admin/migration/history/{id}/finish", apiMiddleware(handleHistoryRunFinish))
+	http.HandleFunc("GET /api/v1/admin/migration/history/{id}/documents", apiMiddleware(handleHistoryRunDocuments))
 	http.HandleFunc("GET /api/v1/ops/deployment-status", apiMiddleware(handleDeploymentStatus))
 	http.HandleFunc("GET /api/v1/ops/backup-status", apiMiddleware(handleBackupStatus))
 	http.HandleFunc("GET /api/v1/ops/alerting-status", apiMiddleware(handleAlertingStatus)) // Stage 55.21

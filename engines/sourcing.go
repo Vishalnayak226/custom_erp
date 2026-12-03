@@ -496,6 +496,9 @@ func resolveAllocationPlanFor(tenantID, channel, shippingAddress string, lines [
 	if exclude, err = channelShipOnly(schema, channel, exclude); err != nil {
 		return nil, err
 	}
+	if exclude, err = withoutFBALocations(schema, exclude); err != nil { // 402.9
+		return nil, err
+	}
 
 	items := make([]map[string]interface{}, len(lines))
 	for i, l := range lines {

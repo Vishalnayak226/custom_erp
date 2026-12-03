@@ -270,13 +270,14 @@ func inventoryValuationControlTotals(tenantID string, params map[string]string, 
 		return nil, err
 	}
 	summaryPaise += ownCostGap
-	summaryPaise -= memoValuePaise(tx, schema) // 148.16: memo units are the vendor's
+	summaryPaise -= memoValuePaise(tx, schema)            // 148.16: memo units are the vendor's
+	summaryPaise -= grnRejectedHeldValuePaise(tx, schema) // 370.26: so are the units a GRN rejected
 	ledger, err := glDebitBalanceAt(tx, schema, []string{"1200"}, cut)
 	if err != nil {
 		return nil, err
 	}
 	c := &ReportControlTotals{
-		CutOff: cutOffLabel(cut), Basis: "On-hand quantity x moving average cost, every SKU with stock, pieces at their own cost",
+		CutOff: cutOffLabel(cut), Basis: "On-hand quantity x moving average cost, every SKU with stock, pieces at their own cost, less memo units and units a GRN rejected",
 		DetailTotal: sumRowField(rows, "total_value"), SummaryTotal: PaiseToRupees(summaryPaise),
 		LedgerTotal: &ledger, LedgerAccounts: []string{"1200 Inventory Control"},
 	}

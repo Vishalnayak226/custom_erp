@@ -2102,6 +2102,20 @@ export async function renderStickerTemplateGallery(container, { onChange } = {})
 // template's categories and its default tick), so this screen only reads and
 // edits those records.
 
+// 411.3: a count read per active template on every draw, and every rule change
+// redraws the page, spent the 100 record reads a minute on minn. Only the Item
+// form sets an item's own template, so a count is kept for a minute.
+const templateItemCounts = new Map();
+async function templateItemCount(id) {
+  const hit = templateItemCounts.get(id);
+  if (hit && Date.now() - hit.at < 60000) return hit.n;
+  const r = await window.apiFetch(`/api/v1/doc/Item?sticker_template=${encodeURIComponent(id)}&count=true&limit=1`);
+  if (!r || !r.ok) return 0;
+  const n = Number(r.headers.get('X-Total-Count') || 0);
+  templateItemCounts.set(id, { n, at: Date.now() });
+  return n;
+}
+
 export async function renderStickerTemplateRules(container) {
   // 134.1e: only the masters this role may read (a Cashier reads neither
   // product types nor categories); the rules it cannot see stay unlisted.
@@ -2132,10 +2146,7 @@ export async function renderStickerTemplateRules(container) {
   const cats = [...catNames.values()].sort((a, b) => a.localeCompare(b));
   const isDefault = t => t.is_default === true || t.is_default === 'true';
   const defaultTpl = active.find(isDefault);
-  const itemCounts = await Promise.all(active.map(async t => {
-    const r = await window.apiFetch(`/api/v1/doc/Item?sticker_template=${encodeURIComponent(t.id)}&count=true&limit=1`);
-    return { t, n: r && r.ok ? Number(r.headers.get('X-Total-Count') || 0) : 0 };
-  }));
+  const itemCounts = await Promise.all(active.map(async t => ({ t, n: await templateItemCount(t.id) })));
   const withItems = itemCounts.filter(x => x.n > 0);
   const tplName = t => esc(t.name || t.code || t.id);
   const off = active.length || designs.length ? '' : 'disabled';

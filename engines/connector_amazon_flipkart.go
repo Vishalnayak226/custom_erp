@@ -162,12 +162,20 @@ func (amazonSPConnector) PullOrders(ctx context.Context, c map[string]string, re
 		if status == "" {
 			status = row.OrderStatus
 		}
+		// An FBA order often goes from pending to shipped between two pulls,
+		// so a shipped one is still taken in: it is booked as shipped from
+		// the channel's FBA location (402.9), once.
+		fba := strings.EqualFold(row.Fulfillment.FulfilledBy, "AMAZON")
 		cancelled := false
 		switch strings.ToLower(strings.ReplaceAll(status, "_", "")) {
 		case "canceled", "cancelled":
 			cancelled = true
-		case "pending", "pendingavailability", "unfulfillable", "shipped":
+		case "pending", "pendingavailability", "unfulfillable":
 			continue
+		case "shipped":
+			if !fba {
+				continue
+			}
 		}
 		address := row.Recipient.DeliveryAddress
 		o := ConnectorOrder{ChannelOrderID: row.OrderID, CustomerName: row.Buyer.Name, CustomerPhone: address.Phone, ShippingState: address.State, ShippingAddress: strings.Join(strings.Fields(strings.Join([]string{address.Name, address.AddressLine1, address.AddressLine2, address.AddressLine3, address.City, address.State, address.PostalCode, address.Country}, " ")), " "), PaymentStatus: "Confirmed"}
@@ -175,7 +183,7 @@ func (amazonSPConnector) PullOrders(ctx context.Context, c map[string]string, re
 			o.Status = ChannelOrderCancelled
 		}
 		// Amazon ships an FBA order from its own warehouse (402.9).
-		o.FulfilledByChannel = strings.EqualFold(row.Fulfillment.FulfilledBy, "AMAZON")
+		o.FulfilledByChannel = fba
 		// Amazon's courier collects an Easy Ship order from us (402.5).
 		for _, program := range row.Programs {
 			if strings.EqualFold(program, "AMAZON_EASY_SHIP") {
@@ -273,7 +281,7 @@ func (amazonSPConnector) PublishProduct(ctx context.Context, c map[string]string
 type flipkartConnector struct{}
 
 func (flipkartConnector) Descriptor() ConnectorDescriptor {
-	return ConnectorDescriptor{Code: "Flipkart", Kind: "marketplace", PullOrders: true, PushInventory: true, PublishCatalogue: true, PushStatus: true, RequiresLocation: true}
+	return ConnectorDescriptor{Code: "Flipkart", Kind: "marketplace", PullOrders: true, PushInventory: true, PublishCatalogue: true, PushStatus: true, RequiresLocation: true, PushPrice: true}
 }
 func (flipkartConnector) RateLimit() (int, time.Duration) { return 20, time.Minute }
 func (flipkartConnector) MapError(err error) string       { return DefaultConnectorErrorCode(err) }
@@ -380,6 +388,24 @@ func (flipkartConnector) PushInventory(ctx context.Context, c map[string]string,
 		}
 		if err := connectorJSONRequest(ctx, "Flipkart", http.MethodPost, flipkartBase(c)+"/sellers/listings/v3/update/inventory", flipkartHeaders(token), payload, nil); err != nil {
 			return err
+		}
+		// 405.2: the channel's price list goes with the stock. Flipkart takes the
+		// selling price with the MRP; a listing with no MRP, or priced above it,
+		// keeps its Flipkart price.
+		currency := c["currency"]
+		if currency == "" {
+			currency = "INR"
+		}
+		prices := map[string]interface{}{}
+		for _, u := range updates[start:end] {
+			if u.Price > 0 && u.MRP >= u.Price {
+				prices[u.ChannelSKU] = map[string]interface{}{"product_id": u.ProductID, "price": map[string]interface{}{"mrp": u.MRP, "selling_price": u.Price, "currency": currency}}
+			}
+		}
+		if len(prices) > 0 {
+			if err := connectorJSONRequest(ctx, "Flipkart", http.MethodPost, flipkartBase(c)+"/sellers/listings/v3/update/price", flipkartHeaders(token), prices, nil); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

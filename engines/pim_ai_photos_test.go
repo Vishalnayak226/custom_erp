@@ -550,3 +550,27 @@ func TestAIPhotosQueueAndAutoOnUpload(t *testing.T) {
 		t.Fatalf("status: %+v %v", st, err)
 	}
 }
+
+// 431.3: the Model drop-down lists only models that take a photo in; a model
+// whose inputs the portal does not give is kept, a bad id is dropped.
+func TestAIPhotoModelsImageInputOnly(t *testing.T) {
+	raw := []byte(`{"data":[
+		{"id":"google/gemini-2.5-flash-image","name":"Gemini Flash Image","architecture":{"input_modalities":["text","image"]}},
+		{"id":"recraft/recraft-v4.1-flash","name":"Recraft","architecture":{"input_modalities":["text"]}},
+		{"id":"acme/no-arch","name":""},
+		{"id":"Bad Id","architecture":{"input_modalities":["image"]}}]}`)
+	list, err := parseAIPhotoModels(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []string{}
+	for _, m := range list {
+		got = append(got, m.ID+"="+m.Name)
+	}
+	if want := "acme/no-arch=acme/no-arch,google/gemini-2.5-flash-image=Gemini Flash Image"; strings.Join(got, ",") != want {
+		t.Fatalf("models %v, want %s", got, want)
+	}
+	if _, err := parseAIPhotoModels([]byte("not json")); err == nil {
+		t.Fatal("a broken list must fail")
+	}
+}

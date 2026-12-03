@@ -3,6 +3,7 @@ package engines
 import (
 	"custom_erp/db"
 	"encoding/json"
+	"math"
 	"testing"
 )
 
@@ -91,5 +92,59 @@ func TestGRNStepsRejectedUnitStaysOutOfStock(t *testing.T) {
 	db.DB.QueryRow("SELECT COALESCE(SUM(on_hand),0)::float8, COALESCE(SUM(available),0)::float8, COALESCE(SUM(qc_hold+damaged),0)::float8 FROM "+schema+".inventory_availability WHERE sku = $1 AND location_code = $2", sku, location).Scan(&onHand, &available, &setAside)
 	if available != 9 || setAside != 1 || onHand != 10 {
 		t.Fatalf("on hand %v, available %v, set aside %v; want 10, 9, 1 (the rejected unit must not become sellable)", onHand, available, setAside)
+	}
+	// 370.26: the GRN booked 9, so the stock value counts 9 - the rejected
+	// unit is the vendor's until accepted. A customer return's QC-Hold units
+	// (no GRN entry) are the company's and stay counted.
+	if held := grnRejectedHeldBySKU(db.DB, schema)[sku]; held != 1 {
+		t.Fatalf("GRN-rejected units held: %v, want 1", held)
+	}
+	if held := grnRejectedHeldBySKU(db.DB, schema, "ELSEWHERE-370")[sku]; held != 0 {
+		t.Fatalf("another store's cut counted the rejected unit: %v", held)
+	}
+	if _, err := db.DB.Exec("UPDATE "+schema+".inventory_availability SET on_hand = on_hand + 2, qc_hold = qc_hold + 2 WHERE sku = $1 AND location_code = $2", sku, location); err != nil {
+		t.Fatalf("customer-return hold: %v", err)
+	}
+	if held := grnRejectedHeldBySKU(db.DB, schema)[sku]; held != 1 {
+		t.Fatalf("with a customer return on hold, GRN-rejected units: %v, want still 1", held)
+	}
+	var value float64
+	if err := eachInventoryValuationRow(tenantID, map[string]string{}, func(row map[string]interface{}) error {
+		if row["sku"] == sku {
+			value, _ = row["total_value"].(float64)
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("valuation: %v", err)
+	}
+	var rate int64
+	db.DB.QueryRow("SELECT COALESCE(avg_unit_cost_paise, 0) FROM "+schema+".item_cost WHERE item_code = $1", sku).Scan(&rate)
+	if want := PaiseToRupees(rate * 11); rate == 0 || value != want {
+		t.Fatalf("stock value %v at %d paise, want 11 units (9 accepted + 2 customer-return) = %v", value, rate, want)
+	}
+	// The catalog's Stock Valuation Summary takes the same unit off (erp-08
+	// found the two reports apart), and its control total agrees with its rows.
+	p := map[string]string{"location": location}
+	def, ok := reportRegistry["cat-stock-valuation-summary"]
+	if !ok {
+		t.Fatal("cat-stock-valuation-summary is not wired")
+	}
+	rows, err := def.Run(tenantID, p)
+	if err != nil {
+		t.Fatalf("stock valuation summary: %v", err)
+	}
+	var catValue float64
+	for _, r := range rows {
+		catValue += catNum(r["stock_value_at_purchase_price"])
+	}
+	if want := PaiseToRupees(rate * 11); math.Abs(catValue-want) > 0.01 {
+		t.Fatalf("Stock Valuation Summary %v, want %v as Inventory Valuation", catValue, want)
+	}
+	ctl, err := catStockValuationControls(tenantID, p, rows)
+	if err != nil {
+		t.Fatalf("controls: %v", err)
+	}
+	if math.Abs(ctl.DetailTotal-ctl.SummaryTotal) > 0.01 {
+		t.Fatalf("control total %v against the rows' %v", ctl.SummaryTotal, ctl.DetailTotal)
 	}
 }

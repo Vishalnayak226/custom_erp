@@ -158,6 +158,7 @@
     { "code": "QI", "name": "Quality Inspection", "area": "Making", "menu": "menu-mfg-quality", "doctype": "QualityInspection" },
     { "code": "CERT", "name": "Certificates", "area": "Making", "menu": "menu-mfg-certificates" },
     { "code": "NCR", "name": "Non-conformance", "area": "Making", "menu": "menu-mfg-ncr" },
+    { "code": "SCAR", "name": "Supplier Actions", "area": "Making", "menu": "menu-mfg-scar" },
     { "code": "MNT", "name": "Maintenance Orders", "area": "Making", "menu": "menu-mfg-maintenance" },
 
     { "code": "PIM", "name": "PIM home", "area": "Products", "menu": "menu-pim" },
@@ -209,6 +210,8 @@
     { "code": "DGOV", "name": "Data governance", "area": "Admin", "menu": "menu-data-governance" },
     { "code": "DQ", "name": "Data quality", "area": "Admin", "menu": "menu-dataquality" },
     { "code": "DH", "name": "Data Healer", "area": "Admin", "menu": "menu-datahealer" },
+    { "code": "MIG", "name": "Migration", "area": "Admin", "menu": "menu-migration" },
+    { "code": "MIGH", "name": "Migration history", "area": "Admin", "menu": "menu-migration-history" },
     { "code": "USR", "name": "Users", "area": "Admin", "menu": "menu-users" },
     { "code": "ROLE", "name": "Roles", "area": "Admin", "menu": "menu-roles" },
     { "code": "RULE", "name": "Approval Rules", "area": "Admin", "menu": "menu-approval-rules" },

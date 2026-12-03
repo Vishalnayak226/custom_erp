@@ -7,6 +7,9 @@
 #   gofmt     the Go files are formatted
 #   build     go build of the touched packages and cmd/server; go vet of the touched packages
 #   tests     the tests defined in the touched _test.go files (go test -p 1)
+#   readers   the tests in other _test.go files that name one of the ask's files (428.10)
+#   secrets   with -InTree or -SkipGuards only: the secret guard over HEAD's files plus
+#             this ask's, through a scratch index (428.8)
 #   migration each new migration is recorded in the test database
 #   guards    release/guard-tests.txt (Invoke-GuardTests.ps1) on the shared test database;
 #             when one fails, again on two databases migrated from empty, this ask's and
@@ -37,9 +40,14 @@
 # A file other asks also edit (routes.go, a guide) cannot be copied whole: their
 # half-done hunks come with it. Give your own hunks as a patch instead and leave the
 # file out of -Files; the check applies the patch to HEAD:
-#   git diff -- internal/server/routes.go > $env:TEMP\348-routes.patch
+#   git diff -U3 -- internal/server/routes.go > $env:TEMP\348-routes.patch
 #   (delete the other asks' @@ blocks from it), then
 #   pwsh release/scripts/Invoke-ReadyCheck.ps1 -Ask 348 -Files ... -Patch $env:TEMP\348-routes.patch
+# Always -U3, never -U0 (428.5): a context patch lands by its context, so a deleted
+# block above yours does not move it, and wrong context fails loudly. A -U0 insertion
+# lands by line number, which still counts the deleted blocks: 419's route line went
+# into another loop. Where another ask's lines share your @@ block, drop their "+"
+# lines and turn their "-" lines into context (a leading space).
 param(
     [Parameter(Mandatory)][string]$Ask,
     [string[]]$Files = @(),
@@ -378,6 +386,86 @@ try {
         }
     } elseif ($goFiles.Count) { Add-Step 'tests' 'warn' 'Go files changed but no _test.go among them' }
     else { Add-Step 'tests' 'skip' 'no Go files' }
+
+    # -------------------------------------------------------------- tests that read the ask's files (428.10)
+    # A test in another package may read a changed screen, script, register or doc as
+    # source: 0.35.0's G10 failed five such tests in packages their asks never touched
+    # (thumb rule 4). Every _test.go that names one of the ask's files by its file name
+    # runs too - the tests whose own body names it, or every test of a file that names it
+    # outside a test (a helper or a list). The ask's own test files ran above.
+    $bases = @($Files | Where-Object { $_ -notlike '*_test.go' -and $deleted -notcontains $_ } | ForEach-Object { ($_ -split '/')[-1] } | Sort-Object -Unique)
+    if ($bases.Count) {
+        $readers = @{}
+        $readerFiles = @()
+        foreach ($tf in (Get-ChildItem -LiteralPath $root -Recurse -File -Filter '*_test.go' | Where-Object { $_.FullName -notmatch '[\\/](testdata|node_modules|\.git)[\\/]' })) {
+            $rel = [IO.Path]::GetRelativePath($root, $tf.FullName).Replace('\', '/')
+            if ($testFiles -contains $rel) { continue }
+            $text = [IO.File]::ReadAllText($tf.FullName)
+            $named = @($bases | Where-Object { $text.Contains($_) })
+            if (-not $named.Count) { continue }
+            $tests = @(); $picked = @(); $helper = $false
+            $starts = @([regex]::Matches($text, '(?m)^func ') | ForEach-Object { $_.Index })
+            if (-not $starts.Count -or $starts[0] -gt 0) { $starts = @(0) + $starts }
+            for ($i = 0; $i -lt $starts.Count; $i++) {
+                $end = if ($i + 1 -lt $starts.Count) { $starts[$i + 1] } else { $text.Length }
+                $chunk = $text.Substring($starts[$i], $end - $starts[$i])
+                $m = [regex]::Match($chunk, '^func (Test\w+)\(\s*\w+\s+\*testing\.T\s*\)')
+                if ($m.Success) { $tests += $m.Groups[1].Value }
+                if (-not @($named | Where-Object { $chunk.Contains($_) }).Count) { continue }
+                if ($m.Success) { $picked += $m.Groups[1].Value } else { $helper = $true }
+            }
+            if ($helper) { $picked = $tests }
+            if (-not $picked.Count) { continue }
+            $d = $rel -replace '/[^/]+$', ''
+            if (-not $readers.ContainsKey($d)) { $readers[$d] = @() }
+            $readers[$d] += $picked
+            $readerFiles += $rel
+        }
+        if (-not $readers.Count) { Add-Step 'readers' 'pass' "no other test names $($bases.Count) file(s)" }
+        foreach ($d in @($readers.Keys | Sort-Object)) {
+            $names = @($readers[$d] | Sort-Object -Unique)
+            # Each -run stays well under Windows' 32K command line (as Invoke-GuardTests.ps1 does).
+            $parts = [System.Collections.Generic.List[string]]::new(); $cur = ''
+            foreach ($n in $names) {
+                if ($cur -and ($cur.Length + $n.Length) -gt 12000) { $parts.Add($cur); $cur = '' }
+                $cur = if ($cur) { "$cur|$n" } else { $n }
+            }
+            if ($cur) { $parts.Add($cur) }
+            $failed = @(); $code = 0; $out = @()
+            foreach ($part in $parts) {
+                $r = Invoke-Step $root 'go' @('test', '-p', '1', '-count=1', '-timeout', '45m', '-run', "^($part)$", "./$d/")
+                $out += $r.out
+                if ($r.code -ne 0) { $code = $r.code; $failed += @($r.out | Where-Object { $_ -match '^--- FAIL: (\w+)' } | ForEach-Object { ($_ -split '\s+')[2] }) }
+            }
+            if ($code -ne 0) { Add-Step 'readers' 'fail' ("$d`: $(if ($failed.Count) { 'failed ' + ($failed -join ', ') } else { "exit $code" }) - tests that read this ask's files") $out }
+            else { Add-Step 'readers' 'pass' "$d`: $($names.Count) test(s) that read this ask's files" }
+        }
+    }
+
+    # -------------------------------------------------------------- secrets in the ask's files (428.8)
+    # The secret guard reads git's file list. In the worktree the ask's files are staged, so
+    # the guard step below sees a new file; -InTree reads the shared index, where an ask's new
+    # file is untracked until the release commits it, and -SkipGuards skips the guard. Then
+    # the same test runs here on a scratch copy of the index with this ask's files added -
+    # never another session's untracked files, and never the shared index itself.
+    if ($Files.Count -and ($InTree -or $SkipGuards)) {
+        $scratchIndex = $null
+        try {
+            if ($InTree) {
+                $scratchIndex = Join-Path ([IO.Path]::GetTempPath()) "ready-index-$PID"
+                Copy-Item -LiteralPath (Join-Path $repo "$(& git -C $repo rev-parse --git-path index)".Trim()) -Destination $scratchIndex -Force
+                $env:GIT_INDEX_FILE = $scratchIndex
+                $present = @($Files | Where-Object { $deleted -notcontains $_ })
+                if ($present.Count -and $env:GIT_INDEX_FILE -eq $scratchIndex) { & git -C $repo add -f -- @present 2>&1 | Out-Null }
+            }
+            $r = Invoke-Step $root 'go' @('test', '-count=1', '-run', '^TestNoUnreviewedCommittedSecret$', './internal/securityscan/')
+            if ($r.code -ne 0) { Add-Step 'secrets' 'fail' 'a secret-shaped value in this ask''s files, or a reviewed count out of date (TestNoUnreviewedCommittedSecret)' $r.out }
+            else { Add-Step 'secrets' 'pass' "HEAD's files plus this ask's $($Files.Count)" }
+        } finally {
+            Remove-Item Env:GIT_INDEX_FILE -ErrorAction SilentlyContinue
+            if ($scratchIndex) { Remove-Item -LiteralPath $scratchIndex -Force -ErrorAction SilentlyContinue }
+        }
+    }
 
     # -------------------------------------------------------------- migrations in the test database
     $migs = @($Files | Where-Object { $_ -like 'db/migrations/*.sql' -and $deleted -notcontains $_ } | ForEach-Object { Split-Path $_ -Leaf })

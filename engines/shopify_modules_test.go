@@ -99,7 +99,7 @@ func TestShopifyLoginGroupsSplitThePartsByApp(t *testing.T) {
 		t.Fatalf("groups = %d, want 2 (main app, OMS app)", len(groups))
 	}
 	main, oms := groups[0], groups[1]
-	if main.module != "" || !reflect.DeepEqual(main.moduleNames(), []string{"pim", "crm"}) || !reflect.DeepEqual(main.works, []string{"publish", "link", "prices", "carts"}) {
+	if main.module != "" || !reflect.DeepEqual(main.moduleNames(), []string{"pim", "crm"}) || !reflect.DeepEqual(main.works, []string{"publish", "link", "prices", "carts", "segments", "codes"}) {
 		t.Fatalf("main group = %q %v %v", main.module, main.moduleNames(), main.works)
 	}
 	if oms.module != shopifyOMS || oms.login["client_id"] != "oms-app" || !reflect.DeepEqual(oms.works, []string{"stock", "orders", "payouts"}) {
@@ -207,6 +207,10 @@ func TestShopifyMissingScopesPerPart(t *testing.T) {
 	}
 	if got := shopifyMissingScopes(nil, []string{"carts"}); !reflect.DeepEqual(got, []string{"read_orders"}) {
 		t.Fatalf("carts: missing %v", got)
+	}
+	// 412.1: CRM's segments and coupon codes need customers and discounts.
+	if got := shopifyMissingScopes(granted, []string{"segments", "codes"}); !reflect.DeepEqual(got, []string{"write_customers", "read_discounts", "write_discounts"}) {
+		t.Fatalf("segments+codes: missing %v", got)
 	}
 }
 

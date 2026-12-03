@@ -632,6 +632,7 @@ func init() {
 		{ID: "fin-recon-accepted", Label: "Opening reconciliation accepted by a named person", Packs: []string{fin, cut}, Severity: LineBlocking, Manual: true, Fix: "finance", check: checkReconAccepted},
 		// ---- 47.12.7 cutover ------------------------------------------
 		{ID: "cut-import-totals", Label: "Migration control totals tie to what was loaded", Packs: []string{cut}, Severity: LineBlocking, Fix: "doctype:ImportBatch", check: checkCutImportTotals},
+		{ID: "cut-history-tieout", Label: "Past documents tie out at cut-over", Packs: []string{cut}, Severity: LineBlocking, Fix: "migration-history", check: checkCutHistoryTieOut}, // 419.8
 		{ID: "cut-exceptions", Label: "No open exceptions", Packs: []string{cut}, Severity: LineBlocking, Fix: "configuration", check: checkCutExceptions},
 		{ID: "backup-restore", Label: "Backup and restore drill proven by the host", Packs: []string{cut, live}, Severity: LineCritical, Fix: "system-status", check: checkBackupRestore},
 		{ID: "sod-review", Label: "Roles and separation of duties reviewed", Packs: []string{cut, live}, Severity: LineBlocking, Fix: "roles", check: checkSoD},

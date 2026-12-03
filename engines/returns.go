@@ -704,6 +704,9 @@ func ReceiveReturnRequest(tenantID, returnRequestID, receivedBy string) error {
 		return fmt.Errorf("return request %s is not Approved (currently %v)", returnRequestID, data["status"])
 	}
 	data["status"] = "Received"
+	if receivedBy != "" {
+		data["received_by"] = receivedBy // 370.24: who took the goods in, as every other step records
+	}
 	return saveReturnRequest(schema, returnRequestID, data, "Received")
 }
 

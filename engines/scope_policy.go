@@ -99,6 +99,17 @@ type DoctypeScope struct {
 	// SelfContains (170.20): SelfField holds a comma-separated list of
 	// Employee codes and the row is the session's when its code is in it.
 	SelfContains bool
+	// LocationAnyOf (370.22): a document with two stores, seen at either -
+	// a transfer at its sending and receiving store, a return where it was
+	// booked and where it was taken (77.8). The row is in scope when ANY of
+	// LocationFields holds the session's store, not just the first one set.
+	LocationAnyOf bool
+}
+
+// eitherStore is a two-store document's scope (370.22). The first field is the
+// one the seed marks mandatory; the second may be blank.
+func eitherStore(fields ...string) DoctypeScope {
+	return DoctypeScope{LocationFields: fields, LocationMandatory: true, LocationAnyOf: true}
 }
 
 // Scoped reports whether any dimension applies.
@@ -166,6 +177,12 @@ var doctypeScopes = map[string]DoctypeScope{
 	"SupplyProposal":         locScope("location", true), // Stage 73.2.18
 	"WarehouseTask":          locScope("location_code", true),
 	"Wave":                   locScope("location_code", true),
+
+	// --- two stores, seen at either (370.22) -----------------------------
+	// Lists already followed both ends (storeViewEitherFields); a read by id
+	// did not, so a Store Manager could open another store's return.
+	"ReturnRequest": eitherStore("return_location", "collected_at"),
+	"TransferOrder": eitherStore("from_warehouse", "to_warehouse"),
 
 	// --- location optional: an attribute, not the row's scope -----------
 	"Attendance":     {LocationFields: []string{"location"}, SelfField: "employee_id"},
@@ -423,6 +440,9 @@ type ScopeConstraint struct {
 	Alt []string
 	// Contains (170.20): the field is a comma-separated list holding Value.
 	Contains bool
+	// AnyField (370.22): Fields are alternatives, not a COALESCE - the row
+	// matches when any one of them matches (DoctypeScope.LocationAnyOf).
+	AnyField bool
 }
 
 // ScopeConstraints returns everything a session must match to see a row of
@@ -441,6 +461,7 @@ func ScopeConstraints(doctype string, session SessionScope) ([]ScopeConstraint, 
 		out = append(out, ScopeConstraint{
 			Dimension: ScopeLocation, Fields: scope.LocationFields,
 			Value: session.LocationCode, AllowMissing: !scope.LocationMandatory,
+			AnyField: scope.LocationAnyOf,
 		})
 	}
 	if scope.SelfField != "" && !session.HasGlobalScope(ScopeSelf, doctype) {
@@ -465,6 +486,22 @@ func ScopeConstraints(doctype string, session SessionScope) ([]ScopeConstraint, 
 // dimension that failed, or "" when the document is in scope.
 func DocumentMatchesScope(constraints []ScopeConstraint, data map[string]interface{}) ScopeDimension {
 	for _, c := range constraints {
+		if c.AnyField {
+			set, matched := false, false
+			for _, field := range c.Fields {
+				if s := scopeFieldValue(data, field); s != "" {
+					set = true
+					if c.Matches(s) {
+						matched = true
+						break
+					}
+				}
+			}
+			if matched || (!set && c.AllowMissing) {
+				continue
+			}
+			return c.Dimension
+		}
 		value := ""
 		for _, field := range c.Fields {
 			if raw, ok := data[field]; ok {
@@ -487,6 +524,63 @@ func DocumentMatchesScope(constraints []ScopeConstraint, data map[string]interfa
 	return ""
 }
 
+// scopeFieldValue is a document's scope field as text, "" when absent.
+func scopeFieldValue(data map[string]interface{}, field string) string {
+	raw, ok := data[field]
+	if !ok {
+		return ""
+	}
+	if s := fmt.Sprintf("%v", raw); s != "<nil>" {
+		return s
+	}
+	return ""
+}
+
+// ListCondition renders the constraint for a list query's WHERE clause - the
+// one rendering the document list and the sticker source list share (370.22).
+// Field names come only from doctypeScopes literals, so they are safe to
+// interpolate; values are bound parameters from $firstArg on. NULLIF maps a
+// stored "" to missing, as a read by id does.
+func (c ScopeConstraint) ListCondition(firstArg int) (string, []interface{}) {
+	if c.Value == "" && !c.AllowMissing {
+		return "FALSE", nil // fail closed: the session's own value is unknown
+	}
+	exprs := make([]string, 0, len(c.Fields))
+	for _, f := range c.Fields {
+		exprs = append(exprs, fmt.Sprintf("NULLIF(data->>'%s','')", f))
+	}
+	coalesced := exprs[0]
+	if len(exprs) > 1 {
+		coalesced = "COALESCE(" + strings.Join(exprs, ", ") + ")"
+	}
+	one := func(c ScopeConstraint, expr string, arg int) (string, []interface{}) {
+		if c.NeedsMultiValue() {
+			return c.SQLCondition(expr, arg)
+		}
+		if c.AllowMissing {
+			return fmt.Sprintf("(%s = $%d OR %s IS NULL)", expr, arg, expr), []interface{}{c.Value}
+		}
+		return fmt.Sprintf("%s = $%d", expr, arg), []interface{}{c.Value}
+	}
+	if !c.AnyField || len(exprs) == 1 {
+		return one(c, coalesced, firstArg)
+	}
+	strict := c
+	strict.AllowMissing = false
+	var parts []string
+	var args []interface{}
+	for _, expr := range exprs {
+		cond, a := one(strict, expr, firstArg+len(args))
+		parts = append(parts, cond)
+		args = append(args, a...)
+	}
+	cond := "(" + strings.Join(parts, " OR ") + ")"
+	if c.AllowMissing {
+		cond = "(" + cond + " OR " + coalesced + " IS NULL)"
+	}
+	return cond, args
+}
+
 // LocationOutOfScope (Stage 49.3.8a) is the write half of location scope: the
 // store a record names when this session may not file a record there, or ""
 // when it may. A read already hides another store's record and an update or
@@ -504,6 +598,19 @@ func LocationOutOfScope(doctype string, session SessionScope, data map[string]in
 	scope, known := ScopeForDoctype(doctype)
 	if !known || len(scope.LocationFields) == 0 || session.HasGlobalScope(ScopeLocation, doctype) {
 		return ""
+	}
+	if scope.LocationAnyOf { // 370.22: a transfer to or from this store is this store's
+		first := ""
+		for _, field := range scope.LocationFields {
+			named := strings.TrimSpace(scopeFieldValue(data, field))
+			if named == session.LocationCode && named != "" {
+				return ""
+			}
+			if first == "" {
+				first = named
+			}
+		}
+		return first
 	}
 	for _, field := range scope.LocationFields {
 		raw, ok := data[field]

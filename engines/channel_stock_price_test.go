@@ -388,3 +388,104 @@ func TestAmazonStockFeedContract(t *testing.T) {
 		t.Fatalf("listing patches: L-1 %s; L-2 %s; want the price on L-1 alone", patched["L-1"], patched["L-2"])
 	}
 }
+
+// TestFlipkartPriceWithStock (405.2): Flipkart sends the price list's price
+// with the MRP after each stock batch; a listing with no price, no MRP or a
+// price above its MRP keeps its Flipkart price.
+func TestFlipkartPriceWithStock(t *testing.T) {
+	if !(flipkartConnector{}).Descriptor().PushPrice {
+		t.Fatal("Flipkart must say it sends price, or the push drops it")
+	}
+	var (
+		mu    sync.Mutex
+		calls = map[string][]map[string]interface{}{}
+	)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		var body map[string]interface{}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		calls[r.URL.Path] = append(calls[r.URL.Path], body)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+	updates := []ConnectorInventoryUpdate{
+		{ChannelSKU: "FK-1", Quantity: 4, ProductID: "P1", Price: 499, MRP: 999},
+		{ChannelSKU: "FK-2", Quantity: 2, ProductID: "P2"},
+		{ChannelSKU: "FK-3", Quantity: 1, ProductID: "P3", Price: 1200, MRP: 999},
+		{ChannelSKU: "FK-4", Quantity: 0, ProductID: "P4", Price: 300},
+	}
+	err := flipkartConnector{}.PushInventory(context.Background(), map[string]string{"base_url": server.URL, "access_token": "token", "location_id": "LOC"}, updates)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stock, price := calls["/sellers/listings/v3/update/inventory"], calls["/sellers/listings/v3/update/price"]
+	if len(stock) != 1 || len(stock[0]) != 4 {
+		t.Fatalf("stock calls = %v, want one with all four listings", stock)
+	}
+	if len(price) != 1 || len(price[0]) != 1 {
+		t.Fatalf("price calls = %v, want one with FK-1 only", price)
+	}
+	p, _ := price[0]["FK-1"].(map[string]interface{})
+	money, _ := p["price"].(map[string]interface{})
+	if p["product_id"] != "P1" || money["mrp"] != float64(999) || money["selling_price"] != float64(499) || money["currency"] != "INR" {
+		t.Fatalf("FK-1 price = %v, want P1 at 499 with MRP 999 in INR", p)
+	}
+}
+
+// TestChannelPriceListEverywhere (405.2): the channel's price list reaches
+// every channel - the MRP rides with each price, the stock sheet's Price
+// column carries it (blank for a SKU not on the list) and a Shopify channel
+// whose own setup names no list takes the Channel form's.
+func TestChannelPriceListEverywhere(t *testing.T) {
+	tenantID, schema, _ := guardChannel(t, 3)
+	if _, err := db.DB.Exec("UPDATE " + schema + ".documents SET data = data || '{\"mrp\": 999}' WHERE doctype = 'Item' AND id = 'ITEM-GRD-1'"); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(map[string]interface{}{"price_list_code": "FK", "effective_from": "2000-01-01",
+		"items": []map[string]interface{}{{"sku": "GRD-1", "price": 499}, {"sku": "GRD-2", "price": 299.5}}})
+	if _, err := db.DB.Exec("INSERT INTO "+schema+".documents (id, doctype, data, status, created_by) VALUES ('PLV-FK', 'PriceListVersion', $1, 'Approved', 'system')", raw); err != nil {
+		t.Fatal(err)
+	}
+	if err := mergeDocData(schema, "Channel", "GRD", map[string]interface{}{"price_list_code": "FK",
+		"file_profile": map[string]interface{}{"stock_columns": map[string]string{"sku": "SKU", "quantity": "Qty", "price": "Price"}, "sheet_format": "csv"}}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadChannelRuntimeConfig(tenantID, "GRD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	updates, err := channelStockUpdates(tenantID, "GRD", cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][2]float64{"L-1": {499, 999}, "L-2": {299.5, 0}, "L-3": {0, 0}}
+	for _, u := range updates {
+		if w := want[u.ChannelSKU]; u.Price != w[0] || u.MRP != w[1] {
+			t.Fatalf("%s price %v MRP %v, want %v", u.ChannelSKU, u.Price, u.MRP, w)
+		}
+	}
+	sheet, err := ChannelStockSheet(tenantID, "GRD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.ReplaceAll(string(sheet.Body), "\r\n", "\n")
+	for _, line := range []string{"SKU,Qty,Price", "L-1,10,499", "L-2,10,299.5", "L-3,10,"} {
+		if !strings.Contains(got, line+"\n") {
+			t.Fatalf("stock sheet lacks %q:\n%s", line, got)
+		}
+	}
+	if err := mergeDocData(schema, "Channel", "GRD", map[string]interface{}{"platform": "Shopify"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, s, err := LoadShopifyChannel(tenantID, "GRD"); err != nil || s.PriceList != "FK" {
+		t.Fatalf("Shopify price list = %q (%v), want the Channel form's FK", s.PriceList, err)
+	}
+	if err := mergeDocData(schema, "Channel", "GRD", map[string]interface{}{"shopify": map[string]interface{}{"price_list": "OWN"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, s, _ := LoadShopifyChannel(tenantID, "GRD"); s.PriceList != "OWN" {
+		t.Fatalf("Shopify price list = %q, want its own setup's OWN first", s.PriceList)
+	}
+}

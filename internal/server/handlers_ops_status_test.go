@@ -66,3 +66,28 @@ func TestBackupStatusReadsTheLinuxNightly(t *testing.T) {
 		t.Errorf("the nightly must show in the history as a successful backup, got %+v", got.History)
 	}
 }
+
+// 380.2: a drill that failed for any reason showed DR-0212 "checksum
+// verification did not match". Only a checksum failure says that now; any
+// other failed drill or restore is DR-0215 and its message is its own detail.
+func TestFailedRunCodeSaysWhyTheDrillFailed(t *testing.T) {
+	cases := []struct {
+		runType, detail, code, msg string
+	}{
+		{"restore_drill", "checksum mismatch - the backup file is corrupted.", "DR-0212", errorCatalog["DR-0212"].UserMessage},
+		{"restore", "Checksum verification failed for 'x.dump'", "DR-0212", errorCatalog["DR-0212"].UserMessage},
+		{"restore_drill", "  drill stopped before a result  ", "DR-0215", "Restore drill failed: drill stopped before a result"},
+		{"restore_drill", "", "DR-0215", errorCatalog["DR-0215"].UserMessage},
+		{"backup", "disk full", "DR-0211", errorCatalog["DR-0211"].UserMessage},
+		{"tenant_export", "whatever", "", ""},
+	}
+	for _, c := range cases {
+		code, msg := failedRunCode(c.runType, c.detail)
+		if code != c.code || msg != c.msg {
+			t.Errorf("%s %q: got %s %q, want %s %q", c.runType, c.detail, code, msg, c.code, c.msg)
+		}
+	}
+	if errorCatalog["DR-0215"].UserMessage == "" {
+		t.Error("DR-0215 must be in the catalog")
+	}
+}

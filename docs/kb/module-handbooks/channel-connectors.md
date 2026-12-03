@@ -4,7 +4,7 @@ section: Module Handbooks
 order: 45
 summary: Push product content out to Shopify, BigCommerce, Magento, Amazon, Flipkart and a dozen private-contract marketplaces through one shared readiness/queue/retry pipeline, and pull their orders back in through the same connector.
 audience: category manager, admin, integrator
-last_verified: 2026-09-03
+last_verified: 2026-12-03
 screens: [pim, oms, doctype:channel, doctype:channelvalidationrule, doctype:channelcategorymap, doctype:channelfieldmap, doctype:channelsyncrun, doctype:channelskuexception]
 screen_sections: [oms=operating-channels-day-to-day-the-oms-workbench]
 doc_id: DOC-79BB2AA4C0
@@ -15,7 +15,7 @@ approvers: [documentation-maintainer, documentation-maintainer]
 applies_to: source documentation; scoped release acceptance required
 authority: canonical
 confidentiality: internal
-review_by: 2026-10-09
+review_by: 2027-03-03
 supersedes: none
 superseded_by: none
 verification_scope: metadata and lifecycle classification; domain acceptance pending
@@ -128,16 +128,14 @@ the [Shopify](shopify.md) handbook and Admin Guide §B.3.20 for the whole
 page.
 
 > [!WARNING]
-> **Every other channel still has no credentials screen** (checked by a
-> search of `public/`, 2026-10-24). No screen calls either credentials
-> endpoint. **Settings → Configuration → Integrations** covers only Pine Labs
-> terminals and Unicommerce. So BigCommerce, Magento, Amazon, Flipkart,
-> WooCommerce and every private-contract channel still need an admin or
-> integrator to set the `access_token`/`store_hash`/etc. with a direct
-> authenticated API call — see `docs/operations/connector-live-verification.md`
-> for the procedure. The same applies to `POST /api/v1/pim/channels/{code}/pull-state`
-> (reads a product's live state back from the platform to detect drift):
-> real and tested, but nothing in the app triggers it.
+> **Every other channel is set under Settings → Configuration →
+> Credentials.** Click **New credential**, choose Kind **Channel**, pick the
+> channel and type the fields as `name=value` lines (`access_token`,
+> `store_hash` and so on; see `docs/operations/connector-live-verification.md`
+> for each platform's fields). The list shows names and dates, never a secret.
+> `POST /api/v1/pim/channels/{code}/pull-state` (reads a product's live state
+> back from the platform to detect drift) is real and tested, but nothing in
+> the app triggers it.
 
 ## Shopify
 
@@ -274,8 +272,8 @@ total as the coupon's. BigCommerce reads `applied_discounts`, and Magento reads
 ## Operating channels day to day: the OMS Workbench
 
 > [!WHAT]
-> **OMS → Orders** is where you watch each channel connector's health once
-> credentials exist, and fix unmapped SKUs.
+> **Setup ▸ OMS ▸ OMS settings** is where you watch each channel connector's
+> health once credentials exist, and fix unmapped SKUs.
 
 > [!WHY]
 > The Channel connectors panel shows last sync status, lag, 24-hour failures
@@ -284,17 +282,17 @@ total as the coupon's. BigCommerce reads `applied_discounts`, and Magento reads
 
 > [!USECASE]
 > An order from a channel names a SKU with no ERP item. It appears under
-> **Unmapped SKU exceptions**, you map it to a SKU, and the exception is
+> **Unmapped channel SKUs**, you map it to a SKU, and the exception is
 > resolved.
 
 > [!HOW]
 
-1. Open **OMS → Orders** and read the **Channel connectors** panel: last sync,
+1. Open **Setup ▸ OMS ▸ OMS settings** and read the **Channel connectors** panel: last sync,
    lag and failures for each channel.
 2. Click **Pull orders** or **Push ATS** on a channel's row to sync it now.
-3. In **Unmapped SKU exceptions**, map each channel SKU to an ERP item.
+3. In **Unmapped channel SKUs**, map each channel SKU to an ERP item.
 
-**OMS → Orders** (`renderOMSWorkbenchView`) is where a connector's
+**OMS settings** (`renderOMSSettingsView`) is where a connector's
 ongoing health is watched and acted on, once credentials exist:
 
 - **Channel connectors** panel — one row per configured channel, reading
@@ -305,7 +303,7 @@ ongoing health is watched and acted on, once credentials exist:
   `PushInventory` — both call
   `POST /api/v1/marketplace/channels/{channel}/pull-orders` and
   `POST /api/v1/marketplace/channels/{channel}/sync-inventory`, respectively.
-- **Unmapped SKU exceptions** panel — a channel SKU an inbound order
+- **Unmapped channel SKUs** panel — a channel SKU an inbound order
   referenced with no ERP item mapped to it yet; map it to a SKU (and
   optionally an external product id / location) via
   `POST /api/v1/marketplace/sku-mappings`, resolving the exception.
@@ -425,8 +423,8 @@ stuck worker.
 **`CONN-0224` — "Channel credentials are missing."** The channel has no
 credentials saved, or a required field is blank. For Shopify, fill in
 **1. Connect** on the channel's Shopify page (Setup ▸ PIM ▸ **Channel** →
-**Shopify** button) and click **Test connection**. For any other channel this
-still has to be set with a direct API call — see
+**Shopify** button) and click **Test connection**. For any other channel, add
+it under Settings → Configuration → **Credentials** — see
 `docs/operations/connector-live-verification.md` for field names per
 platform.
 
@@ -447,24 +445,17 @@ row only shows a **Pull orders** button when it does). An active channel is
 also pulled on its own every sync interval (the channel's **Sync Interval
 (Minutes)**), so check its last sync run before pulling by hand.
 
-**A marketplace order is stuck as an "Unmapped SKU exception."** The
+**A marketplace order is stuck under "Unmapped channel SKUs."** The
 channel's SKU on the order has no `ChannelSKUMapping` to an ERP item yet.
 Map it from the exceptions panel; the next pull or sync resolves it.
 
 ## What is not here yet
 
-**Configuring a non-Shopify connector's credentials, and reading back a
-product's live drift state, are both real, tested server actions with no app
-screen.** Shopify's credentials are set on its own page (see above).
-Everything downstream of "credentials already exist" — readiness, queue,
-worker, connector call, retry, the OMS health/exceptions panels — is fully
-wired and usable from the app. Getting any other channel from zero to its
-first real publish still needs an admin or integrator to call
-`POST /api/v1/pim/channels/{code}/credentials` (or the `/marketplace/`
-equivalent) directly. Building a screen for this — even reusing the
-existing **Settings → Configuration → Integrations** pattern already used for Pine
-Labs and Unicommerce — is the natural next step, flagged in
-`docs/micro_checklist.md`.
+**Reading back a product's live drift state is a real, tested server
+action with no app screen.** Credentials are set on the Shopify page or under
+Settings → Configuration → Credentials (see above). Everything else —
+readiness, queue, worker, connector call, retry, the OMS health and
+exceptions panels — is wired and usable from the app.
 
 Magento/Adobe Commerce's own IMS OAuth token refresh and a fully adaptive
 (rather than static-floor) rate budget for Shopify are both stated,

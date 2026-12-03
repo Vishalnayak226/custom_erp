@@ -212,6 +212,10 @@ var roleTemplates = []RoleTemplate{
 			"Master Data": AccessOperate, "Reports": AccessOperate, "Core": AccessRead,
 			"OMS": AccessOperate, "Procurement": AccessRead, "Manufacturing": AccessRead,
 		},
+		// 370.23: receiving is this role's job, so it does the GRN (receive,
+		// verify, price, post); the rest of Procurement stays Read, and Pay
+		// still needs VendorInvoice update, which it does not hold.
+		Doctypes:     map[string]AccessLevel{"GRN": AccessOperate},
 		GlobalScopes: []ScopeDimension{ScopeOwner},
 	},
 	{

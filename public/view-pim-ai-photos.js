@@ -162,6 +162,14 @@ function field(id, label, input, wide) {
 function setupFormHtml(v, models) {
   const stored = set => set ? 'Stored - leave blank to keep it' : '';
   const options = (list, cur) => list.map(x => `<option${x === cur ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  // 431.3: the portal's models as a drop-down; a saved model the list no longer has stays on it.
+  const modelOptions = (first, cur) => [`<option value="">${esc(first)}</option>`]
+    .concat(cur && !models.some(m => m.id === cur) ? [`<option value="${esc(cur)}" selected>${esc(cur)}</option>`] : [])
+    .concat(models.map(m => `<option value="${esc(m.id)}"${m.id === cur ? ' selected' : ''}>${esc(m.name && m.name !== m.id ? `${m.name} · ${m.id}` : m.id)}</option>`)).join('');
+  // With no list (outside calls off, the portal not answering) the model is typed, so setup never dead-ends.
+  const modelField = (attrs, first, cur, hint) => (models.length
+    ? `<select class="form-input" ${attrs}>${modelOptions(first, cur)}</select>`
+    : `<input class="form-input" ${attrs} value="${esc(cur)}" placeholder="${esc(hint)}">`);
   // 427.1: "cutout" is Cloudflare's background removal, which takes no model or prompt.
   const rows = (v.instructions || []).map(x => {
     const cut = x.maker === 'cutout';
@@ -172,17 +180,16 @@ function setupFormHtml(v, models) {
       <td><input type="checkbox" data-ins="auto" aria-label="${esc(x.name)} on first upload" ${x.auto ? 'checked' : ''}></td>
       <td><select class="form-input" data-ins="role" aria-label="Role">${options(v.roles || [], x.role)}</select></td>
       <td><input class="form-input" data-ins="folder" value="${esc(x.folder)}" aria-label="Folder"></td>
-      <td><input class="form-input" data-ins="model" list="ai-models" value="${esc(x.model || '')}" placeholder="Default" aria-label="Model"${cut ? ' disabled' : ''}></td>
+      <td>${modelField(`data-ins="model" aria-label="Model"${cut ? ' disabled' : ''}`, 'Default', x.model || '', 'Default')}</td>
       <td><textarea class="form-input" data-ins="prompt" rows="3" aria-label="Prompt"${cut ? ' disabled' : ''}>${esc(x.prompt)}</textarea></td>
     </tr>`;
   }).join('');
   return `
-    <datalist id="ai-models">${models.map(m => `<option value="${esc(m.id)}">${esc(m.name || m.id)}</option>`).join('')}</datalist>
     <label class="img-drive-check"><input type="checkbox" id="ai-enabled" ${v.enabled ? 'checked' : ''}> AI photos on</label>
     <div class="img-drive-grid">
       ${field('api_key', 'API key', `<input type="password" class="form-input" id="ai-api_key" autocomplete="off" placeholder="${esc(stored(v.api_key_set))}">`)}
       ${field('management_key', 'Management key', `<input type="password" class="form-input" id="ai-management_key" autocomplete="off" placeholder="${esc(stored(v.management_key_set))}">`)}
-      ${field('model', 'Model', `<input class="form-input" id="ai-model" list="ai-models" value="${esc(v.model)}" placeholder="google/gemini-2.5-flash-image">`)}
+      ${field('model', 'Model', modelField('id="ai-model"', 'Choose…', v.model || '', 'google/gemini-2.5-flash-image'))}
       ${field('resolution', 'Size', `<select class="form-input" id="ai-resolution">${options(v.resolutions || [], v.resolution)}</select>`)}
       ${field('bucket', 'Bucket', `<input class="form-input" id="ai-bucket" value="${esc(v.bucket)}" placeholder="${esc(v.drive_bucket || '')}">`)}
       ${field('rule', 'Rule for every photo', `<textarea class="form-input" id="ai-rule" rows="2">${esc(v.rule)}</textarea>`, true)}
@@ -250,7 +257,7 @@ export async function renderAIPhotosSetup(container) {
   }
   const v = await res.json();
   const [models, status] = await Promise.all([
-    v.api_key_set ? getJSON('/api/v1/admin/ai-photos/models') : null,
+    getJSON('/api/v1/admin/ai-photos/models'),
     getJSON(`${API}/status?balance=1`)
   ]);
   const st = status || {};

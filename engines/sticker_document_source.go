@@ -500,27 +500,9 @@ func SearchStickerSourceDocs(tenantID, doctype, q string, limit int, session Ses
 	// session's store could not see there.
 	if constraints, known := ScopeConstraints(doctype, session); known {
 		for _, c := range constraints {
-			parts := make([]string, 0, len(c.Fields))
-			for _, f := range c.Fields {
-				parts = append(parts, fmt.Sprintf("NULLIF(data->>'%s','')", f))
-			}
-			expr := "COALESCE(" + strings.Join(parts, ", ") + ", NULL)"
-			if c.Value == "" && !c.AllowMissing {
-				where += " AND FALSE"
-				continue
-			}
-			if c.NeedsMultiValue() { // 170.20 / 170.26
-				cond, cargs := c.SQLCondition(expr, len(args)+1)
-				where += " AND " + cond
-				args = append(args, cargs...)
-				continue
-			}
-			args = append(args, c.Value)
-			if c.AllowMissing {
-				where += fmt.Sprintf(" AND (%s = $%d OR %[1]s IS NULL)", expr, len(args))
-			} else {
-				where += fmt.Sprintf(" AND %s = $%d", expr, len(args))
-			}
+			cond, cargs := c.ListCondition(len(args) + 1)
+			where += " AND " + cond
+			args = append(args, cargs...)
 		}
 	} else if !HasFullAccess(session.Role) {
 		args = append(args, session.LocationCode)

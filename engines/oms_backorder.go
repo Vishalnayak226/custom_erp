@@ -45,7 +45,8 @@ func ReleaseBackorders(tenantID, actor string) (released, waiting int, err error
 			continue
 		}
 		// Released: it was with Pick before a store rejected it and went back.
-		if status, _, err := GetOrderStatus(tenantID, id); err == nil && (status == "Reserved" || status == OrderStatusReleased) {
+		// Shipped: an FBA order booked shipped from its FBA location (402.9).
+		if status, _, err := GetOrderStatus(tenantID, id); err == nil && (status == "Reserved" || status == OrderStatusReleased || status == "Shipped") {
 			released++
 			LogAuditEvent(tenantID, actor, "ORDER_BACKORDER_RELEASED", "SUCCESS", id)
 			continue

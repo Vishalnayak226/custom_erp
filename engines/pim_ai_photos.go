@@ -644,23 +644,41 @@ func AIPhotoModels(ctx context.Context, tenantID string) ([]AIPhotoModel, error)
 	if err != nil {
 		return nil, aiPhotoPortalError(err)
 	}
+	list, err := parseAIPhotoModels(raw)
+	if err != nil {
+		return nil, err
+	}
+	aiPhotoModelsCache.Store(tenantID, aiPhotoModelsEntry{list: list, at: time.Now()})
+	return list, nil
+}
+
+// parseAIPhotoModels reads the portal's model list. A photo is always made
+// from the item's own photo, so a model that cannot take an image in is left
+// out (431.3); one whose inputs the portal does not say is kept.
+func parseAIPhotoModels(raw []byte) ([]AIPhotoModel, error) {
 	var out struct {
-		Data []AIPhotoModel `json:"data"`
+		Data []struct {
+			AIPhotoModel
+			Architecture struct {
+				InputModalities []string `json:"input_modalities"`
+			} `json:"architecture"`
+		} `json:"data"`
 	}
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, &ValidationError{Code: "PIM-9407", Message: "the AI portal's model list could not be read"}
 	}
 	list := []AIPhotoModel{}
-	for _, m := range out.Data {
-		if aiPhotoModelRe.MatchString(m.ID) {
-			if m.Name == "" {
-				m.Name = m.ID
-			}
-			list = append(list, m)
+	for _, d := range out.Data {
+		m, in := d.AIPhotoModel, d.Architecture.InputModalities
+		if !aiPhotoModelRe.MatchString(m.ID) || (len(in) > 0 && !containsFold(in, "image")) {
+			continue
 		}
+		if m.Name == "" {
+			m.Name = m.ID
+		}
+		list = append(list, m)
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
-	aiPhotoModelsCache.Store(tenantID, aiPhotoModelsEntry{list: list, at: time.Now()})
 	return list, nil
 }
 

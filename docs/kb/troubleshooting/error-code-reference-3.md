@@ -20,7 +20,7 @@ applies_to: source registries; not release acceptance
 # Error code reference (part 3)
 
 This page continues the [error code reference](error-code-reference.md), which
-lists every area and explains how to read a code. It holds **293** codes, from
+lists every area and explains how to read a code. It holds **294** codes, from
 Inventory / Warehouse to Procurement / RFQ.
 
 ## Contents
@@ -29,7 +29,7 @@ Inventory / Warehouse to Procurement / RFQ.
 - [Item Master](#item-master) - 4 codes
 - [Manufacturing](#manufacturing) - 7 codes
 - [Manufacturing / Production](#manufacturing-production) - 16 codes
-- [Master Data](#master-data) - 52 codes
+- [Master Data](#master-data) - 53 codes
 - [Mobile App / Device](#mobile-app-device) - 7 codes
 - [Notifications](#notifications) - 6 codes
 - [Observability / Incident](#observability-incident) - 3 codes
@@ -177,6 +177,7 @@ Inventory / Warehouse to Procurement / RFQ.
 | `MASTER-1706` | Past-document name change: dates not valid | The dates are not valid. | Pick a From date on or before the To date. | Medium | 422 |
 | `MASTER-1707` | Past-document name change applied without YES | Type YES to change past documents. | Type YES in the box, then Apply. | Medium | 422 |
 | `MASTER-1708` | Past-document name change over 20,000 documents | Too many documents at once. | Narrow the dates and apply in parts. | Medium | 422 |
+| `MASTER-1709` | A category, brand, product type or location is given a name another live record of the same type already has, ignoring letter case and extra spaces | This name is already used. | Use that record, or pick another name. | Medium | 422 |
 
 ## Mobile App / Device
 

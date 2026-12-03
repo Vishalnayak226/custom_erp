@@ -99,7 +99,8 @@ type healDef struct {
 }
 
 func dataHeals() []healDef {
-	return []healDef{itemAliasHeal(), printerNameHeal(), orderRouteHeal(), binCodeHeal(), discountTypesHeal(), grniHeal(), barcodeLengthHeal()}
+	return append([]healDef{itemAliasHeal(), printerNameHeal(), orderRouteHeal(), binCodeHeal(), discountTypesHeal(), grniHeal(), barcodeLengthHeal()},
+		masterNameCaseHeals()...) // 380.3
 }
 
 func findHeal(id string) (healDef, bool) {
@@ -264,6 +265,10 @@ func RunHeal(tenantID, healID, actor string, typed map[string]string) (HealRunRe
 	}
 	defer tx.Rollback()
 	if _, err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtext($1))`, docID); err != nil {
+		return res, err
+	}
+	// The heal's record changes are made by whoever runs it (380.3).
+	if err := SetAuditActorTx(tx, actor); err != nil {
 		return res, err
 	}
 	var st HealState

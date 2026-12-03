@@ -69,7 +69,14 @@ globalThis.apiFetch = async (path) => ({
   json: async () => (path.endsWith('/certificate') ? { certificate: 'PEM' } : { signature: 'sig', algorithm: 'SHA512' }),
 });
 globalThis.window = globalThis;
-globalThis.addEventListener = () => {};
+const listeners = {};
+globalThis.addEventListener = (type, fn) => { (listeners[type] ||= []).push(fn); };
+// 441.2: a wake opens printbridge://wake in a hidden frame; here that starts PrintBridge.
+let frames = [];
+globalThis.document = {
+  createElement: () => ({ remove() {} }),
+  body: { appendChild: (f) => { frames.push(f.src); if (f.src === 'printbridge://wake') setTimeout(() => { agents[WS(8182)] = PB; }, 100); } },
+};
 
 await import('./print-agent.js');
 const agent = globalThis.PrintAgent;
@@ -129,4 +136,26 @@ test('the install check sees PrintBridge behind QZ Tray, and not QZ Tray alone',
   assert.equal(await agent.listening(false), false);
   setup({});
   assert.equal(await agent.listening(false), false);
+});
+
+// 441.2 (user, 2026-12-03: "while clicking the print it should be ready to
+// print by any cost"): three wakes with no answer stop the passive wake, but a
+// connect a click asked for (Print, opening Sticker Printing) still wakes it.
+test('past the three-wake cap, a connect with no click does not wake PrintBridge', async () => {
+  setup({});
+  frames = [];
+  store.set('erp_printbridge_seen', '4');
+  await assert.rejects(agent.connect(), /PrintBridge is not running/);
+  assert.deepEqual(frames, []);
+});
+
+test('past the three-wake cap, a Print click wakes PrintBridge and the print connects', async () => {
+  setup({});
+  frames = [];
+  store.set('erp_printbridge_seen', '4');
+  for (const fn of listeners.pointerdown || []) fn({});
+  await agent.connect();
+  assert.deepEqual(frames, ['printbridge://wake']);
+  assert.equal(store.get('erp_printbridge_seen'), '1', 'an answer resets the wake count');
+  agent.disconnect();
 });

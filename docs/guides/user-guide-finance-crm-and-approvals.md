@@ -323,6 +323,7 @@ If you log a visit afterwards, type the **Checked in** and **Checked out** times
 - **Who is in it now** counts as you type. Choose **For a message by** a channel to see how many of them can be reached on it (the count loses those without consent or a contact).
 - **Why is a customer in it?** Pick a customer and **Check** to see each rule ticked or crossed.
 - **Save** keeps a numbered version. Editing saves a new version, and a campaign remembers the version and the exact list of customers it used.
+- **On Shopify** (412.1): a segment your administrator ticks on the channel's Shopify page goes to the web shop once a day as a customer tag and a Shopify segment of the same name, so the shop can mail or offer to the same group. Only customers the shop already knows get the tag.
 
 **Uploaded lists** (Segments → **Uploaded lists**): upload a CSV with a phone column, say where the numbers came from and **Use until** a date. A list never gives consent: everyone on it is still checked when a message goes, and an expired list matches nobody.
 

@@ -9,8 +9,8 @@ audience: [sales]
 applies_to: the sales pitch deck and the product overview in docs/product/sales-pitch
 authority: canonical
 confidentiality: internal
-last_verified: 2026-12-02
-review_by: 2027-03-02
+last_verified: 2026-12-03
+review_by: 2027-03-03
 supersedes: none
 superseded_by: none
 ---
@@ -22,7 +22,7 @@ This folder holds two files for selling Wholeops:
 | File | What it is | Use it to |
 |---|---|---|
 | `sales-pitch-deck.pptx`, made from [sales-pitch-deck.md](sales-pitch-deck.md) | Twelve slides. Each slide's speaker notes say what to ask or demo on it. | Present in the meeting |
-| `wholeops-product-overview.pdf`, made from [product-overview.md](product-overview.md) | About twelve A4 pages: each area of Wholeops in depth, controls and security, packages, going live and the questions clients ask | Email to the client before or after the meeting |
+| `wholeops-product-overview.pdf`, made from [product-overview.md](product-overview.md) | An A4 book of about 28 pages in plain words: a contents page, one numbered chapter for each area, and an appendix with the pilots, the questions clients ask and the words used | Email to the client before or after the meeting |
 
 ## Make the files
 
@@ -63,29 +63,44 @@ Any other comment on a slide becomes its speaker notes.
 
 ## Change the overview
 
-The first `#` heading, the line under it and the line of words split by `·` make the cover.
-Each `##` heading starts a section. Put one of these marks on its own line just above a list or
-table to change how it looks:
+The overview is printed as a book:
 
-| Mark | Turns the next block into |
+- **Cover:** the first `#` heading, the line under it and the line of words split by `·`. A
+  paragraph after those opens the contents page.
+- **Parts:** `<!-- part: The modules -->` on its own line starts a part. The part groups the
+  contents page and its name shows above each chapter title. Keep the cover's `#` heading the
+  only one: the doc checker allows one per document.
+- **Chapters:** each `##` heading starts a chapter on a new page, numbered 1, 2, 3. Its first
+  paragraph prints larger, and `###` headings are its subheadings.
+- **Contents:** made by the converter, with the page each chapter starts on. It prints the book
+  twice to find those pages.
+
+Put one of these marks on its own line just above a heading, list, table or paragraph:
+
+| Mark | What it does |
 |---|---|
+| `<!-- icon: till -->` | Above a `##` heading: the picture beside the chapter title. The pictures are store, link, people, till, phone, truck, rack, parcel, tag, book, badge, heart, ticket, chart, printer, shield, layers, flag, star, question and words |
+| `<!-- appendix -->` | Starts the appendix: the chapters after it are lettered A, B, C |
+| `<!-- lead -->` | Above the last `##` heading: that chapter becomes the dark back cover |
 | `<!-- cards -->` | Cards, two to a row: the **bold** words are each card's heading |
 | `<!-- stats -->` | Big numbers: the **bold** words are the number |
 | `<!-- steps -->` | A numbered timeline |
 | `<!-- columns -->` | One panel per table column |
+| `<!-- hub -->` | A list as a diagram: the first item in the middle, the others around it |
 | `<!-- plain -->` | A two-column table without the green second column |
-| `<!-- note -->` | A paragraph as a shaded note, used for the pilots in each area |
+| `<!-- note -->` | A paragraph as a shaded note, used for the pilots in each chapter |
+| `<!-- example -->` | A paragraph as a yellow *For example* box |
 | `<!-- faq -->` | A list of questions and answers: the **bold** words are the question |
-| `<!-- newpage -->` | Put above a `##` heading: that section starts on a new page |
-| `<!-- lead -->` | Put above a `##` heading: that section becomes the dark closing panel |
 
-A `###` heading inside a section shows as a small subheading. A line with `→` between its steps
-becomes a strip of arrows. A two-column table shows its second column in green. Words in
-brackets, such as (pilot), show in grey.
+A line with `→` between its steps becomes a strip of arrows. A two-column table shows its second
+column in green. Words in brackets, such as (pilot), show in grey.
+
+Write it for someone new to retail: short sentences, and a shop word explained the first time it
+appears and in *Words used in this book*.
 
 ## Before you send it
 
-- Put your name, phone and email on the last slide and in the last panel of the overview.
+- Put your name, phone and email on the last slide and on the back cover of the overview.
 - Email the PDF. Keep the PPTX for presenting: it carries the speaker notes.
 - Neither file has prices, because the commercial model and pricing are not set yet
   ([vision](../vision.md)). Quote after the demo.

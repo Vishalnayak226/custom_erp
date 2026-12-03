@@ -119,6 +119,11 @@ var envelopeRoutes = []envelopeRoute{
 	// Stage 128: a Setup Workbook of at most 8 MB plus its multipart framing.
 	{pattern: "/api/v1/admin/setup-workbook/preview", maxBody: 9 << 20},
 	{pattern: "/api/v1/admin/setup-workbook/apply", maxBody: 9 << 20},
+	// 419.4: a migration upload, 10 MB of files plus their framing.
+	{pattern: "/api/v1/admin/migration/runs", maxBody: 11 << 20},
+	// 419.8: a history day book, 20 MB plus its framing; its closing figures.
+	{pattern: "/api/v1/admin/migration/history", maxBody: 21 << 20},
+	{pattern: "/api/v1/admin/migration/history/*/closing", maxBody: 21 << 20},
 	// Stage 129: a Bulk Purchase Upload workbook, the same size.
 	{pattern: "/api/v1/procurement/bulk-upload/preview", maxBody: 9 << 20},
 	{pattern: "/api/v1/procurement/bulk-upload/apply", maxBody: 9 << 20},

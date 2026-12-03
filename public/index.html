@@ -538,6 +538,7 @@
             <li><a class="menu-item" id="menu-mfg-quality" data-go="manufacturing:quality" data-like="menu-manufacturing"><span>Quality Inspections</span></a></li>
             <li><a class="menu-item" id="menu-mfg-certificates" data-go="manufacturing:certificates" data-like="menu-manufacturing"><span>Certificates</span></a></li>
             <li><a class="menu-item" id="menu-mfg-ncr" data-go="manufacturing:ncr" data-like="menu-manufacturing"><span>Non-conformance</span></a></li>
+            <li><a class="menu-item" id="menu-mfg-scar" data-go="manufacturing:scar" data-like="menu-manufacturing"><span>Supplier Actions</span></a></li>
             <li class="submenu-group-label" role="presentation">Maintenance</li>
             <li><a class="menu-item" id="menu-mfg-maintenance" data-go="manufacturing:maintenance" data-like="menu-manufacturing"><span>Maintenance Orders</span></a></li>
           </ul>
@@ -613,6 +614,8 @@
             <li><a class="menu-item" id="menu-data-governance" data-go="configuration:data-governance" data-like="menu-configuration"><span>Data governance</span></a></li>
             <li><a class="menu-item" id="menu-dataquality" data-go="dataquality" data-like="menu-configuration"><span>Data quality</span></a></li>
             <li><a class="menu-item" id="menu-datahealer" data-go="datahealer" data-like="menu-configuration"><span>Data Healer</span></a></li>
+            <li><a class="menu-item" id="menu-migration" data-go="migration" data-like="menu-configuration"><span>Migration</span></a></li>
+            <li><a class="menu-item" id="menu-migration-history" data-go="migration-history" data-like="menu-configuration"><span>Migration history</span></a></li>
             <li class="has-subflyout"><a class="menu-item submenu-parent">Users &amp; Access</a><ul class="menu-subflyout">
               <li><a class="menu-item" id="menu-users"><span>Users</span></a></li>
               <li><a class="menu-item" id="menu-roles"><span>Roles</span></a></li>
@@ -987,11 +990,11 @@
   <div id="bol-print-area"></div>
 
   <!-- 297.1: db.js carries the view-module version, bumped with app.js?v= at release (G4). -->
-  <script src="/db.js?v=109"></script>
+  <script src="/db.js?v=110"></script>
   <!-- 21.14: this app's first Web Component - plain <script>, no build
        step, registers <erp-typeahead> globally before app.js runs. -->
   <script src="/components/erp-typeahead.js?v=2"></script>
-  <script src="/app.js?v=109"></script>
+  <script src="/app.js?v=110"></script>
   <!-- 234.5: print-agent.js loads from app.js -->
 </body>
 </html>

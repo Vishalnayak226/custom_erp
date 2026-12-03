@@ -816,7 +816,12 @@ func releaseOrderHoldWith(tenantID, orderID string, viaMargin bool, by string, a
 
 	if len(pendingLines) > 0 {
 		channel, _ := orderData["channel"].(string)
-		plan, err := resolveAllocationPlanScoped(tenantID, channel, shippingAddress, pendingLines, exclude)
+		var plan *AllocationPlan
+		if fba := strField(orderData, "fba_location"); fba != "" {
+			plan, err = fbaLocationPlan(schema, fba, pendingLines) // 402.9: Amazon's stock only
+		} else {
+			plan, err = resolveAllocationPlanScoped(tenantID, channel, shippingAddress, pendingLines, exclude)
+		}
 		if err != nil {
 			return err
 		}
@@ -878,6 +883,9 @@ func releaseOrderHoldWith(tenantID, orderID string, viaMargin bool, by string, a
 		if _, _, err := ReleaseOrderToFulfillment(tenantID, orderID, firstNonEmpty(by, "system")); err != nil {
 			LogSystemError(tenantID, "", "Medium", "Omnichannel / OMS", fmt.Sprintf("[332.9] order %s placed again but not sent back to pick: %v", orderID, err), "")
 		}
+	}
+	if strField(orderData, "fba_location") != "" { // 402.9: Amazon shipped it; book it shipped
+		return shipFBAOrder(tenantID, schema, orderID)
 	}
 	return nil
 }

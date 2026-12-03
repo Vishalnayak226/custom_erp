@@ -292,7 +292,7 @@ func TestSecurityCriticalEnvVarListIsSortedAndComplete(t *testing.T) {
 		"AUDIT_SIGNING_KEY": true, "CHANNEL_CREDENTIAL_KEY": true, "CORS_ALLOWED_ORIGINS": true, "DATABASE_URL": true,
 		"ENV": true, "ERP_DISABLE_EXTERNAL_SIDE_EFFECTS": true, "ERP_ENABLE_EXTERNAL_SIDE_EFFECTS": true,
 		"HOST": true, "JWT_EXPIRY_HOURS": true, "JWT_SECRET": true, "SHOPIFY_WEBHOOK_SECRET": true,
-		"STORED_VALUE_KEY": true, "TRUSTED_PROXY_CIDRS": true, "TRUST_PROXY": true,
+		"STORED_VALUE_KEY": true, "TRUSTED_CLIENT_IP_HEADER": true, "TRUSTED_PROXY_CIDRS": true, "TRUST_PROXY": true,
 	}
 	for _, name := range securityCriticalEnvVars {
 		if !want[name] {
@@ -348,5 +348,24 @@ func TestValidSchemaIdentRejectsInjection(t *testing.T) {
 		if validSchemaIdent(bad) {
 			t.Errorf("%q must be refused as a schema identifier", bad)
 		}
+	}
+}
+
+// 422.1: TRUSTED_CLIENT_IP_HEADER warns where it does nothing (TRUST_PROXY
+// off) or names a header a client can add to; Railway's setting is clean.
+func TestTrustedClientIPHeaderBaseline(t *testing.T) {
+	clearBaselineEnv(t)
+	t.Setenv("TRUSTED_CLIENT_IP_HEADER", "X-Real-IP")
+	if !hasFinding(configurationFindings(), "SB-028") {
+		t.Error("the header with TRUST_PROXY off must warn: it is never read")
+	}
+	t.Setenv("TRUST_PROXY", "1")
+	t.Setenv("TRUSTED_PROXY_CIDRS", "100.64.0.0/10")
+	if hasFinding(configurationFindings(), "SB-028") {
+		t.Error("Railway's setting (TRUST_PROXY on, X-Real-IP) must not warn")
+	}
+	t.Setenv("TRUSTED_CLIENT_IP_HEADER", "x-forwarded-for")
+	if !hasFinding(configurationFindings(), "SB-028") {
+		t.Error("X-Forwarded-For as the client header must warn")
 	}
 }

@@ -100,6 +100,8 @@ type ConnectorInventoryUpdate struct {
 	// Price is the selling price from the channel's price list, sent with the
 	// stock by a connector whose descriptor has PushPrice; 0 sends none (402.2).
 	Price float64 `json:"price,omitempty"`
+	// MRP is the item's MRP, set with a Price: Flipkart takes both (405.2).
+	MRP float64 `json:"mrp,omitempty"`
 }
 
 type ConnectorStatusUpdate struct {

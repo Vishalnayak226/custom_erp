@@ -61,7 +61,7 @@ async function renderChannelTemplates(container) {
     const part = (label, arr) => (arr && arr.length ? `<p>${label}: ${arr.map(esc).join(', ')}</p>` : '');
     out.innerHTML = `<p>${o.columns} columns, ${o.mandatory} required.</p>${part('Added', o.added)}${part('Removed', o.removed)}${part('Not mapped yet', o.unmapped)}${part('Check', o.warnings)}`;
     txnDone('pim-ctpl');
-    renderView('pim');
+    renderView(`pim:${currentPIMTab}`);
   });
   list.querySelectorAll('[data-pd-cover]').forEach(btn => btn.addEventListener('click', async () => {
     const r = await apiFetch(`/api/v1/pim/channel-templates/${encodeURIComponent(btn.dataset.pdCover)}/coverage`);
@@ -113,7 +113,7 @@ async function renderFeeds(container) {
     if (!r.ok) { const d = await r.json().catch(() => ({})); err.textContent = d.error || 'The feed was not saved.'; err.classList.remove('hidden'); return; }
     err.classList.add('hidden');
     txnDone('pim-feeds');
-    renderView('pim');
+    renderView(`pim:${currentPIMTab}`);
   });
   list.querySelectorAll('[data-pd-run]').forEach(btn => btn.addEventListener('click', async () => {
     btn.disabled = true;
@@ -134,7 +134,7 @@ async function renderFeeds(container) {
       const n = Number(r.headers.get('X-Export-Skipped-Count') || 0);
       if (n) await showCustomAlert(`${r.headers.get('X-Export-Rows')} row(s), ${n} left out. The run list shows why.`, 'Feed');
     }
-    renderView('pim');
+    renderView(`pim:${currentPIMTab}`);
   }));
 }
 
@@ -260,6 +260,6 @@ async function renderChecklists(container) {
     if (!r) return;
     if (!r.ok) { showApiError(r, 'The checklist was not created.'); return; }
     txnDone('pim-cl');
-    renderView('pim');
+    renderView(`pim:${currentPIMTab}`);
   });
 }

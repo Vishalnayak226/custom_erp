@@ -64,6 +64,7 @@ Names only; the values are fresh for this copy and live in Railway.
 | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}?sslmode=require` (item 56.2) |
 | `ENV` | `production` |
 | `TRUST_PROXY` / `TRUSTED_PROXY_CIDRS` | `1` / `100.64.0.0/10` (item 56.3, measured 2026-12-02) |
+| `TRUSTED_CLIENT_IP_HEADER` | `X-Real-IP` (item 422.1): set it once the release that carries 422.1 is on this copy |
 | `CORS_ALLOWED_ORIGINS` | the Railway URL above |
 | `ERP_DISABLE_EXTERNAL_SIDE_EFFECTS` | `1`: the kill switch. The boot log says `[ENVIRONMENT] KILLED` and the baseline warns SB-017 |
 | `MEDIA_STORE_DIR` | `/data/media` |
@@ -95,9 +96,11 @@ Measured 2026-12-02 with a throwaway header-echo service:
 
 So `clientIP()` returns **the edge node, not the user**: users who reach the same edge node
 share a login rate-limit bucket, and the audit trail records the edge node. Trusting CDN77's
-ranges is not a fix, because anyone can rent a CDN77 or Datacamp server. Item 422.1 holds the fix
-(read `X-Real-IP` when the socket peer is trusted). Until it ships, this is acceptable for a test copy
-and **not** for production.
+ranges is not a fix, because anyone can rent a CDN77 or Datacamp server. The fix is item 422.1:
+with `TRUSTED_CLIENT_IP_HEADER=X-Real-IP` the server reads the client from `X-Real-IP`, and only
+when the socket peer is a trusted proxy (`100.64.0.0/10` here), so a caller cannot set it. Without
+that variable this copy is fine for testing and **not** for production. After setting it, run the
+re-check below: a sign-in must show the caller's own address, not `152.233.x.x`.
 
 **Re-check** at any cutover, or when sign-ins start resolving to `100.64.x.x`: deploy a
 header echo (for example `traefik/whoami`) as a temporary service with a public domain, call it

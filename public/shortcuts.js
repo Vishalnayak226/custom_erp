@@ -595,7 +595,7 @@ function findButton(kind, root) {
   const re = BUTTONS[kind];
   const hits = [...root.querySelectorAll('button, a.btn, input[type="submit"]')].filter(b =>
     !b.disabled && (re.test(btnText(b)) || (kind === 'new' && (b.id === 'doc-create-button' || /:new"/.test(b.dataset.actArgs || ''))))
-    && !b.closest('.sc-keys, #sc-saved, .sc-star') && shown(b));
+    && !b.closest('.sc-keys, #sc-saved, .sc-star, .sc-back') && shown(b));
   return hits.find(b => b.classList.contains('btn-primary')) || hits[0] || null;
 }
 // Save from inside a form prefers that form's own submit button, whatever it
@@ -906,18 +906,47 @@ function placeStar() {
   star.title = on ? 'Remove from favourites' : 'Add to favourites';
   star.setAttribute('aria-pressed', String(on));
   star.addEventListener('click', () => toggleFav(d, currentTitle(d)));
-  // A plain page's title block stacks its children: the title and its star
-  // share one row there. The h1 itself is left as it is (a setup detour reads
-  // its text for the Back link).
+  const row = titleRow(h);
+  if (row) row.appendChild(star);
+  else h.insertAdjacentElement('afterend', star);
+}
+
+// A plain page's title block stacks its children: the title, its Back arrow
+// and its star share one row there. The h1 itself is left as it is (a setup
+// detour reads its text for the Back link). Null when the title already sits
+// in a row of its own. The Back arrow always asks for a row (force): beside
+// the title it must sit on the title's line in any header.
+function titleRow(h, force) {
   let row = h.parentElement;
-  if (row.classList.contains('page-title-section')) {
+  if (!row.classList.contains('sc-title-row') && (force || row.classList.contains('page-title-section'))) {
     row = document.createElement('div');
     row.className = 'sc-title-row';
     h.replaceWith(row);
     row.appendChild(h);
   }
-  if (row.classList.contains('sc-title-row')) row.appendChild(star);
-  else h.insertAdjacentElement('afterend', star);
+  return row.classList.contains('sc-title-row') ? row : null;
+}
+
+// 431.2: a Back arrow before the screen's title whenever this tab has an app
+// screen behind it (history.state.erpDepth, app.js); it is the browser's Back,
+// so it walks screens, a txn page back to its list, and the PIM item back to
+// the Workbench. A screen with its own way back (CRM's crumb) keeps only that.
+function placeBack() {
+  const h = screenTitle();
+  const want = !!h && ((history.state && history.state.erpDepth) || 0) > 0 && !document.querySelector('#view-root .crm-crumb');
+  const old = document.querySelectorAll('#view-root .sc-back');
+  if (want && old.length === 1 && old[0].nextElementSibling === h) return;
+  old.forEach(b => b.remove());
+  if (!want) return;
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.className = 'sc-back';
+  back.textContent = '‹';
+  back.title = 'Back';
+  back.setAttribute('aria-label', 'Back');
+  back.addEventListener('click', () => history.back());
+  titleRow(h, true);
+  h.insertAdjacentElement('beforebegin', back);
 }
 
 // Remembered values: the fields people pick the same way every time.
@@ -1144,6 +1173,7 @@ let afterTimer = 0;
 function afterRender() {
   // Stage 152.4: the star goes on in the frame the screen does (this observer
   // runs before paint), so the title row never shifts when it arrives.
+  placeBack(); // 431.2
   if (favs) placeStar();
   // 162.5: the saved-views box too, when its list is already cached - it no
   // longer arrives 300 ms after the rest of the screen.
@@ -1157,6 +1187,7 @@ function afterRender() {
     const d = currentDest();
     if (d) recordRecent(d, currentTitle(d));
     await loadFavs();
+    placeBack();
     placeStar();
     placeViews();
     afterNewShown();

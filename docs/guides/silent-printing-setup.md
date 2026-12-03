@@ -43,7 +43,8 @@ that prints:
 2. Open the downloaded file. It asks nothing; if Windows says *Windows
    protected your PC*, click **More info → Run anyway**.
 3. A printer icon appears near the clock and the waiting print goes out. PrintBridge starts with Windows; if
-   it was closed from the tray, the ERP starts it again at your next click (the
+   it was closed from the tray, the ERP starts it again when Sticker Printing
+   opens, at every **Print**, and at your next click on any page (the
    browser may ask once whether to open *printbridge-agent* - tick **Always allow** and click **Open**; the
    page takes no clicks until that question is answered).
 

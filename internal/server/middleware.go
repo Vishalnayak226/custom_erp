@@ -1117,6 +1117,32 @@ func isTrustedProxyIP(ip net.IP) bool {
 	return false
 }
 
+// trustedClientIPHeader (422.1) names a header the edge in front of this
+// server sets to the real client address and that a client cannot set through
+// it - Railway's edge sets X-Real-IP so. Railway's edge nodes change address
+// per request and are rented space (CDN77), so trusting their ranges for the
+// X-Forwarded-For walk would let anyone renting one choose their own bucket;
+// this names the one header instead. Off unless TRUSTED_CLIENT_IP_HEADER is
+// set, and read only when the socket peer is a trusted proxy (the platform's
+// own hop), so a direct caller cannot use it. The droplet's Caddy needs none.
+var trustedClientIPHeader = strings.TrimSpace(os.Getenv("TRUSTED_CLIENT_IP_HEADER"))
+
+// trustedClientHeaderIP is that header's address, or "" when it is off, the
+// peer is not a trusted proxy, or the value is not one address.
+func trustedClientHeaderIP(r *http.Request, remote string) string {
+	if trustedClientIPHeader == "" {
+		return ""
+	}
+	peer := net.ParseIP(remote)
+	if peer == nil || !isTrustedProxyIP(peer) {
+		return ""
+	}
+	if ip := net.ParseIP(strings.TrimSpace(r.Header.Get(trustedClientIPHeader))); ip != nil {
+		return ip.String()
+	}
+	return ""
+}
+
 // clientIP returns the caller's source IP for rate-limiting.
 //
 // Behind a trusted proxy, RemoteAddr is the proxy's own loopback address,
@@ -1148,6 +1174,9 @@ func clientIP(r *http.Request) string {
 	}
 	if !trustProxy {
 		return remote
+	}
+	if ip := trustedClientHeaderIP(r, remote); ip != "" {
+		return ip
 	}
 	xff := r.Header.Get("X-Forwarded-For")
 	if xff == "" {

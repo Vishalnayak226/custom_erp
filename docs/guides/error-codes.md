@@ -9,7 +9,7 @@
 
 Every error dialog in the app shows a code like `GLOBAL-0001`. Look it up here.
 
-There are **1073** codes. Each row says what the user is shown, what to do about
+There are **1078** codes. Each row says what the user is shown, what to do about
 it, and how serious it is.
 
 **How to read an error dialog** - it has up to three lines: the *headline* (the
@@ -24,7 +24,7 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 - [Admin / Configuration](#admin--configuration) - 21 codes
 - [Approvals / Workflow](#approvals--workflow) - 8 codes
 - [Audit & Compliance](#audit--compliance) - 2 codes
-- [Backup / DR](#backup--dr) - 4 codes
+- [Backup / DR](#backup--dr) - 5 codes
 - [CRM](#crm) - 1 codes
 - [CRM / Appointments](#crm--appointments) - 1 codes
 - [CRM / Campaigns](#crm--campaigns) - 1 codes
@@ -47,7 +47,7 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 - [Channel Connectors](#channel-connectors) - 5 codes
 - [Customer / CRM](#customer--crm) - 15 codes
 - [Data Import](#data-import) - 1 codes
-- [Data Import / Excel Upload](#data-import--excel-upload) - 22 codes
+- [Data Import / Excel Upload](#data-import--excel-upload) - 24 codes
 - [Deployment / Release](#deployment--release) - 7 codes
 - [DocType / Dynamic Metadata](#doctype--dynamic-metadata) - 8 codes
 - [Expense Management](#expense-management) - 15 codes
@@ -64,12 +64,12 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 - [HR / Payroll](#hr--payroll) - 32 codes
 - [Integration / API](#integration--api) - 20 codes
 - [Integrations](#integrations) - 1 codes
-- [Inventory](#inventory) - 24 codes
+- [Inventory](#inventory) - 25 codes
 - [Inventory / Warehouse](#inventory--warehouse) - 29 codes
 - [Item Master](#item-master) - 4 codes
 - [Manufacturing](#manufacturing) - 7 codes
 - [Manufacturing / Production](#manufacturing--production) - 16 codes
-- [Master Data](#master-data) - 52 codes
+- [Master Data](#master-data) - 53 codes
 - [Mobile App / Device](#mobile-app--device) - 7 codes
 - [Notifications](#notifications) - 6 codes
 - [Observability / Incident](#observability--incident) - 3 codes
@@ -190,6 +190,7 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 | `DR-0212` | Restore checksum mismatch | Backup restore failed because checksum verification did not match. | Use another backup and investigate corruption. | Critical | 422 |
 | `DR-0213` | Restore drill overdue | Restore drill is overdue. Please complete and record a recovery test. | Schedule and complete restore drill. | High | 200 |
 | `DR-0214` | RPO breach detected | Recovery-point target is breached. Recent backup coverage is insufficient. | Run backup and investigate missed schedule. | Critical | 422 |
+| `DR-0215` | Restore drill failed for a reason other than a checksum mismatch: it stopped before a result, the restored copy failed its check, or the restore itself errored | Restore drill failed. | Read the run's detail, fix the cause and run the drill again. | Critical | 422 |
 
 ## CRM
 
@@ -377,6 +378,8 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 | `DATAIM-0491` | Import batch step asked while another step on it is running | This batch is busy. | Its progress is in your tasks; open the batch again when it finishes. | Low | 409 |
 | `DATAIM-0492` | Column map does not fit the file or the record type (419.2) | The columns do not match this file. | Check the column the message names, then stage again. | Low | 422 |
 | `DATAIM-0493` | Same file already staged with other columns (419.2) | This file is already staged with other columns. | Reject that batch, then stage the file again. | Low | 409 |
+| `DATAIM-0494` | History migration refused: dates, opening, another run, names to fix, or not at that step (419.8) | The history cannot do that now. | Read the reason, fix what it names, then try again. | Low | 422 |
+| `DATAIM-0495` | History tie-out differs from the old system's closing figures (419.8) | The books do not agree with the old system's closing figures. | Fix each difference listed, then finish again. Nothing was locked. | Medium | 422 |
 
 ## Deployment / Release
 
@@ -829,6 +832,7 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 | `STKLOC-0863` | Stock move incomplete or through a location that only transfers / holds change | The stock move is not complete. | Choose the item, a quantity above zero and two different locations the store uses (In-Transit and On Hold change only through transfers and hold codes). | Medium | 422 |
 | `STKLOC-0864` | Stock move larger than the free stock in the from location | There is not enough free stock in that location. | Move no more than the location holds (stock promised to an order is not free). | High | 422 |
 | `STKLOC-0865` | Stock move record written through the generic record API | Stock moves are made from Stock -> Move Stock. | Use Move Stock, which moves the stock and records it in one step. | Medium | 422 |
+| `STKLOC-0866` | By transaction: the GRN or TO number is unknown, belongs to another store, or has nothing to load yet | That transaction's items cannot be loaded here. | Check the number. A GRN must be posted, a TI received at this store, and a TO not yet dispatched from it. | Low | 422 |
 | `STORE-0855` | A transfer is created, dispatched or received at a store the user has not been given | This transfer is not at one of your stores. | Ask someone who works at the store, or an administrator to add the store in Users -> Stores. | High | 422 |
 
 ## Inventory / Warehouse
@@ -963,6 +967,7 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 | `MASTER-1706` | Past-document name change: dates not valid | The dates are not valid. | Pick a From date on or before the To date. | Medium | 422 |
 | `MASTER-1707` | Past-document name change applied without YES | Type YES to change past documents. | Type YES in the box, then Apply. | Medium | 422 |
 | `MASTER-1708` | Past-document name change over 20,000 documents | Too many documents at once. | Narrow the dates and apply in parts. | Medium | 422 |
+| `MASTER-1709` | A category, brand, product type or location is given a name another live record of the same type already has, ignoring letter case and extra spaces | This name is already used. | Use that record, or pick another name. | Medium | 422 |
 
 ## Mobile App / Device
 

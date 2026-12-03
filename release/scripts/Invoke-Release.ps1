@@ -62,6 +62,7 @@ $report.Add("# Release $ts")
 # (G4b alone was 130 s). G0a lets one release run at a time; G1 clears a
 # folder a dead run left behind.
 $wt = Join-Path $env:TEMP 'erp_release'
+$script:dryStops = [System.Collections.Generic.List[string]]::new()   # 440.1: document stops a dry run notes and goes past
 $graphKeep = Join-Path $env:TEMP 'erp_release_graphify'   # graphify-out between runs (G7)
 $scratchDb = "custom_erp_release_$ts"
 $state = [ordered]@{ status = 'failed'; at = (Get-Date).ToString('o'); commit = ''; tree = ''; findings = @(); flaky = @(); held = @() }
@@ -71,6 +72,14 @@ function Save-Report {
     $report | Set-Content -LiteralPath $reportPath -Encoding utf8
     $state | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $reportDir 'last-release.json') -Encoding utf8
 }
+# 428.3: what a dry run checked and how it ended (reports\last-dryrun.json: each shipped
+# file's hash at G1), so the release at the cut-off can say whether its set was rehearsed.
+function Save-DryRunRecord([string]$status) {
+    if (-not $DryRun) { return }
+    $rec = [ordered]@{ at = (Get-Date).ToString('o'); version = "$($script:releaseVersion)"; status = $status; gate = "$($script:GateName)"
+        wholeTree = [bool]$WholeTree; owed = @($script:ownerReasons).Count; files = $(if ($script:snapHash) { $script:snapHash } else { @{} }) }
+    $rec | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $reportDir 'last-dryrun.json') -Encoding utf8
+}
 function Stop-Release([string]$why) {
     Write-Host ''
     Write-Host "RELEASE STOPPED: $why" -ForegroundColor Red
@@ -78,6 +87,7 @@ function Stop-Release([string]$why) {
     if ($script:budgetBuild -and -not $script:budgetBuild.Proc.HasExited) { & taskkill.exe /T /F /PID $script:budgetBuild.Proc.Id *> $null }
     $report.Add(''); $report.Add("**Stopped:** $why")
     if (Test-Path $wt) { $report.Add("Worktree kept for inspection: $wt") }
+    Save-DryRunRecord "stopped: $(($why -split "`n")[0])"
     Save-Report
     Write-Host "Report: $reportPath"
     Send-PhoneNotice "ERP release $(if ($script:releaseVersion) { "$($script:releaseVersion) " })STOPPED at $($script:GateName): $why" | Out-Null
@@ -211,7 +221,9 @@ function Test-Held([string]$path) {
 $handover = Join-Path $repo 'docs/ai_handover.md'
 if (-not (Test-Held 'docs/ai_handover.md') -and (Test-Path -LiteralPath $handover)) {
     $hLines = [IO.File]::ReadAllText($handover).Split("`n").Count - 1
-    if ($hLines -gt 150) { Stop-Release "docs/ai_handover.md has $hLines lines, over its 150-line budget (doclint handover-budget): move released §6 entries, word for word, to the top of the list in the newest dated file under docs/archive/handovers/" }
+    $hWhy = "docs/ai_handover.md has $hLines lines, over its 150-line budget (doclint handover-budget): move released §6 entries, word for word, to the top of the list in the newest dated file under docs/archive/handovers/, and point their links to the archive at the archive itself"
+    # 440.1: a dry run notes a document stop and goes on, so one rehearsal also reaches the build and the tests.
+    if ($hLines -gt 150) { if ($DryRun) { $script:dryStops.Add("G0 $hWhy"); Note "dry run goes on: $hWhy" } else { Stop-Release $hWhy } }
 }
 
 # G0 Quiet tree (351.5): wait until no file that ships changed in the last QuietMinutes,
@@ -219,35 +231,73 @@ if (-not (Test-Held 'docs/ai_handover.md') -and (Test-Path -LiteralPath $handove
 # on 2026-11-30 the click stopped at 09:26 on two status lines written a minute before. The
 # wait runs before the snapshot stop, so nobody is held while it waits; it stops only if the
 # tree is never quiet within the cap.
+# 428.4 (0.35.0, 2026-12-02: ask 427 was written from 18:02 to 18:20, so the wait ran to
+# its 30-min cap and the release never started): the records every session writes all
+# day (tracker, ledger, handover) never count as busy - G11/G12 keep a newer edit of
+# them - and after one quiet window whatever is still being written is held for this
+# run, a whole ask at a time (every file its board card names), instead of waiting on.
+# hold.txt is not touched: the next release looks again. A dry run checks the tree as
+# it is (428.3), so it does not wait.
+$recordFiles = @('docs/micro_checklist.md', 'docs/project_ledger.md', 'docs/ai_handover.md', 'docs/archive/micro_checklist_closed_stages.md')
+function Get-BusyFiles([int]$minutes) {
+    $cut = (Get-Date).AddMinutes(-$minutes)
+    $recent = [System.Collections.Generic.List[object]]::new()
+    $st = (& git -C $repo status --porcelain=v1 -z -uall) -join ''
+    foreach ($e in ($st -split "`0" | Where-Object { $_.Length -gt 3 })) {
+        $p = $e.Substring(3)
+        if ($e.Substring(0, 2) -eq ' D' -or (Test-Held $p) -or $p -in $recordFiles) { continue }
+        $f = Join-Path $repo $p
+        if (Test-Path -LiteralPath $f -PathType Leaf) {
+            $w = (Get-Item -LiteralPath $f).LastWriteTime
+            if ($w -gt $cut) { $recent.Add([pscustomobject]@{ Path = $p; At = $w }) }
+        }
+    }
+    return , $recent
+}
 if ($SameSnapshot) { $QuietMinutes = 0; Note 'same snapshot as the stopped run: no quiet wait, sessions keep building' }
+elseif ($DryRun -and $QuietMinutes -gt 0) { $QuietMinutes = 0; Note 'dry run: no quiet wait, it checks the tree as it is (428.3)' }
 if ($QuietMinutes -gt 0) {
-    $quietCap = [Math]::Max(30, 3 * $QuietMinutes)
     $quietStart = Get-Date
     $quietSaid = [datetime]::MinValue
     while ($true) {
-        $cut = (Get-Date).AddMinutes(-$QuietMinutes)
-        $recent = [System.Collections.Generic.List[object]]::new()
-        $st = (& git -C $repo status --porcelain=v1 -z -uall) -join ''
-        foreach ($e in ($st -split "`0" | Where-Object { $_.Length -gt 3 })) {
-            $p = $e.Substring(3)
-            if ($e.Substring(0, 2) -eq ' D' -or (Test-Held $p)) { continue }
-            $f = Join-Path $repo $p
-            if (Test-Path -LiteralPath $f -PathType Leaf) {
-                $w = (Get-Item -LiteralPath $f).LastWriteTime
-                if ($w -gt $cut) { $recent.Add([pscustomobject]@{ Path = $p; At = $w }) }
-            }
-        }
+        $recent = Get-BusyFiles $QuietMinutes
         if (-not $recent.Count) { break }
         $waited = ((Get-Date) - $quietStart).TotalMinutes
-        if ($waited -ge $quietCap) { Stop-Release "the tree was not quiet for $QuietMinutes min within $quietCap min - a session is still working: $(($recent | Select-Object -First 8 | ForEach-Object Path) -join ', ')" }
+        if ($waited -ge $QuietMinutes) {
+            # Each busy file goes to the ask whose card names it (the card written last, if
+            # several do); the whole ask is held, since half an ask is worse than none.
+            . "$PSScriptRoot/BoardCommon.ps1"
+            $cards = @(Read-BoardCards | Where-Object { $_.files } | Sort-Object { "$($_.updated)" } -Descending)
+            $norm = { param($x) "$x".Replace('\', '/') -replace '^\./', '' }
+            $byAsk = [ordered]@{}
+            foreach ($r in $recent) {
+                $c = $cards | Where-Object { @($_.files | ForEach-Object { & $norm $_ }) -contains $r.Path } | Select-Object -First 1
+                $key = if ($c) { "ask $($c.ask) ($($c.name))" } else { 'no card' }
+                if (-not $byAsk.Contains($key)) { $byAsk[$key] = [System.Collections.Generic.List[string]]::new() }
+                $files = if ($c) { @($c.files | ForEach-Object { & $norm $_ }) } else { @($r.Path) }
+                foreach ($f in $files) { if (-not $byAsk[$key].Contains($f) -and $f -notin $recordFiles) { $byAsk[$key].Add($f) } }
+            }
+            $busyHold = @($byAsk.Values | ForEach-Object { $_ } | Select-Object -Unique)
+            foreach ($k in $byAsk.Keys) { Note "still being written at the cut-off, held for this run: $k - $($byAsk[$k] -join ', ')" }
+            # A held file another card also names takes that ask's part with it; G8/G10 say if it needed it.
+            foreach ($f in $busyHold) {
+                $also = @($cards | Where-Object { @($_.files | ForEach-Object { & $norm $_ }) -contains $f -and "ask $($_.ask) ($($_.name))" -notin $byAsk.Keys } | ForEach-Object { "ask $($_.ask)" } | Select-Object -Unique)
+                if ($also.Count) { Note "held $f also carries $($also -join ', ')'s changes" }
+            }
+            $holds = @($holds) + $busyHold + @('docs/generated/guides-manifest.json', 'docs/generated/kb-manifest.json', 'docs/generated/manuals-manifest.json')
+            $state.busyHeld = $busyHold
+            Send-PhoneNotice "ERP release: still being written at the cut-off, held for this run - $(@($byAsk.Keys) -join '; ')" | Out-Null
+            break
+        }
         if (((Get-Date) - $quietSaid).TotalMinutes -ge 2) {
-            Write-Host "   waiting for $QuietMinutes quiet min ($([int]$waited) of $quietCap): $(($recent | Sort-Object At -Descending | Select-Object -First 4 | ForEach-Object Path) -join ', ')"
+            Write-Host "   waiting for $QuietMinutes quiet min ($([int]$waited) of $QuietMinutes, then what is still busy is held): $(($recent | Sort-Object At -Descending | Select-Object -First 4 | ForEach-Object Path) -join ', ')"
             $quietSaid = Get-Date
         }
         Start-Sleep -Seconds 20
     }
     $waited = [int]((Get-Date) - $quietStart).TotalMinutes
-    Note "tree quiet for $QuietMinutes min$(if ($waited) { " (waited $waited min)" })"
+    if ($state.Contains('busyHeld')) { Note "waited $waited min; the rest of the tree is quiet" }
+    else { Note "tree quiet for $QuietMinutes min$(if ($waited) { " (waited $waited min)" })" }
 }
 
 # G0b Snapshot stop (352.3): every Claude session's edits wait while the ship list is read
@@ -390,6 +440,21 @@ foreach ($c in $ship) {
     }
 }
 if ($pinDir) { Remove-Item -LiteralPath $pinDir -Recurse -Force -ErrorAction SilentlyContinue }
+# 428.3: was this set rehearsed? The last dry run's record against the files just copied.
+$dryRec = Join-Path $reportDir 'last-dryrun.json'
+if (-not $DryRun -and -not $SameSnapshot) {
+    if (-not (Test-Path -LiteralPath $dryRec)) { Note 'rehearsal: no dry run on record' }
+    else {
+        try {
+            $dry = Get-Content -LiteralPath $dryRec -Raw | ConvertFrom-Json -AsHashtable
+            $was = if ($dry.files) { $dry.files } else { @{} }
+            $differ = @(@($snapHash.Keys) + @($was.Keys) | Select-Object -Unique | Where-Object { "$($snapHash[$_])" -ne "$($was[$_])" })
+            $when = ([datetime]$dry.at).ToString('dd MMM HH:mm')
+            $what = if ($differ.Count) { "on a different set ($($differ.Count) file(s) differ, e.g. $(($differ | Select-Object -First 3) -join ', '))" } else { 'on this same set' }
+            Note "rehearsal: the last dry run ($when) $($dry.status) $what"
+        } catch { Note "rehearsal: $dryRec is unreadable ($($_.Exception.Message))" }
+    }
+}
 if (-not $DryRun) {
     $cutAt = if ($pinAt) { $pinAt } else { $g1At }
     [IO.File]::WriteAllText($snapInfo, (@{ at = $cutAt.ToString('yyyy-MM-dd HH:mm:ss'); atTicks = $cutAt.Ticks; hashes = $snapHash } | ConvertTo-Json -Depth 3), [Text.UTF8Encoding]::new($false))
@@ -725,12 +790,25 @@ if ($baseLines.Count -gt 0 -and $baseLines[0] -eq '{') {
             }
         }
         $unread = @($highLines | Where-Object { -not $acks.ContainsKey($_) })
-        if ($unread.Count) {
+        # 428.3 (0.35.0: the 11:31 dry run stopped here, so G7's retired pages were found
+        # only at the 18:24 release): a dry run does not stop for the owner's reasons. It
+        # writes the lines the owner answers into reports\, tells the phone, and goes on to
+        # the end, so the reasons are asked for before the cut-off with the rest checked.
+        if ($unread.Count -and $DryRun) {
+            $script:ackNeeded = Join-Path $reportDir "security-ack-needed-$ts.txt"
+            $script:ownerReasons = $unread
+            (@("# Release $releaseVersion dry run $ts - the owner's reason for each high-risk change, before the cut-off.",
+                "# Copy each line into release\security-ack.txt and write the reason after the '|'.") + @($unread | ForEach-Object { "$_ | " })) |
+                Set-Content -LiteralPath $script:ackNeeded -Encoding utf8
+            $report.Add('    Waiting for the owner''s reason:'); foreach ($h in $unread) { $report.Add("      $h") }
+            Note "security impact: $($unread.Count) high-risk change(s) need the owner's reason before the cut-off: $($script:ackNeeded) (the dry run goes on)"
+            Send-PhoneNotice "ERP release $releaseVersion dry run: $($unread.Count) security reason(s) needed from the owner before the cut-off - $($script:ackNeeded)" | Out-Null
+        } elseif ($unread.Count) {
             Stop-Release ("security impact: {0} high-risk change(s) have no reason in release\security-ack.txt. Add one line each, '<change> | <reason>':`n{1}" -f $unread.Count, (($unread | ForEach-Object { "    $_ | " }) -join "`n"))
         }
         $report.Add('    Accepted by the owner (release\security-ack.txt):')
-        foreach ($h in $highLines) { $report.Add("      $h - $($acks[$h])") }
-        Note "security impact: every high-risk change has the owner's reason"
+        foreach ($h in $highLines) { if ($acks.ContainsKey($h)) { $report.Add("      $h - $($acks[$h])") } }
+        if (-not $unread.Count) { Note "security impact: every high-risk change has the owner's reason" }
     }
     Remove-Item $surfBase -ErrorAction SilentlyContinue
 } else { Note 'security impact: no manifest at HEAD to compare' }
@@ -854,8 +932,10 @@ Remove-Item $regTmp -ErrorAction SilentlyContinue
 # doclint -strict on main and fails on any finding (264.3 - 0.28.0 stopped only
 # on broken links and shipped 12 KB reviews past due and an over-budget handover).
 $lintBad = @($lint | Where-Object { $_ -match '^\[warn\] ' -and $_ -notmatch ': (unregistered|missing-registered-file): ' })
-if ($lintBad.Count) { Stop-Release "doclint: $($lintBad.Count) finding(s) that fail ci.yml's doclint -strict (a review past due: review the page and set last_verified; handover-budget: move released handover entries to docs/archive/handovers/):`n$(($lintBad | Select-Object -First 15) -join "`n")" }
-Note 'document register rewritten; doclint clean (as ci.yml runs it, -strict)'
+if ($lintBad.Count) {
+    $lintWhy = "doclint: $($lintBad.Count) finding(s) that fail ci.yml's doclint -strict (a review past due: review the page and set last_verified; handover-budget: move released handover entries to docs/archive/handovers/):`n$(($lintBad | Select-Object -First 15) -join "`n")"
+    if ($DryRun) { $script:dryStops.Add("G7 $lintWhy"); Write-Host "   dry run goes on (440.1): $lintWhy" } else { Stop-Release $lintWhy }
+} else { Note 'document register rewritten; doclint clean (as ci.yml runs it, -strict)' }
 
 # ---------------------------------------------------------------- G8 static
 Write-Gate 'G8 Build, vet, JS'
@@ -1315,16 +1395,28 @@ $rcWarn = @($rcOutLines | Where-Object { $_ -match '^(WARN|NOT-RUN)\s' }).Count
 if ($rcCode -ne 0) { Stop-Release "release-candidate gate failed:`n$(($rcOutLines | Where-Object { $_ -match '^FAIL' }) -join "`n")`nRecord: $reportDir" }
 Note "release-candidate record written to reports\ ($rcWarn warning/not-run - see the report; docs/operations/release-candidate-gate.md)"
 
+if ($DryRun -and $script:dryStops.Count) {
+    # 440.1: the document stops noted on the way, now that the build and tests have run too.
+    Stop-Release "the dry run reached the end, but the release would stop on $($script:dryStops.Count) gate(s):`n$($script:dryStops -join "`n")"
+}
 if ($DryRun) {
-    $state.status = 'dry-run passed'
+    $owed = @($script:ownerReasons).Count
+    $state.status = if ($owed) { 'dry-run passed but G6' } else { 'dry-run passed' }
     $files = Invoke-Git @('diff', '--cached', '--name-status', '--no-renames', 'HEAD') $wt
     $report.Add(''); $report.Add('Would commit:'); $files | ForEach-Object { $report.Add("    $_") }
+    Save-DryRunRecord $(if ($owed) { "passed every gate but G6 ($owed owner reason(s))" } else { 'passed every gate' })
     Save-Report
     Write-Host ''
-    Write-Host "DRY RUN PASSED - every gate green; nothing committed. $($files.Count) file(s) would ship." -ForegroundColor Green
+    if ($owed) {
+        # 428.3: green except the owner's reasons - the release stops at G6 until they are in.
+        Write-Host "DRY RUN PASSED every gate but G6: $owed security reason(s) wait for the owner ($($script:ackNeeded)). The release stops at G6 until release\security-ack.txt has them. $($files.Count) file(s) would ship." -ForegroundColor Yellow
+    } else {
+        Write-Host "DRY RUN PASSED - every gate green; nothing committed. $($files.Count) file(s) would ship." -ForegroundColor Green
+    }
     Write-Host "Worktree: $wt"
     Write-Host "Report:   $reportPath"
-    Send-PhoneNotice "ERP release $releaseVersion dry run passed: every gate green, $($files.Count) file(s) would ship" | Out-Null
+    $said = if ($owed) { "passed every gate but G6: $owed security reason(s) needed from the owner before the cut-off" } else { 'passed: every gate green' }
+    Send-PhoneNotice "ERP release $releaseVersion dry run $said, $($files.Count) file(s) would ship" | Out-Null
     exit 0
 }
 

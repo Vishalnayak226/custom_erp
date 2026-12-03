@@ -172,7 +172,7 @@ Home is where you land right after signing in (and the "Home" link at the top of
 
 Home has no shortcut tiles and no list of recent records. To reach a screen, use the sidebar, or press **Ctrl+K** and pick from **Favourites** or type its name. To get back to a record you opened, press **Ctrl+K**: its **Recent** list holds the last screens, reports and documents you opened.
 
-From your second visit onward you land back on whichever screen you were last using instead of Home, so you can pick up where you left off — click **Home** in the sidebar any time you want to return to it on purpose. Refreshing the browser (F5) works the same way: you stay on the same screen, the menu stays scrolled where it was, and the page comes back at the same scroll position — also after you have read a Help article and moved on. The browser's **Back** button works the same way between screens (370.6): the screen you go back to comes back scrolled where you left it, with its search and page, and the row you last clicked on it is tinted so you can see where you were. A link to a list that you paste into an open ERP tab opens that list. If your role cannot open it, a short note says **No access to** *list* (or **No such list**) and the screen you were on stays (item 319.2).
+From your second visit onward you land back on whichever screen you were last using instead of Home, so you can pick up where you left off — click **Home** in the sidebar any time you want to return to it on purpose. Refreshing the browser (F5) works the same way: you stay on the same screen, the menu stays scrolled where it was, and the page comes back at the same scroll position — also after you have read a Help article and moved on. The browser's **Back** button works the same way between screens (370.6): the screen you go back to comes back scrolled where you left it, with its search and page, and the row you last clicked on it is tinted so you can see where you were. A link to a list or a screen that you paste into an open ERP tab opens it. If your role cannot open it, a short note says **No access to** *list or screen* (or **No such list**) and the screen you were on stays (items 319.2, 439.2).
 
 **A new version reaches you by itself.** You never need a hard refresh. After an update, the ERP reloads at your next sidebar click, or while the tab sits unused. It waits while you are typing, saving, have a dialog open, or have lines on the till, a purchase order, an RFQ or a return. Offline sales, your sign-in, saved filters and drafts stay.
 
@@ -433,6 +433,7 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Making | `QI` | Quality Inspection |
 | Making | `CERT` | Certificates |
 | Making | `NCR` | Non-conformance |
+| Making | `SCAR` | Supplier Actions |
 | Making | `MNT` | Maintenance Orders |
 | Products | `PIM` | PIM home |
 | Products | `PWB` | PIM Workbench |
@@ -481,6 +482,8 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Admin | `DGOV` | Data governance |
 | Admin | `DQ` | Data quality |
 | Admin | `DH` | Data Healer |
+| Admin | `MIG` | Migration |
+| Admin | `MIGH` | Migration history |
 | Admin | `USR` | Users |
 | Admin | `ROLE` | Roles |
 | Admin | `RULE` | Approval Rules |
@@ -539,6 +542,7 @@ The number shows beside the report's name in the **Reports** menu and the report
 ### 3A.5 Favourites, recent and after a save
 
 - **☆ beside a screen's title** adds it to your favourites (★); click again to remove it. Favourites follow you to any computer you sign in to.
+- **‹ before a screen's title** takes you back to where you were, the same as your browser's Back: the screen you came from, a list from its New page, or the PIM Workbench list from an open product. It shows only when there is somewhere to go back to in this tab. CRM's pages keep their own named link back instead (431.2).
 - **Favourites in the left menu**, second from the top: point at it to see every screen you have starred, in the order you starred them, and click one to open it. The first nine carry their key: **Alt+1** opens the first, **Alt+2** the second, up to **Alt+9** - from any screen, the till included. They also come first when you press Ctrl+K.
 - **Recent** (in the empty Ctrl+K box) is the last 10 screens, reports and documents you opened in this browser.
 - **After you save**, a bar at the bottom of the screen offers **Print**, **New**, **Copy** and, once the document can move on (not while it is a draft or waiting for approval), the **next step**:
@@ -562,6 +566,7 @@ The bar closes by itself after 15 seconds, or with **×**.
 - **Boxes suggest the list:** on a record form or a quick-create dialog, a box that names another record (an item or SKU, customer, vendor, store or location, bin, zone, unit, brand, employee, project, reason, cost centre, currency and the like) lists the matches as you type. Pick one with the mouse, or with the arrow keys and **Enter**. The box shows the record's name and saves its code. A **Report** box (Scheduled Report, a report filter preset or column profile) lists the reports by name. An owner, assigned-to or user box lists the users, if you may open **Users**. A GL account box lists the accounts. You can still type something that is not on the list; where the record must exist (a store, a department), saving still checks it.
 - **Report filters and other screens suggest too:** a report or dashboard filter that takes an item, store or vendor lists the matches as you type, and so do the item, store, bin, unit, employee, project and owner boxes on the CRM, OMS, PIM, stock, receipt, warehouse, quality, RFQ and finance screens. Scan boxes and the POS screens work as before.
 - **Item boxes search like the till (371.2):** every item box (Stock Request, purchase order, returns, RFQ, a report filter and the rest) matches every word you type, in any order, across Design No, Design ID, Combination ID, barcode, name and attribute values. `D00008 red 7` finds design D00008's red size-7 combination.
+- **Item rows name their design (380.1):** each row in an item box's list ends with its Design No, as in `imported necklace set · D00008`. When what you typed is a Design No that matched, there is no **+ Create** row under the list.
 - **Unsaved work is kept:** if the tab closes (or the computer restarts) while a New form has details in it, the form offers **Restore** or **Discard** next time. Only the form's own boxes are kept, not the rows of a line table.
 - **The columns of a record list:** a list shows up to eight of the record's main columns - its code, name and status first, then the required fields - so it opens quickly. Line tables and long notes stay off the list. Open the record to see every field; the search box above the table still searches every field you may see (on a very long item, customer or vendor list, the identifying ones - next point).
 - **Very long lists:** a record whose code, ID or barcode is exactly what you typed comes first. Over 10,000 matches the count is an estimate (*1-50 of about 250,000*) and **Next** works until the last page. On an item, customer or vendor list of over 100,000 records the box searches the identifying fields - code, name, barcode, phone, e-mail, GSTIN and the like - so it stays fast. On any other list of over 100,000 records (bills, stock ledger, orders) the box finds a record by its full number, such as *PF-B1234565*; capitals and spaces around it do not matter. Nothing found reads *No bills numbered "…"*. To find a bill by customer, mobile or date, use **Sales History** (POS) or the list's filters.

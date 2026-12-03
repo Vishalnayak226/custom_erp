@@ -19,9 +19,39 @@ applies_to: source registries; not release acceptance
 
 # Release notes
 
-Generated from `docs/project_ledger.md`'s own Stage sections - the newest **195** of **417** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+Generated from `docs/project_ledger.md`'s own Stage sections - the newest **204** of **430** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+
+## 2026-12-03
+
+**"read telegram last image & see why it is asking. not other installation is problem" - no Windows Firewall question from the Go tests** *(cmd/installcheck + admin guide, ask 445, erp-6b; 445.1 Done)*
+
+**"fix the bug. I asked the other conversation for not to ask the test server installation stop not other thing" - the PrintBridge install is offered by itself only on a live client site** *(public + guides, asks 443 and 444, erp-6b then erp-f8; 443.1 replaced, 444.1 Built, not verified)*
+
+**"Can we build reverse from telegram bot ... It will create a thread or already opened thread it will open and start working ... If token exhaust, I will see there. Connect to centraslied build ... like to board" / "Ex- I wil say, See the log of minn and attach images it should fix" - the Telegram desk** *(release scripts + README, ask 442, erp-42; 442.1-442.4)*
+
+**"WHy CLient is facing this print bridge issue? ... make it foolproof ... Never fail print bridge required" - a sticker print carries its own template, and PrintBridge is woken or offered at every sticker Print** *(engines + server + public + guides, ask 441, erp-f8; 441.1, 441.2 Built, not verified)*
+
+**"build next 20 open untouched items" / "Both: 419.8, then bug hunt" - a Guide bug hunt on a local scratch copy found five real defects and fixed each** *(server + public + guides, ask 439, erp-08; 439.1-439.5 Done)*
+
+**"build next open 10 untouched item/half built which is not curretly worked upon" - none was left that needed nothing from the owner, so the owner approved the recommended answer on ten Needs-decision items and all ten were built** *(engines + server + public + release + guides, ask 436, erp-de; 370.22, 370.23, 370.24, 370.26, 380.1, 402.9, 422.1, 428.8, 428.10 Done; 412.1 Built, not verified)*
+
+**"All recommended approved, build 419.8" - Migration history: another system's past documents posted in date order with their own numbers and dates, tied out to its closing figures and the months locked** *(engines + server + public + guides, ask 437, erp-d0; 419.8 Done)*
+
+**"pdf i need appendix & new module starts in new page. nned numer 1,2 & so on" / "& more simpler/clearer so 15 year old can understand. Better visuals. book style" - the emailed product overview as a 28-page book in plain words** *(docs/product/sales-pitch/, ask 438, erp-c4; 438.1-438.3; not committed)*
+
+**"Build next 10 open itesm" / "Archive which are build already in checklist" / "There is 215 items. How many are buildable" - only five of 230 open items could be built without the owner; four built, the fifth planned; 156 built items archived** *(release + public + engines + guides, ask 435, erp-d0; 435.1, 370.25, 428.3, 428.4, 405.2 Done; 419.8 Needs decision)*
+
+**"build next 10 items" - Migration phase 2: one upload of another system's export recognised and loaded in order, two masters that differ only in case refused and healed, a failed drill that says why, context patches in the ready check, fewer record reads on Templates** *(engines + server + public + guides + release, ask 433, erp-5c; 419.4, 419.9, 419.5, 419.6, 419.7, 380.3, 380.2, 428.5, 411.3 Done; 419.8 Not started)*
+
+**"by transaction required in stock movment & TO & TI" - a GRN's or TO's items loaded by its number into Move Stock and New Transfer, and a TO received by its number** *(engines + server + public + guides, ask 432, erp-24; 432.1-432.3 Done)*
 
 ## 2026-12-02
+
+**"nothing is working" - the till's More pad ran only its first pick** *(code, ask 430; 430.1)*
+
+**"once release & published which are not required clean that only" - C: from 15.5 GB to 78 GB free after the 0.35.0 deploy** *(outside the repo, ask 429; 429.1 and 429.2 Done)*
+
+**"Check how much time all willl take onc done release and push all. Be ready for successful release" - release 0.35.0, pushed with nothing held and deployed to app and minn** *(release/scripts/Invoke-Release.ps1, Invoke-GuardTests.ps1, ReadyCheck/board scripts, release/guard-tests.txt, release/README.md, engines/api_access_keys.go and its test, internal/server/backup_failure_test.go; ask 423 with the release fixes of ask 428, erp-93 then erp-c8; 423.1-423.5 Done; 428.1, 428.2, 428.6, 428.7, 428.9, 428.11 Done; shipped in 0.35.0, 1d589f5)*
 
 **"All recommended approved, build 370.8, 370.12, 370.13" - touch targets and effect lines, a closing tie-out in Guide `connected`, and per-journey bytes and time in the perf gate** *(public/styles.css, row-actions.js, view-consumption.js, view-finance.js, view-inventory-erp.js, view-oms.js, view-warehouse.js, view-documents.js, view-procurement.js, docs/qa/perf-budget.cjs and its test, docs/qa/perf-budgets.json, docs/operations/browser-performance-budgets.md, two guides; ask 370, erp-85, formerly erp-e7; 370.8, 370.12, 370.13 Done; 370.26 Needs decision; not committed)*
 
@@ -80,8 +110,6 @@ Generated from `docs/project_ledger.md`'s own Stage sections - the newest **195*
 **"Build this" - the four items called decisions: 276.20 look preview, 51.1a one-paste runner** *(preview page + local script, no app code, ask 383, erp-0a; 276.20 Needs decision, 51.1a Blocked on the owner)*
 
 ## 2026-11-30
-
-**"Design search is not working" / "I can order by anything" / "planning should be a group" / "Pick can be without anything" / "everything in all screen all detail, order# matrix ... like 11 year old" / "how to fix this" (Pickup: unsupported courier provider "GUIDE") - item search, menu groups, item detail everywhere and by-hand courier steps** *(engines + server + public + store app + guides, asks 371, 373-376, erp-32; all Built, not verified; 371.3 waits on the owner's read-only script, 376.3 on the owner's OK for a write on app; not committed)*
 
 **"Build all" - the items left open after 0.34.0: stock in transit in the books, the order-dependent finance test, the till's Savings and More… panels, sticker lines to their roll's printer, the last long number series on app, and a live trial of the stop and resume commands** *(engines + server + public + guides, ask 367; 340.17, 365.8, 358.1-358.4, 362.2, 337.6, 352.5 Done; 352.3, 352.4 Built, not verified)*
 
@@ -490,22 +518,4 @@ The user approved the recommended answers to §340's open decisions.
 **"Checklist is still organisation required" / "Stage 35 onwards it is not organised" - the stage write-ups filed by module in the archive** *(docs only)*
 
 After §337 the live tracker still ended with 67 `### Stage N` write-ups under Background notes, and the archive held 115 more in no order. A one-off script, not kept in the repo, moved them all into the archive's Background notes:
-
-## 2026-11-10
-
-**"WAtch all insta video and derview the insight and prepare which is required and which is not with reason" - six AI-coding reels judged against the ERP** *(review only, no code)*
-
-Six Instagram reels (CI and tests; SQL injection; exposed keys, open database and an id changed in the URL; the ponytail plugin; one agent with a playbook per job; "vibe coder vs AI engineer") were downloaded, transcribed with a local Whisper model and read frame by frame in scratch, then each claim was checked against the tree. Most is already in place: CI and the full suite on a fresh DB, parameterized SQL (the document filter key passes `safeFilterKeyRe` and the doctype's declared fields), no secrets in `public/`, tenant and insider isolation tests, human-gated destructive steps, skills and scripts as playbooks. Not adopted: ponytail (repeats Article 1 and loads every session), docs via MCP, per-PR agent review and auto fix-PRs, "strip semicolons" sanitizing. Four gaps filed as decisions with a recommendation each: 158.2 production alert webhook never checked, 158.3 browser errors never reported, 158.4 no clicked smoke check in the release, 158.5 UI rules only in Claude's memory (since answered by Article 7, item 159.1). Not committed. Detail: items 158.1-158.5.
-
-**"Arrange in proper std and structured way... one core rule like a constitution" - CONTRIBUTING.md, the layout guard, the root tidy** *(docs + one test + scripts, session erp-3f; NOT COMMITTED)*
-
-Items 159.1-159.3, 103.2, the root part of 103.1, `scripts/archive/` from 103.4, and 158.5 (answered) in `micro_checklist.md` under *OPS › Repository & developer tooling*. The full explanation the user asked for, with every move, deletion, rule and what waits, is `docs/engineering/repository-restructure-2026-11-10.md`.
-
-**"Checklist rebuild task" - the tracker rearranged by ERP module, skeleton permanent** *(docs + one script)*
-
-The user found 120+ stage sections too many to read. `docs/micro_checklist.md` and its archive are now arranged the same way: 24 permanent modules (PIM, PROC, INV, WMS, OMS, POS, CRM, FIN, TAX, HR, MFG, ASQ, RPT, PRT, CHN, DATA, CFG, TEN, SEC, PLAT, UI, OPS, QA, DOC) and 130 sub-modules, with each module's open and built counts in a Module map at the top. All 1,898 top-level items (491 live, 1,407 archived) were sorted into sub-modules by five classifier passes against one taxonomy, then spot-checked. Ids, text and order within a sub-module are unchanged, so code comments and the release commit message still find them. Stage write-ups, minus their items, sit under Background notes in each file, so old stage anchors still resolve. New asks get a run header at the end of the Asks log and items in their sub-module; no new stage sections. `docs/update-checklist-map.ps1` refreshes the counts and *Nothing open.* markers, prints the next free ask number, and fails on a skeleton that differs between the two files, an open item in the archive, or an item outside a module. The release runs it in G7. Its commit-title fallback now reads run headers as well as `## Stage` lines. A session filed Stage 158 the old way mid-rebuild; its five items were moved into modules the same day. Verified: open and built line counts, every item line and every prose line preserved; no broken links; doclint clean; brain claims the new script. CLAUDE.md's documentation conventions rewritten. Not committed. Detail: the "Checklist rebuild task" run header in the tracker's Asks log.
-
-**"WHich are built from checklist archive it" - built work moved out of micro_checklist** *(docs only)*
-
-Same split as §174, by a checkbox-and-status script: 35 closed stages moved whole, and from stages still open 10 closed sub-groups and 475 `[x]` items, into `docs/archive/micro_checklist_closed_stages.md` (724 `[x]` lines). A block moved only with no `[ ]` and no unfinished status or open decision; 12 stages flagged only by stale notes were checked by hand and moved. Stages 49, 146, 148, 155 left alone (other sessions' uncommitted edits). Relative links rewritten for the archive folder, all resolve; open-line count unchanged. Tracker 1,571 KB → 920 KB. Not committed. Detail: the 2026-11-10 entry at the top of micro_checklist.
 

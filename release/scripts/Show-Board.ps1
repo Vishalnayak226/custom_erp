@@ -15,6 +15,8 @@
 # -Resume opens each GONE session in state building, built or stopped as a tab of one
 # Windows Terminal window ("erp"), told to continue from its card's next step. Do not
 # also open that session in VS Code while its tab runs: two processes would share it.
+# The tab closes itself once the session is done: its card says ready, verified or idle
+# and its turn ended 2 minutes ago (434.1).
 param(
     [int]$StaleMinutes = 30,
     [switch]$Detail,
@@ -132,12 +134,60 @@ if (-not $wt) { Write-Output 'Windows Terminal (wt.exe) not found: install it fr
 # VS Code records the folder as c:/..., and the folder-trust answer is kept under that name.
 $dir = $script:BoardRepo -replace '^[A-Z]:', { $_.Value.ToLower() }
 
+function New-ResumeTabScript([string]$exe, [string[]]$claudeArgs, [string]$card, [string]$workDir, [int]$pollSeconds = 60, [int]$idleSeconds = 120, [string]$registry = (Join-Path $HOME '.claude/sessions')) {
+    # What the tab runs: claude under a wrapper that closes the tab once the session is
+    # done (434.1). A thread looks every $pollSeconds; when the card says ready, verified
+    # or idle and claude's own status (~/.claude/sessions/<pid>.json) has been idle for
+    # $idleSeconds, it stops claude. The transcript is already saved, the wrapper exits 0
+    # and Windows Terminal closes the tab. A session that ends by itself with work open
+    # keeps its tab, so the user sees why. Blocked waits on the owner: it stays open.
+    $q = { param($s) "'" + ("$s" -replace "'", "''") + "'" }
+    $body = @'
+$card = __CARD__
+$watch = Start-ThreadJob -ArgumentList $PID, $card -ScriptBlock {
+    param($wrapper, $card)
+    while ($true) {
+        Start-Sleep -Seconds __POLL__
+        try { $state = (Get-Content -LiteralPath $card -Raw | ConvertFrom-Json).state } catch { continue }
+        if ($state -notin 'ready', 'verified', 'idle') { continue }
+        $p = Get-CimInstance Win32_Process -Filter "ParentProcessId=$wrapper" | Where-Object Name -eq __NAME__ | Select-Object -First 1
+        if (-not $p) { continue }
+        try { $s = Get-Content -LiteralPath (Join-Path __REG__ "$($p.ProcessId).json") -Raw | ConvertFrom-Json } catch { continue }
+        if ($s.status -ne 'idle' -or [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - [long]$s.statusUpdatedAt -lt __IDLE__ * 1000) { continue }
+        Stop-Process -Id $p.ProcessId -Force
+        return
+    }
+}
+# Started directly, not with &: PowerShell would hand claude the folder as C:\..., and the
+# folder-trust answer is kept under c:/..., so claude would stop on its trust question.
+$si = [Diagnostics.ProcessStartInfo]::new(__EXE__)
+$si.UseShellExecute = $false
+$si.WorkingDirectory = __DIR__
+foreach ($a in @(__ARGS__)) { $si.ArgumentList.Add($a) }
+$proc = [Diagnostics.Process]::Start($si)
+$proc.WaitForExit()
+$code = $proc.ExitCode
+Remove-Job $watch -Force -ErrorAction SilentlyContinue
+try { $state = (Get-Content -LiteralPath $card -Raw | ConvertFrom-Json).state } catch { $state = '' }
+if ($code -ne 0 -and $state -notin 'ready', 'verified', 'idle') { Read-Host "claude ended with code $code and its card says $state. Press Enter to close this tab" | Out-Null }
+exit 0
+'@
+    $fill = [ordered]@{
+        __CARD__ = & $q $card; __REG__ = & $q $registry; __NAME__ = & $q ([IO.Path]::GetFileName($exe))
+        __POLL__ = "$pollSeconds"; __IDLE__ = "$idleSeconds"; __EXE__ = & $q $exe; __DIR__ = & $q $workDir
+        __ARGS__ = ($claudeArgs | ForEach-Object { & $q $_ }) -join ', '
+    }
+    foreach ($k in $fill.Keys) { $body = $body.Replace($k, $fill[$k]) }
+    return $body
+}
 function Open-ResumeTab($g) {
     $c = $g._card
     $next = if ($c.next) { $c.next } else { 'carry on where you stopped' }
-    # wt splits its command line on ';' and re-parses quotes: keep the prompt plain.
-    $prompt = ("continue: {0}. Update your card (Set-Card.ps1) when your state changes." -f $next.TrimEnd('.')) -replace '"', "'" -replace ';', ',' -replace '[\r\n]+', ' '
-    $wtArgs = '-w erp new-tab --title "{0}" --suppressApplicationTitle -d "{1}" "{2}" --resume {3} --permission-mode auto "{4}"' -f $g.Session, $dir, $exe, $c.sid, $prompt
+    $prompt = ("continue: {0}. Update your card (Set-Card.ps1) when your state changes." -f $next.TrimEnd('.')) -replace '[\r\n]+', ' '
+    # The wrapper goes base64-encoded, so wt's own parsing (it splits on ';') never sees the prompt.
+    $body = New-ResumeTabScript $exe @('--resume', $c.sid, '--permission-mode', 'auto', $prompt) (Join-Path $script:BoardDir "$($c.sid).json") $dir
+    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($body))
+    $wtArgs = '-w erp new-tab --title "{0}" --suppressApplicationTitle -d "{1}" "{2}" -NoProfile -EncodedCommand {3}' -f $g.Session, $dir, (Get-Process -Id $PID).Path, $enc
     Write-Output ("  {0} [{1}] ask {2}: {3}" -f $g.Session, $c.state, $c.ask, $next)
     if (-not $DryRun) { Start-CleanTab $wtArgs }
 }
