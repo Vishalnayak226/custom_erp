@@ -88,6 +88,10 @@ td.row-actions-cell, .po-row-actions { white-space: nowrap; }
    line; long text still wraps. So do list headers (the shared list and each
    list with a Columns button) and code cells (s-355794 is the monospace code). */
 .nowrap, #doc-table-wrapper th, table[data-cols-applied] th, #view-root td.s-355794 { white-space: nowrap; }
+/* 453.1: a cell that shows an item's name and detail lines is text: it wraps
+   inside the 320px cell cap, takes the table's own font, and keeps room for
+   the name on one line when the table is squeezed. */
+#view-root td:has(.item-identity) { white-space: normal; font-family: inherit; min-width: 12em; }
 
 /* 276.2: the Columns chooser (list-columns.js), a popover placed by script
    under its button. */

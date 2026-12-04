@@ -150,3 +150,46 @@ func TestEveryShippedFileStrips(t *testing.T) {
 	}
 	t.Logf("%d files, gzip %d -> %d bytes (%d%% less)", files, before, after, 100*(before-after)/before)
 }
+
+// TestNoShippedFileHoldsAControlByte (453.1): a text file in public/ holds no
+// control byte but tab, newline and carriage return. From 0.35.0 to 0.38.0
+// app.js carried three backspaces where a regex meant \b (a tool wrote the
+// escape as the byte), so every table repeated a Design, Combination or
+// Barcode column under the item's name. The browser and node --check both
+// accept such a file, so only a read of the bytes finds it.
+func TestNoShippedFileHoldsAControlByte(t *testing.T) {
+	root := filepath.Join("..", "..", "public")
+	text := map[string]bool{".js": true, ".mjs": true, ".css": true, ".html": true, ".json": true, ".svg": true, ".txt": true, ".md": true, ".webmanifest": true}
+	files := 0
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !text[strings.ToLower(filepath.Ext(p))] {
+			return nil
+		}
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		files++
+		line := 1
+		for i, b := range raw {
+			if b == '\n' {
+				line++
+			}
+			if b < 0x20 && b != '\t' && b != '\n' && b != '\r' || b == 0x7f {
+				lo, hi := max(0, i-24), min(len(raw), i+24)
+				t.Errorf("%s:%d holds control byte 0x%02x: %q", p, line, b, raw[lo:hi])
+				return nil
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files < 100 {
+		t.Fatalf("only %d text files found under %s", files, root)
+	}
+}

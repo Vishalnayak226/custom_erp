@@ -397,7 +397,7 @@ async function renderStickerPrintTab(container) {
           <td>${copyableCell(h.source_doc_id ? `${h.source_doctype} ${h.source_doc_id}` : '', h.source_doc_id)}</td>
           <td class="s-355794">${escapeHTMLText(h.batch_no || '')}</td>
           <td>${escapeHTMLText(h.reprint_reason || '')}</td>
-          <td>${escapeHTMLText(formatDateTime(h.printed_at))}</td>
+          <td class="nowrap">${escapeHTMLText(formatDateTime(h.printed_at))}</td>
           <td><button type="button" class="action-btn" data-sticker-reprint="${i}">Reprint</button></td>
         </tr>
       `).join('');

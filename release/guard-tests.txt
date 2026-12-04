@@ -45,3 +45,4 @@ internal/server TestStage139ShortCodes - a sidebar entry with no short code, or 
 engines TestStage139EveryReportHasAPermanentNumber - a report with no permanent number in docs/specs/reports/report_numbers.tsv (stopped 0.35.0's G10, item 403.7, item 428.9)
 internal/server TestAPIDocsEveryCallWorksAsDocumented - every documented public API call answers as its docs say, never a 5xx (0.35.0's GitHub run: 370.20's add-on note answered 503, item 428.11)
 internal/server TestStage49106c1MediaRetentionCheckFindsAnExpiringMediaCopy - deploy/backup.sh's media retention check and its wording (0.35.0's GitHub run, item 428.11)
+internal/webasset TestNoShippedFileHoldsAControlByte - a control byte in a public/ text file, such as a backspace where a regex meant \b (shipped from 0.35.0 to 0.38.0: every table repeated its Design, Combination or Barcode column under the item name, item 453.1)

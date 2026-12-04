@@ -1229,6 +1229,7 @@ tr:hover td {
    after its label: "Design No D00004 · Colour Red". */
 .item-identity {
   display: block;
+  white-space: normal; /* 453.1: long text, even inside a one-line cell */
   color: var(--text-muted);
   font-size: 12px;
   font-weight: normal;

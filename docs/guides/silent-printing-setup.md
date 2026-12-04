@@ -373,6 +373,14 @@ unplugged, held it, and printed it the next time the printer was plugged in.
 Switch the printer on or plug in its USB cable, then click **Retry**. Nothing
 waits in the Windows queue.
 
+**"… did not take the job. Check it is switched on, has labels or paper, and its cable is in, then Retry."**
+The ERP tried every Windows name of that printer on this computer - a USB
+printer moved to another port is listed again as "… (Copy 1)" - and none took
+the job. A page the printer's driver would not draw is tried once more after a
+moment first. Check the printer, then click **Retry**. Each failed try is kept
+in the print log with this computer's name and the printers Windows listed,
+so an administrator can see which name failed and why (453.3).
+
 **"… is set to Use Printer Offline in Windows"** or **"… is paused in Windows"**
 Open Windows **Settings → Bluetooth & devices → Printers & scanners**, pick
 the printer, **Open print queue**, and untick **Use Printer Offline** or

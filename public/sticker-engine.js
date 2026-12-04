@@ -1651,7 +1651,7 @@ export const osPrinterName = (p) => (p && (p.os_printer_name || p.qz_printer_nam
 async function printThermal(segments, printer, jobRef, { ask = true } = {}) {
   const lang = String((printer && printer.printer_language) || '').toUpperCase();
   if (lang !== 'ZPL' && lang !== 'TSPL') return false;
-  if (!osPrinterName(printer) || typeof window.agentTryConnect !== 'function' || !window.PrintAgent) return false;
+  if (!osPrinterName(printer) || typeof window.agentTryConnect !== 'function' || !window.PrintAgent || !window.loadViewModule) return false;
   if (!await window.agentTryConnect()) return false;
   segments = tuned(segments, printer);
   const dpi = printerDPI(printer, segments[0].t);
@@ -1660,21 +1660,24 @@ async function printThermal(segments, printer, jobRef, { ask = true } = {}) {
     job_type: 'Sticker', document_ref: jobRef || '', printer_code: printer.code || printer.id || '',
     os_printer_name: osPrinterName(printer), print_format: lang, copies: 1
   };
+  // 453.2: through whichever of the printer's Windows queues takes each
+  // label; a failed try is logged with this computer's queues.
+  const r = await window.loadViewModule('./print-routing.js');
+  const target = Object.assign({}, printer, { os_printer_name: osPrinterName(printer) });
+  const log = (q, detail) => window.agentLogJob && window.agentLogJob(Object.assign({}, entry, { os_printer_name: q, status: 'Failed', error_detail: detail }));
   for (let next = 0; next < items.length;) {
     try {
-      for (; next < items.length; next++) await window.PrintAgent.printItems(osPrinterName(printer), [items[next]], 1);
+      for (; next < items.length; next++) entry.os_printer_name = await r.printOn(target, [items[next]], 1, { kind: 'Sticker', log, reuse: next > 0 });
     } catch (err) {
-      if (window.agentLogJob) await window.agentLogJob(Object.assign({ status: 'Failed', error_detail: err.message || String(err) }, entry));
-      if (!ask || !window.loadViewModule) throw err;
-      const r = await window.loadViewModule('./print-routing.js');
-      const choice = await r.explainFailure('Sticker', err.message || String(err));
+      if (!ask) throw err;
+      const choice = await r.explainFailure('Sticker', err.message || String(err), !!err.plain);
       if (choice === 'retry') continue;
       if (choice === 'browser') await printSheet(segments, Number(printer.dpi) || 0);
       return true;
     }
   }
   if (window.agentLogJob) await window.agentLogJob(Object.assign({ status: 'Submitted', error_detail: '' }, entry));
-  if (window.showToast) window.showToast(`Sent to ${osPrinterName(printer)}.`, { variant: 'success' });
+  if (window.showToast) window.showToast(`Sent to ${entry.os_printer_name}.`, { variant: 'success' });
   sentTo = printer;
   return true;
 }

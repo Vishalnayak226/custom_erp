@@ -9,12 +9,12 @@ Every part of this system, grouped into brain regions, wired by the call graph g
 
 | | |
 |---|---|
-| Graph built from commit | `e2eb78c4` |
-| Brain redrawn | source graph e2eb78c4 |
+| Graph built from commit | `c9c7b605` |
+| Brain redrawn | source graph c9c7b605 |
 | Regions / lobes | 38 / 8 |
 | Files in the working tree | 3640 (2811 of them parsed into the graph) |
 | Files claimed by a region | **100.0%** |
-| Symbols in the graph | 33657 |
+| Symbols in the graph | 33681 |
 | Cross-region relationships | 14148 extracted (95% inferred) + 8 declared by hand |
 
 **Interactive version: [brain.html](brain.html)** — open it in a browser and click any region.
@@ -34,12 +34,12 @@ Every part of this system, grouped into brain regions, wired by the call graph g
 
 ```mermaid
 flowchart LR
-  n_cortex["Cortex — Interface<br/><small>194 files · 3339 symbols</small>"]
+  n_cortex["Cortex — Interface<br/><small>194 files · 3360 symbols</small>"]
   n_brainstem["Brainstem — Kernel<br/><small>814 files · 3010 symbols</small>"]
-  n_business["Functional Lobes — Business Operations<br/><small>763 files · 9717 symbols</small>"]
+  n_business["Functional Lobes — Business Operations<br/><small>763 files · 9718 symbols</small>"]
   n_peripheral["Peripheral Nerves — Integrations<br/><small>128 files · 2299 symbols</small>"]
   n_autonomic["Autonomic — Background & Reflexes<br/><small>30 files · 358 symbols</small>"]
-  n_memory["Hippocampus — Written Memory<br/><small>548 files · 6513 symbols</small>"]
+  n_memory["Hippocampus — Written Memory<br/><small>548 files · 6515 symbols</small>"]
   n_motor["Motor Cortex — Build & Delivery<br/><small>89 files · 476 symbols</small>"]
   n_verification["Cerebellum — Verification<br/><small>1074 files · 5348 symbols</small>"]
   n_business -->|4870| n_brainstem
@@ -99,12 +99,12 @@ flowchart LR
 
 | Lobe | What it is | Regions | Files | Symbols | Wiring inside the lobe |
 |---|---|---:|---:|---:|---:|
-| **Cortex — Interface** | What the user sees and touches. Every business intent enters here. | 4 | 194 | 3339 | 7 |
+| **Cortex — Interface** | What the user sees and touches. Every business intent enters here. | 4 | 194 | 3360 | 7 |
 | **Brainstem — Kernel** | Involuntary and non-negotiable. Every single request passes through here, whatever it is asking for. | 9 | 814 | 3010 | 1138 |
-| **Functional Lobes — Business Operations** | The specialised areas. Each one owns a domain and can be licensed on its own. | 16 | 763 | 9717 | 3862 |
+| **Functional Lobes — Business Operations** | The specialised areas. Each one owns a domain and can be licensed on its own. | 16 | 763 | 9718 | 3862 |
 | **Peripheral Nerves — Integrations** | Contact with the outside world: storefronts, payment terminals, marketing clouds, third-party extensions. | 3 | 128 | 2299 | 20 |
 | **Autonomic — Background & Reflexes** | Runs without anyone asking it to: outbox drain, pollers, alerting, scheduled sweeps. | 2 | 30 | 358 | 39 |
-| **Hippocampus — Written Memory** | What this project knows about itself: the backlog, the ledger, the guides, the handover note. | 2 | 548 | 6513 | 319 |
+| **Hippocampus — Written Memory** | What this project knows about itself: the backlog, the ledger, the guides, the handover note. | 2 | 548 | 6515 | 319 |
 | **Motor Cortex — Build & Delivery** | How the system actually moves: build, migrate, promote, back up, restore. | 1 | 89 | 476 | 0 |
 | **Cerebellum — Verification** | Balance and correction. Kept out of the wiring diagrams on purpose — tests touch everything, so drawing them would grey out every real edge. | 1 | 1074 | 5348 | 0 |
 
@@ -116,7 +116,7 @@ Every region, grouped by lobe, with the connections of weight **12 or more**. Th
 flowchart LR
   subgraph n_g_cortex ["Cortex — Interface"]
     direction TB
-    n_ui_shell["SPA Shell<br/><small>159 files · 3094 symbols</small>"]
+    n_ui_shell["SPA Shell<br/><small>159 files · 3115 symbols</small>"]
     n_ui_offline["Offline Store & Device I/O<br/><small>1 file · 2 symbols</small>"]
     n_store_app["Store App (PWA)<br/><small>24 files · 243 symbols</small>"]
     n_industry_profiles["Industry Profiles<br/><small>10 files · 0 symbols</small>"]
@@ -137,7 +137,7 @@ flowchart LR
     direction TB
     n_finance["Finance & General Ledger<br/><small>98 files · 1235 symbols</small>"]
     n_tax["Tax & Statutory<br/><small>25 files · 418 symbols</small>"]
-    n_procurement["Procurement & Vendors<br/><small>62 files · 964 symbols</small>"]
+    n_procurement["Procurement & Vendors<br/><small>62 files · 965 symbols</small>"]
     n_inventory["Inventory & Planning<br/><small>84 files · 1125 symbols</small>"]
     n_wms["Warehouse Management (WMS)<br/><small>66 files · 684 symbols</small>"]
     n_oms["Orders & Fulfillment (OMS)<br/><small>59 files · 595 symbols</small>"]
@@ -165,7 +165,7 @@ flowchart LR
   end
   subgraph n_g_memory ["Hippocampus — Written Memory"]
     direction TB
-    n_docs_memory["Project Documentation<br/><small>541 files · 6393 symbols</small>"]
+    n_docs_memory["Project Documentation<br/><small>541 files · 6395 symbols</small>"]
     n_brain["The Brain Map (this)<br/><small>7 files · 120 symbols</small>"]
   end
   subgraph n_g_motor ["Motor Cortex — Build & Delivery"]
@@ -481,7 +481,7 @@ flowchart LR
 flowchart LR
   subgraph n_g_cortex ["Cortex — Interface"]
     direction TB
-    n_ui_shell["SPA Shell<br/><small>159 files · 3094 symbols</small>"]
+    n_ui_shell["SPA Shell<br/><small>159 files · 3115 symbols</small>"]
     n_ui_offline["Offline Store & Device I/O<br/><small>1 file · 2 symbols</small>"]
     n_store_app["Store App (PWA)<br/><small>24 files · 243 symbols</small>"]
     n_industry_profiles["Industry Profiles<br/><small>10 files · 0 symbols</small>"]
@@ -500,7 +500,7 @@ flowchart LR
     direction TB
     n_finance["Finance & General Ledger<br/><small>98 files · 1235 symbols</small>"]
     n_tax["Tax & Statutory<br/><small>25 files · 418 symbols</small>"]
-    n_procurement["Procurement & Vendors<br/><small>62 files · 964 symbols</small>"]
+    n_procurement["Procurement & Vendors<br/><small>62 files · 965 symbols</small>"]
     n_inventory["Inventory & Planning<br/><small>84 files · 1125 symbols</small>"]
     n_wms["Warehouse Management (WMS)<br/><small>66 files · 684 symbols</small>"]
     n_oms["Orders & Fulfillment (OMS)<br/><small>59 files · 595 symbols</small>"]
@@ -527,7 +527,7 @@ flowchart LR
   end
   subgraph n_g_memory ["Hippocampus — Written Memory"]
     direction TB
-    n_docs_memory["Project Documentation<br/><small>541 files · 6393 symbols</small>"]
+    n_docs_memory["Project Documentation<br/><small>541 files · 6395 symbols</small>"]
     n_brain["The Brain Map (this)<br/><small>7 files · 120 symbols</small>"]
   end
   subgraph n_g_motor ["Motor Cortex — Build & Delivery"]
@@ -1086,7 +1086,7 @@ flowchart LR
 
 | Region | Lobe | Files | Symbols | Busiest connection |
 |---|---|---:|---:|---|
-| [SPA Shell](#spa-shell) | Cortex — Interface | 159 | 3094 | → Device Printing (PrintBridge) (20) |
+| [SPA Shell](#spa-shell) | Cortex — Interface | 159 | 3115 | → Device Printing (PrintBridge) (20) |
 | [Offline Store & Device I/O](#offline-store--device-io) | Cortex — Interface | 1 | 2 | — |
 | [Store App (PWA)](#store-app-pwa) | Cortex — Interface | 24 | 243 | → Persistence & Migrations (25) |
 | [Industry Profiles](#industry-profiles) | Cortex — Interface | 10 | 0 | — |
@@ -1100,7 +1100,7 @@ flowchart LR
 | [Cross-module API Handlers](#cross-module-api-handlers) | Brainstem — Kernel | 3 | 84 | → Error & Message Catalog (107) |
 | [Finance & General Ledger](#finance--general-ledger) | Functional Lobes — Business Operations | 98 | 1235 | → Persistence & Migrations (209) |
 | [Tax & Statutory](#tax--statutory) | Functional Lobes — Business Operations | 25 | 418 | ← Procurement & Vendors (104) |
-| [Procurement & Vendors](#procurement--vendors) | Functional Lobes — Business Operations | 62 | 964 | → Document Kernel (260) |
+| [Procurement & Vendors](#procurement--vendors) | Functional Lobes — Business Operations | 62 | 965 | → Document Kernel (260) |
 | [Inventory & Planning](#inventory--planning) | Functional Lobes — Business Operations | 84 | 1125 | → Persistence & Migrations (165) |
 | [Warehouse Management (WMS)](#warehouse-management-wms) | Functional Lobes — Business Operations | 66 | 684 | → Persistence & Migrations (206) |
 | [Orders & Fulfillment (OMS)](#orders--fulfillment-oms) | Functional Lobes — Business Operations | 59 | 595 | → Document Kernel (116) |
@@ -1119,7 +1119,7 @@ flowchart LR
 | [Extension Platform](#extension-platform) | Peripheral Nerves — Integrations | 47 | 801 | → Error & Message Catalog (94) |
 | [Event Outbox & Async Job Runner](#event-outbox--async-job-runner) | Autonomic — Background & Reflexes | 12 | 136 | ← Product Information (PIM) (37) |
 | [Logging, Alerting & Notifications](#logging-alerting--notifications) | Autonomic — Background & Reflexes | 18 | 222 | ← Finance & General Ledger (99) |
-| [Project Documentation](#project-documentation) | Hippocampus — Written Memory | 541 | 6393 | ← The Brain Map (this) (316) |
+| [Project Documentation](#project-documentation) | Hippocampus — Written Memory | 541 | 6395 | ← The Brain Map (this) (316) |
 | [The Brain Map (this)](#the-brain-map-this) | Hippocampus — Written Memory | 7 | 120 | → Project Documentation (316) |
 | [Build, Deploy & Operate](#build-deploy--operate) | Motor Cortex — Build & Delivery | 89 | 476 | → Identity, RBAC & MFA (16) |
 | [Security Baseline & Attack Surface](#security-baseline--attack-surface) | Brainstem — Kernel | 58 | 519 | → Logging, Alerting & Notifications (55) |
@@ -1137,12 +1137,12 @@ The whole frontend: one hand-written vanilla-JS single-page app, no framework an
 
 **Most connected symbols**
 
-- `apiFetch()` — [public/app.js](../../public/app.js#L1287) · degree 27
-- `renderPOComposer()` — [public/view-procurement.js](../../public/view-procurement.js#L851) · degree 26
-- `init()` — [public/app.js](../../public/app.js#L4215) · degree 25
+- `apiFetch()` — [public/app.js](../../public/app.js#L1323) · degree 28
+- `renderPOComposer()` — [public/view-procurement.js](../../public/view-procurement.js#L861) · degree 26
+- `init()` — [public/app.js](../../public/app.js#L4316) · degree 25
 - `renderShip()` — [public/view-oms-steps.js](../../public/view-oms-steps.js#L926) · degree 24
+- `renderGRNWorkbenchView()` — [public/view-procurement.js](../../public/view-procurement.js#L3078) · degree 23
 - `renderPick()` — [public/view-oms-steps.js](../../public/view-oms-steps.js#L428) · degree 23
-- `renderPOSView()` — [public/view-pos.js](../../public/view-pos.js#L44) · degree 22
 
 **Wired to**
 
@@ -1432,7 +1432,7 @@ The one door in. apiMiddleware does CORS allowlist, route-aware request envelope
 
 **Most connected symbols**
 
-- `apiMiddleware()` — [internal/server/middleware.go](../../internal/server/middleware.go#L1235) · degree 192
+- `apiMiddleware()` — [internal/server/middleware.go](../../internal/server/middleware.go#L1243) · degree 192
 - `Run()` — [internal/server/routes.go](../../internal/server/routes.go#L24) · degree 74
 - `.Stat()` — [internal/webasset/served_files.go](../../internal/webasset/served_files.go#L90) · degree 61
 - `.close()` — [internal/server/middleware_compress.go](../../internal/server/middleware_compress.go#L137) · degree 37

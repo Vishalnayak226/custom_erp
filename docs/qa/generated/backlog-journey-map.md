@@ -7,7 +7,7 @@
 > **Generated 2026-09-10.** This page is produced from `docs/micro_checklist.md` open items, `docs/product/erp-build-checklist.md` JRN table, for this source revision.
 > It is not release or tenant assurance. Hand edits are lost on the next run - change the source instead.
 
-BLD-002: the 219 open checklist items reconciled into the business journeys they serve. Acceptance environment for every journey: Chromium at three viewports, en-IN, tenant tiers Small / Mid / Large (BLD-002 §9). Reference configurations: REF-RETAIL-IN (PIM, OMS, CRM) and REF-WAREHOUSE-IN (WMS, procurement, OMS); a journey in neither is deferred until a customer needs it, which is its exclusion rationale. Item IDs are kept as they are in the checklist.
+BLD-002: the 220 open checklist items reconciled into the business journeys they serve. Acceptance environment for every journey: Chromium at three viewports, en-IN, tenant tiers Small / Mid / Large (BLD-002 §9). Reference configurations: REF-RETAIL-IN (PIM, OMS, CRM) and REF-WAREHOUSE-IN (WMS, procurement, OMS); a journey in neither is deferred until a customer needs it, which is its exclusion rationale. Item IDs are kept as they are in the checklist.
 
 | Journey | Reference configuration | Owner | Open | Needs decision | Blocked |
 |---|---|---|---:|---:|---:|
@@ -36,9 +36,9 @@ BLD-002: the 219 open checklist items reconciled into the business journeys they
 | JRN-23 knowledge/implementation | REF-RETAIL-IN, REF-WAREHOUSE-IN | Documentation/implementation; Stage 39/47.15/48.7 | 5 | 0 | 5 |
 | Cross-journey acceptance and audits | - | - | 37 | 1 | 28 |
 | Engineering housekeeping | - | - | 1 | 0 | 1 |
-| Unmapped - place these stages | - | - | 117 | 15 | 34 |
+| Unmapped - place these stages | - | - | 118 | 15 | 34 |
 
-**Unmapped:** Stage 143 (2), Stage 146 (5), Stage 154 (2), Stage 162 (1), Stage 176 (1), Stage 177 (2), Stage 184 (1), Stage 185 (1), Stage 194 (1), Stage 203 (2), Stage 212 (1), Stage 213 (2), Stage 214 (1), Stage 234 (1), Stage 251 (1), Stage 254 (1), Stage 255 (1), Stage 258 (1), Stage 265 (1), Stage 267 (4), Stage 269 (1), Stage 275 (2), Stage 276 (1), Stage 286 (1), Stage 289 (1), Stage 290 (1), Stage 292 (4), Stage 295 (1), Stage 297 (1), Stage 310 (2), Stage 313 (1), Stage 315 (1), Stage 316 (4), Stage 320 (2), Stage 323 (1), Stage 328 (1), Stage 329 (2), Stage 332 (1), Stage 340 (1), Stage 348 (1), Stage 351 (3), Stage 352 (2), Stage 353 (3), Stage 359 (1), Stage 365 (1), Stage 368 (1), Stage 370 (9), Stage 376 (1), Stage 377 (3), Stage 384 (1), Stage 390 (1), Stage 398 (1), Stage 402 (4), Stage 403 (1), Stage 405 (2), Stage 407 (2), Stage 409 (2), Stage 411 (2), Stage 412 (2), Stage 415 (2), Stage 417 (1), Stage 431 (1), Stage 439 (1), Stage 441 (2), Stage 442 (2), Stage 443 (1), Stage 444 (1), Stage 450 (2) - add each to `stageJourney` in `cmd/gendocs/journeys.go`.
+**Unmapped:** Stage 143 (2), Stage 146 (5), Stage 154 (2), Stage 162 (1), Stage 176 (1), Stage 177 (2), Stage 184 (1), Stage 185 (1), Stage 194 (1), Stage 203 (2), Stage 212 (1), Stage 213 (2), Stage 214 (1), Stage 234 (1), Stage 251 (1), Stage 254 (1), Stage 255 (1), Stage 258 (1), Stage 265 (1), Stage 267 (4), Stage 269 (1), Stage 275 (2), Stage 276 (1), Stage 286 (1), Stage 289 (1), Stage 290 (1), Stage 292 (4), Stage 295 (1), Stage 297 (1), Stage 310 (2), Stage 313 (1), Stage 315 (1), Stage 316 (4), Stage 320 (2), Stage 323 (1), Stage 328 (1), Stage 329 (2), Stage 332 (1), Stage 340 (1), Stage 348 (1), Stage 351 (3), Stage 352 (2), Stage 353 (3), Stage 359 (1), Stage 365 (1), Stage 368 (1), Stage 370 (9), Stage 376 (1), Stage 377 (3), Stage 384 (1), Stage 390 (1), Stage 398 (1), Stage 402 (4), Stage 403 (1), Stage 405 (2), Stage 407 (2), Stage 409 (2), Stage 411 (2), Stage 412 (2), Stage 415 (2), Stage 417 (1), Stage 431 (1), Stage 439 (1), Stage 441 (2), Stage 442 (2), Stage 443 (1), Stage 444 (1), Stage 450 (1), Stage 452 (1), Stage 453 (1) - add each to `stageJourney` in `cmd/gendocs/journeys.go`.
 
 ## JRN-01 POS/store
 
@@ -204,6 +204,7 @@ BLD-002: the 219 open checklist items reconciled into the business journeys they
 - **411.1** A refused template read never prints the built-in label
 - **411.2** Sticker Printing never opens blank
 - **441.1** A sticker print never needs a second read of its template
+- **452.1** minn: "Sticker did not print" still shows
 - **328.1** minn's jewellery tag: barcode must end before the fold line
 - **409.2** minn's tag: standard upright text, D: and C: labels
 - **267.5** Device and provider acceptance round *(blocked)*
@@ -273,7 +274,6 @@ BLD-002: the 219 open checklist items reconciled into the business journeys they
 - **351.8** Ready check compares against a fresh database
 - **351.9** An edit after the snapshot no longer stops the release
 - **365.7** GitHub run: split each browser budget profile across two jobs
-- **450.1** Release and deploy everything green in the tree (2026-12-04)
 - **450.3** The release commit names a held ask as held
 - **267.6** One evidence pack for what runs where *(blocked)*
 - **290.2** Point-in-time recovery: archive the write-ahead log *(blocked)*
@@ -286,6 +286,7 @@ BLD-002: the 219 open checklist items reconciled into the business journeys they
 - **352.4** One instruction resumes every session after the usage limit
 - **442.1** Text the Telegram bot; a Claude session works on it and answers there
 - **442.3** Board commands from Telegram
+- **453.4** Read production logs and tables without a permission stop
 - **254.1** Guide presses Sign In itself when Edge filled the saved login
 - **214.1** Guide `journey`: the whole store journey, watched and recorded at human speed
 - **295.2** Hide Guide's badge on a walk

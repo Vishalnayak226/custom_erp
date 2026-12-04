@@ -608,8 +608,15 @@ if (Test-Path $pbSrc) {
     # 249.1 (2026-11-24): an agent bump not yet committed in ..\PrintBridge is unreleased work,
     # held with its downloads in hold.txt, so the served version may also equal the committed one.
     $pbCommitted = [regex]::Match(((& git -C (Split-Path $repo -Parent | Join-Path -ChildPath 'PrintBridge') show 'HEAD:agent/internal/agent/handlers.go' 2>$null) -join "`n"), 'BuildVersion\s*=\s*"([^"]+)"').Groups[1].Value
-    if ($pbAgent -and $pbAgent -ne $pbServed -and $pbCommitted -ne $pbServed) { Stop-Release "PrintBridge is $pbAgent but the ERP serves $pbServed - run ..\PrintBridge\installer\build.ps1 -Universal -OutDir <a temp folder> and copy its three files (printbridge-setup.exe, printbridge-update.json, printbridge-version.txt) into public\downloads" }
-    if ($pbAgent -ne $pbServed) { Note "PrintBridge download $pbServed = the committed agent; $pbAgent in ..\PrintBridge is not committed yet" }
+    # 453 (2026-12-04): 0.3.3 shipped without a commit in ..\PrintBridge (committed: 0.3.2), so
+    # the next uncommitted bump (0.3.4, ask 452 still building) stopped a release that changed
+    # no download. An uncommitted agent bump beside a download this release leaves as HEAD has
+    # it is the same unreleased work: the download stays, and the release goes on.
+    $pbHead = ((& git -C $repo show 'HEAD:public/downloads/printbridge-version.txt' 2>$null) -join '').Trim()
+    $pbWip = $pbAgent -and $pbAgent -ne $pbCommitted -and $pbServed -eq $pbHead
+    if ($pbAgent -and $pbAgent -ne $pbServed -and $pbCommitted -ne $pbServed -and -not $pbWip) { Stop-Release "PrintBridge is $pbAgent but the ERP serves $pbServed - run ..\PrintBridge\installer\build.ps1 -Universal -OutDir <a temp folder> and copy its three files (printbridge-setup.exe, printbridge-update.json, printbridge-version.txt) into public\downloads" }
+    if ($pbAgent -ne $pbServed -and $pbWip -and $pbCommitted -ne $pbServed) { Note "PrintBridge download $pbServed unchanged from HEAD; $pbAgent in ..\PrintBridge is not committed (committed: $pbCommitted), so it is not released yet" }
+    elseif ($pbAgent -ne $pbServed) { Note "PrintBridge download $pbServed = the committed agent; $pbAgent in ..\PrintBridge is not committed yet" }
     else { Note "PrintBridge download $pbServed (agent source $pbAgent)" }
 } else { Note "PrintBridge download $pbServed (no ..\PrintBridge on this machine to compare)" }
 # 203.3: from 0.3.0 installed agents replace themselves from

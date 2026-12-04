@@ -103,25 +103,29 @@ export async function agentTryPrint(jobType, opts = {}) {
   // choose this computer's own, once, instead of a print that can only fail.
   if (!opts.printerCode && !await routing.installedHere(payload.printer)) return routing.chooseAndPrint(jobType, opts);
 
+  // 453.2: through whichever of the printer's Windows queues takes it; each
+  // failed try is logged with this computer's queues.
+  const entry = (queue, status, detail) => ({
+    job_type: jobType, document_ref: opts.documentRef || '', printer_code: payload.printer.code,
+    os_printer_name: queue, print_format: payload.format, copies: payload.copies, status, error_detail: detail
+  });
+  let queue = printerName;
   try {
-    await window.PrintAgent.printItems(printerName, payload.items, payload.copies);
-  } catch (err) {
-    await agentLogJob({
-      job_type: jobType, document_ref: opts.documentRef || '', printer_code: payload.printer.code,
-      os_printer_name: printerName, print_format: payload.format, copies: payload.copies,
-      status: 'Failed', error_detail: err.message || String(err)
+    queue = await routing.printOn(payload.printer, payload.items, payload.copies, {
+      kind: routing.printKindFor(opts.printKind || jobType),
+      location: opts.location || (window.erpWorkingStore || {}).code || '',
+      log: (q, detail) => agentLogJob(entry(q, 'Failed', detail))
     });
-    if (opts.quiet) return fail(`The printer refused the job: ${err.message || String(err)}.`);
-    await showCustomAlert(err.message || String(err), 'Print Failed');
+  } catch (err) {
+    const msg = err.message || String(err);
+    // A plain one already says what to check, and PrintBridge did answer.
+    if (opts.quiet) return err.plain ? fail(msg, 1) : fail(`The printer refused the job: ${msg}.`);
+    await showCustomAlert(msg, 'Print Failed');
     return false;
   }
 
-  await agentLogJob({
-    job_type: jobType, document_ref: opts.documentRef || '', printer_code: payload.printer.code,
-    os_printer_name: printerName, print_format: payload.format, copies: payload.copies,
-    status: 'Submitted', error_detail: ''
-  });
-  showToast(`Sent to ${printerName}.`, { variant: 'success' });
+  await agentLogJob(entry(queue, 'Submitted', ''));
+  showToast(`Sent to ${queue}.`, { variant: 'success' });
   return true;
 }
 

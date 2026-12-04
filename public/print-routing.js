@@ -78,16 +78,107 @@ export async function chosenPrinter(kind, location) {
   return printer && await installedHere(printer) ? printer : null;
 }
 
+// 453.2: Windows names a USB printer "X" and, plugged into another port,
+// "X (Copy 1)", "X (Copy 2)": one printer, several queues, and the one that
+// answers moves with the cable. minn's DP27 printed on "(Copy 1)" until
+// 2026-12-04; then that queue went, the page took the printer for missing,
+// pinned "DP27 Label Printer" and 122 of 148 jobs failed there. Any queue of
+// the family is that printer on this computer.
+const COPY_RE = /\s*\(copy \d+\)\s*$/i;
+export const queueFamily = (name) => String(name || '').trim().replace(COPY_RE, '').toLowerCase();
+const QUEUE_KEY = 'erp_print_queue:'; // + family: the queue that last printed here
+
+// reuse: a run of labels reads the tray's list once, not once per label.
+let trayList = [], trayAt = 0;
+async function trayPrinters(reuse = false) {
+  if (!window.PrintAgent?.isConnected?.()) return null;
+  if (reuse && Date.now() - trayAt < 5000) return trayList;
+  try { trayList = ((await window.PrintAgent.listOSPrinters()) || []).map(n => String(n).trim()); } catch (_) { return null; }
+  trayAt = Date.now();
+  return trayList;
+}
+
 // installedHere (310.2) is false only when PrintBridge lists this computer's
-// printers and the record's Windows printer is not one of them (Windows
-// matches names without case). No tray, no list or no name: true, and the
-// print itself says what is wrong.
+// printers and none of them is the record's Windows printer or another queue
+// of it (453.2; Windows matches names without case). No tray, no list or no
+// name: true, and the print itself says what is wrong.
 export async function installedHere(printer) {
-  const name = String((printer && printer.os_printer_name) || '').trim().toLowerCase();
-  if (!name || !window.PrintAgent?.isConnected?.()) return true;
-  let list = [];
-  try { list = (await window.PrintAgent.listOSPrinters()) || []; } catch (_) { return true; }
-  return !list.length || list.some(n => String(n).trim().toLowerCase() === name);
+  const name = String((printer && printer.os_printer_name) || '').trim();
+  if (!name) return true;
+  const list = await trayPrinters();
+  return !list || !list.length || list.some(n => queueFamily(n) === queueFamily(name));
+}
+
+// queuesFor (453.2) is the order a printer's queues are tried on this
+// computer: the one that last printed here, the record's own, then the rest.
+// Just the record's name when the tray cannot list its printers.
+export async function queuesFor(printer, reuse = false) {
+  const name = String((printer && printer.os_printer_name) || '').trim();
+  const list = name ? await trayPrinters(reuse) : null;
+  const family = (list || []).filter(n => queueFamily(n) === queueFamily(name));
+  if (!family.length) return name ? [name] : [];
+  let last = '';
+  try { last = localStorage.getItem(QUEUE_KEY + queueFamily(name)) || ''; } catch (_) { /* storage blocked */ }
+  const rank = (n) => (n === last ? 0 : n.toLowerCase() === name.toLowerCase() ? 1 : 2);
+  return family.sort((a, b) => rank(a) - rank(b));
+}
+
+// The queue failed, not the job: gone, off, or its driver refused a page.
+// "StretchDIBits failed" carries a stale Windows error text after it, so the
+// call's name is matched, never that text (453.3).
+const GONE_RE = /(off or unplugged|cannot find printer|no printer named|invalid printer name|openprinter)/i;
+const DRAW_RE = /(stretchdibits failed|startdoc failed|startpage failed|endpage failed|enddoc failed|did not take the page)/i;
+export const queueFailed = (msg) => GONE_RE.test(msg) || DRAW_RE.test(msg);
+
+// printOn (453.2, 453.3) sends items to a Printer record's printer through
+// whichever of its queues takes them, for every PrintBridge print: a refused
+// page is tried once more on the same queue after a moment, a queue that is
+// gone or keeps refusing passes the job to the next. The queue that printed is
+// remembered on this computer, and saved as its printer for the kind when it is
+// not the record's own. log(queue, detail) is told each failed try, with this
+// computer's queues, so the next failure can be read on the server. Returns the
+// queue; throws the printer's own error when the job itself was refused, or
+// one that says what to check when every queue failed.
+export async function printOn(printer, items, copies, { kind = '', location = '', log = null, reuse = false } = {}) {
+  const own = String((printer && printer.os_printer_name) || '').trim();
+  const queues = await queuesFor(printer, reuse);
+  const where = async () => ` · computer ${await printComputer()} · queues here: ${trayList.join(' | ') || 'not listed'}`;
+  let lastMsg = '';
+  for (const q of queues) {
+    for (let again = 0; again < 2; again++) {
+      try {
+        await window.PrintAgent.printItems(q, items, copies);
+        try { localStorage.setItem(QUEUE_KEY + queueFamily(own), q); } catch (_) { /* storage blocked */ }
+        if (kind && q.toLowerCase() !== own.toLowerCase()) rememberQueue(kind, location, own, q, printer.printer_language).catch(() => {});
+        return q;
+      } catch (err) {
+        lastMsg = (err && err.message) || String(err);
+        if (log) await log(q, lastMsg + await where());
+        if (!queueFailed(lastMsg)) throw err;
+        if (again || !DRAW_RE.test(lastMsg)) break;
+        await new Promise(r => setTimeout(r, 1500));
+      }
+    }
+  }
+  const e = new Error(`${own.replace(COPY_RE, '') || 'The printer'} did not take the job. Check it is switched on, has labels or paper, and its cable is in, then Retry.`);
+  e.plain = true;
+  e.detail = lastMsg;
+  throw e;
+}
+
+// rememberQueue saves the queue that printed as this computer's printer for
+// the kind, only when the kind already goes to that printer here (a printer
+// picked for one print does not become the kind's).
+async function rememberQueue(kind, location, own, queue, language) {
+  const computer = await printComputer();
+  const qs = new URLSearchParams({ computer, kind, location: storeCode(location) });
+  const res = await window.apiFetch(`/api/v1/print/agent/assignments?${qs}`);
+  const now = res && res.ok ? (await res.json()).printer : null;
+  if (!now || queueFamily(now.os_printer_name) !== queueFamily(own)) return;
+  await window.apiFetch('/api/v1/print/agent/assignments', {
+    method: 'POST',
+    body: JSON.stringify({ computer, location: storeCode(location), print_kind: kind, os_printer_name: queue, printer_language: language || languageFor(kind, queue) })
+  });
 }
 
 // computerPrinters (213.1) is every printer this computer has chosen for any
@@ -101,7 +192,8 @@ export async function computerPrinters() {
 
 function autoPick(kind, printers, def) {
   const plain = (n) => !RECEIPT_RE.test(n) && !LABEL_RE.test(n) && !VIRTUAL_RE.test(n) && !THERMAL_RE.test(n);
-  const only = (list) => (list.length === 1 ? list[0] : '');
+  // 453.2: the queues of one printer are one choice; printOn finds the one that answers.
+  const only = (list) => (list.length && list.every(n => queueFamily(n) === queueFamily(list[0])) ? list[0] : '');
   if (kind === 'Receipt') return only(printers.filter(n => RECEIPT_RE.test(n)));
   if (kind === 'Sticker' || kind === 'Shipping Label') return only(printers.filter(n => LABEL_RE.test(n)));
   if (def && plain(def)) return def;

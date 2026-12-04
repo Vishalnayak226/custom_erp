@@ -1140,7 +1140,7 @@
     inspect: 'store-inspect.js',
   };
   const loadedModules = {};
-  const loadModule = (file) => loadedModules[file] || (loadedModules[file] = import(`./${file}?v=6`).catch((e) => { delete loadedModules[file]; throw e; }));
+  const loadModule = (file) => loadedModules[file] || (loadedModules[file] = import(`./${file}?v=7`).catch((e) => { delete loadedModules[file]; throw e; }));
 
   // ctx is what a module may use of the shell.
   const ctx = {

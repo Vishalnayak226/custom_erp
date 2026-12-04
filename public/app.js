@@ -406,7 +406,7 @@ const loadedViewModules = new Map();
 const viewModuleLoadAttempts = new Map();
 // 53.17: VIEW_MODULE_VERSION busts lazy view modules' cache after a deploy (the release bumps it
 // with index.html's app.js?v=); viewModuleCacheBust is set by Reset so it re-fetches them too.
-const VIEW_MODULE_VERSION = '113';
+const VIEW_MODULE_VERSION = '114';
 let viewModuleCacheBust = '';
 function loadViewModule(src) {
   if (loadedViewModules.has(src)) return loadedViewModules.get(src);
@@ -2476,9 +2476,9 @@ function tableHeadings(table) {
 function itemDetailLines(it, heads = []) {
   const has = re => heads.some(h => re.test(h));
   const ids = [
-    !has(/design/) && it.design_no && ['Design No', it.design_no],
-    !has(/combination/) && it.code && ['Combination ID', it.code],
-    !has(/barcode/) && it.barcode && it.barcode !== it.code && ['Barcode', it.barcode]
+    !has(/\bdesign\b/) && it.design_no && ['Design No', it.design_no],
+    !has(/\bcombination\b/) && it.code && ['Combination ID', it.code],
+    !has(/\bbarcode\b/) && it.barcode && it.barcode !== it.code && ['Barcode', it.barcode]
   ].filter(Boolean);
   const attrs = (it.attrs || []).filter(a => a.value && !heads.includes(String(a.label || '').toLowerCase()) && !heads.includes(String(a.code || '').toLowerCase()))
     .map(a => [a.label || a.code, a.value]);

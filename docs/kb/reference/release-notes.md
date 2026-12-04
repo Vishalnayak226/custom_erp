@@ -19,11 +19,13 @@ applies_to: source registries; not release acceptance
 
 # Release notes
 
-Generated from `docs/project_ledger.md`'s own Stage sections - the newest **207** of **436** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+Generated from `docs/project_ledger.md`'s own Stage sections - the newest **207** of **437** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
 
 ## 2026-12-04
 
-**"push & release" / "i asked another thread to push" / "co-orfidate and do at one" - release 0.38.0, deployed together with ask 451's release** *(release/scripts/Invoke-Release.ps1, release/README.md; ask 450, erp-8e; 450.2 Done; 450.1, 450.3 Built, not verified)*
+**"Fix the UI isue" / "Read the minn log. They complaint the print bridge is coming and going" / "I need all permssion at my end to read all the table and log" / "Take time but build solid" - one printer across its Windows queues, and item detail lines that stop repeating a column** *(public + guides + guard test + tools; ask 453, erp-3d; 453.1-453.3 Done, 453.4 Built, not verified)*
+
+**"push & release" / "i asked another thread to push" / "co-orfidate and do at one" - release 0.38.0, deployed together with ask 451's release** *(release/scripts/Invoke-Release.ps1, release/README.md; ask 450, erp-8e; 450.1, 450.2 Done; 450.3 Built, not verified)*
 
 **"Wht is is in minn. Fix it" / "never failing never complaining erp needed" - the record-read limit never stops a screen** *(server + public + guides, ask 451, erp-70)*
 
@@ -516,8 +518,4 @@ Detail is in the tracker under *OPS › Repository & developer tooling* (103.1, 
 **"Start next 20 open items building" - the ledger in the caller's transaction, 18 more keyed routes, locked-record answers, stated import totals, the reason-code catalogue, faster screen switches, long lists that filter every row, full-disk safety, Go 1.27.4 with govulncheck blocking, the upgrade channel, history / binary / backup secret scans, a bigger synthetic client** *(code + tests + guides, session erp-8c; released in 0.23.0 `1c026d1`, not yet deployed)*
 
 What changes for existing clients: reversing a journal voucher is one step and a second reversal is refused; editing a dispatched challan or a posted purchase return says what to do instead of a bare refusal; an opening-balance import can state its totals and approval refuses a file that does not tie; reason codes gain **Also used in**, **Severity** and **Needs a note**, plus 23 starter codes, and with codes required a transfer shortfall or a sales return needs a code; a second sign-off on a cutover pack is refused; switching back to an open screen no longer redraws its star and views twice; a filter or sort on a long list includes every row; a full disk leaves no partial audit archive or logo; new clients get every starter reason code; backups are written owner-only with the key kept off the command line (the restore drill too); Deploy honours the host's `UPGRADE_CHANNEL`.
-
-**"All approved" - the twelve ask-162 decisions taken as recommended; seven built: store-only material issue, a reason to close a period that is not ready, a role-aware sidebar, server-side sign-out and idle limit, rehearsal on for new clients, a release-evidence schedule, a footprint entry per release** *(code + tests + guides, session erp-e7; shipped in release 0.23.0, `1c026d1`)*
-
-What changes for existing clients: a Cashier no longer sees **Issue** / **Return unused** on Material Issue (Store Manager and HR/Admin do); closing a period with a failing check asks for a reason; the sidebar hides Trial balance, Chart of accounts, WMS labour and four PIM pages from roles that cannot read them; **Sign Out** now ends the session on the server. Unchanged unless a client chooses: the server idle limit is 0 (off); `platform.require_rehearsal` stays Off for existing clients (new clients start On).
 
