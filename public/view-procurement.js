@@ -183,9 +183,14 @@ async function decideApprovalInner(doctype, documentId, decision) {
 // the line editor, the preview debounce and the save handler all read one
 // object - the same shape the API takes, so saving is a POST of this plus the
 // serialised lines and no field-by-field assembly.
-let poDraft = null;
+// 446.1: it is kept in this browser until it is saved, cancelled or Reset
+// (keepWorkOf, app.js), so a reload draws it again; poDraftWho is whose it is.
+const poKept = () => { const k = globalThis.keptWork?.('po'); return k && typeof k === 'object' ? { ...newPODraft(), ...k } : null; };
+const poHasWork = d => !!d && (!!d.id || d.lines?.length > 0 || !!d.vendor || !!d.contract || !!d.entry?.sku || !!d.entry?.text);
+let poDraft = poKept();
+let poDraftWho = globalThis.keepWho?.() || '';
 // 297.1: a new build waits while a PO is half typed (it outlives a screen change).
-globalThis.holdUpdateWhile?.('po', () => !!poDraft && (poDraft.lines?.length > 0 || !!poDraft.vendor || !!poDraft.entry?.sku));
+globalThis.holdUpdateWhile?.('po', () => poHasWork(poDraft));
 let poPreview = null;
 let poPreviewTimer = null;
 
@@ -394,13 +399,18 @@ function poPageHead(count) {
 }
 
 async function renderPurchaseOrdersView(container) {
+  // 446.1: a sign-out and in on this page since: the PO is the new person's kept one.
+  const who = globalThis.keepWho?.() || '';
+  if (who !== poDraftWho) { poDraft = poKept(); poPreview = null; poDraftWho = who; }
   if (!poDraft) poDraft = newPODraft();
+  globalThis.keepWorkOf?.('po', () => (poHasWork(poDraft) ? poDraft : null));
   poPage = txnPageOf('po-composer', 'history');
 
   const screen = document.createElement('div');
   screen.className = poPage === 'history' ? 'txn-screen txn-on-landing' : 'txn-screen';
   screen.id = 'po-composer';
   screen.dataset.landing = 'history';
+  screen.dataset.keepsWork = ''; // 446.1: kept whole, so shortcuts.js offers no draft of its own
   container.appendChild(screen);
   if (poPage === 'new') {
     renderPOComposer(screen);
@@ -578,7 +588,7 @@ window.deletePurchaseOrder = async function(poId, poNumber) {
   const res = await apiFetch(`/api/v1/doc/PurchaseOrder/${encodeURIComponent(poId)}`, { method: 'DELETE' });
   if (!res) return;
   if (!res.ok) { await showApiError(res, 'Failed to delete the purchase order.', 'Delete Purchase Order'); return; }
-  if (poDraft && poDraft.id === poId) { poDraft = newPODraft(); poPreview = null; }
+  if (poDraft && poDraft.id === poId) { poDraft = newPODraft(); poPreview = null; globalThis.keepWorkNow?.(); }
   showToast(`Purchase order ${poNumber} deleted.`);
   renderView('purchase-orders');
 };
@@ -955,7 +965,7 @@ function renderPOComposer(panel) {
         <input type="number" id="po-entry-mrp" class="form-input num" min="0" step="1" placeholder="&mdash;">
       </div>
       <button class="btn btn-primary btn-sm" id="po-entry-add" type="button" title="Add to the PO (Enter)">Add</button>
-      <button class="btn btn-outline btn-sm" id="po-entry-upload" type="button" title="Design Number, Combination, Qty">Upload lines</button>
+      <button class="btn btn-outline btn-sm" id="po-entry-upload" type="button" title="Design Number, Combination, Qty, Purchase Price, MRP">Upload lines</button>
     </div>
     <div id="po-entry-error" class="po-line-error hidden"></div>
     <div id="po-entry-attrs" class="po-entry-attrs hidden"></div>
@@ -975,7 +985,7 @@ function renderPOComposer(panel) {
   document.removeEventListener('keydown', window.poShortcutKeys);
   window.poShortcutKeys = (e) => {
     if (!document.getElementById('po-entry')?.offsetParent) return;
-    const key = e.key.toLowerCase();
+    const key = (e.key || '').toLowerCase();
     if (e.ctrlKey && !e.altKey && !e.shiftKey && key === 'd') { e.preventDefault(); addPOEntry(); }
     else if (e.altKey && !e.ctrlKey && key === 'r') { e.preventDefault(); document.getElementById('reset-btn')?.click(); }
   };
@@ -1235,21 +1245,23 @@ async function poAgreementPrice(d, line) {
   return p && p.sku === line.sku && Number(p.rate) > 0 ? p : null;
 }
 
-// Stage 85.E8 (77.14): lines from a file - Design Number, Combination, Qty.
-// The shared Upload lines dialog lists every row it cannot use; the rest come
-// onto the PO at the vendor agreement's price where one covers them (one
-// preview for the lot), else with the price blank to fill in.
+// Stage 85.E8 (77.14): lines from a file - Design Number, Combination, Qty,
+// and (447.1) Purchase Price and MRP, as typed in the entry row. The shared
+// Upload lines dialog lists every row it cannot use; the rest come onto the PO
+// at the file's price, else at the vendor agreement's where one covers them
+// (one preview for the lot), else with the price blank to fill in.
 async function uploadPOLines() {
   const pickers = await loadViewModule('/view-pickers.js?v=1');
-  pickers.openLineUpload({ title: 'Upload PO lines', template: 'purchase-order', design: true, onRows: async (rows) => {
+  pickers.openLineUpload({ title: 'Upload PO lines', template: 'purchase-order', design: true, prices: true, onRows: async (rows) => {
     const d = poDraft;
-    const lines = rows.map(r => ({ sku: r.sku, qty: String(r.qty), rate: '', mrp: '' }));
-    if (d.vendor) {
+    const lines = rows.map(r => ({ sku: r.sku, qty: String(r.qty), rate: Number(r.rate) > 0 ? String(r.rate) : '', mrp: Number(r.mrp) > 0 ? String(r.mrp) : '' }));
+    const unpriced = lines.filter(l => !l.rate);
+    if (d.vendor && unpriced.length) {
       const res = await apiFetch('/api/v1/procurement/purchase-order/preview', {
-        method: 'POST', body: JSON.stringify(poDraftPayload({ ...d, lines: [...d.lines, ...lines] }))
+        method: 'POST', body: JSON.stringify(poDraftPayload({ ...d, lines: [...d.lines, ...unpriced] }))
       });
-      const out = res && res.ok ? ((await res.json()).lines || []).slice(-lines.length) : [];
-      lines.forEach((l, i) => {
+      const out = res && res.ok ? ((await res.json()).lines || []).slice(-unpriced.length) : [];
+      unpriced.forEach((l, i) => {
         const p = out[i];
         if (p && p.sku === l.sku && Number(p.rate) > 0) { l.rate = String(p.rate); l.agreement_rate = p.agreement_rate || ''; }
       });
@@ -1436,11 +1448,13 @@ function renderPOLines() {
     const derived = (v, suffix = '') => (v === undefined || v === null || v === '' ? '<span class="text-muted">&mdash;</span>' : escapeHTMLText(String(v)) + suffix);
     const first = !!(g && g.design && g.rows[0] === i);
     const cls = [p.error && 'po-line-flagged', first && 'po-design-first'].filter(Boolean).join(' ');
+    const itemBox = `<input type="text" class="form-input" data-po-field="sku" value="${escapeHTMLText(line.sku)}" placeholder="Search item..." title="${escapeHTMLText(p.item_name || '')}">`;
+    // 448.1: a design's first line carries a pencil that changes its item name.
     return `
       <tr data-po-line="${i}"${cls ? ` class="${cls}"` : ''}>
         <td class="po-derived num">${sr}</td>
         <td>
-          <input type="text" class="form-input" data-po-field="sku" value="${escapeHTMLText(line.sku)}" placeholder="Search item..." title="${escapeHTMLText(p.item_name || '')}">
+          ${first ? `<span class="po-item-cell">${itemBox}<button type="button" class="po-design-edit" data-po-item-name="${escapeHTMLText(g.design)}" title="Change the item name" aria-label="${escapeHTMLText(`Change the item name of design ${g.design}`)}">✎</button></span>` : itemBox}
           ${err}${poLineNotes(p)}${poPackBox(line, p)}
         </td>
         <td class="po-derived">${first ? designCell(g) : derived(p.design)}</td>
@@ -1513,6 +1527,9 @@ function renderPOLines() {
 
   body.querySelectorAll('[data-po-edit-design]').forEach(btn => {
     btn.addEventListener('click', () => editPODesign(btn.getAttribute('data-po-edit-design')));
+  });
+  body.querySelectorAll('[data-po-item-name]').forEach(btn => {
+    btn.addEventListener('click', () => changePODesignItemName(btn.getAttribute('data-po-item-name')));
   });
 
   body.querySelectorAll('[data-po-remove]').forEach(btn => {
@@ -1979,13 +1996,112 @@ async function loadPODesign(code) {
   renderPOEntryAttrs();
 }
 
+// 448.1 (the owner: "Edit of item name not happening if did mistake. i have
+// to delete. Do necessary to edit there it self"): the pencil beside a
+// design's first item changes its item name. A design this PO made
+// (poDraft.made) is renamed in place: it and its combinations take the new
+// name, HSN, GST and category, and the lines stay as they are. Any other
+// design may be on other records, so it is not touched: it opens in the entry
+// row under the new name (editPODesign), and Add makes a new design there.
+async function changePODesignItemName(design) {
+  const fam = await lookupLinkDoc('ProductFamily', design);
+  if (!fam || !fam.item_name) {
+    showToast(`Design ${design} has no item name - change its lines instead.`, { variant: 'warning' });
+    return;
+  }
+  const inm = await askPOItemName();
+  const code = inm ? (inm.code || inm.id) : '';
+  if (!code || code === fam.item_name) return;
+  const hsn = String(inm.hsn_code || '').trim();
+  const gst = Number(inm.gst_rate);
+  if (!hsn || inm.gst_rate === '' || inm.gst_rate == null || isNaN(gst)) {
+    await showCustomAlert(`${inm.name} has no HSN / GST yet - open it under Setup and fill them in once; every design under it then uses them.`, 'Change item name');
+    return;
+  }
+  const famId = fam.id || fam.code;
+  if (!(poDraft.made || []).some(c => c && [fam.id, fam.code, design].includes(c))) {
+    await editPODesign(design, code);
+    return;
+  }
+  const old = await lookupLinkDoc('ItemName', fam.item_name);
+  const oldName = String((old && old.name) || '');
+  const famName = String(fam.name || '');
+  const name = oldName && famName.startsWith(oldName) ? inm.name + famName.slice(oldName.length) : inm.name;
+  const res = await apiFetch(`/api/v1/doc/ProductFamily/${encodeURIComponent(famId)}`, {
+    method: 'POST', body: JSON.stringify({ item_name: code, name, hsn_code: hsn, gst_rate: gst })
+  });
+  if (!res) return;
+  if (!res.ok) { await showApiError(res, `Design ${design} could not be renamed.`, 'Change item name'); return; }
+  const dRes = await apiFetch(`/api/v1/procurement/design/${encodeURIComponent(fam.code || famId)}`);
+  const combos = dRes && dRes.ok ? ((await dRes.json()).combinations || []) : [];
+  const failed = [];
+  for (const c of combos) {
+    const r = await apiFetch(`/api/v1/doc/Item/${encodeURIComponent(c.sku)}`, {
+      method: 'POST', body: JSON.stringify({ name: inm.name, category: inm.category || undefined, hsn_code: hsn, gst_rate: gst })
+    });
+    if (!r || !r.ok) failed.push(c.sku);
+  }
+  // The names shown come from the lookup cache (app.js): drop the old ones.
+  if (typeof linkDocCache !== 'undefined') {
+    [design, fam.id, fam.code].forEach(k => linkDocCache.delete(`ProductFamily|${k}`));
+    combos.forEach(c => linkDocCache.delete(`Item|${c.sku}`));
+  }
+  renderPOLines();
+  schedulePOPreview();
+  if (failed.length) showToast(`Design ${design} is now ${inm.name}, but ${failed.join(', ')} kept the old name - try again.`, { variant: 'warning' });
+  else showToast(`Design ${design} is now ${inm.name}.`, { variant: 'success' });
+}
+
+// askPOItemName: the item name to change to, picked from the list or created
+// there (+ Create); null when the dialog is closed.
+function askPOItemName() {
+  return new Promise(resolve => {
+    document.getElementById('po-item-name-dialog')?.remove();
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay open';
+    overlay.id = 'po-item-name-dialog';
+    overlay.innerHTML = `
+      <div class="modal-container s-6a9c85" role="dialog" aria-modal="true" aria-labelledby="po-item-name-title">
+        <div class="modal-header"><h3 class="modal-title" id="po-item-name-title">Change item name</h3>
+          <button type="button" class="modal-close" aria-label="Close dialog" data-pin-close>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button></div>
+        <div class="modal-body">
+          <div class="form-group"><label class="form-label" for="po-item-name-new">Item name</label>
+            <input type="text" id="po-item-name-new" class="form-input" autocomplete="off" placeholder="Pick or create the right one"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline" data-pin-close>Cancel</button>
+          <button type="button" class="btn btn-primary" data-pin-ok disabled>Change</button></div>
+      </div>`;
+    document.body.appendChild(overlay);
+    let picked = null;
+    const done = (v) => { overlay.remove(); resolve(v); };
+    const input = overlay.querySelector('#po-item-name-new');
+    const ok = overlay.querySelector('[data-pin-ok]');
+    overlay.querySelectorAll('[data-pin-close]').forEach(b => b.addEventListener('click', () => done(null)));
+    overlay.addEventListener('keydown', e => { if (e.key === 'Escape') done(null); });
+    attachLinkTypeahead(input, 'ItemName', {
+      noSetupHint: true,
+      onPick: (doc) => { picked = doc; input.value = doc.name || doc.code || doc.id; ok.disabled = false; },
+      // + Create opens the item name's own form: this dialog steps aside meanwhile.
+      onCreate: (typed) => { overlay.hidden = true; return Promise.resolve(openQuickCreate('ItemName', typed)).finally(() => { overlay.hidden = false; }); },
+    });
+    input.addEventListener('input', () => { picked = null; ok.disabled = true; });
+    ok.addEventListener('click', () => done(picked));
+    input.focus();
+  });
+}
+
 // editPODesign: Stage 126.3 (the user: "Need a edit button once created
 // item"). A design already on the PO opens again in the Add row - its item
 // name, the design loaded, one variant row per combination on this PO with
 // that line's qty / price / MRP. Update puts the rows back where those lines
 // were (a new colour or size is a new combination); Cancel edit leaves the
 // lines as they were.
-async function editPODesign(design) {
+// 448.1: with renameTo (another item name) the design opens under that name
+// with no design loaded, so Add makes a new design there and its combinations,
+// and puts them where the old lines were - the old design is left as it is.
+async function editPODesign(design, renameTo = '') {
   const previewLines = (poPreview && poPreview.lines) || [];
   const lines = poDraft.lines.filter((l, i) => (previewLines[i] || {}).design === design);
   if (!lines.length) return;
@@ -1995,7 +2111,7 @@ async function editPODesign(design) {
     showToast(`Design ${design} has no item name, so it cannot open in the entry row - change its qty and prices in the lines.`, { variant: 'warning' });
     return;
   }
-  await enterPODesignMode(fam.item_name);
+  await enterPODesignMode(renameTo || fam.item_name);
   const d = poDesign;
   if (!d || !d.itemName) return;
   await loadPODesign(fam.code || fam.id || design);
@@ -2020,6 +2136,7 @@ async function editPODesign(design) {
   }
   d.vrows = rows;
   d.editing = { design, skus };
+  if (renameTo) { d.loaded = null; d.designNumber = ''; } // 448.1: a new design, numbered on Add
   // The row's price and MRP start as the first line's; each row keeps its own.
   ['rate', 'mrp'].forEach(f => {
     d[f] = rows[0][f] || '';
@@ -2147,6 +2264,7 @@ async function createPODesign() {
     if (!fRes.ok) return fail(await getErrorMessage(fRes, 'Could not create the design.'));
     const created = await fRes.json();
     designCode = created.id;
+    poDraft.made = [...(poDraft.made || []), designCode]; // 448.1: this PO's own, so its item name may be changed in place
     d.designs.push({ code: designCode, id: designCode, design_number: typedNo, name: designName });
     d.designs.sort((a, b) => poDesignLabel(a).localeCompare(poDesignLabel(b), undefined, { numeric: true }));
   }
@@ -2671,6 +2789,7 @@ async function savePurchaseOrderInner() {
   }
   poDraft = newPODraft();
   poPreview = null;
+  globalThis.keepWorkNow?.(); // 446.1: saved, so no longer kept
   // To History, where the saved PO's next steps are (Submit, Print, Send).
   showPOPage('history');
   // Stage 139: the after-save bar (shortcuts.js), as txnDone() raises it.
@@ -2917,12 +3036,56 @@ let grnPOLineContext = {};
 // line keeps them as item_values; posting puts them on its batch.
 let grnAskedFields = [];
 
+// 446.2: the New goods receipt is kept in this browser until it is saved or
+// Reset (keepWorkOf, app.js), so a reload, or a look at another screen, draws
+// it again. Its boxes are kept by id: the head, the challan and transport, and
+// the entry row; the charges and the lines as the screen holds them.
+let grnReceiptSaved = false;
+const grnFieldDefault = f => (f.tagName === 'SELECT' ? (([...f.options].find(o => o.defaultSelected) || f.options[0] || {}).value ?? '') : f.defaultValue);
+const grnReceiptFields = screen => [...screen.querySelectorAll(':scope > [data-pane="new"] :is(input, select, textarea)[id], :scope > .txn-bar .txn-pops :is(input, select, textarea)[id]')]
+  .filter(f => !f.closest('#grn-charges') && !/^(file|button|submit|hidden)$/.test(f.type));
+function grnReceiptWork(screen) {
+  if (grnReceiptSaved) return null;
+  const fields = {};
+  grnReceiptFields(screen).forEach(f => { if (f.value !== grnFieldDefault(f)) fields[f.id] = f.value; });
+  const charges = screen.querySelector('#grn-charges input[name="charges"]')?.value || '';
+  const poBox = screen.querySelector('#grn-po');
+  const work = { fields, lines: grnLineItems, pos: grnPOs, poLineContext: grnPOLineContext, asn: grnLoadedASNId, gate: grnGateEntryId,
+    charges: charges === '[]' ? '' : charges, poBox: { id: poBox?.dataset.poId || '', label: poBox?.dataset.poLabel || '' },
+    vendorFixed: !!screen.querySelector('#grn-vendor')?.readOnly };
+  return work.lines.length || work.pos.length || work.asn || work.gate || work.charges || Object.keys(fields).length ? work : null;
+}
+function restoreGRNFields(screen, fields) {
+  grnReceiptFields(screen).forEach(f => { if (fields[f.id] !== undefined) f.value = fields[f.id]; });
+}
+function restoreGRNReceipt(screen, kept) {
+  grnLineItems = Array.isArray(kept.lines) ? kept.lines : [];
+  grnPOs = Array.isArray(kept.pos) ? kept.pos : [];
+  grnPOLineContext = kept.poLineContext && typeof kept.poLineContext === 'object' ? kept.poLineContext : {};
+  grnLoadedASNId = kept.asn || '';
+  grnGateEntryId = kept.gate || '';
+  const fields = kept.fields || {};
+  restoreGRNFields(screen, fields);
+  const poBox = screen.querySelector('#grn-po');
+  if (poBox && kept.poBox && kept.poBox.label) { poBox.dataset.poId = kept.poBox.id; poBox.dataset.poLabel = kept.poBox.label; }
+  if (kept.vendorFixed) screen.querySelector('#grn-vendor').readOnly = true;
+  renderGRNPOChips();
+  syncGRNStockTo();
+  if (fields['grn-line-sku']) populateGRNBatchRow().catch(() => {});
+  txnPopGroups(screen); // 410.1: recount the filled transport
+}
+
 async function renderGRNWorkbenchView(container) {
   const res = await apiFetch('/api/v1/doc/GRN?sort=recent'); // 267.11: newest first, past 500 too
   if (!res) return;
   if (!res.ok) { renderErrorPanel(container, 'Failed to load goods receipts.', () => renderView('grn')); return; }
   const grns = await res.json();
   state.docData = grns;
+  // 446.2: what the last drawing of this page holds is written first, then
+  // read back - the page is drawn from the kept copy.
+  globalThis.keepWorkNow?.();
+  const kept = globalThis.keptWork?.('grn');
+  grnReceiptSaved = false;
   grnLineItems = [];
   grnLoadedASNId = '';
   grnPOs = [];
@@ -2942,6 +3105,7 @@ async function renderGRNWorkbenchView(container) {
   screen.className = 'txn-screen';
   screen.id = 'grn-screen';
   screen.dataset.landing = 'history';
+  screen.dataset.keepsWork = ''; // 446.2: kept whole, so shortcuts.js offers no draft of its own
   screen.innerHTML = `
     <div class="txn-bar">
       ${txnPageTitle({ screen: 'grn-screen', title: 'Goods Receipt', page: 'New goods receipt', count: grns.length })}
@@ -2951,7 +3115,7 @@ async function renderGRNWorkbenchView(container) {
       <!-- 410.1: the charges and the vendor's challan and transport open in
            popups from the bar; the head keeps one shape. -->
       <div class="txn-pops txn-main-only">
-        ${chargeRowsHTML('grn-charges', '')}
+        ${chargeRowsHTML('grn-charges', kept?.charges || '')}
         <!-- Stage 130.16 (74.3.2): the vendor's challan and the transport. -->
         <details class="txn-pop" id="grn-logistics" data-pop-title="Supplier documents and transport">
           <summary>Challan &amp; transport</summary>
@@ -3140,10 +3304,11 @@ async function renderGRNWorkbenchView(container) {
   txnOnPage('grn-screen', showGRNScreenPage);
 
   attachLinkTypeahead(document.getElementById('grn-vendor'), 'Vendor');
-  attachGRNBeforePOBox();
+  // 446.2: the no-PO reason box is drawn later; a kept reason goes back in then.
+  attachGRNBeforePOBox().then(() => { if (kept && kept.fields) restoreGRNFields(screen, kept.fields); }).catch(() => {});
   // Stage 148.16: the server hides this field until the Memo stock module is on.
   docHasField('GRN', 'memo_stock').then(on => document.getElementById('grn-memo-box')?.classList.toggle('hidden', !on));
-  mountChargeRows('grn-charges', '');
+  mountChargeRows('grn-charges', kept?.charges || '');
   txnPopGroups(screen); // 410.1: the challan and transport open in a popup
   // 410.4: the PO box lists the picked vendor's pending POs only, and opens on
   // that list as soon as the vendor is picked; picking one loads it.
@@ -3190,6 +3355,8 @@ async function renderGRNWorkbenchView(container) {
   grnSerialTracked = {};
   grnCatchWeight = {};
 
+  if (kept && typeof kept === 'object') restoreGRNReceipt(screen, kept);
+  globalThis.keepWorkOf?.('grn', () => grnReceiptWork(screen));
   renderGRNLinesList();
 
   let html = `
@@ -4315,6 +4482,9 @@ async function createGRNInner() {
   grnPOs = [];
   grnListStale = true;
   grnGateEntryId = '';
+  // 446.2: saved, so no longer kept. The New page is drawn afresh from the list.
+  grnReceiptSaved = true;
+  globalThis.keepWorkNow?.();
   if (saved.id) {
     await openGRNStepsPage(saved.id, false);
     return;

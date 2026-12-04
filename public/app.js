@@ -406,7 +406,7 @@ const loadedViewModules = new Map();
 const viewModuleLoadAttempts = new Map();
 // 53.17: VIEW_MODULE_VERSION busts lazy view modules' cache after a deploy (the release bumps it
 // with index.html's app.js?v=); viewModuleCacheBust is set by Reset so it re-fetches them too.
-const VIEW_MODULE_VERSION = '112';
+const VIEW_MODULE_VERSION = '113';
 let viewModuleCacheBust = '';
 function loadViewModule(src) {
   if (loadedViewModules.has(src)) return loadedViewModules.get(src);
@@ -1167,6 +1167,42 @@ let navUpdateArmedAt = 0;
 let updateTimer = 0;
 const updateHolds = new Map(); // name -> () => true while that screen holds unsaved work
 function holdUpdateWhile(name, busy) { updateHolds.set(name, busy); }
+// 446.1-446.3: work a screen holds before it is saved (a half-typed PO, a goods
+// receipt being keyed in) is kept in this browser, so a reload - F5, a new
+// build, a closed tab - draws it again. It goes when the screen saves or
+// cancels it, and with Reset. Kept per sign-in: one person never gets another's.
+// A screen registers keepWorkOf(name, read) when it draws; read() returns the
+// work, null when there is none, or undefined to leave the kept copy alone.
+const KEEP_PREFIX = 'erp_keep:';
+const keepReaders = new Map(); // name -> { who, read }
+let keepTimer = 0;
+function keepWho() { return `${localStorage.getItem('erp_tenant_id') || 'default'}:${localStorage.getItem('erp_username') || ''}`; }
+function keptWork(name) {
+  try { return JSON.parse(localStorage.getItem(`${KEEP_PREFIX}${keepWho()}:${name}`) || 'null'); } catch (_) { return null; }
+}
+function keepWorkOf(name, read) { keepReaders.set(name, { who: keepWho(), read }); }
+function keepWorkNow() {
+  clearTimeout(keepTimer);
+  if (!localStorage.getItem('erp_token')) return;
+  const who = keepWho();
+  keepReaders.forEach((r, name) => {
+    if (r.who !== who) return; // drawn before a sign-out: not this person's
+    let work;
+    try { work = r.read(); } catch (_) { return; }
+    if (work === undefined) return;
+    try {
+      if (work === null) localStorage.removeItem(`${KEEP_PREFIX}${who}:${name}`);
+      else localStorage.setItem(`${KEEP_PREFIX}${who}:${name}`, JSON.stringify(work));
+    } catch (_) { /* storage full or off: the work stays on screen only */ }
+  });
+}
+['input', 'change', 'click', 'keydown'].forEach(t => document.addEventListener(t, () => {
+  if (!keepReaders.size) return;
+  clearTimeout(keepTimer);
+  keepTimer = setTimeout(keepWorkNow, 400);
+}, { capture: true, passive: true }));
+window.addEventListener('pagehide', keepWorkNow);
+document.addEventListener('visibilitychange', () => { if (document.hidden) keepWorkNow(); });
 {
   const nativeFetch = window.fetch.bind(window);
   window.fetch = function (input, init) {
@@ -1363,8 +1399,29 @@ function waitForLine(ms, signal) {
     timer = setTimeout(() => done(true), navigator.onLine ? ms : Math.max(ms, 30000));
   });
 }
+// 451.2: a call the per-minute limit refused waits here, with a quiet strip
+// of its own (an answer to another call must not take it away).
+let limitWaiting = 0;
+function setBusyStrip(on) {
+  let strip = document.getElementById('busy-strip');
+  if (!on) { if (strip) strip.remove(); return; }
+  if (strip) return;
+  strip = document.createElement('div');
+  strip.id = 'busy-strip';
+  strip.setAttribute('role', 'status');
+  strip.textContent = 'Busy · continuing';
+  document.body.appendChild(strip);
+}
+function waitOrAbort(ms, signal) {
+  return new Promise(resolve => {
+    if (signal?.aborted) return resolve(false);
+    const onAbort = () => { clearTimeout(timer); resolve(false); };
+    const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(true); }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
-async function apiFetchOnce(url, options = {}, retried = false, netTry = 0) {
+async function apiFetchOnce(url, options = {}, limitTry = 0, netTry = 0) {
   const token = localStorage.getItem('erp_token');
   const isRead = !options.method || options.method === 'GET';
   const tenantID = localStorage.getItem('erp_tenant_id') || 'default';
@@ -1402,7 +1459,7 @@ async function apiFetchOnce(url, options = {}, retried = false, netTry = 0) {
       setNetRetryStrip(true);
       const go = await waitForLine(NET_RETRY_WAITS[netTry], viewSignal || options.signal);
       netWaiting--;
-      if (go) return apiFetchOnce(url, options, retried, netTry + 1);
+      if (go) return apiFetchOnce(url, options, limitTry, netTry + 1);
       if (!netWaiting) setNetRetryStrip(false);
       return null; // the view is gone
     }
@@ -1437,11 +1494,19 @@ async function apiFetchOnce(url, options = {}, retried = false, netTry = 0) {
     return null;
   }
   if (response.status === 429) {
-    // 47.11.2: a short Retry-After on a read is waited out once.
+    // 47.11.2, 451.2: the per-minute limit refuses a call before anything runs
+    // and says how long to wait (Retry-After), so the call - a read or a save -
+    // is waited out quietly and sent again while its screen is open: a user is
+    // never stopped or told about the app's own limit. At most two waits, then
+    // the message. A 429 without Retry-After is a handler's own and is shown.
     const wait = Number(response.headers.get('Retry-After')) || 0;
-    if (isRead && !retried && wait > 0 && wait <= 5) {
-      await new Promise(resolve => setTimeout(resolve, wait * 1000));
-      return apiFetchOnce(url, options, true);
+    if (wait > 0 && wait <= 65 && limitTry < 2) {
+      limitWaiting++;
+      setBusyStrip(true);
+      const go = await waitOrAbort(wait * 1000, viewSignal || options.signal);
+      if (!--limitWaiting) setBusyStrip(false);
+      if (go) return apiFetchOnce(url, options, limitTry + 1, netTry);
+      return null; // the view is gone
     }
     await showRateLimitToast(response);
     return null;
@@ -2143,6 +2208,44 @@ function lookupLinkDoc(doctype, ref) {
   return keepLinkDoc(key, pending);
 }
 
+// 451.1: the names of many references of one type in a few calls - an Item
+// through the describe call the detail lines already make (200 a call, not a
+// record read), any other type 20 references a read, by code and then by id.
+// One read per cell (by id, then a search) spent a session's 100 record reads
+// a minute on one list: minn's Sticker Printing history, an SKU a row, over
+// 1000 items. A reference neither read finds keeps its code.
+const LINK_BATCH = 20; // the most values one list filter takes (maxListFilterValues)
+async function linkNamesFor(doctype, refs) {
+  const names = new Map();
+  let todo = [];
+  for (const ref of new Set(refs)) {
+    const key = `${doctype}|${ref}`;
+    if (linkDocCache.has(key)) names.set(ref, linkDisplayName(await keepLinkDoc(key, linkDocCache.get(key))));
+    else todo.push(ref);
+  }
+  if (!todo.length) return names;
+  if (doctype === 'Item') {
+    const ids = await itemIdentities(todo);
+    todo.forEach(ref => { const it = ids.get(ref); if (it && it.name) names.set(ref, it.name); });
+    return names;
+  }
+  for (const field of ['code', 'id']) {
+    for (let i = 0; i < todo.length; i += LINK_BATCH) {
+      const chunk = todo.slice(i, i + LINK_BATCH);
+      const res = await apiFetch(`/api/v1/doc/${encodeURIComponent(doctype)}?${chunk.map(r => `${field}=${encodeURIComponent(r)}`).join('&')}&limit=${LINK_BATCH}`);
+      if (!res || !res.ok) break; // 422: the type has no such field
+      for (const d of (await res.json().catch(() => null)) || []) {
+        rememberLinkDoc(doctype, d);
+        const ref = chunk.find(r => r === String(d[field] ?? ''));
+        if (ref) names.set(ref, linkDisplayName(d));
+      }
+    }
+    todo = todo.filter(r => !names.has(r));
+    if (!todo.length) break;
+  }
+  return names;
+}
+
 // typedTextOf is what is visibly in the box - what the user typed, or the
 // name being shown - as opposed to .value, which on a name-display field is
 // the committed code.
@@ -2332,16 +2435,14 @@ async function sweepLinkNames(root, now) {
         t.el.title = t.ref;
       }
     };
-    // Past the first 1000 records of a type, fall back to a single lookup -
-    // bounded by what is on screen, at most a page of rows.
+    // Past the first 1000 records of a type, the names on screen are read
+    // together (451.1), never one read per cell.
     const misses = [];
     list.forEach(t => { const name = map.get(t.ref); if (!name && !map.complete) misses.push(t); else show(t, name); });
-    // 297.6: four lookups at a time, not one by one - on a slow line each is a
-    // round trip or two. The same code twice shares one lookup (linkDocCache).
-    let next = 0;
-    await Promise.all(Array.from({ length: Math.min(4, misses.length) }, async () => {
-      while (next < misses.length) { const t = misses[next++]; show(t, linkDisplayName(await lookupLinkDoc(doctype, t.ref))); }
-    }));
+    if (misses.length) {
+      const names = await linkNamesFor(doctype, misses.map(t => t.ref));
+      misses.forEach(t => show(t, names.get(t.ref)));
+    }
   }
   // 363.1, 375.1: an item in a table shows its full detail under its name -
   // Design No, Combination ID, barcode, then each attribute - all but what
@@ -5816,7 +5917,7 @@ function setupEventListeners() {
 
 // Reset (Stage 53.17): drops what Refresh and F5 keep (F5 reads the same
 // sessionStorage back) - the SWR cache, in-memory state, nav state, unsaved
-// screen work incl. the POS till. Keeps the session and theme, and refuses
+// screen work incl. the POS till and the kept PO and goods receipt (446). Keeps the session and theme, and refuses
 // while unsynced offline sales are queued (real sales, not cache).
 async function resetClientState() {
   // Guard first, before anything is cleared and before the user is asked to
@@ -5854,6 +5955,21 @@ async function resetClientState() {
   // 2. The sidebar's remembered shape. Left to rebuild from the fresh doctype
   //    list rather than from a remembered one that may name retired screens.
   try { localStorage.removeItem(NAV_STATE_KEY); } catch (e) { /* see above */ }
+
+  // 2b. 446: this person's kept work (a half-typed PO, a goods receipt). The
+  //     readers go first, so the screen code about to be dropped (step 5)
+  //     cannot write it back as the page hides.
+  keepReaders.clear();
+  clearTimeout(keepTimer);
+  try {
+    const mine = `${KEEP_PREFIX}${keepWho()}:`;
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(mine)) keys.push(key);
+    }
+    keys.forEach(k => localStorage.removeItem(k));
+  } catch (e) { /* see above */ }
 
   // 3. In-memory caches. Re-fetched immediately below; emptied first so a
   //    failed re-fetch shows an honest empty screen rather than stale rows

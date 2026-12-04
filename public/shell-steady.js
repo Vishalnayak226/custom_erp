@@ -38,11 +38,36 @@ try {
   sessionStorage.removeItem(KEY);
 } catch (e) { /* storage off */ }
 
+// 446: the copy shows what is typed, not only what each box was drawn with -
+// innerHTML keeps a box's value attribute, so a reload flashed the old figures
+// of a half-typed PO or goods receipt before the kept work came back. Taken
+// from a clone, so the live page (and its unsaved-work checks) is untouched.
+// A password box is never copied.
+function snapshotWithValues(root) {
+  try {
+    const copy = root.cloneNode(true);
+    const live = root.querySelectorAll('input, textarea, select');
+    const dup = copy.querySelectorAll('input, textarea, select');
+    const shown = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').get; // a name box's name, not its code
+    live.forEach((f, i) => {
+      const c = dup[i];
+      if (!c || c.tagName !== f.tagName) return;
+      if (f.tagName === 'TEXTAREA') c.textContent = f.value;
+      else if (f.tagName === 'SELECT') [...c.options].forEach((o, k) => o.toggleAttribute('selected', !!(f.options[k] && f.options[k].selected)));
+      else if (/^(checkbox|radio)$/.test(f.type)) c.toggleAttribute('checked', f.checked);
+      else if (!/^(password|file|hidden)$/.test(f.type)) c.setAttribute('value', shown.call(f));
+    });
+    return copy.innerHTML;
+  } catch (e) {
+    return root.innerHTML;
+  }
+}
+
 addEventListener('pagehide', () => {
   try {
     const app = document.getElementById('app-root'), root = document.getElementById('view-root');
     if (!app || app.classList.contains('hidden') || !root) { sessionStorage.removeItem(KEY); return; }
-    let view = root.getAttribute('aria-busy') ? '' : root.innerHTML;
+    let view = root.getAttribute('aria-busy') ? '' : snapshotWithValues(root);
     if (view.length > MAX_VIEW) view = '';
     // Object URLs die with the page; the redraw brings the pictures back.
     view = view.replace(/\ssrc="blob:[^"]*"/g, '');

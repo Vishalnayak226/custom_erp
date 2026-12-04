@@ -258,6 +258,9 @@ tr.grn-rate-diff td { background: var(--warning-soft-bg); }
    rule and carries the pencil that edits the design. */
 .po-lines tr.po-design-first td { border-top: 2px solid var(--border-color); }
 .po-design-cell { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+/* 448.1: a design's first item box with its change-item-name pencil. */
+.po-item-cell { display: flex; align-items: center; gap: 4px; }
+.po-item-cell > .form-input { flex: 1 1 auto; min-width: 0; }
 
 /* Stage 126: a picked item name reads as a value, not as a dimmed read-only
    box; a missing state asked in the supply banner. */

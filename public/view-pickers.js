@@ -454,7 +454,8 @@ async function openQuickCreateDialog(doctype, seedText) {
         gen.addEventListener('click', async () => {
           gen.disabled = true;
           const category = holder.querySelector('[name="category"]')?.value || ''; // 368.1: the category's length
-          const res = await apiFetch('/api/v1/pim/barcode/generate', { method: 'POST', body: JSON.stringify({ category }) });
+          const product_type = holder.querySelector('[name="product_type"]')?.value || ''; // 368.2: else the product type's
+          const res = await apiFetch('/api/v1/pim/barcode/generate', { method: 'POST', body: JSON.stringify({ category, product_type }) });
           gen.disabled = false;
           if (res && res.ok) input.value = (await res.json()).barcode;
           else if (res) await showApiError(res, 'Failed to generate a barcode.');
@@ -1266,8 +1267,10 @@ function wireAttributeDefForm(body) {
 // [{ sku, name, qty }] for the rows that matched, and adds them its own way.
 // With design: true (the purchase order) the template is Design Number,
 // Combination, Qty: the combination is the item, and a row whose item is not
-// in the design named on it is listed too.
-function parseLineCSV(text, design = false) {
+// in the design named on it is listed too. 447.1: with prices: true two more
+// columns follow the Qty, Purchase Price and MRP; either may be blank, and a
+// file without them still loads. onRows then gets { rate, mrp } too, as typed.
+function parseLineCSV(text, design = false, prices = false) {
   const rows = [];
   String(text || '').split(/\r?\n/).forEach(raw => {
     const line = raw.trim();
@@ -1277,12 +1280,16 @@ function parseLineCSV(text, design = false) {
   });
   const q = design ? 2 : 1;
   if (rows.length && isNaN(parseFloat(rows[0][q]))) rows.shift(); // the header
-  return rows.map(c => design
-    ? { design: c[0] || '', code: c[1] || '', qty: parseFloat(c[2]) || 0 }
-    : { code: c[0] || '', qty: parseFloat(c[1]) || 0 }).filter(r => r.code || r.design);
+  return rows.map(c => {
+    const r = design ? { design: c[0] || '', code: c[1] || '', qty: parseFloat(c[2]) || 0 } : { code: c[0] || '', qty: parseFloat(c[1]) || 0 };
+    if (prices) { r.rate = (c[q + 1] || '').replace(/[₹\s]/g, ''); r.mrp = (c[q + 2] || '').replace(/[₹\s]/g, ''); }
+    return r;
+  }).filter(r => r.code || r.design);
 }
+const notPrice = v => v !== '' && !(Number(v) >= 0);
 
-function openLineUpload({ title = 'Upload lines', template = 'lines', design = false, onRows }) {
+function openLineUpload({ title = 'Upload lines', template = 'lines', design = false, prices = false, onRows }) {
+  const columns = `${design ? 'Design Number, Combination, Qty' : 'Barcode, Qty'}${prices ? ', Purchase Price, MRP' : ''}`;
   document.getElementById('line-upload-dialog')?.remove();
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay open';
@@ -1306,7 +1313,7 @@ function openLineUpload({ title = 'Upload lines', template = 'lines', design = f
   overlay.querySelectorAll('[data-lu-close]').forEach(b => b.addEventListener('click', close));
   overlay.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   overlay.querySelector('[data-lu-template]').addEventListener('click', () => {
-    const blob = new Blob([design ? 'Design Number,Combination,Qty\r\n' : 'Barcode,Qty\r\n'], { type: 'text/csv' });
+    const blob = new Blob([`${columns.replace(/, /g, ',')}\r\n`], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `${template}-template.csv`;
@@ -1321,8 +1328,8 @@ function openLineUpload({ title = 'Upload lines', template = 'lines', design = f
     ready = [];
     add.disabled = true;
     if (!file) return;
-    const all = parseLineCSV(await file.text(), design);
-    if (!all.length) { summary.textContent = design ? 'No lines found - columns: Design Number, Combination, Qty.' : 'No lines found - columns: Barcode, Qty.'; return; }
+    const all = parseLineCSV(await file.text(), design, prices);
+    if (!all.length) { summary.textContent = `No lines found - columns: ${columns}.`; return; }
     const noCombo = all.filter(r => !r.code).map(r => r.design);
     const rows = all.filter(r => r.code);
     summary.textContent = 'Checking the codes...';
@@ -1332,19 +1339,22 @@ function openLineUpload({ title = 'Upload lines', template = 'lines', design = f
     const resolved = await res.json();
     const missing = [];
     const badQty = [];
+    const badPrice = [];
     const otherDesign = [];
     const sameDesign = (want, r) => !want || [r.design_number, r.design].some(v => v && v.toLowerCase() === want.toLowerCase());
     resolved.forEach((r, i) => {
       if (!r.found) missing.push(rows[i].code);
       else if (design && !sameDesign(rows[i].design, r)) otherDesign.push(`${rows[i].code} (${r.design_number || 'no design'})`);
       else if (!(rows[i].qty > 0)) badQty.push(rows[i].code);
-      else ready.push({ sku: r.sku, name: r.name, qty: rows[i].qty });
+      else if (prices && (notPrice(rows[i].rate) || notPrice(rows[i].mrp))) badPrice.push(rows[i].code);
+      else ready.push({ sku: r.sku, name: r.name, qty: rows[i].qty, ...(prices ? { rate: rows[i].rate, mrp: rows[i].mrp } : {}) });
     });
     summary.innerHTML = `<b>${ready.length} line${ready.length === 1 ? '' : 's'} ready.</b>`
       + (missing.length ? `<div class="s-25f4ca">Not an item (${missing.length}): ${escapeHTMLText(missing.slice(0, 20).join(', '))}${missing.length > 20 ? ', ...' : ''}</div>` : '')
       + (otherDesign.length ? `<div class="s-25f4ca">Not in that design (${otherDesign.length}): ${escapeHTMLText(otherDesign.slice(0, 20).join(', '))}${otherDesign.length > 20 ? ', ...' : ''}</div>` : '')
       + (noCombo.length ? `<div class="s-25f4ca">No combination (${noCombo.length}): ${escapeHTMLText(noCombo.slice(0, 20).join(', '))}${noCombo.length > 20 ? ', ...' : ''}</div>` : '')
-      + (badQty.length ? `<div class="s-25f4ca">No quantity (${badQty.length}): ${escapeHTMLText(badQty.slice(0, 20).join(', '))}${badQty.length > 20 ? ', ...' : ''}</div>` : '');
+      + (badQty.length ? `<div class="s-25f4ca">No quantity (${badQty.length}): ${escapeHTMLText(badQty.slice(0, 20).join(', '))}${badQty.length > 20 ? ', ...' : ''}</div>` : '')
+      + (badPrice.length ? `<div class="s-25f4ca">Price or MRP not a number (${badPrice.length}): ${escapeHTMLText(badPrice.slice(0, 20).join(', '))}${badPrice.length > 20 ? ', ...' : ''}</div>` : '');
     add.disabled = !ready.length;
   });
   add.addEventListener('click', () => guardAgainstDoubleSubmit(add, 'Adding...', async () => {

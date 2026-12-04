@@ -214,7 +214,8 @@ Underneath there's a **code** like `GLOBAL-0001` and a **correlation ID**. Look 
 | *"You do not have permission…"* | Your role can't do that. See **[PERMISSION_MATRIX.md](../archive/legacy/permission-matrix.md)**, then ask an admin. |
 | *"A Reorder Point Config with this Item and Location already exists"* (also any record that repeats a key) | Open the record it already has instead of adding a second. A refusal that is not about a format no longer says "Correct the field format."; its action says what fits (cancel or reverse instead of deleting, choose the return location). |
 | *"No posted invoice on this order - nothing to credit"* | **Credit note** on an OMS order raised nothing: the order has no posted invoice (an unposted draft is voided, not credited). |
-| A **Rate Limit** message | The server is protecting itself from too many requests in a short time — from a script, a stuck key, or clicking very fast through many reports or imports. Nothing is broken and nothing was lost: the menu and your company's logo stay as they were. Wait up to a minute and carry on. Refreshing the page again does not help - each refresh asks the server for everything once more. If you see it during ordinary work, tell your administrator which screen you were on. |
+| A **Busy · continuing** strip at the bottom | The server asked the app to slow down for a moment (too many requests in one minute). The app waits and carries on by itself, saves included: stay on the screen, nothing is lost. |
+| A **Rate Limit** message | The app waited twice and the server still refused - from a script, a stuck key, or clicking very fast through many reports or imports. Nothing is broken and nothing was lost: the menu and your company's logo stay as they were. Wait up to a minute and carry on. Refreshing the page again does not help - each refresh asks the server for everything once more. If you see it during ordinary work, tell your administrator which screen you were on. |
 | *"Too many requests"* | You've run reports faster than the limit allows. The message says how long to wait. |
 
 ### 12.3 When a screen shows something that can't be right — Refresh vs Reset
@@ -224,7 +225,7 @@ Two buttons sit together at the top right of every screen. They are not two stre
 | Button | What it does | Use it when |
 |---|---|---|
 | **Refresh** | Re-asks the server for labels and screen definitions. **Everything else is kept** — cached lists, your place on the page, and what you have typed (item, customer and location boxes excepted). | An administrator just renamed a field or added one, and you want it to appear. |
-| **Reset** | **Throws the cached copy away** and rebuilds from the server: cached lists, remembered sidebar sections, the screen code itself, and all unsaved on-screen work. | A screen is showing something you know is wrong — a record you deleted, an old name, a list that will not update. |
+| **Reset** | **Throws the cached copy away** and rebuilds from the server: cached lists, remembered sidebar sections, the screen code itself, and all unsaved on-screen work, including a half-typed purchase order or goods receipt kept in this browser. | A screen is showing something you know is wrong — a record you deleted, an old name, a list that will not update. |
 
 **Reloading the page in your browser is not the same as Reset**, and this is the part that catches people out. Pressing F5 restarts the app against the *same* stored copies, so whatever was stale comes straight back. Reset is the only thing that drops those copies first.
 

@@ -64,6 +64,11 @@
   white-space: nowrap;
 }
 
+/* 439.8: a long title wraps on a phone or at 500% zoom instead of pushing the page sideways. */
+@media (max-width: 480px) {
+  .txn-title { white-space: normal; overflow-wrap: anywhere; }
+}
+
 /* Who is working, where: "manager1 · Store Manager · HO". */
 .txn-ctx {
   display: inline-flex;

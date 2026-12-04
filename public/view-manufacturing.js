@@ -74,17 +74,19 @@ async function renderManufacturingView(container) {
 }
 
 // 57.26(e): the BOM picker names the item each BOM makes, not its code -
-// the shared link-name map, with a single lookup past its first 1000 items.
+// the shared link-name map; past its first 1000 items, the rest in one call (451.1).
 async function bomItemNames(boms) {
   const names = {};
   const refs = [...new Set(boms.map(b => b.parent_item).filter(Boolean))];
   if (!refs.length) return names;
   const map = await linkNameMap('Item');
+  const misses = [];
   for (const ref of refs) {
-    let name = map.get(String(ref));
-    if (!name && !map.complete) name = linkDisplayName(await lookupLinkDoc('Item', ref));
+    const name = map.get(String(ref));
     if (name) names[ref] = name;
+    else if (!map.complete) misses.push(ref);
   }
+  if (misses.length) (await linkNamesFor('Item', misses)).forEach((name, ref) => { if (name) names[ref] = name; });
   return names;
 }
 

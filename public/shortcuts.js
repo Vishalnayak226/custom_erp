@@ -683,7 +683,7 @@ function onKey(e) {
   const t = e.target;
   const ctrl = e.ctrlKey || e.metaKey;
   const dialog = !!openDialog() || keysOpen();
-  const k = e.key;
+  const k = e.key || '';
 
   if (ctrl && !e.altKey && (k === 'k' || k === 'K')) { e.preventDefault(); closeKeys(); bar.focus?.(); return; }
   if (keysOpen() && k === 'Escape') { closeKeys(); return; }
@@ -996,15 +996,18 @@ document.addEventListener('change', (e) => {
 
 // Drafts: a New form's own fields, kept while typing, offered back after a
 // closed tab or a crash. Line tables are the screen's and are not kept.
+// 446: a screen marked data-keeps-work (the PO, the goods receipt) keeps and
+// redraws its whole work itself (keepWorkOf, app.js), so none is offered here.
 const draftFields = host => [...host.querySelectorAll('input, select, textarea')].filter(f =>
   fieldKey(f) && !f.closest('table') && !/^(hidden|password|file|button|submit|checkbox|radio)$/.test(f.type || ''));
+const keepsOwnWork = host => !!host.closest('[data-keeps-work]');
 let draftTimer = 0;
 document.addEventListener('input', (e) => {
   // 238.1: hosts are the New modal or a screen in #view-root; any other box (global
   // search) returns before formHosts() measures every screen on each key.
   if (!e.target?.closest?.('#view-root, #dynamic-modal')) return;
   const host = formHosts().find(h => h.contains(e.target));
-  if (!host || !e.isTrusted || editing(host)) return;
+  if (!host || !e.isTrusted || editing(host) || keepsOwnWork(host)) return;
   clearTimeout(draftTimer);
   draftTimer = setTimeout(() => {
     const values = {};
@@ -1015,7 +1018,7 @@ document.addEventListener('input', (e) => {
 // An Edit page is off the list too, but its values are the record's own.
 const editing = host => /^\s*Edit\b/.test((host.closest('[data-landing]')?.querySelector('.txn-page-only') || host.querySelector('h1, h2, .modal-title') || {}).textContent || '');
 function offerDraft(host) {
-  if (editing(host)) return;
+  if (editing(host) || keepsOwnWork(host)) return;
   const draft = lsGet(`draft:${screenKey()}`, null);
   if (!draft || host.querySelector('.sc-draft') || Date.now() - draft.at > 7 * 86400000) return;
   const fields = draftFields(host);

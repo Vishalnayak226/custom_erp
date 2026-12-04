@@ -287,6 +287,7 @@ if ($QuietMinutes -gt 0) {
             }
             $holds = @($holds) + $busyHold + @('docs/generated/guides-manifest.json', 'docs/generated/kb-manifest.json', 'docs/generated/manuals-manifest.json')
             $state.busyHeld = $busyHold
+            $state.busyAsks = @($byAsk.Keys | ForEach-Object { if ($_ -match '^ask (\S+) ') { $Matches[1] } })   # 450.3: G11 names them as held
             Send-PhoneNotice "ERP release: still being written at the cut-off, held for this run - $(@($byAsk.Keys) -join '; ')" | Out-Null
             break
         }
@@ -1467,7 +1468,20 @@ if ($tree -ne $headTree) {
     # Message: the ledger sections this release adds, else the new asks in the checklist.
     # Since 2026-11-10 the checklist is arranged by module: a new ask adds a run header
     # (> **User, <date>: "<words>"**) to its Asks log instead of a "## Stage" heading.
-    $titles = @((Invoke-Git @('diff', '--cached', 'HEAD', '--', 'docs/project_ledger.md') $wt) | Where-Object { $_ -match '^\+## \d+\. ' } | ForEach-Object { ($_ -replace '^\+## \d+\.\s*', '') -replace '\s*\(\d{4}-.*$', '' })
+    # 450.3 (0.38.0 named asks 446-448 as shipped; G0 had held their files at the cut-off):
+    # a section whose ask G0 held is listed last, marked held, since the ledger always ships.
+    $heldAsks = @($state['busyAsks'] | Where-Object { $_ })
+    $shipT = [System.Collections.Generic.List[string]]::new(); $heldT = [System.Collections.Generic.List[string]]::new()
+    foreach ($h in @((Invoke-Git @('diff', '--cached', 'HEAD', '--', 'docs/project_ledger.md') $wt) | Where-Object { $_ -match '^\+## \d+\. ' })) {
+        $t = ($h -replace '^\+## \d+\.\s*', '') -replace '\s*\(\d{4}-.*$', ''
+        $nums = @()
+        if ($h -match '\(\d{4}-\d{2}-\d{2}\b[^)]*?\basks? (\d+)(?:-(\d+))?') {
+            $lo = [int]$Matches[1]; $hi = if ($Matches[2]) { [int]$Matches[2] } else { $lo }
+            if ($hi -ge $lo -and $hi - $lo -lt 50) { $nums = @($lo..$hi | ForEach-Object { "$_" }) }
+        }
+        if ($heldAsks.Count -and @($nums | Where-Object { $_ -in $heldAsks }).Count) { $heldT.Add("$t (held at the cut-off: ships in the next release)") } else { $shipT.Add($t) }
+    }
+    $titles = @($shipT) + @($heldT)
     if (-not $titles.Count) {
         $titles = @((Invoke-Git @('diff', '--cached', 'HEAD', '--', 'docs/micro_checklist.md') $wt) | ForEach-Object {
             if ($_ -match '^\+> \*\*User, \d{4}-\d{2}-\d{2}: "([^"]+)"') { $w = $Matches[1]; if ($w.Length -gt 80) { $w.Substring(0, 77) + '...' } else { $w } }

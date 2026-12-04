@@ -19,9 +19,13 @@ applies_to: source registries; not release acceptance
 
 # Release notes
 
-Generated from `docs/project_ledger.md`'s own Stage sections - the newest **206** of **434** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+Generated from `docs/project_ledger.md`'s own Stage sections - the newest **207** of **436** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
 
 ## 2026-12-04
+
+**"push & release" / "i asked another thread to push" / "co-orfidate and do at one" - release 0.38.0, deployed together with ask 451's release** *(release/scripts/Invoke-Release.ps1, release/README.md; ask 450, erp-8e; 450.2 Done; 450.1, 450.3 Built, not verified)*
+
+**"Wht is is in minn. Fix it" / "never failing never complaining erp needed" - the record-read limit never stops a screen** *(server + public + guides, ask 451, erp-70)*
 
 **"Start building next 10 items"** *(engines + server + public + guides, ask 449, erp-3b)*
 
@@ -516,8 +520,4 @@ What changes for existing clients: reversing a journal voucher is one step and a
 **"All approved" - the twelve ask-162 decisions taken as recommended; seven built: store-only material issue, a reason to close a period that is not ready, a role-aware sidebar, server-side sign-out and idle limit, rehearsal on for new clients, a release-evidence schedule, a footprint entry per release** *(code + tests + guides, session erp-e7; shipped in release 0.23.0, `1c026d1`)*
 
 What changes for existing clients: a Cashier no longer sees **Issue** / **Return unused** on Material Issue (Store Manager and HR/Admin do); closing a period with a failing check asks for a reason; the sidebar hides Trial balance, Chart of accounts, WMS labour and four PIM pages from roles that cannot read them; **Sign Out** now ends the session on the server. Unchanged unless a client chooses: the server idle limit is 0 (off); `platform.require_rehearsal` stays Off for existing clients (new clients start On).
-
-**"Implement all" - repository restructure, phase two: migrations in `db/migrations/`, about 480 files renamed, nine unused functions removed, a disk clean-up script for the owner** *(code layout + docs, session erp-0f, run header erp-28; NOT COMMITTED)*
-
-The owner's answer to the Stage 103 decisions and the renames §338 left until the other sessions were idle. Detail is in the tracker under *OPS › Repository & developer tooling*. The owner's explanation is section 6 of `docs/engineering/repository-restructure-2026-11-10.md`, and every old and new path is in `docs/archive/renamed-files-2026-11-11.md`.
 

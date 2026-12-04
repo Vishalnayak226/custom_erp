@@ -43,7 +43,9 @@ func TestStage4946ListSortAndFilterAllowlist(t *testing.T) {
 		"?nosuchfield=1":             http.StatusUnprocessableEntity, // not a field of Department
 		"?data-%3E%3E%27x%27=1":      http.StatusUnprocessableEntity, // not a name at all
 		"?1code=1":                   http.StatusUnprocessableEntity,
-		"?code=a&code=b":             http.StatusBadRequest, // 49.4.4a: a repeated parameter is ambiguous
+		"?code=a&code=b":             http.StatusOK,         // 451.1: a list takes several codes (any of them)
+		"?name=a&name=b":             http.StatusBadRequest, // 49.4.4a: any other repeated parameter is ambiguous
+		"?limit=1&limit=2":           http.StatusBadRequest,
 		"?name%3Bdrop%20table%20x=1": http.StatusUnprocessableEntity,
 	} {
 		code, body := call(query)

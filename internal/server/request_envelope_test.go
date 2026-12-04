@@ -10,6 +10,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -429,18 +430,27 @@ func TestRepeatedQueryParam(t *testing.T) {
 }
 
 // 267.1 and 267.3: the work queues that ask for a status group may repeat
-// status; every other list, and a single record, keeps one value per name.
+// status; 451.1: every list may repeat id and code (a screen names its rows in
+// one read); a single record keeps one value per name.
 func TestStatusGroupListsMayRepeatStatus(t *testing.T) {
 	for _, doctype := range []string{"ReturnRequest", "MaterialIssue", "DeliveryChallan", "SubcontractOrder"} {
 		p := envelopePolicyFor("/api/v1/doc/" + doctype)
-		if len(p.repeatableParams) != 1 || p.repeatableParams[0] != "status" {
-			t.Errorf("%s list: repeatable %v, want [status]", doctype, p.repeatableParams)
+		if !slices.Equal(p.repeatableParams, []string{"status", "id", "code"}) {
+			t.Errorf("%s list: repeatable %v, want [status id code]", doctype, p.repeatableParams)
 		}
 		if p := envelopePolicyFor("/api/v1/doc/" + doctype + "/X-1"); len(p.repeatableParams) != 0 {
 			t.Errorf("%s record: repeatable %v, want none", doctype, p.repeatableParams)
 		}
 	}
-	if p := envelopePolicyFor("/api/v1/doc/PurchaseOrder"); len(p.repeatableParams) != 0 {
-		t.Errorf("PurchaseOrder list: repeatable %v, want none", p.repeatableParams)
+	for _, doctype := range []string{"PurchaseOrder", "Customer", "Item"} {
+		if p := envelopePolicyFor("/api/v1/doc/" + doctype); !slices.Equal(p.repeatableParams, []string{"id", "code"}) {
+			t.Errorf("%s list: repeatable %v, want [id code]", doctype, p.repeatableParams)
+		}
+		if p := envelopePolicyFor("/api/v1/doc/" + doctype + "/X-1"); len(p.repeatableParams) != 0 {
+			t.Errorf("%s record: repeatable %v, want none", doctype, p.repeatableParams)
+		}
+	}
+	if repeatedQueryParam("code=a&code=b&status=x&status=y", envelopePolicyFor("/api/v1/doc/Customer").repeatableParams) == false {
+		t.Error("a Customer list must still refuse a repeated status")
 	}
 }

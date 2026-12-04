@@ -3636,9 +3636,11 @@ input[type="date"][data-date-picker="1"]::-webkit-calendar-picker-indicator { di
 /* 49.12.3: read-only mode strip (setReadOnlyBanner in app.js). Fixed at the
    foot of the window and never takes a click, so it covers no control.
    297.6: the same strip while a call cut by a dropped line is sent again
-   (setNetRetryStrip), above the read-only one when both show. */
+   (setNetRetryStrip), above the read-only one when both show.
+   451.2: and while a call the per-minute limit refused waits (setBusyStrip). */
 #read-only-banner,
-#net-retry-strip {
+#net-retry-strip,
+#busy-strip {
   position: fixed;
   bottom: 12px;
   left: 50%;
@@ -3657,7 +3659,8 @@ input[type="date"][data-date-picker="1"]::-webkit-calendar-picker-indicator { di
   text-overflow: ellipsis;
   pointer-events: none;
 }
-body:has(#read-only-banner) #net-retry-strip { bottom: 46px; }
+body:has(#read-only-banner) #net-retry-strip,
+body:has(#read-only-banner) #busy-strip { bottom: 46px; }
 
 /* 297.3: the Tasks button (task-progress.js) - the user's own long tasks with
    a bar each. The panel hangs under the top bar and never wider than the

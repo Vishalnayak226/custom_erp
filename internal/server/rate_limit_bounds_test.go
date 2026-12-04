@@ -145,16 +145,21 @@ func TestJunkTokensShareTheAddressBudget(t *testing.T) {
 		t.Fatalf("request %d with a fresh junk token must hit the address's %d/min budget, got %d", limit+1, limit, code)
 	}
 
+	// 451.1: a signed session reads records on the signed-in budget, not the
+	// address's 100: one heavy list must not stop every other screen.
 	officeIP := fmt.Sprintf("198.51.100.%d", 200+time.Now().Nanosecond()%50)
 	alice := "Bearer " + engines.SignToken("rl-alice", "rl-alice", "Store Manager", "default", "HO", 0)
 	bob := "Bearer " + engines.SignToken("rl-bob", "rl-bob", "Store Manager", "default", "HO", 0)
-	for i := 0; i < limit; i++ {
+	if signedInSearchLimit <= limit {
+		t.Fatalf("a signed session's record reads (%d/min) must be above the signed-out %d/min", signedInSearchLimit, limit)
+	}
+	for i := 0; i < signedInSearchLimit; i++ {
 		if code := do(officeIP, alice); code == http.StatusTooManyRequests {
-			t.Fatalf("alice's request %d was refused inside her own budget", i+1)
+			t.Fatalf("alice's request %d was refused inside her own budget of %d", i+1, signedInSearchLimit)
 		}
 	}
 	if code := do(officeIP, alice); code != http.StatusTooManyRequests {
-		t.Fatalf("alice's request %d must be refused, got %d", limit+1, code)
+		t.Fatalf("alice's request %d must be refused, got %d", signedInSearchLimit+1, code)
 	}
 	if code := do(officeIP, bob); code == http.StatusTooManyRequests {
 		t.Fatal("bob, a different signed session behind the same address, must keep his own budget")

@@ -645,6 +645,14 @@ func rateLimitCategory(path, method string) (category string, limit int) {
 // per-session ceiling on a script; signed-out callers keep 60 and login keeps 5.
 const signedInDefaultLimit = 300
 
+// signedInSearchLimit (451.1) is the record-read ("search", GET /api/v1/doc/...)
+// budget for a signed session: the same as everything else it calls. Record
+// reads are most of what a screen asks, yet the bucket stayed at 100 when the
+// default went to 300, so one heavy list (minn, 2026-12-04: a name read per
+// cell) left every other screen on "Rate Limit" for a minute. Signed-out
+// callers keep 100.
+const signedInSearchLimit = 300
+
 func isImageReadPath(path string) bool {
 	if strings.HasPrefix(path, "/api/v1/images/") {
 		return true
@@ -1315,8 +1323,11 @@ func apiMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		limiterKey := ip + ":" + category
 		if fp := sessionFingerprint(r); fp != "" {
 			limiterKey += ":" + fp
-			if category == "default" {
+			switch category {
+			case "default":
 				limit = signedInDefaultLimit
+			case "search":
+				limit = signedInSearchLimit
 			}
 		}
 		// 195.1: Guide's key lifts every per-minute budget except sign-in's.

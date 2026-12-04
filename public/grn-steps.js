@@ -50,8 +50,23 @@ function pageFor(view) {
   }
 }
 
+// 446.3: what is typed on a step, not yet sent, is kept in this browser per
+// receipt (keepWorkOf, app.js) and drawn again when the receipt reopens - after
+// a reload too - while it still waits on that step. Sending the step, or
+// Reset, drops it.
+function stepWork(s) {
+  const fields = {};
+  s.root.querySelectorAll(':is(input, select, textarea)[id]').forEach(f => {
+    if (!f.dataset.line && !/^(file|button|submit|hidden|checkbox|radio)$/.test(f.type) && f.value !== '') fields[f.id] = f.value;
+  });
+  return { step: s.view.step, page: s.page, edit: s.edit, mrp: s.mrp, moves: s.moves, names: s.names, fields };
+}
+
 export async function openGRNSteps(grnId, root, opts = {}) {
   gs = { id: grnId, root, onChanged: opts.onChanged || (() => {}), edit: {}, mrp: {}, moves: {}, names: {} };
+  const mine = gs;
+  mine.restore = globalThis.keptWork?.(`grn-steps:${grnId}`);
+  globalThis.keepWorkOf?.(`grn-steps:${grnId}`, () => (gs !== mine || !mine.view ? undefined : mine.typed ? stepWork(mine) : null));
   root.innerHTML = '<p class="txn-empty">Loading the goods receipt...</p>';
   // Stage 74.1.1: the reason codes for rejected and damaged units.
   try {
@@ -93,7 +108,21 @@ function setView(view, page) {
     };
     gs.mrp[l.line_no] = l.mrp || l.current_mrp || '';
   });
+  // 446.3: the first drawing takes back what was typed on this same step.
+  const k = gs.restore;
+  gs.restore = null;
+  gs.typed = !!(k && typeof k === 'object' && k.step === view.step);
+  if (gs.typed) {
+    Object.keys(k.edit || {}).forEach(n => { if (gs.edit[n]) Object.assign(gs.edit[n], k.edit[n]); });
+    Object.keys(k.mrp || {}).forEach(n => { if (n in gs.mrp) gs.mrp[n] = k.mrp[n]; });
+    gs.moves = k.moves || {};
+    gs.names = k.names || {};
+    if (!page && k.page) gs.page = k.page;
+  }
   render();
+  if (gs.typed && k.fields) {
+    Object.entries(k.fields).forEach(([id, v]) => { const f = document.getElementById(id); if (f && gs.root.contains(f)) f.value = v; });
+  }
 }
 
 // --- drawing -------------------------------------------------------------------
@@ -503,6 +532,7 @@ function changesHTML(v) {
 
 function onInput(e) {
   const t = e.target;
+  if (e.isTrusted) gs.typed = true; // 446.3: kept from here until the step is sent
   if (t.classList.contains('gs-move')) { gs.moves[t.dataset.sku] = t.value; return; }
   if (t.classList.contains('gs-name')) { gs.names[t.dataset.group] = t.value; return; }
   const line = t.dataset.line;
