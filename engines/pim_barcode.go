@@ -147,17 +147,17 @@ func EnsureItemBarcodes(tenantID string, items []interface{}) {
 		}
 		seen[sku] = true
 
-		var existing, category sql.NullString
+		var existing, category, productType sql.NullString
 		if errQ := db.DB.QueryRow(fmt.Sprintf(
-			`SELECT data->>'barcode', data->>'category' FROM %s.documents WHERE doctype = 'Item' AND id = $1 AND deleted_at IS NULL`, schema), sku,
-		).Scan(&existing, &category); errQ != nil {
+			`SELECT data->>'barcode', data->>'category', data->>'product_type' FROM %s.documents WHERE doctype = 'Item' AND id = $1 AND deleted_at IS NULL`, schema), sku,
+		).Scan(&existing, &category, &productType); errQ != nil {
 			continue // unknown/missing Item - nothing to barcode
 		}
 		if existing.Valid && strings.TrimSpace(existing.String) != "" {
 			continue // already has one
 		}
 
-		barcode, errGen := GenerateItemBarcode(tenantID, category.String) // 368.1: the category's length
+		barcode, errGen := GenerateItemBarcode(tenantID, category.String, productType.String) // 368.1/368.2: the category's or product type's length
 		if errGen != nil {
 			LogSystemError(tenantID, "", "ERROR", "EnsureItemBarcodes", fmt.Sprintf("could not auto-generate a barcode for Item %s at GRN receipt: %v", sku, errGen), "")
 			continue

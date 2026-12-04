@@ -33,6 +33,11 @@ adds no dependency and never runs against a live site.
 | CLS, HTTP errors, console errors, page errors, horizontal overflow, controls without a name, fields without a label | 0.1, then 0 |
 | Tab size after the session: JS heap after a garbage collection, and every node the tab still holds | 12 MB, 10000 nodes |
 
+Server p99 (440.4): an endpoint with fewer than 100 samples (the probe calls each URL 30 times) is
+judged on p99 without its one slowest sample, because there p99 is that sample. The run prints
+the sample it set aside, so two slow requests still miss and one GC pause or cold first call does
+not. p95 and every other budget are judged on every sample.
+
 The tab size (297.7) is read at the end of the session through every main screen. Its ceiling
 is about twice the first measurement (2026-11-27: 5.8 MB and 6436 nodes on a desktop, 5.4 MB
 and 5295 on `phone-2g`), so a screen that keeps what it no longer shows fails the gate. The

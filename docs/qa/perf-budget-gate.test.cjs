@@ -134,3 +134,32 @@ test('a journey figure is scored only once a budget names it', () => {
   const m = score(s, null, cfg, false).misses;
   assert.deepStrictEqual(m.map(x => [x.key, x.value]), [['journeyUsefulP75Ms', 900]]);
 });
+
+// 440.4: under 100 samples one slow sample (a GC pause, a cold first call) no longer
+// fails the p99 budget on its own; two still do, and p95 is judged as before.
+const { judgedP99 } = require('./perf-budget.cjs');
+const fast = n => Array.from({ length: n }, (_, i) => 2 + (i % 5) / 10);
+const serverCfg = { budgets: { default: { serverP95Ms: 150, serverP99Ms: 500 }, overrides: {} }, ratchet: {} };
+
+test('one slow sample in 30 is set aside and named; two slow samples still miss', () => {
+  const one = judgedP99([...fast(29), 701.7]);
+  assert.strictEqual(one.setAside, 701.7);
+  assert.ok(one.p99 < 3, `judged p99 ${one.p99}`);
+  const two = judgedP99([...fast(28), 650, 701.7]);
+  assert.strictEqual(two.setAside, 701.7);
+  assert.strictEqual(two.p99, 650);
+  const ep = (p99, p99Judged, setAsideMs) => ({ server: { endpoints: { '/api/v1/approval/pending': { n: 30, p50: 2.4, p95: 2.6, p99, p99Judged, setAsideMs, max: p99 } } } });
+  assert.strictEqual(score({}, ep(701.7, 2.6, 701.7).server, serverCfg, false).misses.length, 0);
+  const miss = score({}, ep(701.7, 650, 701.7).server, serverCfg, false).misses;
+  assert.strictEqual(miss.length, 1);
+  assert.strictEqual(miss[0].setAsideMs, 701.7);
+});
+test('100 samples or more, or a single sample, keep the plain p99', () => {
+  const many = judgedP99([...fast(99), 701.7]);
+  assert.strictEqual(many.setAside, undefined);
+  assert.strictEqual(many.p99, 2.4);
+  assert.deepStrictEqual(judgedP99([701.7]), { p99: 701.7 });
+  // A result written before 440.4 (no p99Judged) is judged on its p99.
+  const old = { endpoints: { '/api/v1/x': { n: 30, p50: 2, p95: 3, p99: 701.7, max: 701.7 } } };
+  assert.strictEqual(score({}, old, serverCfg, false).misses.length, 1);
+});

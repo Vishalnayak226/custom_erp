@@ -1696,7 +1696,9 @@ async function renderSetupPathPanel(host) {
         ${setupCheckLines(s)}
         <div data-setup-history-box="${escapeHTMLText(s.id)}" class="hidden"></div>
       </li>`;
-    }).join('')}</ol>`;
+    }).join('')}</ol>
+    <div class="s-5c6f1c"><div><button type="button" class="action-btn" data-setup-try title="Sample PO, receipt and sale; nothing saved">Try it</button></div>
+    <ul class="s-5c6f1c hidden" data-setup-try-list></ul></div>`;
   host.replaceChildren(details);
   details.querySelectorAll('[data-setup-view]').forEach(btn => btn.addEventListener('click', () => {
     setActiveMenu(`menu-${btn.dataset.setupView}`);
@@ -1706,6 +1708,9 @@ async function renderSetupPathPanel(host) {
   details.querySelectorAll('[data-setup-doctype]').forEach(btn => btn.addEventListener('click', () => window.openSetupDoctype(btn.dataset.setupDoctype)));
   // Stage 47.12.4: a step's state history (who, when, from, to) and a note.
   details.querySelectorAll('[data-setup-history]').forEach(btn => btn.addEventListener('click', () => toggleSetupHistory(details, btn.dataset.setupHistory)));
+  // 370.10: Try it runs a sample purchase order, goods receipt and sale.
+  const tryBtn = details.querySelector('[data-setup-try]');
+  tryBtn.addEventListener('click', () => runSetupTry(details, tryBtn));
   // Continue = the next step's own first button.
   const nextBtn = details.querySelector('[data-setup-next]');
   if (nextBtn) nextBtn.addEventListener('click', event => {
@@ -1714,6 +1719,34 @@ async function renderSetupPathPanel(host) {
     const target = row && row.querySelector('[data-setup-view], [data-setup-doctype]');
     if (target) target.click(); else details.open = true;
   });
+}
+
+// 370.10: GET /api/v1/setup/path?try=1 builds a sample purchase order, goods
+// receipt and sale from the client's own first store, vendor and item and runs
+// each through the save checks; nothing is saved. Each line reads OK, Refused
+// (the check's message) or Waiting (what to add first, with its button).
+async function runSetupTry(details, btn) {
+  const list = details.querySelector('[data-setup-try-list]');
+  btn.disabled = true;
+  const res = await apiFetch('/api/v1/setup/path?try=1');
+  btn.disabled = false;
+  if (!res) return;
+  if (!res.ok) { await showApiError(res, 'Could not run the try.'); return; }
+  const tries = (await res.json()).try || [];
+  const badge = { ok: ['badge-success', 'OK'], refused: ['badge-danger', 'Refused'], waiting: ['badge-warning', 'Waiting'] };
+  list.innerHTML = tries.map(t => {
+    const [cls, text] = badge[t.state] || ['', t.state];
+    return `<li data-try-id="${escapeHTMLText(t.id)}"><span class="badge ${cls}">${text}</span> <strong>${escapeHTMLText(t.label)}</strong>${t.doctype
+      ? ` <button type="button" class="action-btn" data-setup-doctype="${escapeHTMLText(t.doctype)}">${escapeHTMLText(getDoctypeLabel(t.doctype))}</button>` : ''}${t.view
+      ? ` <button type="button" class="action-btn" data-setup-view="${escapeHTMLText(t.view)}">Open</button>` : ''}${t.detail
+      ? `<div class="text-muted s-269fff">${escapeHTMLText(t.detail)}</div>` : ''}</li>`;
+  }).join('');
+  list.classList.remove('hidden');
+  list.querySelectorAll('[data-setup-doctype]').forEach(b => b.addEventListener('click', () => window.openSetupDoctype(b.dataset.setupDoctype)));
+  list.querySelectorAll('[data-setup-view]').forEach(b => b.addEventListener('click', () => {
+    setActiveMenu(`menu-${b.dataset.setupView}`);
+    renderView(b.dataset.setupView);
+  }));
 }
 
 async function toggleSetupHistory(details, stepId) {

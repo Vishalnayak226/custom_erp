@@ -539,7 +539,7 @@ Owners: M01, M30. Live inspection: not recorded.
 | POST | `/api/v1/razorpay/credentials` | `handleRazorpayCredentials` |  | admin: admin.integrations | Super Admin, Admin | `SaveRazorpayCredential` | `engines/finance_payment_links_test.go` +1 |
 | GET | `/api/v1/setup/path/{step}/history` | `handleSetupStepHistory` |  | signed-in: setup.default | every signed-in role | `ListSetupStepHistory` | `engines/setup_step_history_test.go` |
 | POST | `/api/v1/setup/path/{step}/note` | `handleSetupStepNote` |  | admin: admin.setup-path | Super Admin, Admin | `AddSetupStepNote` | `engines/setup_step_history_test.go` |
-| GET | `/api/v1/setup/path` | `handleSetupPath` |  | signed-in: setup.default | every signed-in role | `GetSetupPathAs` | `engines/setup_step_history_test.go` |
+| GET | `/api/v1/setup/path` | `handleSetupPath` |  | signed-in: setup.default | every signed-in role | `GetSetupPathAs`, `RoleHasCapability` +1 | `internal/server/handlers_setup_path_test.go` +4 |
 | GET | `/api/v1/unicommerce/credentials` | `handleGetUnicommerceCredentials` | oms | signed-in: oms.default | every signed-in role | `GetUnicommerceCredentials` | `internal/server/credentials_test.go` +1 |
 | POST | `/api/v1/unicommerce/credentials` | `handleUnicommerceCredentials` | oms | signed-in: oms.default | every signed-in role | `SaveUnicommerceCredentialBy` | `internal/server/credentials_test.go` +1 |
 

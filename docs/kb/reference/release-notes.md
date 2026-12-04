@@ -19,7 +19,15 @@ applies_to: source registries; not release acceptance
 
 # Release notes
 
-Generated from `docs/project_ledger.md`'s own Stage sections - the newest **205** of **431** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+Generated from `docs/project_ledger.md`'s own Stage sections - the newest **206** of **434** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+
+## 2026-12-04
+
+**"Start building next 10 items"** *(engines + server + public + guides, ask 449, erp-3b)*
+
+**"Yes" (to running Guide `fit` and `columns` after ask 439's first round) - five more defects fixed on lists and at small windows, and one decision recorded** *(public, ask 439, erp-08; 439.6-439.10 Done, 439.11 Needs decision)*
+
+**"if po created & reloaded need cache of that untill reset & same for grn. untill reset half grn should stay in screen" / "Upload line should template of purc cost & MRP as well" / "Edit of item name not happening if did mistake ... Do necessary to edit there it self"** *(public + guides, asks 446-448, erp-e8)*
 
 ## 2026-12-03
 
@@ -512,12 +520,4 @@ What changes for existing clients: a Cashier no longer sees **Issue** / **Return
 **"Implement all" - repository restructure, phase two: migrations in `db/migrations/`, about 480 files renamed, nine unused functions removed, a disk clean-up script for the owner** *(code layout + docs, session erp-0f, run header erp-28; NOT COMMITTED)*
 
 The owner's answer to the Stage 103 decisions and the renames §338 left until the other sessions were idle. Detail is in the tracker under *OPS › Repository & developer tooling*. The owner's explanation is section 6 of `docs/engineering/repository-restructure-2026-11-10.md`, and every old and new path is in `docs/archive/renamed-files-2026-11-11.md`.
-
-**"Build all recomended" - the reel review's three decisions built: Deploy alerts warning, browser errors in the System Log, a browser smoke run as a release gate** *(code + scripts + guides, session erp-10; NOT COMMITTED)*
-
-The user approved the recommended answers to §340's open decisions.
-
-**"Checklist is still organisation required" / "Stage 35 onwards it is not organised" - the stage write-ups filed by module in the archive** *(docs only)*
-
-After §337 the live tracker still ended with 67 `### Stage N` write-ups under Background notes, and the archive held 115 more in no order. A one-off script, not kept in the repo, moved them all into the archive's Background notes:
 

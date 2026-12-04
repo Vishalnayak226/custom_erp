@@ -359,6 +359,7 @@
         "engines/branding.go",
         "engines/settings_definitions.go",
         "engines/setup_advisor.go",
+        "engines/setup_try.go",
         "engines/setup_path.go",
         "engines/setup_step_history.go",
         "engines/setup_readiness.go",

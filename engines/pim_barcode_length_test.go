@@ -77,14 +77,14 @@ func TestGenerateItemBarcodeByCategory(t *testing.T) {
 	tenant, schema := healTestTenant(t)
 	seedBarcodeCategories(t, schema)
 
-	if got, err := GenerateItemBarcode(tenant, ""); err != nil || len(got) != 13 || !strings.HasPrefix(got, "020") {
+	if got, err := GenerateItemBarcode(tenant, "", ""); err != nil || len(got) != 13 || !strings.HasPrefix(got, "020") {
 		t.Fatalf("no category, client default: %q %v", got, err)
 	}
-	six, err := GenerateItemBarcode(tenant, "Studs")
+	six, err := GenerateItemBarcode(tenant, "Studs", "")
 	if err != nil || len(six) != 6 {
 		t.Fatalf("Studs (under Earrings): %q %v", six, err)
 	}
-	eight, err := GenerateItemBarcode(tenant, "JEW")
+	eight, err := GenerateItemBarcode(tenant, "JEW", "")
 	if err != nil || len(eight) != 8 || eight[0] != '2' || ValidateBarcodeCheckDigit(eight) != nil {
 		t.Fatalf("Jewellery: %q %v", eight, err)
 	}
@@ -92,7 +92,7 @@ func TestGenerateItemBarcodeByCategory(t *testing.T) {
 	// A short code typed by hand on another Item is skipped for the next number.
 	v, _ := strconv.Atoi(six)
 	healSeed(t, schema, "Item", "BCL-TYPED", map[string]interface{}{"code": "TYPED", "name": "Typed", "barcode": fmt.Sprintf("%06d", v+2)})
-	next, err := GenerateItemBarcode(tenant, "EAR")
+	next, err := GenerateItemBarcode(tenant, "EAR", "")
 	if err != nil || next != fmt.Sprintf("%06d", v+3) {
 		t.Fatalf("after a typed %06d: got %q %v, want %06d", v+2, next, err, v+3)
 	}
@@ -102,11 +102,11 @@ func TestGenerateItemBarcodeByCategory(t *testing.T) {
 		t.Fatalf("SetSetting: %v", err)
 	}
 	for _, cat := range []string{"", "No such category"} {
-		if got, err := GenerateItemBarcode(tenant, cat); err != nil || len(got) != 8 {
+		if got, err := GenerateItemBarcode(tenant, cat, ""); err != nil || len(got) != 8 {
 			t.Fatalf("client 8, category %q: %q %v", cat, got, err)
 		}
 	}
-	if got, err := GenerateItemBarcode(tenant, "Loose"); err != nil || len(got) != 13 {
+	if got, err := GenerateItemBarcode(tenant, "Loose", ""); err != nil || len(got) != 13 {
 		t.Fatalf("a 13-digit category under a client at 8: %q %v", got, err)
 	}
 
@@ -217,5 +217,71 @@ func TestDataHealBarcodeLength(t *testing.T) {
 	}
 	if got := itemBarcodeOf(t, schema, "BCL-C"); len(got) != 8 {
 		t.Errorf("BCL-C after the second run: %q", got)
+	}
+}
+
+// Item 368.2: on minn the categories are materials ("Imported CZ") and
+// Earring is the Item's Product Type, so a product type carries a length
+// too. A new barcode takes the category's length (or its parents'), else
+// the product type's, else the client's; the heal reads the same rule.
+func TestBarcodeLengthByProductType(t *testing.T) {
+	tenant, schema := healTestTenant(t)
+	seedBarcodeCategories(t, schema)
+	healSeed(t, schema, "Category", "BCL-ICZ", map[string]interface{}{"code": "ICZ", "name": "Imported CZ", "status": "Active", "barcode_length": "Default"})
+	healSeed(t, schema, "ProductType", "BCL-PT-EAR", map[string]interface{}{"code": "PTEAR", "name": "Earring", "status": "Active", "barcode_length": "6"})
+	healSeed(t, schema, "ProductType", "BCL-PT-RING", map[string]interface{}{"code": "PTRING", "name": "Ring", "status": "Active", "barcode_length": "Default"})
+	if err := SetSetting(tenant, barcodeLengthSetting, "8", "tester"); err != nil {
+		t.Fatalf("SetSetting: %v", err)
+	}
+
+	for _, c := range []struct {
+		category, productType string
+		want                  int
+	}{
+		{"Imported CZ", "Earring", 6},    // category on Default: the product type's
+		{"Imported CZ", "PTEAR", 6},      // by code
+		{"Imported CZ", "BCL-PT-EAR", 6}, // by id
+		{"", "earring", 6},               // no category, name in any case
+		{"Imported CZ", "Ring", 8},       // product type on Default: the client's
+		{"Imported CZ", "", 8},
+		{"Loose", "Earring", 13}, // the category's own length wins
+		{"Jewellery", "Earring", 8},
+	} {
+		got, err := GenerateItemBarcode(tenant, c.category, c.productType)
+		if err != nil || len(got) != c.want {
+			t.Errorf("category %q, product type %q: %q %v, want %d digits", c.category, c.productType, got, err, c.want)
+		}
+	}
+
+	payload := map[string]interface{}{"category": "Imported CZ", "product_type": "BCL-PT-EAR"}
+	PrepareItemBarcode(tenant, true, payload)
+	if b, _ := payload["barcode"].(string); len(b) != 6 {
+		t.Fatalf("PrepareItemBarcode for an Earring in Imported CZ gave %q", b)
+	}
+
+	// The heal shortens to the product type's length when only the product
+	// type is short (client back at 13), and leaves a 13-digit category alone.
+	if err := SetSetting(tenant, barcodeLengthSetting, "13", "tester"); err != nil {
+		t.Fatalf("SetSetting: %v", err)
+	}
+	item := func(id, category, productType, barcode string) {
+		healSeed(t, schema, "Item", id, map[string]interface{}{"code": id, "name": id, "status": "Active",
+			"category": category, "product_type": productType, "barcode": barcode})
+	}
+	item("BCL-PT1", "Imported CZ", "Earring", testEAN(2041))
+	item("BCL-PT2", "Imported CZ", "Ring", testEAN(2042))
+	item("BCL-PT3", "Loose", "Earring", testEAN(2043))
+	_, recs, err := HealRecords(tenant, healBarcodeLength)
+	if err != nil {
+		t.Fatalf("HealRecords: %v", err)
+	}
+	var got []string
+	for _, r := range recs {
+		if strings.HasPrefix(r.ID, "BCL-PT") {
+			got = append(got, r.ID+"="+r.Proposed)
+		}
+	}
+	if strings.Join(got, ",") != "BCL-PT1=002041" {
+		t.Fatalf("heal records for product types: %v", got)
 	}
 }

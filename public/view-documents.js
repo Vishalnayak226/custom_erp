@@ -461,6 +461,13 @@ function listHeader(f) {
   return label.replace(/\s*\([^()]*\)\s*$/, '') || label;
 }
 
+// 439.10: the lines of a value that is a JSON list (an array, or text holding one), else null.
+function listJSONLines(v) {
+  if (Array.isArray(v)) return v;
+  if (typeof v !== 'string' || !/^\s*\[/.test(v)) return null;
+  try { const a = JSON.parse(v); return Array.isArray(a) ? a : null; } catch (_) { return null; }
+}
+
 // 276.8: a short value stays on one line; long text wraps.
 const SHORT_CELL = 24;
 const cellClass = v => (String(v).length <= SHORT_CELL ? ' class="nowrap"' : '');
@@ -531,6 +538,12 @@ function renderDocTable() {
             ? lines.map(l => (l && typeof l === 'object') ? [l[key] ?? Object.values(l)[0], l.quantity ?? l.qty].filter(v => v !== undefined && v !== '').join(' × ') : String(l)).join(', ')
             : String(val);
           tableHTML += `<td title="${escapeHTMLText(text)}">${escapeHTMLText(Array.isArray(lines) && text.length > 60 ? `${lines.length} lines` : text)}</td>`;
+        } else if (listJSONLines(val)) {
+          // 439.10: a JSON list in a plain field (GRN's Received Items is typed Data)
+          // reads as its count, not hundreds of characters of raw JSON.
+          const n = listJSONLines(val).length;
+          const raw = typeof val === 'string' ? val : JSON.stringify(val);
+          tableHTML += `<td class="nowrap" title="${escapeHTMLText(raw.slice(0, 2000))}">${n} ${n === 1 ? 'line' : 'lines'}</td>`;
         } else if (f.fieldtype === 'Date' && val) {
           // Stage 47.14.2: "03 Feb 2026", never a 03/02 that reads both ways.
           tableHTML += `<td class="nowrap">${copyableCell(formatDay(val), val)}</td>`;
@@ -1914,12 +1927,14 @@ window.openDynamicModal = async function(existingRecord, createDefaults = {}) {
         genBtn.type = 'button';
         genBtn.className = 'btn btn-outline';
         genBtn.textContent = 'Generate';
-        genBtn.title = "Generate a barcode at the category's length";
+        genBtn.title = "Generate a barcode at the category's or product type's length";
         genBtn.addEventListener('click', async () => {
           genBtn.disabled = true;
-          // 368.1: the category's barcode length, else the client's.
-          const category = input.closest('form, #dynamic-modal-body')?.querySelector('[name="category"]')?.value || '';
-          const res = await apiFetch('/api/v1/pim/barcode/generate', { method: 'POST', body: JSON.stringify({ category }) });
+          // 368.1/368.2: the category's barcode length, else the product type's, else the client's.
+          const form = input.closest('form, #dynamic-modal-body');
+          const category = form?.querySelector('[name="category"]')?.value || '';
+          const product_type = form?.querySelector('[name="product_type"]')?.value || '';
+          const res = await apiFetch('/api/v1/pim/barcode/generate', { method: 'POST', body: JSON.stringify({ category, product_type }) });
           genBtn.disabled = false;
           if (!res) return;
           if (!res.ok) { await showApiError(res, 'Failed to generate a barcode.'); return; }

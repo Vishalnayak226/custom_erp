@@ -15,7 +15,22 @@ func handleSetupPath(w http.ResponseWriter, r *http.Request) {
 		writeEngineError(w, r, err, http.StatusInternalServerError)
 		return
 	}
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{"steps": steps})
+	out := map[string]interface{}{"steps": steps}
+	// 370.10: ?try=1 also runs a sample purchase order, goods receipt and sale
+	// through the save checks, saving nothing. Its results name stores and
+	// vendors, so it is for whoever may run the setup (the step note's right).
+	if r.URL.Query().Get("try") == "1" {
+		if !requireAdminCapability(w, r, "admin.setup-path") {
+			return
+		}
+		tries, err := engines.TrySampleTransactions(r.Header.Get("Resolved-Tenant-ID"))
+		if err != nil {
+			writeEngineError(w, r, err, http.StatusInternalServerError)
+			return
+		}
+		out["try"] = tries
+	}
+	_ = json.NewEncoder(w).Encode(out)
 }
 
 // Stage 47.12.4: a step's state history, and a note (with an attachment

@@ -12,7 +12,9 @@ import (
 // runs past the fold of a small tail tag, so a client can generate shorter
 // codes, and a category can set its own length (Earrings 6, everything else
 // 8). The length comes from the Item's category, then that category's
-// parents (nearest wins), then the client's Barcode length setting, then 13.
+// parents (nearest wins), then the Item's Product Type (368.2: on minn
+// "Earring" is a product type, not a category), then the client's Barcode
+// length setting, then 13.
 //
 // Every length draws from the one PIMBarcodeSeq counter, so a short code and
 // an EAN-13 never share a number:
@@ -57,8 +59,9 @@ func clientBarcodeLength(schema string) int {
 	return BarcodeLengthEAN13
 }
 
-// barcodeCategories is every live Category's own length and parent, found
-// by id, code or name - an Item's category field may hold any of the three.
+// barcodeCategories is every live Category's (or ProductType's) own length
+// and parent, found by id, code or name - an Item's field may hold any of the
+// three. A ProductType has no parent, so its own length is all it gives.
 type barcodeCategories struct {
 	length map[string]int    // id -> its own length, 0 to inherit
 	parent map[string]string // id -> parent reference
@@ -68,9 +71,13 @@ type barcodeCategories struct {
 }
 
 func loadBarcodeCategories(q healQuerier, schema string) (*barcodeCategories, error) {
+	return loadBarcodeMaster(q, schema, "Category")
+}
+
+func loadBarcodeMaster(q healQuerier, schema, doctype string) (*barcodeCategories, error) {
 	rows, err := q.Query(fmt.Sprintf(`SELECT id, COALESCE(data->>'code', ''), COALESCE(data->>'name', ''),
 		COALESCE(data->>'parent', ''), COALESCE(data->>'barcode_length', '')
-		FROM %s.documents WHERE doctype = 'Category' AND deleted_at IS NULL ORDER BY id`, schema))
+		FROM %s.documents WHERE doctype = $1 AND deleted_at IS NULL ORDER BY id`, schema), doctype)
 	if err != nil {
 		return nil, err
 	}
@@ -130,18 +137,65 @@ func (c *barcodeCategories) lengthOf(category string) int {
 	return 0
 }
 
-// barcodeLengthFor is the length of a new barcode for an Item in category.
-func barcodeLengthFor(q healQuerier, schema, category string) (int, error) {
-	if strings.TrimSpace(category) != "" {
-		cats, err := loadBarcodeCategories(q, schema)
-		if err != nil {
-			return 0, err
-		}
-		if n := cats.lengthOf(category); n > 0 {
-			return n, nil
+// barcodeLengthRules is where a new barcode's length comes from: the Item's
+// category or its parents (368.1), else its product type (368.2), else the
+// client. The generator and the barcode-length heal both read it.
+type barcodeLengthRules struct {
+	cats, types *barcodeCategories
+	client      int
+}
+
+func loadBarcodeLengthRules(q healQuerier, schema string) (*barcodeLengthRules, error) {
+	cats, err := loadBarcodeMaster(q, schema, "Category")
+	if err != nil {
+		return nil, err
+	}
+	types, err := loadBarcodeMaster(q, schema, "ProductType")
+	if err != nil {
+		return nil, err
+	}
+	return &barcodeLengthRules{cats: cats, types: types, client: clientBarcodeLength(schema)}, nil
+}
+
+// lengthFor is the length of a new barcode for an Item of this category and
+// product type.
+func (r *barcodeLengthRules) lengthFor(category, productType string) int {
+	if n := r.cats.lengthOf(category); n > 0 {
+		return n
+	}
+	if n := r.types.lengthOf(productType); n > 0 {
+		return n
+	}
+	return r.client
+}
+
+// anyShort reports whether the client, a category or a product type asks
+// for fewer than 13 digits.
+func (r *barcodeLengthRules) anyShort() bool {
+	if r.client != BarcodeLengthEAN13 {
+		return true
+	}
+	for _, m := range []*barcodeCategories{r.cats, r.types} {
+		for _, n := range m.length {
+			if n > 0 && n != BarcodeLengthEAN13 {
+				return true
+			}
 		}
 	}
-	return clientBarcodeLength(schema), nil
+	return false
+}
+
+// barcodeLengthFor is the length of a new barcode for an Item of this
+// category and product type.
+func barcodeLengthFor(q healQuerier, schema, category, productType string) (int, error) {
+	if strings.TrimSpace(category) == "" && strings.TrimSpace(productType) == "" {
+		return clientBarcodeLength(schema), nil
+	}
+	r, err := loadBarcodeLengthRules(q, schema)
+	if err != nil {
+		return 0, err
+	}
+	return r.lengthFor(category, productType), nil
 }
 
 // shortBarcode turns a PIMBarcodeSeq counter value into a 6- or 8-digit code.
@@ -180,15 +234,16 @@ func barcodeInUse(q healQuerier, schema, code, exceptItem string) (bool, error) 
 	return used, err
 }
 
-// GenerateItemBarcode mints a new barcode for an Item in category, at the
-// length its category or the client sets. A short code that is already used
-// (typed by hand on another Item) is skipped for the next number.
-func GenerateItemBarcode(tenantID, category string) (string, error) {
+// GenerateItemBarcode mints a new barcode for an Item of this category and
+// product type, at the length its category, its product type or the client
+// sets. A short code that is already used (typed by hand on another Item) is
+// skipped for the next number.
+func GenerateItemBarcode(tenantID, category, productType string) (string, error) {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return "", err
 	}
-	length, err := barcodeLengthFor(db.DB, schema, category)
+	length, err := barcodeLengthFor(db.DB, schema, category, productType)
 	if err != nil {
 		return "", err
 	}

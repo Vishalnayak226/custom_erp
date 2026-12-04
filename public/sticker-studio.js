@@ -1787,7 +1787,7 @@ function onKey(e) {
   // the keyboard. The app keeps closed modals in the DOM, so test the open state.
   if (document.querySelector('#custom-dialog-container:not(.hidden), .modal-overlay.open')) return;
   const mod = e.ctrlKey || e.metaKey;
-  const k = e.key;
+  const k = e.key || '';
   if (mod && k.toLowerCase() === 's') { e.preventDefault(); save(); return; }
   if (isTyping(e.target)) {
     if (k === 'Escape') e.target.blur();

@@ -452,8 +452,21 @@ async function serverProbe(base, tokens, urls, reps, tenant) {
     }
   }
   const endpoints = {};
-  for (const [key, xs] of samples) endpoints[key] = { n: xs.length, p50: r1(pct(xs, 50)), p95: r1(pct(xs, 95)), p99: r1(pct(xs, 99)), max: r1(Math.max(...xs)) };
+  for (const [key, xs] of samples) {
+    const j = judgedP99(xs);
+    endpoints[key] = { n: xs.length, p50: r1(pct(xs, 50)), p95: r1(pct(xs, 95)), p99: r1(pct(xs, 99)), p99Judged: r1(j.p99), ...(j.setAside != null ? { setAsideMs: r1(j.setAside) } : {}), max: r1(Math.max(...xs)) };
+  }
   return { reps, endpoints, rateLimited: n429, errors: [...new Set(errors)].slice(0, 20) };
+}
+
+// 440.4: under 100 samples p99 is the slowest sample itself, so one GC pause or cold
+// first call failed the budget (0.36.0's GitHub run: approval/pending p99 = max = 701.7 ms,
+// p50 2.4). Such an endpoint is judged on p99 without its one slowest sample, which the
+// report prints; two slow requests still fail it. p95 and every other budget are unchanged.
+function judgedP99(xs) {
+  if (xs.length < 2 || xs.length >= 100) return { p99: pct(xs, 99) };
+  const s = [...xs].sort((x, y) => x - y);
+  return { p99: pct(s.slice(0, -1), 99), setAside: s[s.length - 1] };
 }
 
 // ----------------------------------------------------------------- scoring
@@ -507,13 +520,13 @@ function summarize(runs) {
 
 function score(summaries, server, cfg, ratchetOn) {
   const misses = [], known = [], rows = [];
-  const check = (scope, key, value, budget) => {
+  const check = (scope, key, value, budget, extra) => {
     if (budget == null) return;
     const ok = value != null && value <= budget;
-    rows.push({ scope, key, value, budget, ok });
+    rows.push({ scope, key, value, budget, ok, ...(extra || {}) });
     if (ok) return;
     const ceiling = cfg.ratchet[`${scope}.${key}`];
-    const entry = { scope, key, value, budget, ...(value == null ? { unmeasured: true } : {}), ...(ceiling != null ? { ceiling } : {}) };
+    const entry = { scope, key, value, budget, ...(extra || {}), ...(value == null ? { unmeasured: true } : {}), ...(ceiling != null ? { ceiling } : {}) };
     if (ratchetOn && ceiling != null && value != null && value <= ceiling) known.push(entry); else misses.push(entry);
   };
   for (const [name, s] of Object.entries(summaries)) {
@@ -524,7 +537,7 @@ function score(summaries, server, cfg, ratchetOn) {
     const b = cfg.budgets.default;
     for (const [ep, v] of Object.entries(server.endpoints)) {
       check('server', `${ep} p95`, v.p95, b.serverP95Ms);
-      check('server', `${ep} p99`, v.p99, b.serverP99Ms);
+      check('server', `${ep} p99`, v.p99Judged !== undefined ? v.p99Judged : v.p99, b.serverP99Ms, v.setAsideMs != null ? { setAsideMs: v.setAsideMs } : null);
     }
   }
   return { misses, known, rows };
@@ -633,9 +646,11 @@ async function main() {
   if (result.server) {
     const eps = Object.entries(result.server.endpoints).sort((a, b) => b[1].p95 - a[1].p95);
     console.log(`\nserver (loopback, ${result.server.reps} reps, ${eps.length} endpoints) slowest by p95:`);
-    for (const [ep, v] of eps.slice(0, 8)) console.log(`  ${ep.padEnd(52)} p50 ${v.p50}  p95 ${v.p95}  p99 ${v.p99}  max ${v.max} ms`);
+    for (const [ep, v] of eps.slice(0, 8)) console.log(`  ${ep.padEnd(52)} p50 ${v.p50}  p95 ${v.p95}  p99 ${v.p99}${v.setAsideMs != null ? ` (judged ${v.p99Judged}, slowest ${v.setAsideMs} set aside)` : ''}  max ${v.max} ms`);
+    const setAside = eps.filter(([, v]) => v.setAsideMs != null && v.p99 > (cfg.budgets.default.serverP99Ms ?? Infinity));
+    for (const [ep, v] of setAside) console.log(`SET ASIDE server.${ep} p99: one slow sample ${v.setAsideMs} ms of ${v.n}; judged on ${v.p99Judged} ms`);
   }
-  for (const m of sc.misses) console.log(`MISS  ${m.scope}.${m.key} = ${m.value == null ? 'unmeasured' : m.value} (budget ${m.budget}${m.ceiling != null ? ', ceiling ' + m.ceiling : ''})`);
+  for (const m of sc.misses) console.log(`MISS  ${m.scope}.${m.key} = ${m.value == null ? 'unmeasured' : m.value} (budget ${m.budget}${m.ceiling != null ? ', ceiling ' + m.ceiling : ''}${m.setAsideMs != null ? ', slowest sample ' + m.setAsideMs + ' ms set aside' : ''})`);
   for (const m of sc.known) console.log(`KNOWN ${m.scope}.${m.key} = ${m.value} (budget ${m.budget}, ceiling ${m.ceiling})`);
   console.log(`PERF-BUDGET RESULT: ${result.verdict} misses=${sc.misses.length} known=${sc.known.length} out=${args.out || '-'}`);
   if (args['record-gate']) {
@@ -653,4 +668,4 @@ async function main() {
 if (require.main === module) {
   main().then(c => { process.exitCode = c; }).catch(e => { console.error(e.stack || e.message); console.log('PERF-BUDGET RESULT: ERROR misses=0 known=0 out=-'); process.exitCode = 2; });
 }
-module.exports = { gateEvidence, mergeParts, partRuns, summarize, score, endpointKey, pct, parseArgs, main };
+module.exports = { gateEvidence, mergeParts, partRuns, summarize, score, endpointKey, pct, judgedP99, parseArgs, main };

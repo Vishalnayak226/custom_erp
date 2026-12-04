@@ -3712,6 +3712,8 @@ body:has(#read-only-banner) #net-retry-strip { bottom: 46px; }
 .ib-cols summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
 .ib-cols summary.ib-cols-open { color: var(--warning-strong); }
 .ib-cols .form-select { min-width: 150px; max-width: 260px; }
+/* 439.7: TDS Pay from keeps its width in the table's last column (was 35 px at 960 wide). */
+[data-tds-bank] { min-width: 150px; max-width: 260px; }
 .ib-cols-ex { font-size: 12px; max-width: 280px; overflow-wrap: anywhere; }
 .ib-cols-why { font-size: 12px; min-width: 120px; }
 .ib-cols-check td:first-child { box-shadow: inset 3px 0 0 var(--warning-strong); }

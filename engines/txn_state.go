@@ -93,24 +93,35 @@ const commandLapseGrace = 10 * time.Minute
 // summary row says how many more there are.
 const recoveryRowCap = 25
 
-// commandViews says where each command's record is opened, by the command's
-// first word. A command not listed opens the audit log, which has every
-// command by its reference.
+// commandViews says where each command's record is opened, by the longest
+// leading part of its name that is listed ("procurement.grn" before
+// "procurement"). A command not listed opens the audit log, which has every
+// command by its reference. 370.9 (ask 449): each keyed command interrupted
+// in turn showed GRN posting, PO send, e-way bills, reprints, job work and AI
+// photos opening the audit log; they open their own screens now.
 var commandViews = map[string]string{
 	"pos": "sales-history", "returns": "returns", "inventory": "inventory", "finance": "finance",
 	"approval": "approvals", "einvoice": "einvoice", "hr": "hr", "loyalty": "loyalty", "crm": "crm",
 	"manufacturing": "manufacturing", "pim": "pim", "oms": "oms", "wms": "warehouse-cockpit",
+	"procurement.grn": "grn", "procurement.purchase_order": "purchase-orders", "gst.ewaybill": "einvoice",
+	"print.reprint": "reprint", "manufacturing.subcontract": "manufacturing:subcontracting", "pim.ai_photos": "pim:ai-photos",
 }
 
 func commandView(command string) string {
-	head := command
-	if i := strings.IndexAny(command, ".:"); i > 0 {
-		head = command[:i]
+	name := command
+	if i := strings.IndexByte(name, ':'); i > 0 {
+		name = name[:i]
 	}
-	if v, ok := commandViews[head]; ok {
-		return v
+	for {
+		if v, ok := commandViews[name]; ok {
+			return v
+		}
+		i := strings.LastIndexByte(name, '.')
+		if i <= 0 {
+			return "audit-logs"
+		}
+		name = name[:i]
 	}
-	return "audit-logs"
 }
 
 // commandLabels are the names a person knows the commands by. A command not
@@ -127,6 +138,12 @@ var commandLabels = map[string]string{
 	"hr.payroll.run": "Payroll run", "hr.loan.disburse": "Loan payout", "loyalty.points.redeem": "Points redeem",
 	"crm.voucher.redeem": "Voucher redeem", "manufacturing.subcontract.send": "Job work send",
 	"custom_orders.create": "Custom order",
+	// 370.9 (ask 449): the keyed commands that showed their raw name.
+	"gst.ewaybill.action": "E-way bill", "print.reprint.request": "Reprint request", "pim.ai_photos.run": "AI photos run",
+	"procurement.grn.pay": "Goods receipt payment", "procurement.grn.post_all": "Goods receipt posting",
+	"procurement.grn.post_child": "Goods receipt posting", "procurement.purchase_order.send": "Purchase order send",
+	"manufacturing.subcontract.charge": "Job work charge", "manufacturing.subcontract.receive": "Job work receipt",
+	"manufacturing.subcontract.receive_lines": "Job work receipt",
 }
 
 func commandLabel(command string) string {

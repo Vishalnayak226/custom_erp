@@ -63,6 +63,7 @@ $report.Add("# Release $ts")
 # folder a dead run left behind.
 $wt = Join-Path $env:TEMP 'erp_release'
 $script:dryStops = [System.Collections.Generic.List[string]]::new()   # 440.1: document stops a dry run notes and goes past
+$script:ownerReasons = @()   # 450.2: unset, @($null).Count is 1, so a dry run with no high-risk change said "1 security reason(s) wait for the owner ()"
 $graphKeep = Join-Path $env:TEMP 'erp_release_graphify'   # graphify-out between runs (G7)
 $scratchDb = "custom_erp_release_$ts"
 $state = [ordered]@{ status = 'failed'; at = (Get-Date).ToString('o'); commit = ''; tree = ''; findings = @(); flaky = @(); held = @() }

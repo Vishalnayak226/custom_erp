@@ -115,8 +115,9 @@ func handlePIMLiveOn(w http.ResponseWriter, r *http.Request) {
 // handlePIMGenerateBarcode (36.7.4) mints a fresh barcode for the caller to
 // paste into an Item's barcode field - gated on Item "create" (the same
 // right needed to actually use the code), not a bespoke PIM permission of
-// its own. An optional {"category": "..."} body gives the length that
-// category sets (368.1); with none, the client's length.
+// its own. An optional {"category": "...", "product_type": "..."} body gives
+// the length that category (368.1), else that product type (368.2), sets;
+// with neither, the client's length.
 func handlePIMGenerateBarcode(w http.ResponseWriter, r *http.Request) {
 	if !pimRequireMethod(w, r, http.MethodPost) {
 		return
@@ -126,12 +127,13 @@ func handlePIMGenerateBarcode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Category string `json:"category"`
+		Category    string `json:"category"`
+		ProductType string `json:"product_type"`
 	}
 	if r.Body != nil {
 		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body) // empty or no body: the client's length
 	}
-	barcode, err := engines.GenerateItemBarcode(tenantID, body.Category)
+	barcode, err := engines.GenerateItemBarcode(tenantID, body.Category, body.ProductType)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusInternalServerError, err.Error())
 		return

@@ -8013,7 +8013,7 @@
   ],
   "migrations": {
     "base_schema_file": "db/migrations/migration.sql",
-    "incremental_files": 527,
+    "incremental_files": 528,
     "newest": [
       "migrations_stage98_3_store_email.sql",
       "migrations_stage98_4_printer_choice.sql",
@@ -8640,7 +8640,7 @@
     "direct_dependencies": 2,
     "environment_flags": 57,
     "environment_flags_security_critical": 15,
-    "incremental_migrations": 527,
+    "incremental_migrations": 528,
     "outbound_call_sites": 28,
     "routes": 1256,
     "routes_integration_credential": 5,

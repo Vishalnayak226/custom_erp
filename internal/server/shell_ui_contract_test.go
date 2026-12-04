@@ -111,7 +111,7 @@ func TestStage47146StatesAreDistinctInSource(t *testing.T) {
 // numbers for screen readers; print and Ctrl+F get every row.
 func TestStage47104BigTablesAreChunkedAccessibly(t *testing.T) {
 	nav := readPublicAsset(t, "shell-nav.js")
-	for _, want := range []string{"IntersectionObserver", "aria-rowcount", "aria-rowindex", "beforeprint", "e.key.toLowerCase() === 'f'", "CHUNK_MIN", "}, true);", "Show all "} {
+	for _, want := range []string{"IntersectionObserver", "aria-rowcount", "aria-rowindex", "beforeprint", "(e.key || '').toLowerCase() === 'f'", "CHUNK_MIN", "}, true);", "Show all "} {
 		if !strings.Contains(nav, want) {
 			t.Errorf("shell-nav.js lacks %s", want)
 		}

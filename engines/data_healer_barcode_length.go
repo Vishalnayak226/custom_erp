@@ -18,8 +18,8 @@ import (
 //
 // Only codes the generator made are touched: 13 digits starting "020", a
 // right check digit and a counter of at most 999999. A code typed by hand,
-// a code a short one would clash with, and an Item in a 13-digit category
-// are left alone. The heal is Repeatable: the length can be changed again,
+// a code a short one would clash with, and an Item whose category or product
+// type (368.2) keeps 13 digits are left alone. The heal is Repeatable: the length can be changed again,
 // so it waits whenever records need it and runs as often as asked.
 
 const (
@@ -65,16 +65,11 @@ func generatedEANCounter(code string) int {
 // barcodeLengthHealRecords is every Item the heal would shorten, in id order,
 // with the Item code each belongs to (for its register row).
 func barcodeLengthHealRecords(q healQuerier, schema string) ([]HealRecord, map[string]string, error) {
-	cats, err := loadBarcodeCategories(q, schema)
+	rules, err := loadBarcodeLengthRules(q, schema) // 368.2: product types too
 	if err != nil {
 		return nil, nil, err
 	}
-	client := clientBarcodeLength(schema)
-	short := client != BarcodeLengthEAN13
-	for _, n := range cats.length {
-		short = short || (n > 0 && n != BarcodeLengthEAN13)
-	}
-	if !short {
+	if !rules.anyShort() {
 		return nil, nil, nil // nothing anywhere is shorter than 13: no Item scan
 	}
 	rows, err := q.Query(fmt.Sprintf(`SELECT id, data::text FROM %s.documents WHERE `+barcodeLengthHealIn+` ORDER BY id`, schema))
@@ -98,10 +93,7 @@ func barcodeLengthHealRecords(q healQuerier, schema string) ([]HealRecord, map[s
 		if counter == 0 {
 			continue
 		}
-		length := cats.lengthOf(pimString(d["category"]))
-		if length == 0 {
-			length = client
-		}
+		length := rules.lengthFor(pimString(d["category"]), pimString(d["product_type"]))
 		if length == BarcodeLengthEAN13 {
 			continue
 		}

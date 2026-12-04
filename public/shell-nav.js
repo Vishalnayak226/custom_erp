@@ -125,7 +125,7 @@ export function watchBigTables() {
   if (root.dataset.chunkWatch) return;
   root.dataset.chunkWatch = '1';
   new MutationObserver(() => { heldRows.forEach((_, t) => { if (!t.isConnected) heldRows.delete(t); }); root.querySelectorAll('table').forEach(chunkTable); }).observe(root, { childList: true, subtree: true });
-  document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') showAllRows(); });
+  document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key || '').toLowerCase() === 'f') showAllRows(); });
   window.addEventListener('beforeprint', showAllRows);
   // Capture phase: the held rows must be in the DOM BEFORE the screen's own handler
   // runs its DOM-row filter or sort, or the late rows appear unfiltered afterwards.
