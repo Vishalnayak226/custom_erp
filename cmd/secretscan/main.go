@@ -16,7 +16,7 @@ import (
 	"os"
 	"strings"
 
-	"custom_erp/internal/securityscan"
+	"wholeops_erp/internal/securityscan"
 )
 
 type listFlag []string

@@ -37,7 +37,7 @@ import (
 	"sort"
 	"strings"
 
-	"custom_erp/internal/docgen"
+	"wholeops_erp/internal/docgen"
 )
 
 //go:embed brain.tmpl.html

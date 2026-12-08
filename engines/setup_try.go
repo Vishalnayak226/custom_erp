@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Item 370.10 (ask 449): "Try it" on the guided setup. A blank client checks,

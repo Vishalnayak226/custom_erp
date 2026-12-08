@@ -309,6 +309,9 @@ details.txn-pop > .txn-pop-body {
 
 /* An empty one-liner takes no room at all. */
 .txn-hint:empty { display: none; }
+/* 454.2: except a PO's Billing / Shipping address line, which comes and goes as
+   a store is picked or cleared: it keeps its row, so the form below holds still. */
+#po-bill-addr:empty, #po-ship-addr:empty { display: flex; }
 
 /* --- The grid: the only thing that scrolls --------------------------------- */
 /* 304.1: the floor holds the column header, a design heading and three lines
@@ -507,6 +510,15 @@ details.txn-pop > .txn-pop-body {
   cursor: pointer;
 }
 .pos-rule-row { color: var(--warning-color, #9a6700); font-weight: 600; }
+/* Ask 476: the Payment step and Edit payment (view-pos-extras.js) - tender,
+   amount and reference in three columns; a reference box keeps its place. */
+.pos-pay-rows { display: grid; grid-template-columns: minmax(5em, max-content) minmax(6em, 1fr) minmax(5em, 1fr); gap: 6px 10px; align-items: center; margin-top: 8px; }
+.pos-pay-rows > .form-label { margin: 0; }
+.pos-pay-rows[hidden] { display: none; }
+.pos-pay-rows > input[hidden] { display: block; visibility: hidden; }
+.pos-pay-balance { margin-top: 8px; font-weight: 700; color: var(--success-color, #1a7f37); }
+.pos-pay-balance.is-off { color: var(--danger-color, #b3261e); }
+.pos-pay-change { font-weight: 600; }
 .pos-b2b-ship.hidden { display: none; }
 
 .pos-search-results {

@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 var (

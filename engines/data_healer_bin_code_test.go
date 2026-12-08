@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // TestDataHealBinCodePerBusiness (342.2): three codes are shared by two

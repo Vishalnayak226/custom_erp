@@ -1,8 +1,8 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"fmt"
+	"wholeops_erp/db"
 )
 
 // Item 340.6 (ask 340): the balance sheet carries profit and loss into

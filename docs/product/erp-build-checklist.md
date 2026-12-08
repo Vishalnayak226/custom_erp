@@ -460,7 +460,7 @@ promise to perform every ERP domain serially or a mandate to split the service i
   - **Three selected critical domains, six mutants, three real gaps found and closed:**
     - *Domain 1 - balanced posting/amount (`engines/finance.go`, `PostDoubleEntryTx`'s balance*
       *check): M1 (`sumDebits != sumCredits` -> `sumDebits < sumCredits`) KILLED immediately -*
-      *`custom_erp/engines` failed with the mutant present. M2 (same line -> `sumDebits >*
+      *`wholeops_erp/engines` failed with the mutant present. M2 (same line -> `sumDebits >*
       *sumCredits`) SURVIVED - the whole suite passed with the mutant present, because*
       *`TestBLD017BalancedPostingInvariant` (BLD-017) only ever perturbed the debit side upward,*
       *so nothing exercised the "credits overstated" direction. Fixed by making that test*
@@ -786,7 +786,7 @@ promise to perform every ERP domain serially or a mandate to split the service i
     same class as BLD-043's own flagged deep-OFFSET/location-filter findings. Deep-OFFSET pagination
     itself is unchanged from BLD-043's own measurement and stays flagged there, not re-litigated here.
     Live-verified with real Playwright/Chromium against the disposable Postgres BLD-043 seeded
-    (250,000-row SalesOrder, `custom_erp`): real total counts and page-forward reachability past the
+    (250,000-row SalesOrder, `wholeops_erp`): real total counts and page-forward reachability past the
     old cap, SQL search finding one exact row 249,999 positions deep, keyboard focus surviving
     Previous/Next, bulk selection persisting across pages and clearing on search change, a long
     unbroken CJK value wrapping within bounds with zero page-level horizontal overflow at desktop
@@ -962,7 +962,7 @@ promise to perform every ERP domain serially or a mandate to split the service i
     confirmed correct after the closure fix above (the former visibly broken before it). One full
     `go test ./... -p 1 -count=1` run 100% green (no Go files touched this pass either). Files
     touched: `public/app.js` only. Verification left one real GRN and one rejected stale `Item`
-    approval sitting in `custom_erp_test` (not rolled back - harmless debris in a disposable
+    approval sitting in `wholeops_erp_test` (not rolled back - harmless debris in a disposable
     fixture, but worth knowing). **Stays open, narrower now**: (1) ~30 other bespoke composers
     outside the five now-guarded paths remain client-side unguarded; (2) ~20 of the 54 dead-end
     sites are action-triggered fetches on otherwise-interactive screens, assessed as not dead ends
@@ -1316,7 +1316,7 @@ promise to perform every ERP domain serially or a mandate to split the service i
   “Printer (Master)” is configuration, not a print action). Purchase Order browser fallback rendered
   its print sheet and called `window.print()` with QZ disabled. A final local browser check also
   printed one seeded Item label through Stickers' browser fallback (one label, one `window.print()`
-  call, no page error; the expected sticker-history/audit row was written only to `custom_erp_t1`);
+  call, no page error; the expected sticker-history/audit row was written only to `wholeops_erp_t1`);
   the Stage 52 walkthrough produced browser PDFs for a whole GRN and one
   selected GRN line. **Reopened: BLD-041 stays [ ]** because this is not yet a per-screen print
   pass. The audited fixture had no Sales Invoices, and no completed POS sale, loaded/departed WMS
@@ -1806,7 +1806,7 @@ Where only a subset is approved, record that scope before executing; do not sile
 - [x] **3 — naive timestamp skew + Stage 51.8 test truth.** Kept session-local calendar semantics
   and fixed the audited naive-TIMESTAMP/Go comparisons narrowly. The forced `Asia/Calcutta`
   regression, `TestAuditVerificationOverdueDetectsSilence`, `TestKnownModulesMatchTheTenantSchema`
-  and `TestAdministratorAndAuditorCoverEveryShippedDoctype` pass on `custom_erp_t1`; see ledger
+  and `TestAdministratorAndAuditorCoverEveryShippedDoctype` pass on `wholeops_erp_t1`; see ledger
   §191 for full-suite outcome and its separate residual.
 - [x] **4 — 51.7/52.6 guide walkthrough.** Re-walked the live Vendor/Item prefix and “+ New Series”
   flows, Jewellery Design/Combination fields, GRN barcode automation, industry-lock override,
@@ -1952,7 +1952,7 @@ see docs/product/bld-002-test-configuration-inventory.md for the reconciled Stag
 Use dedicated disposable source/database fixtures with explicit DATABASE_URL and TEST_DATABASE_URL;
 never shared development/customer data or default test DB settings. Two disposable Postgres 16.3
 clusters may still be running: the 2026-09-17 pass's on loopback :5460 (%TEMP%/erp-build-20260917)
-and this pass's on :5461 (%TEMP%/erp-build-20260918, role `postgres`, trust auth, db `custom_erp`) -
+and this pass's on :5461 (%TEMP%/erp-build-20260918, role `postgres`, trust auth, db `wholeops_erp`) -
 verify whichever you touch is actually free/yours (netstat/tasklist) before reusing or replacing
 it, the same way you would for any other scratch port. A working Playwright/Chromium install
 exists at the workstation-local node_modules Playwright package + the local Playwright browser cache - use it directly

@@ -142,7 +142,9 @@ export const queueFailed = (msg) => GONE_RE.test(msg) || DRAW_RE.test(msg);
 export async function printOn(printer, items, copies, { kind = '', location = '', log = null, reuse = false } = {}) {
   const own = String((printer && printer.os_printer_name) || '').trim();
   const queues = await queuesFor(printer, reuse);
-  const where = async () => ` · computer ${await printComputer()} · queues here: ${trayList.join(' | ') || 'not listed'}`;
+  // 484.1: the agent's own release too, so the server shows which PrintBridge refused.
+  const agent = () => { const v = window.PrintAgent?.updateStatus?.()?.current; return v ? ` · PrintBridge ${v}` : ''; };
+  const where = async () => ` · computer ${await printComputer()} · queues here: ${trayList.join(' | ') || 'not listed'}${agent()}`;
   let lastMsg = '';
   for (const q of queues) {
     for (let again = 0; again < 2; again++) {

@@ -764,10 +764,13 @@ async function openPOSTakeover() {
 // posFormDialog shows the shared dialog (the one showCustomPrompt uses) with a
 // small form in its extra area; collect(extraEl) reads the form on OK, before
 // the dialog is cleared. Resolves the collected value, or null on cancel.
-export function posFormDialog(title, message, html, collect, onOpen) {
+export function posFormDialog(title, message, html, collect, onOpen, okText) {
   return new Promise((resolve) => {
     const backdrop = document.getElementById('custom-dialog-container');
     const extraEl = document.getElementById('custom-dialog-extra');
+    const okBtn = document.getElementById('custom-dialog-ok-btn');
+    const okWas = okBtn.textContent;
+    if (okText) okBtn.textContent = okText; // ask 476.1: "Save bill"
     document.getElementById('custom-dialog-title').textContent = title;
     document.getElementById('custom-dialog-message').textContent = message;
     extraEl.innerHTML = html;
@@ -781,8 +784,11 @@ export function posFormDialog(title, message, html, collect, onOpen) {
       extraEl.classList.add('hidden');
       ['custom-dialog-ok-btn', 'custom-dialog-cancel-btn', 'custom-dialog-close-btn'].forEach(id => {
         const b = document.getElementById(id);
-        b.replaceWith(b.cloneNode(true));
+        const fresh = b.cloneNode(true);
+        fresh.disabled = false; // a form may hold OK off until it is complete
+        b.replaceWith(fresh);
       });
+      document.getElementById('custom-dialog-ok-btn').textContent = okWas;
       resolve(value);
     };
     document.getElementById('custom-dialog-ok-btn').addEventListener('click', () => done(collect(extraEl)));
@@ -850,7 +856,8 @@ const POS_MORE_ACTIONS = [
   { key: 'exchange', group: 'Bill', label: 'Exchange', run: () => openPOSExchange(), can: () => !till.exchangeActive, why: 'In progress' },
   // Stage 85.E8: a bill's lines from a CSV (Barcode, Qty).
   { key: 'upload', group: 'Bill', label: 'Upload lines', run: () => uploadPOSLines() },
-  { key: 'split', group: 'Money', label: 'Split payment', run: () => openPOSSplitPayment(), can: () => posCart.length > 0, why: 'No lines' },
+  // Ask 476.1: a split is two amounts in the Payment step; a new tender is added here.
+  { key: 'tender', group: 'Money', label: 'Add tender', run: () => addPOSTenderFromTill(), can: () => canCreateDoctype('POSTender'), why: 'Not allowed' },
   { key: 'cash', group: 'Money', label: 'Cash in / out', run: () => openPOSCashMovement() },
   { key: 'takeover', group: 'Staff', label: 'Take over till', run: () => openPOSTakeover() },
   // Stage 130.11 (49.14.3): a shared till - each person by their own PIN.
@@ -1318,94 +1325,194 @@ export function renderPOSSavings(t, f) {
   };
 }
 
-// Stage 73.1.6: split payment. The cashier enters the fixed parts (say Card
-// 1,200 and UPI 300); the Payment Mode the till shows takes whatever is left,
-// so the split always adds up to the bill. The server checks it again and
-// posts each part to its own clearing account, and a later return refunds
-// each part back the way it was paid.
-async function openPOSSplitPayment() {
-  const infoEl = document.getElementById('pos-loyalty-info');
-  if (!posCart.length) {
-    infoEl.textContent = 'Add items to the cart before splitting the payment.';
-    return;
+// --- Ask 476: the Payment step and Edit payment -----------------------------
+//
+// 476.1: Complete Sale asks for the money and the salesman in one step: an
+// amount box per tender the store takes (85.E2), the whole bill on the tender
+// used last, the balance as it is typed, cash received and change. A split is
+// two amounts (73.1.6): the cash part, or else the first, takes the rest, so
+// the server posts each part to its own clearing account and a return pays
+// each back the way it came. Payment Mode, Cash tendered and Salesman stay on
+// the till, hidden, as its state: the step fills them and the sale, the
+// receipt and an offline bill read them as before.
+// 476.2: Edit payment puts a saved bill's split and salesman right while its
+// till is open (engines/pos_bill_correct.go), in the same form.
+
+const payRound = v => Math.round((parseFloat(v) || 0) * 100) / 100;
+const POS_DEFAULT_TENDERS = ['Cash', 'Card', 'UPI'].map(k => ({ name: k, kind: k, needs_reference: k !== 'Cash' }));
+
+// posPayForm draws the form. amounts and refs are by tender name; cashReceived
+// null leaves out the cash received row, reason adds the reason box.
+function posPayForm({ tenders, salesmen, salesmanMode, salesman, amounts, refs, cashReceived = null, reason = false }) {
+  let html = '';
+  if (salesmanMode !== 'Off' || salesman) {
+    const list = !salesman || salesmen.some(s => s.id === salesman) ? salesmen : [{ id: salesman, name: salesman }, ...salesmen];
+    html += `<div class="form-group"><label class="form-label" for="pos-pay-salesman">Salesman${salesmanMode === 'Mandatory' ? '<span class="required">*</span>' : ''}</label>
+      <select id="pos-pay-salesman" class="form-input">${salesmanMode === 'Mandatory' && salesman ? '' : '<option value="">-</option>'}${list.map(s => `<option value="${cfgEsc(s.id)}"${s.id === salesman ? ' selected' : ''}>${cfgEsc(s.name)}</option>`).join('')}</select></div>`;
   }
-  const due = parseFloat(document.getElementById('pos-cart-total').textContent) || 0;
-  const modeSel = document.getElementById('pos-payment-mode');
-  const rest = (modeSel.selectedOptions[0] || {}).textContent || modeSel.value; // the tender's own name (ask 260.1)
-  // Stage 85.E2: the store's own tenders (each posts by its kind).
-  const custMod = await import('./view-pos-customer.js' + new URL(import.meta.url).search).catch(() => null);
-  const tenders = (custMod && custMod.posStoreTenders().length) ? custMod.posStoreTenders() : ['Cash', 'Card', 'UPI'].map(k => ({ name: k, kind: k }));
-  const current = Object.fromEntries((till.split || []).map(s => [s.name || s.mode, s.amount]));
-  const html = tenders.map((t, i) => `<div class="form-group s-8a77e5">
-      <label class="form-label" for="pos-split-${i}">${cfgEsc(t.name)}</label>
-      <input type="number" min="0" step="0.01" id="pos-split-${i}" class="form-input" data-split="${cfgEsc(t.kind)}" data-name="${cfgEsc(t.name)}" placeholder="0.00" value="${current[t.name] ? current[t.name].toFixed(2) : ''}">
-    </div>`).join('');
-  const picked = await posFormDialog('Split payment',
-    `The bill is ${due.toFixed(2)}. The rest goes to ${rest}.`,
-    html, extra => Array.from(extra.querySelectorAll('[data-split]')).map(el => ({ mode: el.dataset.split, name: el.dataset.name, amount: Math.round((parseFloat(el.value) || 0) * 100) / 100 })).filter(s => s.amount > 0));
-  if (picked === null) return;
-  const fixed = picked.reduce((s, p) => s + p.amount, 0);
-  if (fixed - due > 0.004) {
-    await showCustomAlert(`Those add up to ${fixed.toFixed(2)}, more than the ${due.toFixed(2)} bill. Lower one of them.`, 'Split payment');
-    return;
+  html += '<div class="pos-pay-rows">' + tenders.map((t, i) => `
+      <label class="form-label" for="pos-pay-${i}">${cfgEsc(t.name)}</label>
+      <input type="number" min="0" step="0.01" inputmode="decimal" id="pos-pay-${i}" class="form-input" data-pay="${i}" placeholder="0.00" autocomplete="off" value="${amounts[t.name] > 0 ? amounts[t.name].toFixed(2) : ''}">
+      ${t.needs_reference ? `<input id="pos-pay-ref-${i}" class="form-input" data-pay-ref="${i}" placeholder="Ref" aria-label="${cfgEsc(t.name)} reference" autocomplete="off" maxlength="40" value="${cfgEsc(refs[t.name] || '')}">` : '<span></span>'}`).join('') + '</div>';
+  html += '<div id="pos-pay-balance" class="pos-pay-balance" role="status"></div>';
+  if (cashReceived !== null) {
+    html += `<div class="pos-pay-rows" id="pos-pay-cash-row"><label class="form-label" for="pos-pay-received">Cash received</label>
+      <input type="number" min="0" step="0.01" inputmode="decimal" id="pos-pay-received" class="form-input" placeholder="0.00" autocomplete="off" value="${cashReceived > 0 ? cashReceived.toFixed(2) : ''}">
+      <span id="pos-pay-change" class="pos-pay-change"></span></div>`;
   }
-  till.split = picked;
-  renderPOSSplitRow(picked);
+  if (reason) html += '<div class="form-group"><label class="form-label" for="pos-pay-reason">Reason<span class="required">*</span></label><input id="pos-pay-reason" class="form-input" maxlength="200" autocomplete="off"></div>';
+  return html;
 }
 
-// Ask 260.1/260.2: Split payment... and Add tender... at the end of the
-// Payment Mode box. Each is an action, never a tender: picking one puts the
-// box back on the tender it showed and opens its dialog. The store's tender
-// list (view-pos-customer.js) refills the box and fires change, which adds
-// them back.
-const PAY_SPLIT = '__split';
-const PAY_ADD = '__addtender';
-
-export function wirePOSPayModeActions(t) {
-  till = t;
-  const sel = document.getElementById('pos-payment-mode');
-  if (!sel || sel.dataset.actions) return;
-  sel.dataset.actions = '1';
-  let last = sel.selectedIndex;
-  const addActions = () => {
-    if (sel.querySelector(`option[value="${PAY_SPLIT}"]`)) return;
-    sel.insertAdjacentHTML('beforeend', '<option disabled>──────</option>'
-      + `<option value="${PAY_SPLIT}">Split payment…</option>`
-      + (canCreateDoctype('POSTender') ? `<option value="${PAY_ADD}">Add tender…</option>` : ''));
+// wirePOSPayForm keeps the balance, the reference boxes and the change up to
+// date, and Save off until the parts add up to the bill. An empty box takes
+// what is still due, so 100 in cash and 100 by card is: type 100, Tab.
+function wirePOSPayForm(extra, { due, tenders, salesmanMode, reason = false }) {
+  const ok = document.getElementById('custom-dialog-ok-btn');
+  const boxes = [...extra.querySelectorAll('[data-pay]')];
+  const sum = () => payRound(boxes.reduce((s, b) => s + payRound(b.value), 0));
+  const cashBox = boxes.find(b => tenders[b.dataset.pay].kind === 'Cash');
+  const update = () => {
+    const left = payRound(due - sum());
+    const bal = extra.querySelector('#pos-pay-balance');
+    bal.textContent = left > 0 ? `Balance ${left.toFixed(2)}` : left < 0 ? `Over by ${(-left).toFixed(2)}` : 'Paid in full';
+    bal.classList.toggle('is-off', left !== 0);
+    extra.querySelectorAll('[data-pay-ref]').forEach(r => { r.hidden = !(payRound(extra.querySelector(`[data-pay="${r.dataset.payRef}"]`).value) > 0); });
+    const row = extra.querySelector('#pos-pay-cash-row');
+    if (row) {
+      const cash = cashBox ? payRound(cashBox.value) : 0;
+      const got = extra.querySelector('#pos-pay-received').value;
+      row.hidden = !(cash > 0);
+      extra.querySelector('#pos-pay-change').textContent = got === '' ? '' : payRound(got) >= cash ? `Change ${(payRound(got) - cash).toFixed(2)}` : `Short ${(cash - payRound(got)).toFixed(2)}`;
+    }
+    const sm = extra.querySelector('#pos-pay-salesman');
+    ok.disabled = left !== 0 || (salesmanMode === 'Mandatory' && sm && !sm.value) || (reason && !extra.querySelector('#pos-pay-reason').value.trim());
   };
-  addActions();
-  // Capture, so the till never sees an action as the Payment Mode.
-  sel.addEventListener('change', (e) => {
-    const v = sel.value;
-    if (v !== PAY_SPLIT && v !== PAY_ADD) { last = sel.selectedIndex; addActions(); return; }
-    e.stopImmediatePropagation();
-    sel.selectedIndex = last;
-    if (v === PAY_SPLIT) { till = t; openPOSSplitPayment(); } else addPOSTenderFromTill(sel);
-  }, true);
+  extra.addEventListener('input', update);
+  extra.addEventListener('change', update);
+  extra.addEventListener('focusin', e => {
+    const b = e.target.closest('[data-pay]');
+    const left = payRound(due - sum());
+    if (b && b.value === '' && left > 0) { b.value = left.toFixed(2); update(); b.select(); }
+  });
+  extra.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); if (!ok.disabled) ok.click(); }
+  });
+  update();
+  const first = boxes.find(b => b.value) || boxes[0];
+  if (first) { first.focus(); first.select(); }
+}
+
+// collectPOSPay is the form's answer: the parts paid, the one that takes the
+// rest (cash when there is cash - change is counted on it - else the first),
+// the others as fixed parts, the salesman, cash received and the reason.
+function collectPOSPay(extra, tenders) {
+  const parts = tenders.map((t, i) => ({ mode: t.kind, name: t.name, amount: payRound(extra.querySelector(`[data-pay="${i}"]`).value),
+    reference: ((extra.querySelector(`[data-pay-ref="${i}"]`) || {}).value || '').trim() })).filter(p => p.amount > 0);
+  const rest = parts.find(p => p.mode === 'Cash') || parts[0] || null;
+  return { parts, rest, fixed: parts.filter(p => p !== rest), salesman: (extra.querySelector('#pos-pay-salesman') || {}).value || '',
+    received: payRound((extra.querySelector('#pos-pay-received') || {}).value), reason: ((extra.querySelector('#pos-pay-reason') || {}).value || '').trim() };
+}
+
+// openPOSPaymentStep is Complete Sale's Payment step. Resolves { reference }
+// (the rest's slip / UTR, '' to ask as before) to go on, or null to stop.
+export async function openPOSPaymentStep(t) {
+  till = t;
+  const custMod = await import('./view-pos-customer.js' + new URL(import.meta.url).search);
+  const due = Math.max(0, payRound(document.getElementById('pos-cart-total').textContent));
+  const tenders = custMod.posStoreTenders().length ? custMod.posStoreTenders() : POS_DEFAULT_TENDERS;
+  const salesmanMode = custMod.posSalesmanMode();
+  const smSel = document.getElementById('pos-salesman');
+  if (due <= 0 && salesmanMode === 'Off') return { reference: '' };
+  const salesmen = smSel ? [...smSel.options].filter(o => o.value).map(o => ({ id: o.value, name: o.textContent })) : [];
+  // The split already chosen for this bill, else the whole bill on the tender used last.
+  const sel = document.getElementById('pos-payment-mode');
+  let last = sel && sel.selectedOptions[0] ? (sel.selectedOptions[0].dataset.tender || sel.value) : '';
+  if (!tenders.some(x => x.name === last)) last = tenders[0].name;
+  const amounts = {}, refs = {};
+  const fixed = (till.split || []).filter(p => p.amount > 0);
+  const fixedSum = payRound(fixed.reduce((s, p) => s + p.amount, 0));
+  if (fixed.length && fixedSum < due) {
+    fixed.forEach(p => { const n = p.name || p.mode; amounts[n] = payRound((amounts[n] || 0) + p.amount); if (p.reference) refs[n] = p.reference; });
+    amounts[last] = payRound((amounts[last] || 0) + due - fixedSum);
+  } else if (due > 0) amounts[last] = due;
+  const tendered = (document.getElementById('pos-cash-tendered') || {}).value;
+  const html = posPayForm({ tenders, salesmen, salesmanMode, salesman: smSel ? smSel.value : '', amounts, refs, cashReceived: payRound(tendered) });
+  const picked = await posFormDialog('Payment', `Bill ${due.toFixed(2)}`, html, extra => collectPOSPay(extra, tenders),
+    extra => wirePOSPayForm(extra, { due, tenders, salesmanMode }), 'Save bill');
+  if (!picked) return null;
+  if (sel && picked.rest) {
+    const opt = [...sel.options].find(o => (o.dataset.tender || o.value) === picked.rest.name);
+    if (opt && !opt.selected) { opt.selected = true; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
+  till.split = picked.fixed.map(p => ({ mode: p.mode, name: p.name, amount: p.amount, reference: p.reference }));
+  const tenderedEl = document.getElementById('pos-cash-tendered');
+  if (tenderedEl) tenderedEl.value = picked.rest && picked.rest.mode === 'Cash' && picked.received > 0 ? picked.received.toFixed(2) : '';
+  if (smSel) smSel.value = picked.salesman;
+  return { reference: picked.rest ? picked.rest.reference : '' };
+}
+
+const posPartsText = parts => (parts || []).map(p => `${p.name || p.mode} ${Number(p.amount).toFixed(2)}`).join(' + ');
+
+// openPOSBillCorrection is Edit payment on a saved bill (476.2): the till
+// after a sale, and Sales History. Resolves the server's answer, or null.
+export async function openPOSBillCorrection(id, onDone) {
+  const enc = encodeURIComponent;
+  const res = await apiFetch(`/api/v1/pos/bills/${enc(id)}/correction`);
+  if (!res) return null;
+  if (!res.ok) { await showApiError(res, 'The bill could not be opened.', 'Edit payment'); return null; }
+  const st = await res.json();
+  if (!st.can) {
+    await showCustomAlert(`${String(st.why || '').charAt(0).toUpperCase()}${String(st.why || '').slice(1)}.`, 'Edit payment');
+    return null;
+  }
+  const [tRes, sRes] = await Promise.all([apiFetch(`/api/v1/pos/tenders?store=${enc(st.store)}`).catch(() => null),
+    apiFetch(`/api/v1/pos/salesmen?store=${enc(st.store)}`).catch(() => null)]);
+  const listed = tRes && tRes.ok ? (await tRes.json().catch(() => [])) || [] : [];
+  const tenders = listed.length ? [...listed] : [...POS_DEFAULT_TENDERS];
+  const amounts = {}, refs = {};
+  (st.parts || []).forEach(p => {
+    const n = p.name || p.mode;
+    // A tender the bill was paid by that the store no longer lists still shows.
+    if (!tenders.some(x => x.name === n)) tenders.push({ name: n, kind: p.mode, needs_reference: !!p.reference });
+    amounts[n] = payRound((amounts[n] || 0) + p.amount);
+    if (p.reference) refs[n] = p.reference;
+  });
+  const sm = sRes && sRes.ok ? (await sRes.json().catch(() => ({}))) || {} : {};
+  const salesmanMode = sm.mode || 'Off';
+  const due = payRound(st.money_due);
+  const html = posPayForm({ tenders, salesmen: sm.salesmen || [], salesmanMode, salesman: st.salesman_id || '', amounts, refs, reason: true });
+  const picked = await posFormDialog('Edit payment', `Bill ${st.bill_no} · ${due.toFixed(2)}`, html, extra => collectPOSPay(extra, tenders),
+    extra => wirePOSPayForm(extra, { due, tenders, salesmanMode, reason: true }), 'Save');
+  if (!picked) return null;
+  const rest = picked.rest || { mode: 'Cash', name: '', reference: '' };
+  const r = await apiFetch(`/api/v1/pos/bills/${enc(id)}/correct`, { method: 'POST', commandKey: 'pos.bill.correct', body: JSON.stringify({
+    tenders: picked.fixed.map(p => ({ mode: p.mode, name: p.name, amount: p.amount, reference: p.reference })),
+    payment_mode: rest.mode, payment_tender: rest.name, payment_reference: rest.reference, salesman_id: picked.salesman, reason: picked.reason }) });
+  if (!r) return null;
+  if (!r.ok) { await showApiError(r, 'The bill was not changed.', 'Edit payment'); return null; }
+  const out = await r.json();
+  showToast(out.changed && out.changed.length ? `Bill ${out.bill_no} saved.` : `Bill ${out.bill_no}: nothing changed.`, { variant: 'success' });
+  // The till's finished bill shows the payment it has now.
+  const shown = document.getElementById('pos-done-pay');
+  if (shown && shown.dataset.bill === id) shown.textContent = posPartsText(out.parts);
+  if (onDone) onDone(out);
+  return out;
 }
 
 // addPOSTenderFromTill opens the POS Tender form (85.E2) and, after a save,
-// lists the new tender on the till and selects it.
-async function addPOSTenderFromTill(sel) {
+// lists the new tender on the till and makes it the one the Payment step
+// starts on (More... -> Add tender).
+async function addPOSTenderFromTill() {
+  const sel = document.getElementById('pos-payment-mode');
   const doc = await openQuickCreate('POSTender');
-  if (!doc) return;
+  if (!doc || !sel) return;
   const custMod = await import('./view-pos-customer.js' + new URL(import.meta.url).search).catch(() => null);
   if (!custMod || !sel.isConnected) return;
   await custMod.posLoadTillOptions(posLocation);
   const added = [...sel.options].find(o => o.dataset.tender === String(doc.name || '').trim());
   if (added && !added.selected) { added.selected = true; sel.dispatchEvent(new Event('change', { bubbles: true })); }
   if (!added) await showCustomAlert(`${doc.name || 'The tender'} is saved but not taken at this store, or not Active. Check it under Setup › Masters › POS Tender.`, 'Add tender');
-}
-
-function renderPOSSplitRow(parts) {
-  let row = document.getElementById('pos-split-row');
-  if (!parts.length) { if (row) row.remove(); return; }
-  if (!row) {
-    row = document.createElement('span');
-    row.id = 'pos-split-row';
-    document.getElementById('pos-giftcard-row').after(row);
-  }
-  row.textContent = `Split: ${parts.map(p => `${p.name || p.mode} ${p.amount.toFixed(2)}`).join(' + ')}; the rest by Payment Mode`;
 }
 
 // --- Stage 72.8: gift cards --------------------------------------------------
@@ -1826,8 +1933,8 @@ export async function printCompletedPOSSale(t) {
 
 // 338.1/338.2: each cart line's picture - the item's main image, or its
 // design's when it has none - looked up once a session. Images come as blobs:
-// an <img> cannot send the session's token. Hover, focus or a tap shows the
-// picture large, from the full file once it arrives.
+// an <img> cannot send the session's token. Hover or focus shows the picture
+// large beside the line; a click or tap opens it to zoom in (458.1).
 const posThumbLoading = new Set();
 
 async function posFetchLineThumb(sku) {
@@ -1902,13 +2009,25 @@ function posWireThumbZoom(body, thumbs) {
     if (!t.full) posThumbFull(t).then(url => { if (at === btn && box) img.src = url; });
   };
   const thumbOf = e => e.target.closest?.('.pos-line-thumb');
+  // 458.1: a click, a tap or Enter opens the picture over the screen, to zoom
+  // in; the sharp file replaces the thumbnail there once it arrives.
+  let closedAt = 0;
+  const openLarge = async btn => {
+    const t = thumbs.get(btn.dataset.posThumb);
+    if (!t) return;
+    hide();
+    const { openImageViewer } = await import('./image-viewer.js' + new URL(import.meta.url).search);
+    const viewer = openImageViewer(t.full || t.thumb, { label: btn.getAttribute('aria-label') || '', onClose: () => { closedAt = Date.now(); } });
+    if (!t.full) posThumbFull(t).then(url => viewer.setSrc(url));
+  };
   // A redraw replaces the rows: a picture left open for a row that went goes too.
   body._thumbZoomCheck = () => { if (at && !at.isConnected) hide(); };
   body.addEventListener('mouseover', e => { const b = thumbOf(e); if (b) show(b); });
   body.addEventListener('mouseout', e => { const b = thumbOf(e); if (b && !b.contains(e.relatedTarget)) hide(); });
-  body.addEventListener('focusin', e => { const b = thumbOf(e); if (b) show(b); });
+  // Focus coming back from the closed viewer does not pop the preview up again.
+  body.addEventListener('focusin', e => { const b = thumbOf(e); if (b && Date.now() - closedAt > 400) show(b); });
   body.addEventListener('focusout', e => { if (thumbOf(e)) hide(); });
-  body.addEventListener('click', e => { const b = thumbOf(e); if (b) show(b); });
+  body.addEventListener('click', e => { const b = thumbOf(e); if (b) openLarge(b); });
   body.addEventListener('keydown', e => { if (e.key === 'Escape' && at) hide(); });
   window.addEventListener('scroll', () => { if (at) hide(); }, { capture: true, passive: true });
 }

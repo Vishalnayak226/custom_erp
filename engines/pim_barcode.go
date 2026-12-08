@@ -1,10 +1,10 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"fmt"
 	"strings"
+	"wholeops_erp/db"
 )
 
 // Stage 36.7.4: UPC/EAN generation and check-digit validation. Implements

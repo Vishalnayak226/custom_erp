@@ -1,9 +1,9 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"testing"
+	"wholeops_erp/db"
 )
 
 func TestVendorInvoice3WayMatchAndPayment(t *testing.T) {
@@ -64,7 +64,7 @@ func TestVendorInvoice3WayMatchAndPayment(t *testing.T) {
 			t.Fatalf("expected a match for an exact trio")
 		}
 		var status string
-		db.DB.QueryRow("SELECT status FROM "+schema+".documents WHERE id='TEST-VI-INV1'").Scan(&status)
+		db.DB.QueryRow("SELECT status FROM " + schema + ".documents WHERE id='TEST-VI-INV1'").Scan(&status)
 		if status != "Matched" {
 			t.Fatalf("expected status Matched, got %s", status)
 		}
@@ -83,7 +83,7 @@ func TestVendorInvoice3WayMatchAndPayment(t *testing.T) {
 			t.Fatalf("expected a mismatch for a 50%% over-billed invoice")
 		}
 		var status string
-		db.DB.QueryRow("SELECT status FROM "+schema+".documents WHERE id='TEST-VI-INV2'").Scan(&status)
+		db.DB.QueryRow("SELECT status FROM " + schema + ".documents WHERE id='TEST-VI-INV2'").Scan(&status)
 		if status != "MismatchHold" {
 			t.Fatalf("expected status MismatchHold, got %s", status)
 		}
@@ -124,8 +124,8 @@ func TestVendorInvoice3WayMatchAndPayment(t *testing.T) {
 		// gl_postings stores paise (Stage 45): a 1000-rupee settlement is
 		// 100000 paise.
 		var cash, suspense int64
-		db.DB.QueryRow("SELECT COALESCE(SUM(debit),0) FROM "+schema+".gl_postings WHERE document_id='TEST-VI-INV4' AND account_code='2100'").Scan(&suspense)
-		db.DB.QueryRow("SELECT COALESCE(SUM(credit),0) FROM "+schema+".gl_postings WHERE document_id='TEST-VI-INV4' AND account_code='1100'").Scan(&cash)
+		db.DB.QueryRow("SELECT COALESCE(SUM(debit),0) FROM " + schema + ".gl_postings WHERE document_id='TEST-VI-INV4' AND account_code='2100'").Scan(&suspense)
+		db.DB.QueryRow("SELECT COALESCE(SUM(credit),0) FROM " + schema + ".gl_postings WHERE document_id='TEST-VI-INV4' AND account_code='1100'").Scan(&cash)
 		if suspense != 100000 || cash != 100000 {
 			t.Fatalf("expected balanced GL debit/credit of 100000 paise, got suspense_debit=%d cash_credit=%d", suspense, cash)
 		}
@@ -156,8 +156,8 @@ func TestVendorInvoice3WayMatchAndPayment(t *testing.T) {
 		// override branch reassigns created_by to the requesting user (see
 		// its own comment for why), so this must be a real user id, not an
 		// arbitrary string.
-		const makerID = "manager1"   // Store Manager
-		const checkerID = "admin"    // HR/Admin
+		const makerID = "manager1" // Store Manager
+		const checkerID = "admin"  // HR/Admin
 		paid, pending, err := PayVendorInvoice(tenantID, "TEST-VI-INV5", makerID, "Store Manager", "Vendor confirmed price increase via email")
 		if err != nil {
 			t.Fatalf("expected an override submission to succeed: %v", err)
@@ -286,7 +286,7 @@ func TestVendorInvoice3WayMatchAndPayment(t *testing.T) {
 
 	t.Run("ITC: TDS is deducted on the value excluding GST", func(t *testing.T) {
 		cleanup()
-		db.DB.Exec("DELETE FROM "+schema+".documents WHERE id = 'TEST-VI-194C'")
+		db.DB.Exec("DELETE FROM " + schema + ".documents WHERE id = 'TEST-VI-194C'")
 		defer db.DB.Exec("DELETE FROM " + schema + ".documents WHERE id = 'TEST-VI-194C'")
 		sec, _ := json.Marshal(map[string]interface{}{"section_code": "TEST-VI-194C", "rate_percent": 2, "threshold_amount": 0})
 		if _, err := db.DB.Exec("INSERT INTO "+schema+".documents (id, doctype, data, status, created_by) VALUES ('TEST-VI-194C', 'TDSSection', $1, 'Active', 'system')", sec); err != nil {

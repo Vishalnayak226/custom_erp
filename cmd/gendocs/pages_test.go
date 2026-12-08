@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/internal/server"
+	"wholeops_erp/internal/server"
 )
 
 // writePageInventoryFixture gives a temp source root the three inputs the

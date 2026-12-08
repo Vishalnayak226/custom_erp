@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 
 	"github.com/lib/pq"
 )

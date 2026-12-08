@@ -275,7 +275,7 @@ async function crmJourneyEdit(host, id) {
     const branch = (s.type === 'check' || s.type === 'wait_event') ? `<div class="crm-form-row">
       ${crmField(`st-y-${i}`, s.type === 'check' ? 'If yes, go to step' : 'If it happens, go to step', crmSelect(`st-y-${i}`, [[0, 'the next step'], [-1, 'end']].concat(def.steps.map((_, k) => [k + 1, `step ${k + 1}`]).filter(x => x[0] !== i + 1)), s.yes || 0, `data-sk="yes" data-i="${i}"`))}
       ${crmField(`st-n-${i}`, s.type === 'check' ? 'If no, go to step' : 'If not, go to step', crmSelect(`st-n-${i}`, [[0, 'the next step'], [-1, 'end']].concat(def.steps.map((_, k) => [k + 1, `step ${k + 1}`]).filter(x => x[0] !== i + 1)), s.no || 0, `data-sk="no" data-i="${i}"`))}</div>` : '';
-    return `<li class="crm-step"><div class="crm-step-head"><b>Step ${i + 1}</b>${crmSelect(`st-ty-${i}`, crmStepTypes, s.type, `data-sk="type" data-i="${i}"`)}
+    return `<li class="crm-step"><div class="crm-step-head"><b>Step ${i + 1}</b>${crmSelect(`st-ty-${i}`, crmStepTypes, s.type, `data-sk="type" data-i="${i}" aria-label="Step ${i + 1} type"`)}
       <button type="button" class="action-btn" data-up="${i}" ${i === 0 ? 'disabled' : ''}>Up</button><button type="button" class="action-btn" data-rm="${i}">Remove</button></div>
       <div class="crm-form-row">${p}</div>${branch}${(j.step_counts || {})[i + 1] ? `<small class="crm-sub">${j.step_counts[i + 1]} customer(s) here now</small>` : ''}</li>`;
   };

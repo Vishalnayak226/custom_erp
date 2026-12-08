@@ -1,11 +1,11 @@
 package server
 
 import (
-	"custom_erp/db"
-	"custom_erp/engines"
 	"net/http"
 	"strings"
 	"testing"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 49.8.5: a connector secret goes in once and never comes back out of

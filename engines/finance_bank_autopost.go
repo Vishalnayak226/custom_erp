@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Item 340.13: bank movements post themselves. An hourly pass, off until the

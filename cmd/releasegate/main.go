@@ -24,7 +24,7 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/internal/releasegate"
+	"wholeops_erp/internal/releasegate"
 )
 
 type multi []string

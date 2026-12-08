@@ -1,10 +1,10 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"fmt"
 	"math"
+	"wholeops_erp/db"
 )
 
 // CalculateTDS looks up a TDSSection by code and, if paymentAmount meets or

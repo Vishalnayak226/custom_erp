@@ -2972,13 +2972,13 @@ table has the same shape whoever runs it.
 
 **Parameters:**
 
-- **SKU (optional)** (`sku`) - text, optional
-- **Location (optional)** (`location_code`) - text, optional
+- **Barcode, combination or design (optional)** (`sku`) - text, optional
+- **Store (optional)** (`location_code`) - text, optional
 - **Voucher Type (optional)** (`voucher_type`) - text, optional
 - **From (optional)** (`start`) - date, optional
 - **To (optional)** (`end`) - date, optional
 
-**Columns:** Date · SKU · Location · Qty Delta · UOM · Running Balance · Voucher Type · Voucher ID · Unit Cost · Unit Price · Tax % · From Location/Bin · To Location/Bin · From Condition · To Condition · User
+**Columns:** Date · Transaction · SKU · Barcode · Design · Store · Location · Qty Delta · UOM · Running Balance · Voucher Type · Voucher ID · Unit Cost · Unit Price · Tax % · From Location/Bin · To Location/Bin · From Condition · To Condition · User
 
 **Drill-down:** no.
 

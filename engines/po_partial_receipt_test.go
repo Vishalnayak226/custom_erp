@@ -1,10 +1,10 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"errors"
 	"testing"
+	"wholeops_erp/db"
 )
 
 // TestPOPartialReceiptRules pins the user's rules (2026-10-17): "PO can't be

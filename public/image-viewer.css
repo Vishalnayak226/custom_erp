@@ -1,0 +1,12 @@
+/* 458.1: one picture over the screen, zoomed and moved (image-viewer.js). */
+.imgv { position: fixed; inset: 0; z-index: 99999; /* over the banners, under toasts and dialogs */ background: rgba(0, 0, 0, .86); outline: none; }
+.imgv-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: zoom-in; user-select: none; }
+.imgv-zoomed .imgv-stage { cursor: grab; }
+.imgv-zoomed .imgv-stage:active { cursor: grabbing; }
+.imgv-img { position: absolute; top: 0; left: 0; max-width: none; max-height: none; transform-origin: 0 0; background: #fff; box-shadow: var(--shadow-lg); will-change: transform; }
+.imgv-bar { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 10px; background: rgba(0, 0, 0, .6); color: #fff; }
+.imgv-btn { min-width: 40px; height: 40px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+.imgv-btn[data-imgv="fit"] { font-size: 14px; }
+.imgv-btn:hover, .imgv-btn:focus-visible { background: rgba(255, 255, 255, .18); outline: none; }
+.imgv-btn:focus-visible { box-shadow: 0 0 0 2px #fff; }
+.imgv-pct { min-width: 48px; text-align: center; font-size: 13.5px; font-variant-numeric: tabular-nums; }

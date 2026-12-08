@@ -430,7 +430,7 @@ Setup is per-PC. On the failing machine, open **Printer setup on this computer**
 
 - **Where the key lives.** By default the server generates an RSA-2048 keypair
   on first use and stores it outside the repo, under the OS per-user config
-  directory (`%APPDATA%\custom_erp\` on Windows), as
+  directory (`%APPDATA%\wholeops_erp\` on Windows), as
   `print_agent_private_key.pem` and `print_agent_certificate.pem`. A key made
   before ask 263 (`qz_private_key.pem`) is still used. To manage it yourself,
   set `PRINT_AGENT_PRIVATE_KEY_PATH` and `PRINT_AGENT_CERTIFICATE_PATH` to your

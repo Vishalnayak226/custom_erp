@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 100.2-100.3: custom dashboards - a grid of widgets, each a chart or

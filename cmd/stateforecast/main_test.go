@@ -13,7 +13,7 @@ import (
 func TestReadOnlySessionRefusesWrites(t *testing.T) {
 	raw := os.Getenv("TEST_DATABASE_URL")
 	if raw == "" {
-		raw = "postgres://postgres@localhost:5435/custom_erp?sslmode=disable"
+		raw = "postgres://postgres@localhost:5435/wholeops_erp?sslmode=disable"
 	}
 	conn, err := sql.Open("postgres", readOnly(raw))
 	if err != nil {

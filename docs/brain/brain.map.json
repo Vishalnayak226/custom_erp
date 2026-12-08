@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "title": "Custom ERP — Project Brain",
+  "title": "Wholeops ERP — Project Brain",
   "subtitle": "Every part of this system, grouped into brain regions, wired by the call graph graphify actually extracted from the source.",
   "_editing": "THIS is the file you edit. Everything else in docs/brain/ is generated. To add a region: append to `regions`. To re-file a source file: change a `match` pattern. To re-file one function out of a shared file: add a `symbols` pattern. Then run: graphify update . && go run ./cmd/brainmap",
   "settings": {
@@ -120,8 +120,11 @@
         "public/inventory.css",
         "public/components/*",
         "public/view-*.js",
+        "public/line-upload.test.mjs",
         "public/txn-screen.*",
         "public/shortcuts.*",
+        "public/image-viewer.*",
+        "public/photo-lighten.*",
         "public/shell-steady.*",
         "public/task-progress.js",
         "public/row-actions.js",
@@ -605,7 +608,10 @@
         "engines/vendor_onboarding.go",
         "internal/server/handlers_vendor_onboarding.go",
         "engines/supplier_portal_orders.go",
-        "internal/server/handlers_supplier_portal.go"
+        "internal/server/handlers_supplier_portal.go",
+        "engines/procurement_purchase_to_store*",
+        "internal/server/handlers_procurement_purchase_to_store.go",
+        "public/view-purchase-jobs.*"
       ]
     },
     {
@@ -623,6 +629,9 @@
         "engines/inventory_ledger_snapshot.go",
         "engines/inventory_documents.go",
         "engines/inventory_stock_view.go",
+        "engines/inventory_stock_location_split.go",
+        "engines/inventory_ledger_stock_location.go",
+        "engines/inventory_ledger_journey.go",
         "internal/server/handlers_inventory_erp.go",
         "engines/item_lookup.go",
         "engines/item_types.go",
@@ -836,6 +845,7 @@
         "internal/server/handlers_pos_held.go",
         "engines/store_credit.go",
         "engines/pos_bill_cancel.go",
+        "engines/pos_bill_correct.go",
         "engines/pos_suggestions.go",
         "engines/pos_upi_qr.go",
         "engines/pos_lost_sales.go",
@@ -1315,6 +1325,7 @@
         "engines/privacy_rights.go",
         "engines/privacy_rights_sweep.go",
         "engines/secret_keyring.go",
+        "engines/security_key_folder.go",
         "engines/telemetry_redaction.go",
         "engines/security_detection.go",
         "engines/security_detection_abuse.go",

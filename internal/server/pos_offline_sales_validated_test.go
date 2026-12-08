@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // notAtTillTime counts the sale's GL rows, stock ledger lines and bill that

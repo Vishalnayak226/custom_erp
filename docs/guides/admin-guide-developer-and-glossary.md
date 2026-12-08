@@ -81,7 +81,7 @@ JWT bearer auth with expiry, TOTP MFA for privileged roles, server-side RBAC on 
 |---|---|---|
 | Method | GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS | 405 `GLOBAL-0303` |
 | Body type | JSON or multipart file upload; a body with no `Content-Type` is read as JSON. The import hook also takes CSV/plain text; CSP reports take their browser types. Compressed bodies are refused. | 415 `GLOBAL-0304` |
-| Body size | 2 MB by default. Item/bulk imports and import templates allow 16 MB, media upload 10 MB, bulk media upload 100 MB, and the import hook 5 MB. | 413 `GLOBAL-0305` |
+| Body size | 2 MB by default. Item/bulk imports and import templates allow 16 MB, media upload and a photo on the Images screen, its drop and PO Images 10 MB, bulk media upload 100 MB, and the import hook 5 MB. | 413 `GLOBAL-0305` |
 | Headers | at most 100 fields and 32 KB | 431 `GLOBAL-0306` |
 | JSON shape | one value, nested at most 32 levels, lists of at most 50,000 items, text values of at most 1 MB (2 MB for sticker templates, whose logos live in one field), numbers within ±9,007,199,254,740,991 and at most 64 characters long, and no field repeated in the same object | 400 `GLOBAL-0307` |
 | Query string | each parameter at most once (`?code=a&code=b` is refused, because servers and proxies disagree on which value applies; `status` on the work-queue lists under *List sort / filter* is the exception) | 400 `GLOBAL-0307` |
@@ -320,7 +320,7 @@ Per this project's own planning references: a small central team owns the core k
 2. Make it reachable from the ERP server only (a private network or a firewall rule; Ollama listens on port 11434).
 3. Add both lines to the server's env file (`deploy/erp.env.example` lists them) and restart the service:
    `ERP_ASK_MODEL_URL=http://10.0.0.5:11434` and `ERP_ASK_MODEL=qwen2.5:1.5b`.
-4. Check: ask a question the rules cannot read, in your own words (*kya bik raha hai*). The answer shows a **Read as** tag with the question the model wrote.
+4. Check: ask a question the rules cannot read, in your own words (*kuch naya batao*). The answer shows a **Read as** tag with the question the model wrote. The rules themselves read everyday Hindi in English letters, short forms and small slips (*kya bik raha hai*, *yday*, *slaes*, 462.1), so those never reach the model.
 
 | With the model set | What happens |
 |---|---|
@@ -330,6 +330,10 @@ Per this project's own planning references: a small central team owns the core k
 | The model is off, slow (5 seconds) or replies oddly, or the emergency switch is on | Ask answers as it does without a model. The server log says *ask model: …*. |
 
 What leaves the ERP: the question as typed and, for a question the model rewrote, the answer line. Both go only to the address set here. To turn it off, remove either line and restart.
+
+**Fill-in questions (470.1, 474.1).** The pick lists under the Ask box are built from your setup, with no model: the stores the user may see (by their name, else their code; the first 30 plus any named), the active stock locations (Settings › Stock locations) and the usual periods. Keep store names distinct, since a store is picked and read back by its name. The page asks `GET /api/v1/reports/ask?hints=1&q=…` on each pause in typing; it reads the words only and runs no report (about 0.1 s with 115 stores). A failed or refused call shows nothing; the box still works. Stock in one location across stores counts a store as using a location by its own list on the Stores tab, else by the location's *for new stores* setting (474.5).
+
+**Ask words (474.7).** **Reports → Ask words** is for administrators only. **New** teaches Ask a word or short phrase (up to 4 words) and what it means: *topp* → *top selling product*. Ask puts the meaning in place of the word before reading the question, and the answer's **Read as** tag shows it. A word that is part of a store's code or name is refused, so a store is never read as something else; so is a word already taught. **Remove** stops Ask reading it. Under the words, **Not understood · last 30 days** lists the questions Ask could not read, newest first, with how often each was asked. Only the question is kept: no user, with long numbers shown as `######` and email addresses as `[email]`. **Teach** opens New with the question filled in. Once a taught word makes a question readable, it leaves the list. Questions older than 30 days are removed. Adding and removing a word is in the audit log (`ASK_WORD_ADDED`, `ASK_WORD_REMOVED`).
 
 ### D.9 Allocator gap: when to build a better allocator (323.30)
 

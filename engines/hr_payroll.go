@@ -1,11 +1,11 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Stage 26.8 (HR/Payroll Maturity Sprint) - extends Stage 13.13a's HR
@@ -178,13 +178,29 @@ func RunPayroll(tenantID, employeeID, periodFrom, periodTo, actorUserID string) 
 	// One payslip per employee per period (Stage 132.13 r - a second run used to make a
 	// second Draft for the same month). A Draft is recomputed in place - attendance or the
 	// structure may have changed; a Posted one is refused.
+	// 483.4: the check and the write share one transaction holding a lock on
+	// the employee and period, so two first runs at once make one payslip.
+	tx, err := db.DB.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtext($1))`, schema+":payslip:"+employeeID+":"+periodFrom+":"+periodTo); err != nil {
+		return "", err
+	}
 	var existingID, existingStatus string
-	_ = db.DB.QueryRow(fmt.Sprintf(`SELECT id, status FROM %s.documents
+	err = tx.QueryRow(fmt.Sprintf(`SELECT id, status FROM %s.documents
 		WHERE doctype = 'Payslip' AND deleted_at IS NULL AND status <> 'Cancelled'
 		  AND data->>'employee_id' = $1 AND data->>'period_from' = $2 AND data->>'period_to' = $3
 		ORDER BY created_at LIMIT 1`, schema), employeeID, periodFrom, periodTo).Scan(&existingID, &existingStatus)
+	if err != nil && err != sql.ErrNoRows {
+		return "", err
+	}
+	alreadyDone := func(id, status string) error {
+		return &ValidationError{Code: "HRPAYR-1323", Message: fmt.Sprintf("payslip %s for employee %s, %s to %s is already %s", id, employeeID, periodFrom, periodTo, status)}
+	}
 	if existingID != "" && existingStatus != "Draft" {
-		return "", &ValidationError{Code: "HRPAYR-1323", Message: fmt.Sprintf("payslip %s for employee %s, %s to %s is already %s", existingID, employeeID, periodFrom, periodTo, existingStatus)}
+		return "", alreadyDone(existingID, existingStatus)
 	}
 	code := existingID
 	if code == "" {
@@ -227,13 +243,29 @@ func RunPayroll(tenantID, employeeID, periodFrom, periodTo, actorUserID string) 
 		return "", err
 	}
 	if existingID != "" {
-		if _, err := db.DB.Exec(fmt.Sprintf(`UPDATE %s.documents SET data = $2, updated_at = NOW()
-			WHERE doctype = 'Payslip' AND id = $1 AND status = 'Draft'`, schema), code, marshaled); err != nil {
+		res, err := tx.Exec(fmt.Sprintf(`UPDATE %s.documents SET data = $2, updated_at = NOW()
+			WHERE doctype = 'Payslip' AND id = $1 AND status = 'Draft'`, schema), code, marshaled)
+		if err != nil {
 			return "", err
 		}
-	} else if _, err := db.DB.Exec(fmt.Sprintf(`
+		// 483.4: posting locks the payslip row, not this employee and period,
+		// so it can win between the read above and this update. Then nothing
+		// was recalculated, and the caller hears the payslip's real status.
+		if n, err := res.RowsAffected(); err != nil {
+			return "", err
+		} else if n == 0 {
+			var status string
+			if err := tx.QueryRow(fmt.Sprintf(`SELECT status FROM %s.documents WHERE doctype = 'Payslip' AND id = $1`, schema), code).Scan(&status); err != nil {
+				return "", err
+			}
+			return "", alreadyDone(code, status)
+		}
+	} else if _, err := tx.Exec(fmt.Sprintf(`
 		INSERT INTO %s.documents (id, doctype, data, status, created_by)
 		VALUES ($1, 'Payslip', $2, 'Draft', $3)`, schema), code, marshaled, actorUserID); err != nil {
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
 		return "", err
 	}
 	LogAuditEvent(tenantID, actorUserID, "PAYROLL_RUN", "SUCCESS", fmt.Sprintf("Payslip %s generated for employee %s, period %s to %s, net pay %v", code, employeeID, periodFrom, periodTo, netPay))

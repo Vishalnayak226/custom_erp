@@ -1,7 +1,6 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -9,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Catalog reports - Inventory (Stage 75.3.5, Wave A).
@@ -65,7 +65,13 @@ func invOwnQty(r *catRow) float64 {
 		held = vendorHeldBySKU(db.DB, r.lk.schema, loc)
 		r.lk.extra["vendor_held/"+loc] = held
 	}
-	return onHand - math.Min(held[r.sku()], onHand)
+	cut := held[r.sku()]
+	// 459.2: split by location, the item's cut is taken from its rows in
+	// order, so the rows together lose what the one row did.
+	if before, ok := r.H["loc_before"].(float64); ok {
+		cut = math.Max(cut-before, 0)
+	}
+	return onHand - math.Min(cut, onHand)
 }
 
 // invBin is the first bin holding the SKU at the store (bin_stock).
@@ -184,8 +190,8 @@ var invCols = map[string]catFn{
 	"Closing Stock Qty": catHN("on_hand"),
 	"MRP Value":         func(r *catRow) interface{} { return invOwnQty(r) * invMRP(r) },
 	"Stock Status":      func(r *catRow) interface{} { return invStockStatus(r) },
-	"Location Code":     catStoreCode,
-	"Location Name":     catStoreName,
+	"Location Code":     catStockLocCode,
+	"Location Name":     catStockLocName,
 	"Rack": func(r *catRow) interface{} {
 		if b := invBin(r); b != nil {
 			return firstNonEmpty(catStr(b["rack"]), catStr(b["bin_code"]))
@@ -246,6 +252,92 @@ func invAttr(r *catRow, n int) interface{} {
 
 var catStock = &catSource{Label: "Stock", Rows: invRows, SKU: "sku", Qty: "on_hand", Cols: invCols}
 
+// catStockByLocation is today's stock one row per store, stock location and
+// item (459.2), for the reports that show Store and Location apart.
+var catStockByLocation = &catSource{Label: "Stock", Rows: invLocationRows, SKU: "sku", Qty: "on_hand", Cols: invCols}
+
+// invLocationRows splits each invRows row by stock location. Each quantity
+// goes where that location keeps it: on hand everywhere but In-Transit
+// (which is outside on hand), available and blocked in Main, On Hold and the
+// client's own locations, committed and reserved in Main. What the locations
+// do not account for stays on Main, so every column still totals as before.
+func invLocationRows(tenantID, schema string, p map[string]string) ([]*catRow, error) {
+	base, err := invRows(tenantID, schema, p)
+	if err != nil || len(base) == 0 {
+		return base, err
+	}
+	keys := make([]StockAt, len(base))
+	for i, r := range base {
+		keys[i] = StockAt{Store: r.hs("location"), SKU: r.hs("sku")}
+	}
+	splits, err := stockLocationSplits(schema, keys)
+	if err != nil {
+		return nil, err
+	}
+	qtyCols := []string{"on_hand", "available", "committed", "reserved", "in_transit", "blocked", "qc_hold", "damaged"}
+	var out []*catRow
+	for i, r := range base {
+		var rows []*catRow
+		var main *catRow
+		before := 0.0
+		for _, l := range splits[keys[i]] {
+			q := float64(l.Qty)
+			h := map[string]interface{}{"location": keys[i].Store, "sku": keys[i].SKU, "current": true, "stock_location": l.Code}
+			for _, c := range qtyCols {
+				h[c] = 0.0
+			}
+			switch l.Bucket {
+			case "in_transit":
+				h["in_transit"] = q
+			case "available", "hold_qty", "custom":
+				h["on_hand"], h["available"] = q, q
+				if l.Bucket != "available" {
+					h["blocked"] = q
+				}
+			case "qc_hold":
+				h["on_hand"], h["qc_hold"] = q, q
+			case "damaged":
+				h["on_hand"], h["damaged"] = q, q
+			default:
+				h["on_hand"] = q
+			}
+			row := &catRow{ID: r.ID + "/" + l.Code, Created: r.Created, H: h}
+			if l.Code == "MAIN" {
+				main = row
+			}
+			rows = append(rows, row)
+		}
+		if main == nil {
+			main = &catRow{ID: r.ID + "/MAIN", Created: r.Created, H: map[string]interface{}{"location": keys[i].Store, "sku": keys[i].SKU, "current": true, "stock_location": "MAIN"}}
+			for _, c := range qtyCols {
+				main.H[c] = 0.0
+			}
+			rows = append([]*catRow{main}, rows...)
+		}
+		for _, c := range qtyCols {
+			sum := 0.0
+			for _, row := range rows {
+				sum += row.hn(c)
+			}
+			main.H[c] = main.hn(c) + r.hn(c) - sum
+		}
+		for _, row := range rows {
+			if row != main && row.hn("on_hand") == 0 && row.hn("in_transit") == 0 && row.hn("available") == 0 {
+				continue
+			}
+			if row == main && len(rows) > 1 && row.hn("on_hand") == 0 && row.hn("available") == 0 && row.hn("in_transit") == 0 && row.hn("committed") == 0 && row.hn("reserved") == 0 {
+				continue
+			}
+			row.H["loc_before"] = before
+			if oh := row.hn("on_hand"); oh > 0 {
+				before += oh
+			}
+			out = append(out, row)
+		}
+	}
+	return out, nil
+}
+
 // --- the stock ledger ------------------------------------------------------
 
 var ledgerCols = map[string]catFn{
@@ -268,8 +360,8 @@ var ledgerCols = map[string]catFn{
 	"Created By":    func(r *catRow) interface{} { return firstNonEmpty(r.hs("user_id"), r.CreatedBy) },
 	"From Location": func(r *catRow) interface{} { return firstNonEmpty(r.hs("from_location_id"), r.hs("warehouse_id")) },
 	"To Location":   func(r *catRow) interface{} { return firstNonEmpty(r.hs("to_location_id"), r.hs("warehouse_id")) },
-	"Location Code": catStoreCode,
-	"Location Name": catStoreName,
+	"Location Code": catStockLocCode,
+	"Location Name": catStockLocName,
 }
 
 // ledgerVoucherNo is the printed number of the document behind a movement.
@@ -675,9 +767,9 @@ func invLastOut(r *catRow) string {
 	return m[r.storeID()+"/"+r.sku()]
 }
 
-var _ = catWire("cat-current-stock-summary", &catReport{Src: catStock, NoDates: true,
+var _ = catWire("cat-current-stock-summary", &catReport{Src: catStockByLocation, NoDates: true,
 	Group: []string{"As Of Date", "Store Code", "Store Name", "Location Code", "Location Name", "Category Name", "SKU"}})
-var _ = catWire("cat-current-stock-itemwise-detail", &catReport{Src: catStock, NoDates: true})
+var _ = catWire("cat-current-stock-itemwise-detail", &catReport{Src: catStockByLocation, NoDates: true})
 var _ = catWire("cat-current-stock-barcode-detail", &catReport{Src: catBarcodes, NoDates: true,
 	Keep: func(r *catRow) bool { return r.Status == "Active" }})
 var _ = catWire("cat-stock-details-period-wise", &catReport{Src: catLedgerPeriod})
@@ -685,11 +777,14 @@ var _ = catWire("cat-stock-ledger", &catReport{Src: catLedger})
 var _ = catWire("cat-stock-ledger-category-summary", &catReport{Src: catLedgerPeriod,
 	Group: []string{"From Date", "To Date", "Category Code", "Category Name", "Store Code", "Store Name", "Location Code", "Location Name"}})
 var _ = catWire("cat-stock-aging", &catReport{Src: catStock, NoDates: true, Keep: func(r *catRow) bool { return r.hn("on_hand") > 0 }})
-var _ = catWire("cat-stock-valuation-summary", &catReport{Src: catStock, NoDates: true,
+
+// 459.2: by location; In-Transit, outside on hand, holds no value here.
+var _ = catWire("cat-stock-valuation-summary", &catReport{Src: catStockByLocation, NoDates: true,
+	Keep:  func(r *catRow) bool { return r.hn("on_hand") != 0 },
 	Group: []string{"As Of Date", "Store Code", "Store Name", "Location Name", "Category Name"}})
 var _ = catWire("cat-barcode-wise-cost-and-mrp-report", &catReport{Src: catBarcodes, NoDates: true})
 var _ = catWire("cat-stock-movement-history", &catReport{Src: catLedger})
-var _ = catWire("cat-inventory-by-location-summary", &catReport{Src: catStock, NoDates: true,
+var _ = catWire("cat-inventory-by-location-summary", &catReport{Src: catStockByLocation, NoDates: true,
 	Group: []string{"As Of Date", "Store Code", "Store Name", "Location Code", "Location Name"}, Agg: map[string]string{"Unique Design Count": "countd"}})
 var _ = catWire("cat-inventory-matrix-summary", &catReport{Src: catStock, NoDates: true,
 	Group: []string{"As Of Date", "Store Code", "Store Name", "Category Name", "Design No"}, Agg: map[string]string{"Unique Design Count": "countd"}})

@@ -133,13 +133,13 @@ func TestGuards(t *testing.T) {
 	if CheckScratchDB("postgres://u@localhost:5/erp_scratch_1", "", false) != nil {
 		t.Error("a scratch name must pass")
 	}
-	if err := CheckScratchDB("postgres://u@localhost:5/custom_erp", "", false); err == nil || !strings.Contains(err.Error(), "-allow-db custom_erp") {
+	if err := CheckScratchDB("postgres://u@localhost:5/wholeops_erp", "", false); err == nil || !strings.Contains(err.Error(), "-allow-db wholeops_erp") {
 		t.Errorf("a non-scratch name must be refused and say how to allow it, got %v", err)
 	}
-	if CheckScratchDB("postgres://u@localhost:5/custom_erp", "custom_erp", false) != nil {
+	if CheckScratchDB("postgres://u@localhost:5/wholeops_erp", "wholeops_erp", false) != nil {
 		t.Error("-allow-db naming the database must pass")
 	}
-	if CheckScratchDB("postgres://u@localhost:5/custom_erp", "other", false) == nil {
+	if CheckScratchDB("postgres://u@localhost:5/wholeops_erp", "other", false) == nil {
 		t.Error("-allow-db naming a different database must not pass")
 	}
 	if CheckScratchDB("postgres://u@db.example.com:5/erp_scratch", "", false) == nil {

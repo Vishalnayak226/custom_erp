@@ -1,10 +1,10 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"fmt"
 	"strings"
+	"wholeops_erp/db"
 )
 
 // Stage 42.2.7 - PutawayStrategy master + directed putaway: suggest the bin
@@ -30,13 +30,13 @@ var putawayCriteriaWeights = map[string]bool{
 }
 
 type putawayBinCandidate struct {
-	BinCode      string
-	BinType      string
-	ZoneCode     string
-	PutawaySeq   int
-	HasZoneSeq   bool
-	HeadroomQty  float64
-	HasHeadroom  bool // false = bin has no configured capacity, i.e. unlimited
+	BinCode          string
+	BinType          string
+	ZoneCode         string
+	PutawaySeq       int
+	HasZoneSeq       bool
+	HeadroomQty      float64
+	HasHeadroom      bool // false = bin has no configured capacity, i.e. unlimited
 	ExistingBatchQty int
 }
 

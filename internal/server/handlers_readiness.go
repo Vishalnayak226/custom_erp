@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // BLD-052: health and readiness are different questions, and this codebase

@@ -2,7 +2,6 @@ package engines
 
 import (
 	"crypto/sha256"
-	"custom_erp/db"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
@@ -12,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Stage 75.2: e-invoice (IRN) readiness - docs/product/einvoice-iris-irp-plan-2026-10-17.md.

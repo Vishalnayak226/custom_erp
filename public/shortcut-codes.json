@@ -61,6 +61,7 @@
     { "code": "RFQ", "name": "Request for Quotation", "area": "Buying", "menu": "menu-rfq", "doctype": "RFQ", "next": "PO" },
     { "code": "PO", "name": "Purchase Order", "area": "Buying", "menu": "menu-purchase-orders", "doctype": "PurchaseOrder", "next": "GRN" },
     { "code": "PCON", "name": "Purchase Contracts", "area": "Buying", "menu": "menu-purchase-contracts" },
+    { "code": "PST", "name": "Purchase to Store", "area": "Buying", "menu": "menu-purchase-jobs" },
     { "code": "SES", "name": "Service Entry", "area": "Buying", "menu": "menu-service-entry" },
     { "code": "PHO", "name": "Product Photos", "area": "Buying", "menu": "menu-product-photos" },
     { "code": "ASN", "name": "Advance Shipment Notice", "area": "Buying", "menu": "menu-asn", "doctype": "ASN", "next": "GRN" },

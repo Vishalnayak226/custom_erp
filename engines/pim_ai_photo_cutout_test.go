@@ -3,17 +3,18 @@ package engines
 import (
 	"bytes"
 	"context"
-	"custom_erp/db"
 	"encoding/json"
 	"image"
 	"image/color"
 	"image/jpeg"
 	"image/png"
+	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+	"wholeops_erp/db"
 )
 
 // Ask 427 (item 427.1): the white photo cut out of the real photo by
@@ -261,6 +262,52 @@ func TestCutoutOnWhiteRefusesAnEmptyCutout(t *testing.T) {
 	wantAIPhotoCode(t, "an empty cut-out", err, "PIM-9407")
 	_, err = cutoutOnWhite([]byte("not a picture"))
 	wantAIPhotoCode(t, "not a picture", err, "PIM-9407")
+}
+
+// TestAIPhotoCompact (ask 478, item 478.2): the portal's PNG is saved as a
+// smaller JPEG of the same pixel size, with see-through parts white; a JPEG,
+// a PNG too small to shrink and an unreadable answer are kept as they came.
+func TestAIPhotoCompact(t *testing.T) {
+	rng := rand.New(rand.NewPCG(478, 2))
+	img := image.NewNRGBA(image.Rect(0, 0, 320, 240))
+	for y := 0; y < 240; y++ {
+		for x := 60; x < 320; x++ { // the left 60 columns stay see-through
+			n := uint8(rng.IntN(24))
+			img.SetNRGBA(x, y, color.NRGBA{R: uint8(150+x/4) + n, G: uint8(y/2) + n, B: 90 + n, A: 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	in := buf.Bytes()
+	out := aiPhotoCompact(in)
+	if kind := http.DetectContentType(out); kind != "image/jpeg" || len(out) >= len(in) {
+		t.Fatalf("want a smaller JPEG, got %s of %d bytes from a %d-byte PNG", kind, len(out), len(in))
+	}
+	t.Logf("PNG %d bytes, JPEG %d bytes", len(in), len(out))
+	got, err := jpeg.Decode(bytes.NewReader(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Bounds() != img.Bounds() {
+		t.Fatalf("want the same size %v, got %v", img.Bounds(), got.Bounds())
+	}
+	if r, g, b, _ := got.At(20, 120).RGBA(); r>>8 < 245 || g>>8 < 245 || b>>8 < 245 {
+		t.Fatalf("a see-through part should be white, got %d %d %d", r>>8, g>>8, b>>8)
+	}
+
+	var tiny bytes.Buffer
+	if err := png.Encode(&tiny, image.NewNRGBA(image.Rect(0, 0, 4, 4))); err != nil {
+		t.Fatal(err)
+	}
+	for name, b := range map[string][]byte{
+		"a JPEG": tinyTestJPEG(t, 64, 64), "a tiny PNG": tiny.Bytes(), "not a picture": []byte("not a picture"),
+	} {
+		if !bytes.Equal(aiPhotoCompact(b), b) {
+			t.Fatalf("%s should be kept as it came", name)
+		}
+	}
 }
 
 // stringAt reads a string two levels into a decoded JSON object.

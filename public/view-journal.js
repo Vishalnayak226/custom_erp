@@ -193,8 +193,8 @@ function renderJournalVoucherLines() {
         <input type="text" class="form-input s-30080b" data-jv-line="${i}" data-jv-field="account" value="${escapeHTMLText(l.account)}" placeholder="Account code or name">
         <div class="jv-account-name s-6e0fd9">${escapeHTMLText(jvAccountLabel(l.account))}</div>
       </td>
-      <td class="num"><input type="number" class="form-input num s-27652d" min="0" step="0.01" data-jv-line="${i}" data-jv-field="debit" value="${escapeHTMLText(l.debit)}"></td>
-      <td class="num"><input type="number" class="form-input num s-27652d" min="0" step="0.01" data-jv-line="${i}" data-jv-field="credit" value="${escapeHTMLText(l.credit)}"></td>
+      <td class="num"><input type="number" class="form-input num s-27652d" min="0" step="0.01" data-jv-line="${i}" data-jv-field="debit" value="${escapeHTMLText(l.debit)}" aria-label="Debit, line ${i + 1}"></td>
+      <td class="num"><input type="number" class="form-input num s-27652d" min="0" step="0.01" data-jv-line="${i}" data-jv-field="credit" value="${escapeHTMLText(l.credit)}" aria-label="Credit, line ${i + 1}"></td>
       <td>${jvLines.length > 2 ? `<button class="action-btn action-btn-danger" type="button" data-jv-remove="${i}">Remove</button>` : ''}
         <button class="action-btn" type="button" data-jv-more="${i}">Details</button></td>
     </tr>

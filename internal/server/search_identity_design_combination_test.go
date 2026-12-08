@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 147.2: an item box (q_fields=@identity) finds an item by its Design

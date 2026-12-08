@@ -2,10 +2,10 @@ package engines
 
 import (
 	"crypto/rand"
-	"custom_erp/db"
 	"encoding/hex"
 	"os"
 	"testing"
+	"wholeops_erp/db"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -14,7 +14,7 @@ func passwordResetTestConnStr() string {
 	if v := os.Getenv("TEST_DATABASE_URL"); v != "" {
 		return v
 	}
-	return "postgres://postgres@localhost:5435/custom_erp?sslmode=disable"
+	return "postgres://postgres@localhost:5435/wholeops_erp?sslmode=disable"
 }
 
 func seedPasswordResetTestUser(t *testing.T) (userID, initialPassword string, cleanup func()) {

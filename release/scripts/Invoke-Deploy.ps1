@@ -115,11 +115,11 @@ if ($last -and "$($last.tests)" -eq 'github' -and $last.commit) {
                             $tests = @($log | Where-Object { $_ -match '^##\[error\](?:guard: )?([\w/]+) (Test\w+|Example\w+|Fuzz\w+) failed' } | ForEach-Object { "$($Matches[1]) $($Matches[2])" } | Select-Object -Unique)
                             if (-not $tests.Count) {
                                 # A plain go test job ("other packages"): a package's "--- FAIL: TestX"
-                                # lines come before its "FAIL custom_erp/<folder>" line (365.6).
+                                # lines come before its "FAIL wholeops_erp/<folder>" line (365.6).
                                 $pend = [System.Collections.Generic.List[string]]::new()
                                 $tests = @(@(foreach ($l in $log) {
                                     if ($l -match '^--- FAIL: (\w+)') { $pend.Add($Matches[1]) }
-                                    elseif ($l -match '^(FAIL|ok)\s+custom_erp/(\S+)') { $pk = $Matches[2]; if ($Matches[1] -eq 'FAIL') { foreach ($n in $pend) { "$pk $n" } }; $pend.Clear() }
+                                    elseif ($l -match '^(FAIL|ok)\s+wholeops_erp/(\S+)') { $pk = $Matches[2]; if ($Matches[1] -eq 'FAIL') { foreach ($n in $pend) { "$pk $n" } }; $pend.Clear() }
                                 }) + @($pend | ForEach-Object { "? $_" }) | Select-Object -Unique)
                             }
                             $why = @($log | Where-Object { ($_ -match '^##\[error\]' -and $_ -notmatch 'Process completed with exit code') -or $_ -match '^FAIL\s+\S' } | Select-Object -First 4)
@@ -282,6 +282,10 @@ $unitRepo = ((& git -C $repo show "$($target):deploy/erp.service") -join "`n").T
 $unitLive = ((Remote "cat /etc/systemd/system/erp.service") -join "`n").Trim()
 if ($unitRepo -eq $unitLive) { Note 'service file: the live one matches the repo' }
 else { Note 'service file: differs from the repo - this deploy installs it (and puts the old one back by itself if the ERP is not healthy on it)' }
+# 480.3: the database's one-time rename (deploy/rename_database.sh) - named
+# here so the owner sees it before YES. Only a line count leaves the server.
+$oldDbLines = (Remote "grep -cE '^[^#]*DATABASE_URL[A-Z0-9_]*=.*/custom_erp([?`"]|`$)' /etc/erp/erp.env || true") -join ''
+if ("$oldDbLines".Trim() -match '^[1-9]') { Note 'database: this deploy renames custom_erp to wholeops_erp once (480.3) - the ERP stops for a few seconds, erp.env is pointed at the new name, and it all goes back by itself if the ERP cannot connect' }
 # Secret keys (135.14, learned at 0.13.0): a key the build reads that has no
 # value in erp.env and no key file on the server is generated there at first
 # start - outside every database backup. STORED_VALUE_KEY sealed the gift cards
@@ -293,7 +297,7 @@ foreach ($line in @(Invoke-Git @('grep', '-h', '-o', '-E', 'loadVersionedKeyring
 # Remote returns its lines as one array object - no @() around it, or the
 # list nests one level deep and -contains never matches.
 $envNames = Remote "grep -E '^[A-Z0-9_]+=.' /etc/erp/erp.env | cut -d= -f1"
-$keyDir = "$($cfg.remoteDir)/.config/custom_erp"
+$keyDir = (Remote "d=$($cfg.remoteDir)/.config; if [ -d $d/wholeops_erp ]; then echo $d/wholeops_erp; else echo $d/custom_erp; fi")[0]   # 480.2: the old folder until the first build after the rename carries the keys over
 $localFiles = Remote "ls -1 $keyDir 2>/dev/null || true"
 $missingKeys = @()
 foreach ($name in @($keyFiles.Keys)) {

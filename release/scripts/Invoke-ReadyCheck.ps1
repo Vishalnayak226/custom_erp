@@ -134,7 +134,7 @@ if ($f0 -and -not $f0.stale -and $f0.session -ne $sid) { Write-Output "A stop is
 # default port is not this machine's.
 $cfg = Get-Content (Join-Path $repo 'release/config.json') -Raw | ConvertFrom-Json
 $psql = [Environment]::ExpandEnvironmentVariables($cfg.psql)
-if (-not $env:TEST_DATABASE_URL) { $env:TEST_DATABASE_URL = "postgres://$($cfg.pgUser)@$($cfg.pgHost):$($cfg.pgPort)/custom_erp?sslmode=disable" }
+if (-not $env:TEST_DATABASE_URL) { $env:TEST_DATABASE_URL = "postgres://$($cfg.pgUser)@$($cfg.pgHost):$($cfg.pgPort)/wholeops_erp?sslmode=disable" }
 if (-not $env:DATABASE_URL) { $env:DATABASE_URL = $env:TEST_DATABASE_URL }
 $one = & $psql -tA -c 'select 1' $env:TEST_DATABASE_URL 2>&1
 if ("$one".Trim() -ne '1') { Write-Output "The test database does not answer ($($env:TEST_DATABASE_URL)): $one"; exit 3 }

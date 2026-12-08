@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 148.8. The money the tests check is in paise, as gl_postings holds it.

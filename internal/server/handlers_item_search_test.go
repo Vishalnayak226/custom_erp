@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Ask 363: an item's Design No and Combination ID for any screen (363.1), and

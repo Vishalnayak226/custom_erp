@@ -12,9 +12,9 @@ package engines
 // sessions). Isolating this test avoids adding to that.
 
 import (
-	"custom_erp/db"
 	"testing"
 	"time"
+	"wholeops_erp/db"
 )
 
 func TestIndustryLockAndOverride(t *testing.T) {

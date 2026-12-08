@@ -30,7 +30,7 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/internal/supplychain"
+	"wholeops_erp/internal/supplychain"
 )
 
 // Status of one check.

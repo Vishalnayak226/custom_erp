@@ -1,11 +1,11 @@
 package server
 
 import (
-	"custom_erp/db"
-	"custom_erp/engines"
 	"encoding/json"
 	"net/http"
 	"testing"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 148.30: a salesman sees only their own earnings in the store app, and

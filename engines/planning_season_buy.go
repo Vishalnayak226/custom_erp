@@ -15,11 +15,11 @@ package engines
 // is that less the stock already available there.
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"fmt"
 	"math"
 	"strings"
+	"wholeops_erp/db"
 
 	"github.com/lib/pq"
 )

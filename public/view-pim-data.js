@@ -142,8 +142,8 @@ async function renderFeeds(container) {
 async function renderDesignValues(container) {
   const [groups, attrs] = await Promise.all([getList('PIMProductGroup'), getList('ProductAttributeDef')]);
   const attrOpts = options(attrs.map(a => ({ id: a.id, name: a.label || a.id })), 'Choose');
-  const list = panel(`<div class="pd-bar"><select class="form-select" id="pv-grp">${options(groups, 'All designs')}</select>
-    <select class="form-select" id="pv-attr">${attrOpts}</select>
+  const list = panel(`<div class="pd-bar"><select class="form-select" id="pv-grp" aria-label="Design group">${options(groups, 'All designs')}</select>
+    <select class="form-select" id="pv-attr" aria-label="Attribute">${attrOpts}</select>
     <button type="button" class="btn btn-outline" id="pv-show">Show</button>
     <button type="button" class="btn btn-primary hidden" id="pv-save">Save changes</button></div><div id="pv-grid"></div>`);
   const form = panel(`<div class="pd-form">

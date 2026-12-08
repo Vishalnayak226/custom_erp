@@ -419,28 +419,8 @@ When you have an answer for the owner, send it with: pwsh -NoProfile -File relea
 # ---- messages and commands ------------------------------------------------------------
 
 function Get-DeskBoard {
-    # The board, short enough for a phone: live sessions, then ended ones with work open.
-    $cards = Read-BoardCards
-    $live = Get-BoardLiveSessions $cards
-    $times = Get-BoardTranscripts
-    $lines = @()
-    $f = Read-Freeze
-    $lines += if ($f -and -not $f.stale) { "STOP on: $($f.reason) (by $($f.by))" } else { 'No stop.' }
-    $heavy = @(Get-BoardHeavyProcesses).Count
-    if ($heavy) { $lines += "Go jobs running: $heavy" }
-    $rows = foreach ($c in $cards) {
-        $sid = "$($c.sid)".ToLower()
-        $isLive = [bool]$live[$sid]
-        if (-not $isLive -and "$($c.state)" -notin 'building', 'built', 'stopped', 'blocked', 'held') { continue }
-        $ago = if ($times[$sid]) { [int]((Get-Date) - $times[$sid]).TotalMinutes } else { 99999 }
-        $act = if (-not $isLive) { 'GONE' } elseif ($ago -lt 2) { 'now' } elseif ($ago -lt 120) { "${ago}m ago" } else { "$([int]($ago / 60))h ago" }
-        $name = if ($c.name) { $c.name } else { $sid.Substring(0, 8) }
-        $eta = if ($c.eta) { " eta $($c.eta)" } else { '' }
-        [pscustomobject]@{ Live = $isLive; Ago = $ago; Line = "$name · $($c.ask) · $($c.state)$eta · $act" }
-    }
-    $rows = @($rows | Sort-Object @{ e = { -not $_.Live } }, @{ e = { $_.Ago } })
-    $lines += ''
-    $lines += if ($rows.Count) { @($rows | Select-Object -First 20 | ForEach-Object { $_.Line }) } else { 'No session has work open.' }
+    # The same open-work board as /board (487.1), wrapped for a phone.
+    $lines = @(& (Join-Path $PSScriptRoot 'Show-Board.ps1') -Width 42 2>&1 | ForEach-Object { "$_" })
     $lines += ''
     $run = (@($State.turns) | ForEach-Object { $_.label }) -join ', '
     $lines += "Desk: $(if ($run) { "running $run" } else { 'no turn running' }), $(@($State.queue).Count) waiting."

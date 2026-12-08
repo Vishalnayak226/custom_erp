@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 49.10.6 - insider and red-team scenarios. The map from each scenario
@@ -288,9 +288,9 @@ export PATH="$shim:$PATH"; exec "$BASH" "$@"`
 	var dumps int
 	for obj, b := range got {
 		switch {
-		case strings.HasPrefix(obj, "testhost/database/custom_erp_") && strings.HasSuffix(obj, ".dump.enc.sha256"):
+		case strings.HasPrefix(obj, "testhost/database/wholeops_erp_") && strings.HasSuffix(obj, ".dump.enc.sha256"):
 			continue
-		case strings.HasPrefix(obj, "testhost/database/custom_erp_") && strings.HasSuffix(obj, ".dump.enc"):
+		case strings.HasPrefix(obj, "testhost/database/wholeops_erp_") && strings.HasSuffix(obj, ".dump.enc"):
 			dumps++
 		case strings.HasPrefix(obj, "testhost/media/") && strings.HasSuffix(obj, ".enc"):
 			if _, ok := originals[strings.TrimSuffix(strings.TrimPrefix(obj, "testhost/media/"), ".enc")]; !ok {

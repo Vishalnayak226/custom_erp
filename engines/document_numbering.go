@@ -1,10 +1,10 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"fmt"
 	"strings"
 	"time"
+	"wholeops_erp/db"
 )
 
 // documentNumberSeries describes how one doctype draws its document number.
@@ -47,26 +47,26 @@ type documentNumberSeries struct {
 // PO's* number, not the ASN's own, and overwriting it would silently detach
 // every ASN from its purchase order.
 var documentNumberSeriesByDoctype = map[string]documentNumberSeries{
-	"PurchaseOrder":    {SeriesKey: "PO", NumberFields: []string{"po_number", "code"}, StoreFields: []string{"location", "target_warehouse"}},
-	"GRN":              {SeriesKey: "GRN", NumberFields: []string{"code"}, StoreFields: []string{"location"}},
-	"ASN":              {SeriesKey: "ASN", NumberFields: []string{"asn_number"}, StoreFields: []string{"location"}},
-	"RFQ":              {SeriesKey: "RFQ", NumberFields: []string{"code"}, StoreFields: []string{"location"}},
-	"VendorQuote":      {SeriesKey: "QTN", NumberFields: []string{"code"}},
-	"TransferOrder":    {SeriesKey: "TO", NumberFields: []string{"transfer_number"}, StoreFields: []string{"from_warehouse"}},
-	"ExpenseClaim":     {SeriesKey: "EXP", NumberFields: []string{"code"}, StoreFields: []string{"location"}},
-	"Leave":            {SeriesKey: "LV", NumberFields: []string{"code"}},
-	"EmployeeLoan":     {SeriesKey: "LOAN", NumberFields: []string{"code"}},
-	"Grievance":        {SeriesKey: "GRV", NumberFields: []string{"code"}},
-	"DisciplinaryCase": {SeriesKey: "DSC", NumberFields: []string{"code"}}, // 170.20
-	"TravelRequest":    {SeriesKey: "TRQ", NumberFields: []string{"code"}}, // 176.2
-	"ServiceVisit":     {SeriesKey: "SV", NumberFields: []string{"code"}},  // 176.4
+	"PurchaseOrder":     {SeriesKey: "PO", NumberFields: []string{"po_number", "code"}, StoreFields: []string{"location", "target_warehouse"}},
+	"GRN":               {SeriesKey: "GRN", NumberFields: []string{"code"}, StoreFields: []string{"location"}},
+	"ASN":               {SeriesKey: "ASN", NumberFields: []string{"asn_number"}, StoreFields: []string{"location"}},
+	"RFQ":               {SeriesKey: "RFQ", NumberFields: []string{"code"}, StoreFields: []string{"location"}},
+	"VendorQuote":       {SeriesKey: "QTN", NumberFields: []string{"code"}},
+	"TransferOrder":     {SeriesKey: "TO", NumberFields: []string{"transfer_number"}, StoreFields: []string{"from_warehouse"}},
+	"ExpenseClaim":      {SeriesKey: "EXP", NumberFields: []string{"code"}, StoreFields: []string{"location"}},
+	"Leave":             {SeriesKey: "LV", NumberFields: []string{"code"}},
+	"EmployeeLoan":      {SeriesKey: "LOAN", NumberFields: []string{"code"}},
+	"Grievance":         {SeriesKey: "GRV", NumberFields: []string{"code"}},
+	"DisciplinaryCase":  {SeriesKey: "DSC", NumberFields: []string{"code"}}, // 170.20
+	"TravelRequest":     {SeriesKey: "TRQ", NumberFields: []string{"code"}}, // 176.2
+	"ServiceVisit":      {SeriesKey: "SV", NumberFields: []string{"code"}},  // 176.4
 	"CalibrationRecord": {SeriesKey: "CAL", NumberFields: []string{"code"}}, // 176.6
-	"JobOpening":       {SeriesKey: "JOB", NumberFields: []string{"code"}}, // 170.18
-	"Applicant":        {SeriesKey: "APL", NumberFields: []string{"code"}}, // 170.18
-	"JobOffer":         {SeriesKey: "OFR", NumberFields: []string{"code"}}, // 170.18
-	"ProductionOrder":  {SeriesKey: "PRO", NumberFields: []string{"code"}, StoreFields: []string{"location"}},
-	"Attendance":       {SeriesKey: "ATT", NumberFields: []string{"code"}, StoreFields: []string{"location"}},
-	"PurchaseReturn":   {SeriesKey: "PRT", NumberFields: []string{"code"}, StoreFields: []string{"location"}},
+	"JobOpening":        {SeriesKey: "JOB", NumberFields: []string{"code"}}, // 170.18
+	"Applicant":         {SeriesKey: "APL", NumberFields: []string{"code"}}, // 170.18
+	"JobOffer":          {SeriesKey: "OFR", NumberFields: []string{"code"}}, // 170.18
+	"ProductionOrder":   {SeriesKey: "PRO", NumberFields: []string{"code"}, StoreFields: []string{"location"}},
+	"Attendance":        {SeriesKey: "ATT", NumberFields: []string{"code"}, StoreFields: []string{"location"}},
+	"PurchaseReturn":    {SeriesKey: "PRT", NumberFields: []string{"code"}, StoreFields: []string{"location"}},
 	// Stage 76.9: tax documents. A manual note or invoice on the record form
 	// is issued its number, not typed; the ones engines create keep their
 	// internal id and take the number through IssueDocumentNumber.

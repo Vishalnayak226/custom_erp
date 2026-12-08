@@ -11,6 +11,20 @@
   max-width: 100%; overflow-wrap: anywhere; text-align: left;
 }
 .ask-chip:hover, .ask-chip:focus-visible { background: var(--primary-light); }
+/* 470.1: fill-in questions, each blank a pick list. */
+.ask-hints { display: flex; flex-direction: column; gap: 6px; max-width: 760px; }
+.ask-hints[hidden] { display: none; }
+.ask-hint {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px 8px; min-width: 0;
+  font-size: 13.5px; background: var(--panel-bg); border: 1px dashed var(--border-color); border-radius: 8px;
+}
+.ask-hint-word { font-weight: 600; }
+.ask-hint-pick {
+  font: inherit; font-size: 13.5px; color: var(--primary-color); background: var(--primary-light);
+  border: 1px solid transparent; border-radius: 6px; padding: 2px 4px; max-width: 100%; min-width: 0; cursor: pointer;
+}
+.ask-hint-pick:focus-visible { border-color: var(--primary-color); outline: none; }
+.ask-hint-go { margin-left: auto; padding: 2px 12px; font-size: 13.5px; }
 #ask-answer { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .ask-understood { display: flex; flex-wrap: wrap; gap: 6px; }
 .ask-tag { font-size: 12px; border-radius: 6px; padding: 2px 8px; background: var(--primary-light); }
@@ -34,3 +48,7 @@
   .ask-form { flex-wrap: wrap; }
   .ask-form .btn { flex: 1 1 100%; }
 }
+/* 474.7: Reports › Ask words. */
+.ask-words-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.ask-words-h { font-size: 18px; margin: 20px 0 8px; }
+.ask-words-form { display: flex; flex-direction: column; gap: 4px; max-width: 520px; }

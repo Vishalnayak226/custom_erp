@@ -174,13 +174,13 @@ func TestCheckBackupDir(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("custom_erp_20261101T020000Z.dump.enc", append([]byte("Salted__"), bytes.Repeat([]byte{7}, 64)...), 0o600)
-	write("custom_erp_20261101T020000Z.dump.enc.sha256", []byte("abc  x\n"), 0o600)
+	write("wholeops_erp_20261101T020000Z.dump.enc", append([]byte("Salted__"), bytes.Repeat([]byte{7}, 64)...), 0o600)
+	write("wholeops_erp_20261101T020000Z.dump.enc.sha256", []byte("abc  x\n"), 0o600)
 	if ps, err := CheckBackupDir(dir); err != nil || len(ps) != 0 {
 		t.Fatalf("a sealed backup with its sidecar is clean: %v %+v", err, ps)
 	}
-	write("custom_erp_20261102T020000Z.dump", []byte("PGDMP plain"), 0o600)     // sealing never finished
-	write("custom_erp_20261103T020000Z.dump.enc", []byte("PGDMP plain"), 0o600) // named .enc, is not
+	write("wholeops_erp_20261102T020000Z.dump", []byte("PGDMP plain"), 0o600)     // sealing never finished
+	write("wholeops_erp_20261103T020000Z.dump.enc", []byte("PGDMP plain"), 0o600) // named .enc, is not
 	write("export.sql", []byte("INSERT INTO x"), 0o600)
 	ps, err := CheckBackupDir(dir)
 	if err != nil {
@@ -190,7 +190,7 @@ func TestCheckBackupDir(t *testing.T) {
 	for _, p := range ps {
 		reasons[p.File] = p.Reason
 	}
-	for _, name := range []string{"custom_erp_20261102T020000Z.dump", "custom_erp_20261103T020000Z.dump.enc", "export.sql"} {
+	for _, name := range []string{"wholeops_erp_20261102T020000Z.dump", "wholeops_erp_20261103T020000Z.dump.enc", "export.sql"} {
 		if reasons[name] == "" {
 			t.Errorf("%s was not flagged: %+v", name, ps)
 		}
@@ -199,8 +199,8 @@ func TestCheckBackupDir(t *testing.T) {
 		t.Errorf("expected exactly the three bad files, got %+v", ps)
 	}
 	if runtime.GOOS != "windows" {
-		write("custom_erp_20261104T020000Z.dump.enc", append([]byte("Salted__"), 1, 2, 3), 0o644)
-		_ = os.Chmod(filepath.Join(dir, "custom_erp_20261104T020000Z.dump.enc"), 0o644)
+		write("wholeops_erp_20261104T020000Z.dump.enc", append([]byte("Salted__"), 1, 2, 3), 0o644)
+		_ = os.Chmod(filepath.Join(dir, "wholeops_erp_20261104T020000Z.dump.enc"), 0o644)
 		ps, _ = CheckBackupDir(dir)
 		if len(ps) != 4 {
 			t.Errorf("a world-readable backup must be flagged: %+v", ps)

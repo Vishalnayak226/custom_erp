@@ -1,4 +1,4 @@
-// Mock Database for Custom ERP Master Data
+// Mock Database for Wholeops ERP Master Data
 
 const INITIAL_ERP_DATA = {
   brands: [

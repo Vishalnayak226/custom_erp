@@ -3,7 +3,6 @@ package engines
 import (
 	"crypto/rand"
 	"crypto/sha256"
-	"custom_erp/db"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -11,6 +10,7 @@ import (
 	"net/smtp"
 	"os"
 	"time"
+	"wholeops_erp/db"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -171,7 +171,7 @@ func SendRecoveryEmailChangedNotice(tenantID, oldEmail, username, newEmail strin
 	}
 	from := os.Getenv("SMTP_FROM")
 	if from == "" {
-		from = "no-reply@custom-erp.local"
+		from = "no-reply@wholeops-erp.local"
 	}
 	subject := "Your account recovery email was changed"
 	body := fmt.Sprintf("Hello %s,\r\n\r\nThe email address on file for your account was just changed to %s.\r\n\r\nIf this was you, no action is needed. If it wasn't, contact your administrator immediately - whoever made this change had your password.\r\n", username, newEmail)
@@ -258,7 +258,7 @@ func sendPasswordResetEmail(tenantID, toEmail, username, resetLink string) {
 	}
 	from := os.Getenv("SMTP_FROM")
 	if from == "" {
-		from = "no-reply@custom-erp.local"
+		from = "no-reply@wholeops-erp.local"
 	}
 	subject := "Password reset request"
 	body := fmt.Sprintf("Hello %s,\r\n\r\nA password reset was requested for your account. This link expires in 30 minutes:\r\n\r\n%s\r\n\r\nIf you didn't request this, you can ignore this email.\r\n", username, resetLink)
@@ -315,7 +315,7 @@ func SendPasswordChangedNotice(tenantID, toEmail, username, viaWhat string) {
 	}
 	from := os.Getenv("SMTP_FROM")
 	if from == "" {
-		from = "no-reply@custom-erp.local"
+		from = "no-reply@wholeops-erp.local"
 	}
 	subject := "Your password was changed"
 	body := fmt.Sprintf("Hello %s,\r\n\r\nYour account password was just changed via %s.\r\n\r\nIf this was you, no action is needed. If it wasn't, contact your administrator immediately - your other active sessions have already been signed out.\r\n", username, viaWhat)

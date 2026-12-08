@@ -1,11 +1,11 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"strings"
 	"testing"
 	"time"
+	"wholeops_erp/db"
 )
 
 // TestPurchaseReturnReversesClaimedInputGST is the follow-up to 57.15 (model
@@ -26,11 +26,11 @@ func TestPurchaseReturnReversesClaimedInputGST(t *testing.T) {
 	// under its own ids, and returns helpers bound to them.
 	type fixture struct {
 		vendor, poID, grnID, ret string
-		insert              func(id, doctype, status string, data map[string]interface{})
-		returnThree         func() *PurchaseReturnPostResult
-		invoice             func(id string, amount, gst float64) // insert + match
-		pay                 func(id string)
-		net                 func(account string, ids ...string) int64
+		insert                   func(id, doctype, status string, data map[string]interface{})
+		returnThree              func() *PurchaseReturnPostResult
+		invoice                  func(id string, amount, gst float64) // insert + match
+		pay                      func(id string)
+		net                      func(account string, ids ...string) int64
 	}
 	setup := func(t *testing.T, prefix string) *fixture {
 		f := &fixture{vendor: prefix + "-VEND", poID: prefix + "-PO", grnID: prefix + "-GRN", ret: prefix + "-RET"}

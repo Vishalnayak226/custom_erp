@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Items 348.1 / 348.2: the Ask page reads a question by rules. These cases
@@ -205,10 +205,11 @@ func TestAskQuestionEmptyTenant(t *testing.T) {
 	if a := ask(RoleAdmin, "How should we grow?"); a.Topic != "strategy" || len(a.Notes) == 0 {
 		t.Errorf("strategy: topic %q notes %d", a.Topic, len(a.Notes))
 	}
-	if a := ask(RoleAdmin, "attendance register"); a.Topic != "search" || (len(a.SeeAlso) == 0 && len(a.Choices) == 0) {
-		t.Errorf("search: topic %q, %d reports, %d examples", a.Topic, len(a.SeeAlso), len(a.Choices))
+	if a := ask(RoleAdmin, "attendance register"); a.Topic != "search" || (len(a.SeeAlso) == 0 && len(a.Choices) == 0) || len(a.Hints) == 0 {
+		t.Errorf("search: topic %q, %d reports, %d examples, %d fill-in questions", a.Topic, len(a.SeeAlso), len(a.Choices), len(a.Hints))
 	}
-	if a := ask(RoleAdmin, "sales of zzqxw last week"); a.Answer != `No item matches "zzqxw".` {
+	// 470.6: words that match no item never stop the answer.
+	if a := ask(RoleAdmin, "sales of zzqxw last week"); a.Answer != `No item matches "zzqxw", so this is for every item. No sales last week.` {
 		t.Errorf("unknown item: %q", a.Answer)
 	}
 }

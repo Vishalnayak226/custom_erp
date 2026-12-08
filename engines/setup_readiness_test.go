@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // gstinWithCheckDigit completes a 14-character GSTIN body with its check

@@ -1,11 +1,11 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Stage 26.7.9/26.7.10/26.7.11 (CRM/Loyalty Sprint P2 follow-up): customer
@@ -67,23 +67,64 @@ func MergeCustomers(tenantID, primaryID, duplicateID, userID string) error {
 	if err != nil {
 		return err
 	}
-
-	var primaryStatus, dupStatus string
-	if err := db.DB.QueryRow(fmt.Sprintf(`SELECT status FROM %s.documents WHERE doctype = 'Customer' AND id = $1`, schema), primaryID).Scan(&primaryStatus); err != nil {
-		return &ValidationError{Code: "GLOBAL-0004", Message: fmt.Sprintf("primary customer %s not found", primaryID)}
-	}
-	if err := db.DB.QueryRow(fmt.Sprintf(`SELECT status FROM %s.documents WHERE doctype = 'Customer' AND id = $1`, schema), duplicateID).Scan(&dupStatus); err != nil {
-		return &ValidationError{Code: "GLOBAL-0004", Message: fmt.Sprintf("duplicate customer %s not found", duplicateID)}
-	}
-	if dupStatus == "Merged" {
-		return &ValidationError{Code: "GLOBAL-0002", Message: fmt.Sprintf("customer %s is already merged into another record", duplicateID)}
-	}
-
 	tx, err := db.DB.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	if err := mergeCustomersTx(tx, schema, primaryID, duplicateID, userID); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	LogAuditEvent(tenantID, userID, "CUSTOMER_MERGE", "SUCCESS", fmt.Sprintf("merged %s into %s", duplicateID, primaryID))
+	return nil
+}
+
+// mergeCustomersTx moves the duplicate onto the primary inside tx, so a
+// caller can record its own outcome in the same commit (483.11: the merge
+// request). Both customers are locked first, in id order, so two merges
+// naming either of them run one after the other and the second sees the
+// first's result instead of moving the same rows again.
+func mergeCustomersTx(tx *sql.Tx, schema, primaryID, duplicateID, actor string) error {
+	if err := SetAuditActorTx(tx, actor); err != nil {
+		return err
+	}
+	rows, err := tx.Query(fmt.Sprintf(`SELECT id, status, COALESCE(data->>'merged_into', '') FROM %s.documents
+		WHERE doctype = 'Customer' AND id IN ($1, $2) ORDER BY id FOR UPDATE`, schema), primaryID, duplicateID)
+	if err != nil {
+		return err
+	}
+	status, mergedInto := map[string]string{}, map[string]string{}
+	for rows.Next() {
+		var id, st, into string
+		if err := rows.Scan(&id, &st, &into); err != nil {
+			rows.Close()
+			return err
+		}
+		status[id], mergedInto[id] = st, into
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if _, ok := status[primaryID]; !ok {
+		return &ValidationError{Code: "GLOBAL-0004", Message: fmt.Sprintf("primary customer %s not found", primaryID)}
+	}
+	if _, ok := status[duplicateID]; !ok {
+		return &ValidationError{Code: "GLOBAL-0004", Message: fmt.Sprintf("duplicate customer %s not found", duplicateID)}
+	}
+	if status[duplicateID] == "Merged" {
+		return &ValidationError{Code: "GLOBAL-0002", Message: fmt.Sprintf("customer %s is already merged into another record", duplicateID)}
+	}
+	// 483.11: a survivor merged away meanwhile would leave the duplicate's
+	// bills and points on a record nobody uses.
+	if status[primaryID] == "Merged" {
+		return &ValidationError{Code: "GLOBAL-0002", Message: fmt.Sprintf("customer %s is itself merged into %s - merge into that record", primaryID, mergedInto[primaryID])}
+	}
 
 	reassign := []struct{ doctype, field string }{
 		{"POSCart", "customer_id"},
@@ -126,10 +167,6 @@ func MergeCustomers(tenantID, primaryID, duplicateID, userID string) error {
 	// 297.4.1: the duplicate's bills are now the primary's, so both stored
 	// tier spends are dropped and the next read adds the bills up again.
 	forgetTierSpendTx(tx, schema, primaryID, duplicateID)
-	if err := tx.Commit(); err != nil {
-		return err
-	}
-	LogAuditEvent(tenantID, userID, "CUSTOMER_MERGE", "SUCCESS", fmt.Sprintf("merged %s into %s", duplicateID, primaryID))
 	return nil
 }
 

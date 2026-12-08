@@ -72,7 +72,7 @@ fail() { echo "DRILL FAILED: $*" >&2; DRILL_NOTE="$*"; exit 1; }
 # backup.sh --tenant) are deliberately excluded: they contain one schema, so
 # row counts would never match the live database and the drill would "fail"
 # on a perfectly good file.
-newest="$(find "$BACKUP_DIR" -name 'custom_erp_*.dump.enc' -type f -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)"
+newest="$(find "$BACKUP_DIR" \( -name 'wholeops_erp_*.dump.enc' -o -name 'custom_erp_*.dump.enc' \) -type f -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)"
 [ -n "$newest" ] || fail "no whole-database backups found in $BACKUP_DIR - has the nightly cron ever run? (deploy/install_backup_cron.sh)"
 echo "Newest backup: $newest"
 
@@ -169,14 +169,14 @@ echo
 # with this server's signing key (so the key needed to trust it is here), and
 # the reconciliations run. FAIL lines stop the drill; "note" lines are the
 # same differences live's own Reconciliation screen would show.
+# 483.8: without the checker the drill only proved rows came back, which is
+# not a verified recovery, so it records a failed drill, never a pass. An old
+# binary without -verify-restore exits non-zero and fails the same way.
 ERP_BIN="${ERP_BIN:-/opt/erp/erp-server}"
-if [ -x "$ERP_BIN" ]; then
-  echo
-  echo "Checking the restored copy (ledgers, audit evidence, reconciliations):"
-  DATABASE_URL="$drill_url" "$ERP_BIN" -verify-restore || fail "the restored copy fails an integrity check - see the FAIL lines above."
-else
-  echo "WARNING: $ERP_BIN not found - the integrity checks were skipped (set ERP_BIN)." >&2
-fi
+[ -x "$ERP_BIN" ] || fail "rows restored, but the integrity checks could not run: no erp-server at $ERP_BIN (set ERP_BIN) - not a verified recovery."
+echo
+echo "Checking the restored copy (ledgers, audit evidence, reconciliations):"
+DATABASE_URL="$drill_url" "$ERP_BIN" -verify-restore || fail "the restored copy fails an integrity check - see the FAIL lines above."
 DRILL_RESULT=pass
 DRILL_NOTE="$(basename "$newest") restores cleanly, carries data and checks out"
 echo "DRILL PASSED: $newest restores cleanly, carries data and checks out."

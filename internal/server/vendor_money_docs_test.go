@@ -1,12 +1,12 @@
 package server
 
 import (
-	"custom_erp/db"
-	"custom_erp/engines"
 	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stages 148.15 / 148.17: not even a full-access role may type, change or delete

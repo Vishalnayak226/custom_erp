@@ -19,7 +19,7 @@ applies_to: source registries; not release acceptance
 
 # Error code reference
 
-Every refusal in this application carries a code. There are **1078** of them,
+Every refusal in this application carries a code. There are **1080** of them,
 across **85** areas. This page is produced from the running catalog, so it
 cannot describe a code the application does not have, or miss one it does.
 
@@ -95,14 +95,14 @@ open the right page.
 - [Order Management](error-code-reference-3.md#order-management) - 12 codes
 - [PIM](error-code-reference-3.md#pim) - 66 codes
 - [PIM / Product Publishing](error-code-reference-3.md#pim-product-publishing) - 8 codes
-- [POS / Billing](error-code-reference-3.md#pos-billing) - 52 codes
+- [POS / Billing](error-code-reference-3.md#pos-billing) - 53 codes
 - [POS / Offline & Cash Drawer](error-code-reference-3.md#pos-offline-cash-drawer) - 8 codes
 - [Patch / Bug Governance](error-code-reference-3.md#patch-bug-governance) - 3 codes
 - [Payments](error-code-reference-3.md#payments) - 7 codes
 - [Planning](error-code-reference-3.md#planning) - 1 codes
 - [Procurement](error-code-reference-3.md#procurement) - 1 codes
 - [Procurement / RFQ](error-code-reference-3.md#procurement-rfq) - 6 codes
-- [Purchase Order](error-code-reference-4.md#purchase-order) - 83 codes
+- [Purchase Order](error-code-reference-4.md#purchase-order) - 84 codes
 - [Purchase Requisition](error-code-reference-4.md#purchase-requisition) - 6 codes
 - [Purchase Return](error-code-reference-4.md#purchase-return) - 1 codes
 - [Purchase Return / RTV](error-code-reference-4.md#purchase-return-rtv) - 5 codes

@@ -1,9 +1,9 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"fmt"
+	"wholeops_erp/db"
 )
 
 // PaymentProposalResultLine reports what happened to one invoice inside a

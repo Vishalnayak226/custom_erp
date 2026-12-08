@@ -124,8 +124,8 @@ func TestBuildManifestAgainstRealTree(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildManifest: %v", err)
 	}
-	if m.Repository != "custom_erp" {
-		t.Errorf("Repository = %q, want custom_erp", m.Repository)
+	if m.Repository != "wholeops_erp" {
+		t.Errorf("Repository = %q, want wholeops_erp", m.Repository)
 	}
 	if m.GoToolchain == "" {
 		t.Errorf("GoToolchain is empty - go.mod's `go` directive was not parsed")

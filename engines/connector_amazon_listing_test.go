@@ -12,7 +12,7 @@ import (
 	"sync"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // amazonShirtSchema is a small product type schema in Amazon's shape:

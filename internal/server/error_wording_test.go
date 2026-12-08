@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/internal/kb"
+	"wholeops_erp/db"
+	"wholeops_erp/internal/kb"
 )
 
 // floorModule reports whether a catalog module is on the floor path: the

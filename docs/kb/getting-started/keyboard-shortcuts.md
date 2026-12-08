@@ -159,6 +159,7 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Buying | `RFQ` | Request for Quotation |
 | Buying | `PO` | Purchase Order |
 | Buying | `PCON` | Purchase Contracts |
+| Buying | `PST` | Purchase to Store |
 | Buying | `SES` | Service Entry |
 | Buying | `PHO` | Product Photos |
 | Buying | `ASN` | Advance Shipment Notice |

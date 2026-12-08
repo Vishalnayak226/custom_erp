@@ -19,7 +19,7 @@ Usage:
                                      export ONE tenant's schema (26.1.6), encrypted and checksummed
                                      the same way a full backup is. On-demand only - the nightly
                                      whole-database backup already covers every tenant.
-  .\manage.ps1 restore -Env dev -File .\backups\dev\custom_erp_....dump.enc
+  .\manage.ps1 restore -Env dev -File .\backups\dev\wholeops_erp_....dump.enc
                                      restore one environment after an explicit confirmation; its ERP
                                      server must be stopped first. Also accepts legacy unencrypted
                                      .dump files from before encryption was added.
@@ -61,13 +61,13 @@ $envConfig = if (Test-Path $envConfigPath) { Get-Content $envConfigPath -Raw | C
 
 # Stage 14.9: resolve which directory/port/database this invocation targets.
 # 'dev' always resolves to this exact working tree and the original
-# hardcoded 5435/8080/custom_erp - byte-for-byte the same as before
+# hardcoded 5435/8080/wholeops_erp - byte-for-byte the same as before
 # environments.json existed, so a bare `.\manage.ps1 start` behaves exactly
 # as it always has. 'test'/'live' resolve to their own git worktree
 # (created by promote.ps1, not this script) and their own database.
 function Resolve-Env($envName) {
     if ($envName -eq "dev" -or -not $envConfig) {
-        return @{ ErpDir = $RepoRoot; PgPort = 5435; ErpPort = 8080; Database = "custom_erp" }
+        return @{ ErpDir = $RepoRoot; PgPort = 5435; ErpPort = 8080; Database = "wholeops_erp" }
     }
     $cfg = $envConfig.$envName
     $worktreePath = if ($cfg.worktree) { Join-Path $env:USERPROFILE $cfg.worktree } else { $RepoRoot }
@@ -94,7 +94,7 @@ $BackupRoot = Join-Path $RepoRoot "backups"
 # targets, so backup/restore/restore-drill history for every environment
 # lives in one place the Go server (running against dev) can read back via
 # GET /api/v1/ops/backup-status.
-$ControlPlaneDb = "custom_erp"
+$ControlPlaneDb = "wholeops_erp"
 $ControlPlanePort = 5435
 
 if (Test-Path $ErpDir) {
@@ -219,7 +219,7 @@ function Build-Release {
     $commitHash = (git rev-parse --short HEAD 2>$null)
     if (-not $commitHash) { $commitHash = "unknown" }
     $buildTimestamp = (Get-Date -AsUTC -Format "yyyy-MM-ddTHH:mm:ssZ")
-    $ldflags = "-s -w -X custom_erp/internal/server.gitCommit=$commitHash -X custom_erp/internal/server.buildTime=$buildTimestamp"
+    $ldflags = "-s -w -X wholeops_erp/internal/server.gitCommit=$commitHash -X wholeops_erp/internal/server.buildTime=$buildTimestamp"
 
     Write-Host "Building stripped release binary (-ldflags=`"$ldflags`")..." -ForegroundColor Cyan
     Push-Location $ErpDir
@@ -593,7 +593,7 @@ function Show-FleetStatus {
         }
         # Deployment history is worth showing even when stopped - that's the point of an audit trail.
         try {
-            $last = & "$PgBin\psql.exe" -h localhost -p 5435 -U postgres -d custom_erp -tAc `
+            $last = & "$PgBin\psql.exe" -h localhost -p 5435 -U postgres -d wholeops_erp -tAc `
                 "SELECT git_commit || ' (' || build_status || ') at ' || promoted_at FROM public.deployments WHERE environment = '$name' ORDER BY promoted_at DESC LIMIT 1" 2>$null
             if ($last -and $last.Trim()) { Write-Host "    Last promotion: $($last.Trim())" -ForegroundColor DarkGray }
         } catch {}
@@ -635,7 +635,7 @@ if ($Action) {
 
 # No argument given -> interactive menu
 while ($true) {
-    Write-Host "`n==== Custom ERP Dev Stack ====" -ForegroundColor Magenta
+    Write-Host "`n==== Wholeops ERP Dev Stack ====" -ForegroundColor Magenta
     Show-Status
     Write-Host "  1) Start"
     Write-Host "  2) Stop"

@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // SB-021 / 178.1: the migration closes the shipped `system` account and asks

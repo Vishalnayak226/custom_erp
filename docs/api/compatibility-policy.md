@@ -9,10 +9,11 @@ audience: [integrators, extension-authors, engineering]
 applies_to: explicitly supported public API and extension versions
 authority: proposed-policy
 confidentiality: internal
-last_verified: 2026-09-07
-review_by: 2026-10-07
+last_verified: 2026-12-08
+review_by: 2027-03-08
 supersedes: none
 superseded_by: none
+verification_scope: links and contract rules checked against the tree on 2026-12-08 (ask 489); owner approval pending
 ---
 
 # API and extension compatibility policy

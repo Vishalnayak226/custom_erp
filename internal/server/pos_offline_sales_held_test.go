@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 type offlineSaleFixture struct {

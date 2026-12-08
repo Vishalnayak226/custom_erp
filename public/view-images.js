@@ -71,18 +71,9 @@ async function openLightbox(mediaId, label) {
   if (!res) return;
   if (!res.ok) { await showApiError(res, 'This image could not be opened.', 'Image'); return; }
   const url = URL.createObjectURL(await res.blob());
-  const box = document.createElement('div');
-  box.className = 'img-lightbox';
-  box.setAttribute('role', 'dialog');
-  box.setAttribute('aria-label', label || 'Image');
-  box.tabIndex = -1;
-  box.innerHTML = `<img src="${url}" alt="${esc(label)}">`;
-  const close = () => { box.remove(); URL.revokeObjectURL(url); document.removeEventListener('keydown', onKey); };
-  const onKey = e => { if (e.key === 'Escape') close(); };
-  box.addEventListener('click', close);
-  document.addEventListener('keydown', onKey);
-  document.body.appendChild(box);
-  box.focus();
+  // 458.1: the shared viewer, which zooms.
+  const { openImageViewer } = await import('./image-viewer.js' + new URL(import.meta.url).search);
+  openImageViewer(url, { label: label || 'Image', onClose: () => URL.revokeObjectURL(url) });
 }
 
 // --- one owner's strip -------------------------------------------------------
@@ -123,23 +114,25 @@ function ownerHeadHtml(owner, kind) {
 }
 
 // uploadEach sends files one at a time (a 429 or a lost connection stops the
-// run; what was not sent is listed so nothing silently disappears).
+// run; what was not sent is listed so nothing silently disappears). Each
+// photo is made light first, whatever its size (479.1, photo-lighten.js).
 async function uploadEach(files, buildForm, url, onProgress) {
+  const { lightenPhoto } = await import('./photo-lighten.js' + new URL(import.meta.url).search);
   const results = [];
   for (let i = 0; i < files.length; i++) {
-    const file = files[i];
-    onProgress(`Uploading ${i + 1} of ${files.length}: ${file.name}`);
+    onProgress(`Uploading ${i + 1} of ${files.length}: ${files[i].name}`);
+    const file = await lightenPhoto(files[i]);
     const res = await apiUpload(url, buildForm(file));
     if (!res) {
       for (let j = i; j < files.length; j++) results.push({ file: files[j].name, error: 'Not uploaded - add it again', blob: files[j] });
       break;
     }
     if (!res.ok) {
-      results.push({ file: file.name, error: await getErrorMessage(res, 'Not uploaded'), blob: file });
+      results.push({ file: files[i].name, error: await getErrorMessage(res, 'Not uploaded'), blob: file });
       continue;
     }
     const body = await res.json().catch(() => ({}));
-    results.push({ ...body, file: file.name, blob: file, matched: body.matched !== false });
+    results.push({ ...body, file: files[i].name, blob: file, matched: body.matched !== false });
   }
   onProgress('');
   return results;

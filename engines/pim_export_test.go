@@ -1,9 +1,9 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"strings"
 	"testing"
+	"wholeops_erp/db"
 )
 
 // Stage 36.4 - export & syndication depth tests. Pure-decode logic needs no
@@ -235,12 +235,12 @@ func TestRunPIMExportTemplate(t *testing.T) {
 	pimInsertDoc(t, schema, "PIMEXPTEST-ALLROWS", "PIMExportTemplate", "Active", map[string]interface{}{
 		"id": "PIMEXPTEST-ALLROWS", "code": "PIMEXPTEST-ALLROWS", "name": "All Rows",
 		"column_mappings": `[{"field_key":"item_code","column_header":"SKU"},{"field_key":"name","column_header":"Name"}]`,
-		"headerless": "No", "variant_mode": "All Rows",
+		"headerless":      "No", "variant_mode": "All Rows",
 	})
 	pimInsertDoc(t, schema, "PIMEXPTEST-PARENTONLY", "PIMExportTemplate", "Active", map[string]interface{}{
 		"id": "PIMEXPTEST-PARENTONLY", "code": "PIMEXPTEST-PARENTONLY", "name": "Parent Only",
 		"column_mappings": `[{"field_key":"item_code","column_header":"SKU"},{"field_key":"variant_count","column_header":"Variants"}]`,
-		"headerless": "Yes", "variant_mode": "Parent Only - Variants Collapsed",
+		"headerless":      "Yes", "variant_mode": "Parent Only - Variants Collapsed",
 	})
 
 	t.Run("all rows, with header, includes the variant", func(t *testing.T) {

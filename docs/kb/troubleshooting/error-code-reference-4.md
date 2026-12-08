@@ -20,12 +20,12 @@ applies_to: source registries; not release acceptance
 # Error code reference (part 4)
 
 This page continues the [error code reference](error-code-reference.md), which
-lists every area and explains how to read a code. It holds **282** codes, from
+lists every area and explains how to read a code. It holds **283** codes, from
 Purchase Order to WMS / Logistics.
 
 ## Contents
 
-- [Purchase Order](#purchase-order) - 83 codes
+- [Purchase Order](#purchase-order) - 84 codes
 - [Purchase Requisition](#purchase-requisition) - 6 codes
 - [Purchase Return](#purchase-return) - 1 codes
 - [Purchase Return / RTV](#purchase-return-rtv) - 5 codes
@@ -134,6 +134,7 @@ Purchase Order to WMS / Logistics.
 | `PURCHA-6122` | Service entry sheet accepted twice, past the open quantity, or by a role that cannot approve its value | This sheet can't be accepted. | Ask the person who approves purchase orders of this value; check the sheet is Draft and within the order. | Medium | 422 |
 | `PURCHA-6123` | Bill for a service order without a service entry sheet | A service bill needs its service entry sheet. | Pick the accepted service entry sheet on the bill, then match it. | Medium | 422 |
 | `PURCHA-9364` | Purchase order lines changed after a goods receipt was raised against it (399.1) | Goods are already received on this PO. | Short-close the balance or raise a new PO. Fix the receipt in Goods receipt. | Medium | 409 |
+| `PURCHA-9365` | Purchase order cancelled with no reason, from Closed or Cancelled, or while a receipt or approval was saved (484.3) | This purchase order can't be cancelled. | Give a reason. A PO with goods received is short-closed from its Balance. | Medium | 409 |
 
 ## Purchase Requisition
 

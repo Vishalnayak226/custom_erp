@@ -13,7 +13,7 @@ import (
 // (erp.sanctioned_write=purge), so a cleanup can delete the ledger rows a test
 // posted; updating a posted row stays refused, as in production.
 func testConnStr() string {
-	conn := "postgres://postgres@localhost:5435/custom_erp?sslmode=disable"
+	conn := "postgres://postgres@localhost:5435/wholeops_erp?sslmode=disable"
 	if v := os.Getenv("TEST_DATABASE_URL"); v != "" {
 		conn = v
 	}

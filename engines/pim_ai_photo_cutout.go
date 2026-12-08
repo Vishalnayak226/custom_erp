@@ -38,7 +38,7 @@ const (
 	cutoutModel        = "bria/rmbg-3.0"
 	cutoutListPriceUSD = 0.018 // Workers AI price list, 2026-12-02; a cost in the answer wins
 	cutoutFill         = 0.8   // the product fills 80% of the square, like the white instruction asks
-	cutoutJPEGQuality  = 90
+	aiPhotoJPEGQuality = 90    // every saved AI photo: high quality, a fraction of a PNG's size (478.2)
 )
 
 // cloudflareAPIBase is Cloudflare's API; a variable so a test can stand in a
@@ -205,10 +205,34 @@ func cutoutOnWhite(png []byte) ([]byte, error) {
 	at := image.Pt((side-box.Dx())/2, (side-box.Dy())/2)
 	draw.Draw(dst, image.Rectangle{Min: at, Max: at.Add(box.Size())}, src, box.Min, draw.Over)
 	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: cutoutJPEGQuality}); err != nil {
+	if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: aiPhotoJPEGQuality}); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// aiPhotoCompact keeps an AI photo high quality but small (ask 478, item
+// 478.2, owner: "Generated image will be hq but less size"). The portal
+// answers with a PNG of 1.5-2 MB at 1K, so a photo that is not already a
+// JPEG is re-encoded as one at aiPhotoJPEGQuality, at the same pixel size,
+// with any see-through part laid on white. The photo is kept as it came when
+// it is a JPEG already (no second loss), cannot be read, or would not shrink.
+func aiPhotoCompact(b []byte) []byte {
+	if http.DetectContentType(b[:min(len(b), 512)]) == "image/jpeg" {
+		return b
+	}
+	src, _, err := image.Decode(bytes.NewReader(b))
+	if err != nil {
+		return b
+	}
+	dst := image.NewRGBA(src.Bounds())
+	draw.Draw(dst, dst.Bounds(), image.White, image.Point{}, draw.Src)
+	draw.Draw(dst, dst.Bounds(), src, src.Bounds().Min, draw.Over)
+	var buf bytes.Buffer
+	if jpeg.Encode(&buf, dst, &jpeg.Options{Quality: aiPhotoJPEGQuality}) != nil || buf.Len() >= len(b) {
+		return b
+	}
+	return buf.Bytes()
 }
 
 // opaqueBox is the smallest rectangle holding every pixel that is more than

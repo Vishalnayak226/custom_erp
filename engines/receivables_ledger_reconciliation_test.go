@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 49.5.5: the receivables sub-ledger balances against 1300 invoice by

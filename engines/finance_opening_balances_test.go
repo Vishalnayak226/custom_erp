@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 const tallyTestHeader = "section,name,ref,date,due_date,debit,credit\n"

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 148.5: the chart of accounts maintained from the app, through the

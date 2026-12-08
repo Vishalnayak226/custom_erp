@@ -7,7 +7,7 @@
 --
 -- deploy/README.md Part A2 (as shipped before this file existed) has the app
 -- own the database it runs in: `CREATE ROLE erp LOGIN ...; CREATE DATABASE
--- custom_erp OWNER erp;`. That single role then does everything - runs the
+-- wholeops_erp OWNER erp;`. That single role then does everything - runs the
 -- server, runs migrations, and (implicitly, since nothing stopped it) could
 -- run backups too. Risk register R-07: "Runtime, migration and backup
 -- identities are the same account" - compromise of the running server

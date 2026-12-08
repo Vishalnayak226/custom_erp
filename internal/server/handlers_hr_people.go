@@ -2,13 +2,13 @@ package server
 
 import (
 	"crypto/rand"
-	"custom_erp/db"
-	"custom_erp/engines"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 
 	"golang.org/x/crypto/bcrypt"
 )

@@ -18,9 +18,9 @@ import (
 	"strconv"
 	"strings"
 
-	"custom_erp/engines"
-	"custom_erp/internal/kb"
-	"custom_erp/internal/server"
+	"wholeops_erp/engines"
+	"wholeops_erp/internal/kb"
+	"wholeops_erp/internal/server"
 )
 
 // kbFrontmatter writes the header genkb parses. `last_verified` is the

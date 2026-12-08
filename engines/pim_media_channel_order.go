@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 146.5.9: image positions per channel. A ProductMedia row keeps

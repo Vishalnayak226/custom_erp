@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // PatchProposal mirrors one row of public.patch_proposals for API responses.

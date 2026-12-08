@@ -2,12 +2,16 @@
 # screen (item 352.2), plus the stop switch (352.3) and what to run for a session
 # that is gone (352.4).
 #
-#   pwsh release/scripts/Show-Board.ps1           the table
-#   pwsh release/scripts/Show-Board.ps1 -Detail   also files, next steps and session ids
+#   pwsh release/scripts/Show-Board.ps1           open work only: objective, what is pending, ETA (487.1)
+#   pwsh release/scripts/Show-Board.ps1 -Detail   every card in one table, then files, next steps and session ids
 #   pwsh release/scripts/Show-Board.ps1 -Resume   reopen every ended session with open work (392.1)
 #   pwsh release/scripts/Show-Board.ps1 -Resume -DryRun -Skip erp-12,erp-40
 #
-# STALE: a card not updated for -StaleMinutes while its work is open.
+# Open work: cards building, built or stopped, then blocked or held ones under Waiting
+# (left out once every item on the card is Done in the tracker). The objective is the
+# card's title (Set-Card -Title), else the "Taken as" of the ask's run header in the
+# tracker, else its first item's title. -Width wraps the text (the Telegram desk uses 42).
+# STALE (-Detail only): a card not updated for -StaleMinutes while its work is open.
 # GONE: no claude process runs for the session (closed or crashed). A process VS Code
 # restarted still counts as live: it carries the session id on its command line.
 # Active: when the session last did anything (its transcript). A session active in
@@ -22,7 +26,8 @@ param(
     [switch]$Detail,
     [switch]$Resume,
     [switch]$DryRun,
-    [string[]]$Skip = @()
+    [string[]]$Skip = @(),
+    [int]$Width = 100
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/BoardCommon.ps1"
@@ -36,16 +41,157 @@ function Format-Age([datetime]$t) {
 }
 
 $f = Read-Freeze
+# A stop always comes first: /resume-all looks for "STOP is on" at the top.
 if ($f -and -not $f.stale) {
     Write-Output ("STOP is on - by {0} since {1}: {2}" -f $f.by, ([datetime]$f.since).ToString('HH:mm'), $f.reason)
-} elseif ($f) {
+    if (-not $Detail) { Write-Output '' }
+} elseif ($Detail -and $f) {
     Write-Output ("(old stop by {0} is void: its process has ended - Set-Freeze.ps1 -Off clears the file)" -f $f.by)
-} else {
+} elseif ($Detail) {
     Write-Output 'No stop.'
 }
-$heavy = Get-BoardHeavyProcesses
-Write-Output ("Heavy jobs now: {0}" -f $(if ($heavy.Count) { ($heavy | Group-Object ProcessName | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', ' } else { 'none' }))
-Write-Output ''
+if ($Detail) {
+    $heavy = Get-BoardHeavyProcesses
+    Write-Output ("Heavy jobs now: {0}" -f $(if ($heavy.Count) { ($heavy | Group-Object ProcessName | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', ' } else { 'none' }))
+    Write-Output ''
+}
+
+# ---- the open-work view (487.1) ---------------------------------------------------
+function Format-Plain([string]$s) {
+    # Tracker Markdown to plain words: links keep their text; backticks and stars go.
+    $s = $s -replace '\[([^\]]+)\]\([^)]*\)', '$1' -replace '[`*]', ''
+    return ($s -replace '\s+', ' ').Trim()
+}
+function Limit-Text([string]$s, [int]$max) {
+    if ($s.Length -le $max) { return $s }
+    $cut = $s.Substring(0, $max)
+    $sp = $cut.LastIndexOf(' ')
+    if ($sp -gt $max / 2) { $cut = $cut.Substring(0, $sp) }
+    return $cut.TrimEnd(',', ';', ':', ' ') + '...'
+}
+function Read-TrackerIndex {
+    # Each item's open/Done and title, from the live tracker and its archive (Done items
+    # move there), and each ask's run header: its own heading when that is not the owner's
+    # quoted words, and its "Taken as".
+    $ix = @{ items = @{}; heads = @{}; taken = @{} }
+    $itemLine = '^\s*- \[([ xX])\] \*\*(\d[\w.]*?)\.?(?:\s+(.*?))?\*\*(.*)$'
+    foreach ($rel in 'docs/archive/micro_checklist_closed_stages.md', 'docs/micro_checklist.md') {
+        $path = Join-Path $script:BoardRepo $rel
+        if (-not (Test-Path -LiteralPath $path)) { continue }
+        foreach ($m in Select-String -LiteralPath $path -Pattern $itemLine) {
+            $g = $m.Matches[0].Groups
+            $title = $g[3].Value
+            if (-not $title.Trim()) { $title = ($g[4].Value.Trim() -split '(?<=\.)\s')[0] }
+            $ix.items[$g[2].Value] = @{ open = ($g[1].Value -eq ' '); title = (Format-Plain $title).TrimEnd('.') }
+        }
+    }
+    $path = Join-Path $script:BoardRepo 'docs/micro_checklist.md'
+    if (-not (Test-Path -LiteralPath $path)) { return $ix }
+    foreach ($m in Select-String -LiteralPath $path -Pattern '^\*\*\d{4}-\d{2}-\d{2}.*?\(ask \d+') {
+        $line = $m.Line
+        $head = if ($line -match '^\*\*\d{4}-\d{2}-\d{2}\S*\s+[-—]+\s+([^"\s*][^*]*)\*\*') { Format-Plain $Matches[1] } else { '' }
+        $taken = if ($line -match 'Taken as:\s*(.+?)(?:\.\s|;\s|\.?$)') { Format-Plain $Matches[1] } else { '' }
+        if ($taken) { $taken = $taken.Substring(0, 1).ToUpper() + $taken.Substring(1) }
+        foreach ($a in [regex]::Matches($line, '\(ask (\d+)')) {
+            if ($head) { $ix.heads[$a.Groups[1].Value] = $head }
+            if ($taken) { $ix.taken[$a.Groups[1].Value] = $taken }
+        }
+    }
+    return $ix
+}
+function Get-EtaTime([string]$eta, [datetime]$from) {
+    # A clock time on a card means the one nearest to when it was written.
+    $e = $eta.Trim()
+    if ($e -match '^\+?\s*(\d+)\s*(m|min|mins|minutes)$') { return $from.AddMinutes([int]$Matches[1]) }
+    if ($e -match '^\+?\s*(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours)$') { return $from.AddHours([double]$Matches[1]) }
+    if ($e -match '^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})$') { return ([datetime]$Matches[1]).AddHours([int]$Matches[2]).AddMinutes([int]$Matches[3]) }
+    if ($e -match '^(\d{1,2}):(\d{2})$' -and [int]$Matches[1] -lt 24) {
+        $t = $from.Date.AddHours([int]$Matches[1]).AddMinutes([int]$Matches[2])
+        if (($t - $from).TotalHours -lt -12) { $t = $t.AddDays(1) } elseif (($t - $from).TotalHours -gt 12) { $t = $t.AddDays(-1) }
+        return $t
+    }
+    return $null
+}
+function Format-Eta($c) {
+    $e = "$($c.eta)".Trim()
+    if (-not $e -or $e -in '-', 'none') { return @{ label = 'ETA'; text = 'not given'; at = $null } }
+    $from = if ($c.eta_at) { [datetime]$c.eta_at } else { [datetime]$c.updated }
+    $t = Get-EtaTime $e $from
+    if (-not $t) {
+        $label = if ($c.state -in 'blocked', 'held') { 'Waits on' } else { 'ETA' }
+        return @{ label = $label; text = $e; at = $null }
+    }
+    $day = if ($t.Date -eq $now.Date) { 'today' } elseif ($t.Date -eq $now.Date.AddDays(1)) { 'tomorrow' } elseif ($t.Date -eq $now.Date.AddDays(-1)) { 'yesterday' } else { $t.ToString('ddd d MMM') }
+    $s = '{0} {1}' -f $t.ToString('HH:mm'), $day
+    if ($t -lt $now) { $s = "overdue (was $s)" }
+    return @{ label = 'ETA'; text = $s; at = $t }
+}
+function Write-Wrapped([string]$first, [string]$text, [int]$indent) {
+    # $first is the line's lead (ask number or label), padded to $indent; the text wraps under it.
+    $max = [math]::Max(20, $Width - $indent)
+    $lines = @(); $line = ''
+    foreach ($w in @($text -split '\s+' | Where-Object { $_ })) {
+        if ($line -and ($line.Length + 1 + $w.Length) -gt $max) { $lines += $line; $line = $w }
+        else { $line = if ($line) { "$line $w" } else { $w } }
+    }
+    if ($line -or -not $lines.Count) { $lines += $line }
+    Write-Output ($first.PadRight($indent) + $lines[0]).TrimEnd()
+    foreach ($l in @($lines | Select-Object -Skip 1)) { Write-Output ((' ' * $indent) + $l) }
+}
+function Write-OpenBoard($rows) {
+    $ix = Read-TrackerIndex
+    $blocks = foreach ($r in $rows) {
+        $c = $r._card
+        if ($c.state -notin 'building', 'built', 'stopped', 'blocked', 'held') { continue }
+        $ids = @(@($c.items) | ForEach-Object { "$_" -split '[,\s]+' } | Where-Object { $_ })
+        $known = @($ids | Where-Object { $ix.items.ContainsKey($_) })
+        $openIds = @($known | Where-Object { $ix.items[$_].open })
+        $waiting = $c.state -in 'blocked', 'held'
+        if ($waiting -and $ids.Count -and -not $openIds.Count) { continue }   # its items are all Done
+        $a = "$($c.ask)"
+        $what = if ($c.title) { "$($c.title)" }
+                elseif ($known.Count -and $ix.items[$known[0]].title) { $ix.items[$known[0]].title }
+                elseif ($ix.heads[$a]) { $ix.heads[$a] }
+                elseif ($ix.taken[$a]) { $ix.taken[$a] }
+                elseif ($a) { "Ask $a" } else { 'No ask on the card' }
+        $pending = @()
+        if ($known.Count) { $pending += '{0} of {1} items open' -f $openIds.Count, $known.Count }
+        if ($c.next) { $pending += Limit-Text (Format-Plain "$($c.next)") $(if ($Width -lt 70) { 110 } else { 160 }) }
+        $eta = Format-Eta $c
+        $who = @($r.Session, $c.state)
+        if ($c.ready -and $c.ready.verdict -eq 'red') { $who += 'ready check red' }
+        if ($r.Flag -match 'GONE') { $who += 'session closed' }
+        [pscustomobject]@{
+            Waiting = $waiting; At = $eta.at; Ask = "$($c.ask)"; What = (Limit-Text $what 90)
+            Pending = ($pending -join ' · '); EtaLabel = $eta.label; Eta = $eta.text; Who = ($who -join ', ')
+        }
+    }
+    $askNo = { $n = 0; if ([int]::TryParse(($_.Ask -replace '\D.*$', ''), [ref]$n)) { $n } else { 99999 } }
+    $inWork = @($blocks | Where-Object { -not $_.Waiting } | Sort-Object @{ e = { if ($_.At) { $_.At } else { [datetime]::MaxValue } } }, @{ e = $askNo })
+    $waits = @($blocks | Where-Object { $_.Waiting } | Sort-Object @{ e = $askNo })
+    Write-Output ("Open work · {0}" -f $now.ToString('ddd d MMM HH:mm'))
+    if (-not $inWork.Count -and -not $waits.Count) { Write-Output ''; Write-Output 'Nothing is open.' }
+    foreach ($part in @(@{ name = 'In progress'; list = $inWork }, @{ name = 'Waiting'; list = $waits })) {
+        if (-not $part.list.Count) { continue }
+        Write-Output ''
+        Write-Output ("{0} ({1})" -f $part.name, $part.list.Count)
+        foreach ($b in $part.list) {
+            Write-Output ''
+            if ($Width -lt 70) {
+                # A phone (the Telegram desk): labels run into the text, two-space indent.
+                Write-Wrapped $b.Ask $b.What 4
+                if ($b.Pending) { Write-Wrapped '  ' "Pending: $($b.Pending)" 2 }
+                Write-Wrapped '  ' "$($b.EtaLabel): $($b.Eta)" 2
+                Write-Wrapped '  ' "By: $($b.Who)" 2
+                continue
+            }
+            Write-Wrapped $b.Ask $b.What 6
+            if ($b.Pending) { Write-Wrapped '      Pending' $b.Pending 16 }
+            Write-Wrapped ('      ' + $b.EtaLabel) $b.Eta 16
+            Write-Wrapped '      By' $b.Who 16
+        }
+    }
+}
 
 $cards = Read-BoardCards
 $seen = Get-BoardTranscripts
@@ -77,14 +223,24 @@ $nocard = @($seen.GetEnumerator() | Where-Object { -not $known[$_.Key] -and ($no
 
 if (-not $rows -and -not $nocard) { Write-Output 'No cards yet. Each session writes one with release/scripts/Set-Card.ps1.'; exit 0 }
 $rows = @($rows | Sort-Object @{ e = { if ($_.Flag -match 'GONE') { 2 } elseif ($_.State -match '^(ready|idle)') { 1 } else { 0 } } }, Session)
-$rows | Select-Object Session, Ask, Items, State, ETA, Card, Active, Flag | Format-Table -AutoSize | Out-String -Width 220 | ForEach-Object { $_.TrimEnd() }
-foreach ($n in $nocard) { $a = Format-Age $n.Value; Write-Output ("no card: session {0} - last active {1}" -f $n.Key.Substring(0, 8), $(if ($a -eq 'now') { 'now' } else { "$a ago" })) }
-
 $open = @($rows | Where-Object { $_.State -notmatch '^(ready|idle)' -and $_.Flag -notmatch 'GONE' })
 $ready = @($rows | Where-Object { $_.State -match '^ready' })
 $gone = @($rows | Where-Object { $_.Flag -match 'GONE' -and $_.State -notmatch '^(ready|idle)' })
-Write-Output ''
-Write-Output ("{0} open | {1} ready | {2} gone with work open | {3} with no card" -f $open.Count, $ready.Count, $gone.Count, $nocard.Count)
+
+if (-not $Detail) {
+    Write-OpenBoard $rows
+    $closed = @($gone | Where-Object { $_._card.state -in 'building', 'built', 'stopped' -and $_._card.sid -ne 'manual' } | ForEach-Object { $_.Session })
+    Write-Output ''
+    if ($ready.Count) { Write-Output ("Ready to ship: {0} asks (ready check green)." -f $ready.Count) }
+    if ($closed.Count -and -not $Resume) {
+        Write-Output ("Closed with work open: {0}. /resume-all reopens {1}." -f ($closed -join ', '), $(if ($closed.Count -eq 1) { 'it' } else { 'them' }))
+    }
+} else {
+    $rows | Select-Object Session, Ask, Items, State, ETA, Card, Active, Flag | Format-Table -AutoSize | Out-String -Width 220 | ForEach-Object { $_.TrimEnd() }
+    foreach ($n in $nocard) { $a = Format-Age $n.Value; Write-Output ("no card: session {0} - last active {1}" -f $n.Key.Substring(0, 8), $(if ($a -eq 'now') { 'now' } else { "$a ago" })) }
+    Write-Output ''
+    Write-Output ("{0} open | {1} ready | {2} gone with work open | {3} with no card" -f $open.Count, $ready.Count, $gone.Count, $nocard.Count)
+}
 
 if ($Detail) {
     foreach ($r in $rows) {
@@ -98,7 +254,7 @@ if ($Detail) {
         Write-Output "  session id: $($c.sid)"
     }
 }
-if ($gone.Count -and -not $Resume) {
+if ($Detail -and $gone.Count -and -not $Resume) {
     Write-Output ''
     Write-Output 'Gone with work open (Show-Board.ps1 -Resume reopens those building, built or stopped):'
     foreach ($g in $gone) { Write-Output ("  {0} [{1}] {2}: {3}" -f $g.Session, $g._card.state, $g._card.sid, $g.Next) }

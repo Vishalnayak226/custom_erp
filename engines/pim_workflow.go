@@ -1,13 +1,13 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"wholeops_erp/db"
 )
 
 // ---------------------------------------------------------------------------
@@ -94,10 +94,10 @@ type PIMWorkflowRunView struct {
 // ---------------------------------------------------------------------------
 
 type pimWorkflowCondition struct {
-	Description  string
-	NeedsValue   bool
-	ValueHint    string
-	evaluate     func(tenantID, itemCode, runID, stageCode, value string) (bool, string, error)
+	Description string
+	NeedsValue  bool
+	ValueHint   string
+	evaluate    func(tenantID, itemCode, runID, stageCode, value string) (bool, string, error)
 }
 
 // PIMWorkflowConditionInfo is the form-facing description of one condition.

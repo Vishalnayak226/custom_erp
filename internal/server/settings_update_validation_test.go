@@ -1,11 +1,11 @@
 package server
 
 import (
-	"custom_erp/db"
-	"custom_erp/engines"
 	"net/http"
 	"strings"
 	"testing"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // 245.11: a value the settings screen refuses is the caller's 4xx with the

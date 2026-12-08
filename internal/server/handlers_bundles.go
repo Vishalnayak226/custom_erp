@@ -1,9 +1,9 @@
 package server
 
 import (
-	"custom_erp/engines"
 	"encoding/json"
 	"net/http"
+	"wholeops_erp/engines"
 )
 
 func handleBundleAvailability(w http.ResponseWriter, r *http.Request) {

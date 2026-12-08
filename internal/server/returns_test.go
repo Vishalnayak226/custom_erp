@@ -23,8 +23,8 @@ import (
 	"sync"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // soldFixture is a completed POS sale that returns can be raised against.

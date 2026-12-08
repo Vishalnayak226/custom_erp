@@ -69,9 +69,16 @@ From here on, SSH in as `deploy` and use `sudo`.
 sudo apt install -y postgresql
 sudo -u postgres psql <<'SQL'
 CREATE ROLE erp LOGIN PASSWORD 'CHANGE_ME_STRONG_DB_PASSWORD';
-CREATE DATABASE custom_erp OWNER erp;
+CREATE DATABASE wholeops_erp OWNER erp;
 SQL
 ```
+
+A server set up before December 2026 has the database `custom_erp`, the keys in
+`/opt/erp/.config/custom_erp` and nightly dumps named `custom_erp_*`. The first deploy
+after 480.3 renames the database once (`deploy/rename_database.sh`: a few seconds
+stopped, erp.env pointed at `wholeops_erp`, everything put back by itself if the ERP
+cannot connect), and the new build copies the keys into `.config/wholeops_erp`
+unchanged. The old key folder and old dumps stay; backups still prune and restore them.
 
 The `erp` role owns the database so migrations can create schemas/tables. Default
 cluster listens on `localhost:5432` — no `pg_hba.conf` change needed (loopback).
@@ -450,7 +457,7 @@ something, not a fresh guess.
 | Apply migrations manually | `set -a; . /etc/erp/erp.env; set +a; bash /opt/erp/deploy/migrate.sh` |
 | Backup now | `set -a; . /etc/erp/erp.env; set +a; /opt/erp/deploy/backup.sh` |
 | Install nightly backup cron | `sudo bash /opt/erp/deploy/install_backup_cron.sh` |
-| Check the nightly backup ran | `ls -lt /opt/erp/backups/custom_erp_*.dump.enc \| head -3; tail -20 /var/log/erp-backup.log` |
+| Check the nightly backup ran | `ls -lt /opt/erp/backups/wholeops_erp_*.dump.enc \| head -3; tail -20 /var/log/erp-backup.log` |
 | Redeploy (auto-rollback on failed health check) | `.\deploy\deploy.ps1 -Target deploy@<host>` |
 | Inspect a deploy that auto-rolled-back | `ls /opt/erp/erp-server.failed-*` (the refused binary, kept for postmortem) |
 | Version running | `curl -s https://erp.yourdomain.com/api/v1/version` |

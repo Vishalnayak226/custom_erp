@@ -2,7 +2,6 @@ package engines
 
 import (
 	"context"
-	"custom_erp/db"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -12,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Stage 101.2.1 - the segment builder (the blueprint's M09), and 101.2.3
@@ -211,7 +211,7 @@ func (b *crmSQLBuilder) compileRule(r *CRMSegmentRule, depth int) (string, error
 		if tick == "" {
 			return "", crmErr(CRMCodeSegment, "choose SMS, WhatsApp or Email")
 		}
-		return fmt.Sprintf("LOWER(COALESCE(cf.data->>'%s', '')) IN ('true', '1', 'yes', 'on')", tick), nil
+		return fmt.Sprintf("(LOWER(COALESCE(cf.data->>'%s', '')) IN ('true', '1', 'yes', 'on') AND %s)", tick, notUnder18SQL("cf")), nil // 471.2
 	case "has_contact":
 		if crmString(r.Value) == "email" {
 			return "cf.email LIKE '%_@_%'", nil
@@ -427,7 +427,8 @@ func CountCRMSegment(tenantID, role string, def CRMSegmentGroup, channel string)
 	base := crmFactsCTE(schema, th, false)
 	consent, contact := "TRUE", "TRUE"
 	if out.Channel != "" {
-		consent = fmt.Sprintf("LOWER(COALESCE(data->>'%s', '')) IN ('true', '1', 'yes', 'on')", crmConsentTick(out.Channel))
+		// Under 18 is not consent (471.2), so the waterfall matches what the gate sends.
+		consent = fmt.Sprintf("(LOWER(COALESCE(data->>'%s', '')) IN ('true', '1', 'yes', 'on') AND %s)", crmConsentTick(out.Channel), notUnder18SQL("m"))
 		if out.Channel == CRMChannelEmail {
 			contact = "email LIKE '%_@_%'"
 		} else {

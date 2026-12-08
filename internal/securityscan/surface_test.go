@@ -215,8 +215,8 @@ func TestSurfaceScanFindsTheExpectedShapeOfTree(t *testing.T) {
 			t.Errorf("found only %d %s (expected at least %d) - an extraction pattern has probably stopped matching", c.got, c.what, c.min)
 		}
 	}
-	if s.Module != "custom_erp" {
-		t.Errorf("module = %q, want custom_erp", s.Module)
+	if s.Module != "wholeops_erp" {
+		t.Errorf("module = %q, want wholeops_erp", s.Module)
 	}
 	if len(s.StaticRoots) != 1 {
 		t.Fatalf("expected exactly one static root (public/), got %d", len(s.StaticRoots))

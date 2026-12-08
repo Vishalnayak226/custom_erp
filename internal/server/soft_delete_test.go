@@ -1,11 +1,11 @@
 package server
 
 import (
-	"custom_erp/db"
-	"custom_erp/engines"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 func TestGenericSoftDeleteAndMasterReactivation(t *testing.T) {

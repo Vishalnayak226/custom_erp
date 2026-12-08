@@ -4,7 +4,6 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha1"
-	"custom_erp/db"
 	"encoding/base32"
 	"encoding/binary"
 	"fmt"
@@ -12,11 +11,12 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"wholeops_erp/db"
 )
 
 const (
-	totpDigits    = 6
-	totpPeriod    = 30 * time.Second
+	totpDigits = 6
+	totpPeriod = 30 * time.Second
 	// Clock-drift tolerance is no longer a constant - see VerifyTOTPCode's
 	// "security.totp_skew_steps" read (Stage 30.7).
 )
@@ -114,11 +114,13 @@ func VerifyTOTPCode(tenantID, secretBase32, code string) bool {
 }
 
 // BuildOTPAuthURL returns an otpauth:// URI an authenticator app can accept
-// (rendered as a QR code client-side, or entered manually).
+// (rendered as a QR code client-side, or entered manually). A space in the
+// issuer goes out as %20, not QueryEscape's "+": the Key URI format asks for
+// %20, and some authenticator apps show a "+" as typed ("Wholeops+ERP", 475.1).
 func BuildOTPAuthURL(secretBase32, accountName, issuer string) string {
 	label := url.PathEscape(fmt.Sprintf("%s:%s", issuer, accountName))
 	return fmt.Sprintf("otpauth://totp/%s?secret=%s&issuer=%s&algorithm=SHA1&digits=%d&period=%d",
-		label, secretBase32, url.QueryEscape(issuer), totpDigits, int(totpPeriod.Seconds()))
+		label, secretBase32, strings.ReplaceAll(url.QueryEscape(issuer), "+", "%20"), totpDigits, int(totpPeriod.Seconds()))
 }
 
 // GetUserMFAStatus returns whether MFA is active and, if a secret has ever

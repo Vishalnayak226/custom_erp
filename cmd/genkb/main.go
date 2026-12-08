@@ -23,8 +23,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"custom_erp/internal/docgen"
-	"custom_erp/internal/kb"
+	"wholeops_erp/internal/docgen"
+	"wholeops_erp/internal/kb"
 )
 
 func main() {

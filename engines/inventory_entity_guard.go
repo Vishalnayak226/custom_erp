@@ -12,9 +12,9 @@ package engines
 // readiness check lists it instead.
 
 import (
-	"custom_erp/db"
 	"fmt"
 	"strings"
+	"wholeops_erp/db"
 )
 
 // crossesEntities says whether a move between a and b crosses legal entities:

@@ -1,13 +1,13 @@
 package server
 
 import (
-	"custom_erp/db"
-	"custom_erp/engines"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"testing"
 	"time"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // 49.12.5 (Privacy Approver): a user holding the role can be named as, and can

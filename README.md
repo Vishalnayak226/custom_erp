@@ -72,7 +72,7 @@ For which file belongs to which part of the system, see **[docs/brain/README.md]
 **Manual way:**
 ```bash
 # 1. Ensure PostgreSQL is running and reachable via DATABASE_URL
-#    (defaults to postgres://postgres@localhost:5435/custom_erp?sslmode=disable if unset)
+#    (defaults to postgres://postgres@localhost:5435/wholeops_erp?sslmode=disable if unset)
 
 # 2. Apply the schema: db/migrations/migration.sql, then every db/migrations/migrations_*.sql in order
 go run ./cmd/server -migrate

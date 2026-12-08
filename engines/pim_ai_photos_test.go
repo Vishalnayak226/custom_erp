@@ -3,7 +3,6 @@ package engines
 import (
 	"bytes"
 	"context"
-	"custom_erp/db"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -14,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"wholeops_erp/db"
 )
 
 // Ask 413: AI product photos on the client's own OpenRouter account. A fake

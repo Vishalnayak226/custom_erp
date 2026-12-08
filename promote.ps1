@@ -2,12 +2,12 @@
 Stage 14.9-14.12: promote a commit from one environment to the next
 (dev -> test -> live), or push it universally to every live-* environment.
 
-This machine's "control plane" is the dev database (custom_erp on the shared
+This machine's "control plane" is the dev database (wholeops_erp on the shared
 portable Postgres, localhost:5435) - public.deployments and
 public.schema_migrations live there regardless of which environment is being
 promoted to, since dev's Postgres is the one instance that's always up. Each
 environment otherwise has its own fully separate database
-(custom_erp/custom_erp_test/custom_erp_live - see environments.json) for real
+(wholeops_erp/wholeops_erp_test/wholeops_erp_live - see environments.json) for real
 data isolation, without needing 3 separate Postgres clusters on one dev box.
 
 Usage:
@@ -39,7 +39,7 @@ $RepoRoot = $PSScriptRoot
 $PgBin = "$env:USERPROFILE\pg-portable\pgsql\bin"
 $GoBin = "$env:USERPROFILE\go-portable\go\bin"
 $PgPort = 5435
-$ControlPlaneDb = "custom_erp"
+$ControlPlaneDb = "wholeops_erp"
 
 $envConfig = Get-Content (Join-Path $RepoRoot "environments.json") -Raw | ConvertFrom-Json
 
@@ -68,7 +68,7 @@ function Initialize-Database($dbName) {
         # is the guard that catches it). template0 is the one template a
         # differing encoding may legally be copied from, which is what makes
         # this clause work regardless of what template1 happens to be. Matches
-        # what custom_erp/custom_erp_test already are: UTF8 + ICU en-US.
+        # what wholeops_erp/wholeops_erp_test already are: UTF8 + ICU en-US.
         & "$PgBin\psql.exe" -h localhost -p $PgPort -U postgres -d postgres -c "CREATE DATABASE $dbName WITH TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER icu LOCALE 'en-US'"
     }
 }
@@ -209,7 +209,7 @@ Invoke-PendingMigrations $toCfg.database $toPath
 Push-Location $toPath
 try {
     $buildTimestamp = (Get-Date -AsUTC -Format "yyyy-MM-ddTHH:mm:ssZ")
-    & "$GoBin\go.exe" build -ldflags="-s -w -X custom_erp/internal/server.gitCommit=$shortCommit -X custom_erp/internal/server.buildTime=$buildTimestamp" -o bin/erp-server.exe ./cmd/server
+    & "$GoBin\go.exe" build -ldflags="-s -w -X wholeops_erp/internal/server.gitCommit=$shortCommit -X wholeops_erp/internal/server.buildTime=$buildTimestamp" -o bin/erp-server.exe ./cmd/server
     if ($LASTEXITCODE -ne 0) { throw "release build failed in target worktree" }
 } finally {
     Pop-Location

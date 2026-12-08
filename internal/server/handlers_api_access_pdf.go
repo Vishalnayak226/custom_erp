@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"custom_erp/engines"
-	"custom_erp/internal/pdftext"
+	"wholeops_erp/engines"
+	"wholeops_erp/internal/pdftext"
 )
 
 // 341.1: the API docs as a PDF to share, all modules or one (?module=<key>).

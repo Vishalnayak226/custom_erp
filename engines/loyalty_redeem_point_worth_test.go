@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 146.2.4 - a point worth less than Rs 1. loyalty.redemption_paise_per_point

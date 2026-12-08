@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 
 	"golang.org/x/crypto/bcrypt"
 )

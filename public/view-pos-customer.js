@@ -233,7 +233,8 @@ async function posAskMobile() {
 
 // posEnsureCustomer runs first in Complete Sale. Resolves { form97 } to go
 // on, or null to stop (the cashier cancelled, or details are still missing).
-export async function posEnsureCustomer({ total = 0, cash = 0, cart = '' } = {}) {
+// The cash limit is checked after the Payment step (posCashLimitOK, 476.1).
+export async function posEnsureCustomer({ total = 0 } = {}) {
   // 215.2: a GSTIN typed without Enter is taken in now; a B2B bill goes on
   // only with the buyer's details complete.
   const gBox = gstinEl();
@@ -244,7 +245,7 @@ export async function posEnsureCustomer({ total = 0, cash = 0, cart = '' } = {})
   if (b2b) {
     await loadPolicy();
     if (b2bMissing(b2b).length) await openPOSB2BPanel();
-    if (!b2b) return posEnsureCustomer({ total, cash, cart }); // Not B2B was chosen
+    if (!b2b) return posEnsureCustomer({ total }); // Not B2B was chosen
     if (b2bMissing(b2b).length) return null;
   }
   if (!((hiddenEl() || {}).value)) {
@@ -255,19 +256,6 @@ export async function posEnsureCustomer({ total = 0, cash = 0, cart = '' } = {})
   }
   const p = await loadPolicy();
   const c = await refreshAttached();
-  // 215.4 (Income Tax Act s.269ST): the limit is per person per day, so the
-  // cash this customer paid on earlier bills today counts with this one.
-  let cashToday = 0;
-  if (p.cash_limit > 0 && cash > 0 && c && !c.walk_in && navigator.onLine) {
-    const res = await apiFetch(`/api/v1/pos/high-value-policy?customer_id=${encodeURIComponent(c.id)}&cart_number=${encodeURIComponent(cart)}`).catch(() => null);
-    if (res && res.ok) cashToday = Number((await res.json()).cash_today || 0);
-  }
-  if (p.cash_limit > 0 && cash > 0 && cash + cashToday >= p.cash_limit) {
-    await showCustomAlert(cashToday > 0
-      ? `${c.name} paid ${cashToday.toFixed(2)} in cash today. With ${cash.toFixed(2)} more that is over the limit (${p.cash_limit.toFixed(2)}). Take the rest by card or UPI (More... -> Split payment).`
-      : `Cash of ${cash.toFixed(2)} on one bill is over the limit (${p.cash_limit.toFixed(2)}). Take part of it by card or UPI (More... -> Split payment).`, 'Cash Limit');
-    return null;
-  }
   // 215.3: a B2B bill names the buyer by GSTIN, legal name and address (CGST
   // Rule 46), and the GSTIN carries the PAN - no Form 97, no extra address.
   if (b2b) return { form97: false };
@@ -281,7 +269,7 @@ export async function posEnsureCustomer({ total = 0, cash = 0, cart = '' } = {})
   }
   if (needAddress && !c.address_complete) {
     if (!(await openPOSCustomerForm({ id: c.id, need: `A bill of ${total.toFixed(2)} needs ${c.name}'s address (line 1, state and city or PIN).` }))) return null;
-    return posEnsureCustomer({ total, cash, cart });
+    return posEnsureCustomer({ total });
   }
   if (needPAN) {
     const choice = await new Promise(resolve => {
@@ -289,11 +277,31 @@ export async function posEnsureCustomer({ total = 0, cash = 0, cart = '' } = {})
     });
     if (choice) {
       if (!(await openPOSCustomerForm({ id: c.id, need: `Add ${c.name}'s PAN for this bill.` }))) return null;
-      return posEnsureCustomer({ total, cash, cart });
+      return posEnsureCustomer({ total });
     }
     return { form97: true };
   }
   return { form97: false };
+}
+
+// posCashLimitOK (215.4, Income Tax Act s.269ST) holds the bill's cash to the
+// limit: per person per day, so the cash this customer paid on earlier bills
+// today counts with this one. Ask 476.1: checked after the Payment step,
+// where the cash part is chosen; false sends the cashier back to it.
+export async function posCashLimitOK({ cash = 0, cart = '' } = {}) {
+  const p = await loadPolicy();
+  if (!(p.cash_limit > 0 && cash > 0)) return true;
+  const c = await refreshAttached();
+  let cashToday = 0;
+  if (c && !c.walk_in && navigator.onLine) {
+    const res = await apiFetch(`/api/v1/pos/high-value-policy?customer_id=${encodeURIComponent(c.id)}&cart_number=${encodeURIComponent(cart)}`).catch(() => null);
+    if (res && res.ok) cashToday = Number((await res.json()).cash_today || 0);
+  }
+  if (cash + cashToday < p.cash_limit) return true;
+  await showCustomAlert(cashToday > 0
+    ? `${c.name} paid ${cashToday.toFixed(2)} in cash today. With ${cash.toFixed(2)} more that is over the limit (${p.cash_limit.toFixed(2)}). Take the rest by card or UPI.`
+    : `Cash of ${cash.toFixed(2)} on one bill is over the limit (${p.cash_limit.toFixed(2)}). Take part of it by card or UPI.`, 'Cash Limit');
+  return false;
 }
 
 // posFixCustomerForBill handles the server's own refusal (another till, an
@@ -908,7 +916,9 @@ export async function posLoadTillOptions(store) {
     const data = await sRes.json().catch(() => ({}));
     salesmanMode = data.mode || 'Off';
     const list = data.salesmen || [];
-    pick.innerHTML = (salesmanMode === 'Mandatory' ? '' : '<option value="">-</option>') + list.map(s => `<option value="${esc(s.id)}" ${s.is_default ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+    // 476.1: always a blank first, so a Mandatory store's Payment step starts
+    // empty (or on the store default) instead of on whoever is listed first.
+    pick.innerHTML = '<option value="">-</option>' + list.map(s => `<option value="${esc(s.id)}" ${s.is_default ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
     group.classList.toggle('hidden', salesmanMode === 'Off');
     const label = group.querySelector('label');
     if (label) label.innerHTML = `Salesman${salesmanMode === 'Mandatory' ? '<span class="required">*</span>' : ''}`;
@@ -916,6 +926,7 @@ export async function posLoadTillOptions(store) {
 }
 
 export function posStoreTenders() { return storeTenders; }
+export function posSalesmanMode() { return salesmanMode; } // ask 476.1: the Payment step asks by it
 
 // upiPayQR is the NPCI pay link for a store's UPI ID and the exact amount
 // (185.1), drawn as an SVG by sticker-engine.js's QR encoder. Any UPI app
@@ -934,8 +945,9 @@ async function upiPayQR(upiID, payee, amount, bill) {
 // salesman, after asking for a reference when the tender takes one. null =
 // the cashier cancelled, or a salesman is needed. amount is what this tender
 // pays; a UPI tender with a UPI ID shows a pay QR for it (185.1). cart is the
-// bill's number, so the next bill asks again.
-export async function posTillPayment({ amount = 0, cart = '' } = {}) {
+// bill's number, so the next bill asks again. reference is the one typed in
+// the Payment step (476.1), which is not asked for again.
+export async function posTillPayment({ amount = 0, cart = '', reference = '' } = {}) {
   const sel = document.getElementById('pos-payment-mode');
   const opt = sel && sel.selectedOptions[0];
   const out = { payment_tender: opt ? (opt.dataset.tender || opt.value) : '', payment_reference: '', salesman_id: (document.getElementById('pos-salesman') || {}).value || '' };
@@ -945,7 +957,9 @@ export async function posTillPayment({ amount = 0, cart = '' } = {}) {
     return null;
   }
   const upi = opt && opt.value === 'UPI' && amount > 0 ? opt.dataset.upi : '';
-  if (opt && (opt.dataset.ref || upi)) {
+  if (String(reference).trim()) {
+    out.payment_reference = String(reference).trim();
+  } else if (opt && (opt.dataset.ref || upi)) {
     // Asked once per bill and tender - a re-try (a discount reason, a changed
     // price) does not ask again. A QR is for one amount, so a new amount asks.
     const key = `${cart}|${out.payment_tender}${upi ? '|' + amount.toFixed(2) : ''}`;

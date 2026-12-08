@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
-	"custom_erp/internal/pdftext"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
+	"wholeops_erp/internal/pdftext"
 )
 
 // 341.3: every call the docs list works as the docs say. A key holding every

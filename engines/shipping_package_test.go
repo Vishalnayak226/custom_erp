@@ -1,10 +1,10 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"strings"
 	"testing"
+	"wholeops_erp/db"
 )
 
 // Stage 35.4's regression suite: package -> invoice -> label -> manifest, plus
@@ -52,7 +52,7 @@ func spFixture(t *testing.T) string {
 	}
 
 	var ready bool
-	if err := db.DB.QueryRow(`SELECT EXISTS(SELECT 1 FROM `+schema+`.doctype_meta WHERE name = 'ShippingPackage')`).Scan(&ready); err != nil {
+	if err := db.DB.QueryRow(`SELECT EXISTS(SELECT 1 FROM ` + schema + `.doctype_meta WHERE name = 'ShippingPackage')`).Scan(&ready); err != nil {
 		t.Fatalf("inspect doctype_meta: %v", err)
 	}
 	if !ready {

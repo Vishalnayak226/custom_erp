@@ -1,11 +1,11 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"fmt"
 	"sort"
 	"strings"
+	"wholeops_erp/db"
 )
 
 // Stage 91.1 / 91.2 (user, 2026-10-18): "Clean up what ever required you do
@@ -102,6 +102,9 @@ var tenantResetClear = map[string]string{
 	"inventory_reservation":             "stock reservations",
 	"stock_location_balance":            "stock by location",
 	"store_stock_locations":             "stores' stock locations",
+	"ask_words":                         "words taught to Reports › Ask (474.7)",
+	"ask_unread":                        "questions Ask could not read (474.7)",
+	"purchase_jobs":                     "Purchase to Store jobs (474.8)",
 	"bin_allocation":                    "bin stock",
 	"bin_stock":                         "bin stock",
 	"bin_stock_batch":                   "bin stock",

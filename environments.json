@@ -3,19 +3,19 @@
   "dev": {
     "erpPort": 8080,
     "pgPort": 5435,
-    "database": "custom_erp",
+    "database": "wholeops_erp",
     "worktree": null
   },
   "test": {
     "erpPort": 8081,
     "pgPort": 5435,
-    "database": "custom_erp_test",
+    "database": "wholeops_erp_test",
     "worktree": "erp-worktrees/test"
   },
   "live": {
     "erpPort": 8082,
     "pgPort": 5435,
-    "database": "custom_erp_live",
+    "database": "wholeops_erp_live",
     "worktree": "erp-worktrees/live"
   }
 }

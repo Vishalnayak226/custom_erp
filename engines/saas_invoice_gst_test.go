@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // saasInvoiceSetup points platform billing at the test client with a supplier
@@ -76,7 +76,7 @@ func TestBLD026InvoiceGST(t *testing.T) {
 	}
 
 	// A registered recipient: the GSTIN's State wins over the address (same State here, so CGST + SGST).
-	if _, err := db.DB.Exec(`UPDATE `+mustSchema(t, tenantID)+`.documents SET data = data || '{"gstin":"29BBBCF1234L1ZK"}'::jsonb WHERE id = 'LE-A8'`); err != nil {
+	if _, err := db.DB.Exec(`UPDATE ` + mustSchema(t, tenantID) + `.documents SET data = data || '{"gstin":"29BBBCF1234L1ZK"}'::jsonb WHERE id = 'LE-A8'`); err != nil {
 		t.Fatal(err)
 	}
 	c = computeSaaSInvoice(tenantID, 118000)
@@ -130,7 +130,7 @@ func TestBLD026InvoiceGST(t *testing.T) {
 	if c := computeSaaSInvoice(tenantID, 100); c.Taxable != 85 || c.GSTPaid != 15 {
 		t.Fatalf("Rs 1.00 = taxable %d tax %d; want 85 / 15", c.Taxable, c.GSTPaid)
 	}
-	if _, err := db.DB.Exec(`UPDATE `+mustSchema(t, tenantID)+`.documents SET data = data || '{"gstin":"27BBBCF1234L1ZO"}'::jsonb WHERE id = 'LE-A8'`); err != nil {
+	if _, err := db.DB.Exec(`UPDATE ` + mustSchema(t, tenantID) + `.documents SET data = data || '{"gstin":"27BBBCF1234L1ZO"}'::jsonb WHERE id = 'LE-A8'`); err != nil {
 		t.Fatal(err)
 	}
 	if c := computeSaaSInvoice(tenantID, 12345); c.IGST != c.GSTPaid || c.CGST != 0 || c.SGST != 0 || c.Taxable+c.IGST != 12345 {

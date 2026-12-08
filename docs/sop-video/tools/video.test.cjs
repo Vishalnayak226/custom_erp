@@ -38,12 +38,21 @@ test('player serves seekable clips and distinguishes ready from pending chapters
     assert.equal(await page.locator('.chapter').count(), project.chapters.length);
     assert.equal(await page.locator('#start').isEnabled(), true);
     await page.locator('#start').click();
-    await page.waitForFunction(() => document.querySelector('video').src.endsWith('department-setup.webm'));
+    // The outline opens on the first chapter in watching order (ask 473).
+    const first = project.segments.find(s => s.id === project.chapters[0].segments[0]).file.split('/').pop();
+    await page.waitForFunction(name => document.querySelector('video').src.endsWith(name), first);
+    // No voice (ask 472.4): the step's narration from scripts.md shows under the video.
+    const { narration } = require('./validate.cjs');
+    const firstScript = narration().get(project.segments.find(s => s.id === project.chapters[0].segments[0]).script);
+    assert.equal(await page.locator('#narration').innerText(), firstScript);
+    assert.equal(await page.locator('.area').count(), project.areas.length);
     const isReady = id => project.segments.find(s => s.id === id).status === 'ready';
     for (const c of project.chapters) {
       await page.locator(`.chapter[data-id="${c.id}"]`).click();
       assert.equal(await page.locator('#start').isEnabled(), c.segments.every(isReady), `${c.id} start`);
       assert.equal(await page.locator('#steps button').count(), c.segments.length, `${c.id} steps`);
+      assert.ok((await page.locator(`.chapter[data-id="${c.id}"]`).innerText()).startsWith(`${c.number} `), `${c.id} number`);
+      assert.ok((await page.locator('#steps button').first().innerText()).startsWith(`${c.number}.1 `), `${c.id} step number`);
       for (const [i, id] of c.segments.entries()) {
         assert.equal(await page.locator('#steps button').nth(i).isEnabled(), isReady(id), `${c.id} step ${id}`);
       }

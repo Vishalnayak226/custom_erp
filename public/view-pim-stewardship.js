@@ -166,7 +166,7 @@ export async function mountChannelOrder(host) {
   const channels = cr && cr.ok ? await cr.json() : [];
   const box = panel(`<h3 class="pd-sub">Image order per channel</h3><div class="pd-bar">
     <input class="form-input" id="mo-item" placeholder="Item code">
-    <select class="form-select" id="mo-ch">${opts(channels.map(c => ({ id: c.id, name: c.name || c.id })), 'Channel')}</select>
+    <select class="form-select" id="mo-ch" aria-label="Channel">${opts(channels.map(c => ({ id: c.id, name: c.name || c.id })), 'Channel')}</select>
     <button type="button" class="btn btn-outline" id="mo-show">Show</button>
     <button type="button" class="btn btn-primary hidden" id="mo-save">Save order</button>
     <button type="button" class="btn btn-outline hidden" id="mo-reset">Reset</button></div><div id="mo-list"></div>`);

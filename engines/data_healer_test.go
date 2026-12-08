@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // healTestTenant is a scratch client with the DataHeal type (207.1), so the

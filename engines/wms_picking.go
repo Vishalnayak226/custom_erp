@@ -1,12 +1,12 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Stage 26.5.6 (WMS Enterprise Maturity Sprint): wave/batch pick-list
@@ -40,24 +40,66 @@ func AssignTasksToWave(tenantID, waveID string, taskIDs []string, userID string)
 	if len(taskIDs) == 0 {
 		return 0, errors.New("at least one task id is required")
 	}
+	res, err := AssignToWave(tenantID, waveID, taskIDs, nil, userID)
+	return res.Tasks, err
+}
+
+// WaveAssignResult is what one wave assignment changed (483.9).
+type WaveAssignResult struct {
+	Tasks     int `json:"tagged_tasks"`
+	Transfers int `json:"tagged_transfers"`
+	// Skipped are the tasks left as they were: finished, or not found.
+	Skipped []string `json:"skipped_tasks,omitempty"`
+}
+
+// AssignToWave tags tasks and transfers into a wave in one transaction
+// (483.9). A refused transfer or a failed write leaves every task as it was,
+// so the caller can correct the request and send it again; before, the tasks
+// tagged ahead of the failure stayed tagged and nothing said which. Tasks
+// already finished are skipped and named, as before, not an error.
+func AssignToWave(tenantID, waveID string, taskIDs, transferIDs []string, userID string) (WaveAssignResult, error) {
+	var res WaveAssignResult
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
-		return 0, err
+		return res, err
+	}
+	tx, err := db.DB.Begin()
+	if err != nil {
+		return res, err
+	}
+	defer tx.Rollback()
+	if err := SetAuditActorTx(tx, userID); err != nil {
+		return res, err
 	}
 	for _, taskID := range taskIDs {
-		res, err := db.DB.Exec(fmt.Sprintf(`
+		r, err := tx.Exec(fmt.Sprintf(`
 			UPDATE %s.documents SET data = data || jsonb_build_object('wave_id', $1::text), updated_at = CURRENT_TIMESTAMP
 			WHERE doctype = 'FulfillmentTask' AND id = $2 AND status IN ('Pending', 'Picking')`, schema),
 			waveID, taskID)
 		if err != nil {
-			return tagged, err
+			return WaveAssignResult{}, err
 		}
-		if n, _ := res.RowsAffected(); n > 0 {
-			tagged++
+		if n, _ := r.RowsAffected(); n > 0 {
+			res.Tasks++
+		} else {
+			res.Skipped = append(res.Skipped, taskID)
 		}
 	}
-	LogAuditEvent(tenantID, userID, "WMS_WAVE_ASSIGN", "SUCCESS", fmt.Sprintf("Tagged %d of %d task(s) into wave %s", tagged, len(taskIDs), waveID))
-	return tagged, nil
+	if len(transferIDs) > 0 {
+		if res.Transfers, err = assignTransfersToWaveTx(tx, tenantID, schema, waveID, transferIDs, userID); err != nil {
+			return WaveAssignResult{}, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return WaveAssignResult{}, err
+	}
+	if len(taskIDs) > 0 {
+		LogAuditEvent(tenantID, userID, "WMS_WAVE_ASSIGN", "SUCCESS", fmt.Sprintf("Tagged %d of %d task(s) into wave %s", res.Tasks, len(taskIDs), waveID))
+	}
+	if res.Transfers > 0 {
+		LogAuditEvent(tenantID, userID, "WMS_WAVE_ASSIGN_TRANSFER", "SUCCESS", fmt.Sprintf("Added %d transfer(s) to wave %s", res.Transfers, waveID))
+	}
+	return res, nil
 }
 
 // WavePickLine is one consolidated "go to this bin, pick this much of this

@@ -360,8 +360,8 @@ async function renderPIMFeedsPanel(container) {
       <button type="button" class="btn btn-outline btn-sm" data-pack="${escapeHTMLText(c.id)}">Apply ${escapeHTMLText(c.platform)} layout</button></div>`).join('')}
     ${active.length ? `<div class="table-wrapper"><table><thead><tr><th>Feed</th><th>Family</th><th>Category</th><th>File</th><th></th></tr></thead><tbody>
       ${active.map(t => `<tr data-feed="${escapeHTMLText(t.id)}"><td>${escapeHTMLText(t.name || t.id)}</td>
-        <td><input class="form-input s-465bfe" data-feed-family placeholder="all"></td><td><input class="form-input s-465bfe" data-feed-category placeholder="all"></td>
-        <td><select class="form-select s-30e741" data-feed-format><option value="csv">CSV</option><option value="xlsx">XLSX</option></select></td>
+        <td><input class="form-input s-465bfe" data-feed-family placeholder="all" aria-label="Family"></td><td><input class="form-input s-465bfe" data-feed-category placeholder="all" aria-label="Category"></td>
+        <td><select class="form-select s-30e741" data-feed-format aria-label="File format"><option value="csv">CSV</option><option value="xlsx">XLSX</option></select></td>
         <td><button type="button" class="btn btn-primary btn-sm" data-feed-run>Download</button></td></tr>`).join('')}</tbody></table></div>` : ''}`;
   container.appendChild(panel);
   panel.querySelectorAll('[data-pack]').forEach(btn => btn.addEventListener('click', async () => {
@@ -1656,8 +1656,10 @@ async function uploadPIMMedia(itemCode) {
     return;
   }
 
+  const { lightenPhoto } = await import('./photo-lighten.js' + new URL(import.meta.url).search);
+  const picked = await lightenPhoto(fileInput.files[0]); // 479.1: light, whatever its size
   const formData = new FormData();
-  formData.append('file', fileInput.files[0]);
+  formData.append('file', picked, picked.name);
   formData.append('item', itemCode);
   formData.append('media_role', role);
   formData.append('alt_text', document.getElementById('pim-media-alt').value.trim());

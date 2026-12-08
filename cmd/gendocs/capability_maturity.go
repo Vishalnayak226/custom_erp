@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"custom_erp/engines"
+	"wholeops_erp/engines"
 )
 
 // Stage 47.17.5: docs/product/capability-maturity.md is a projection of

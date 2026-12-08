@@ -12,6 +12,11 @@ param(
     [switch]$Check,
     [ValidateSet('All', 'Content', 'Guides', 'KB', 'Brain')][string]$Group = 'All'
 )
+# One heavy job at a time (468.5): unless a heavy-job turn holder started this, rerun it inside the turn.
+if (-not $env:ERP_HEAVY_HOLDER -and -not $env:CI -and -not $env:GITHUB_ACTIONS) {
+    . (Join-Path $PSScriptRoot '../release/scripts/BoardCommon.ps1')
+    if (Test-BoardHeavyTurnNeeded) { exit (Invoke-InHeavyTurn -By 'update-docs' -Script $PSCommandPath -Bound $PSBoundParameters) }
+}
 $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())

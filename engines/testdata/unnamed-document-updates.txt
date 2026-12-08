@@ -50,7 +50,6 @@ engines/courier_step_guard.go recordCourierStepDone 1
 engines/courier_step_guard.go releaseCourierStepClaim 1
 engines/credit_control.go enforceCreditAtAccept 1
 engines/credit_control.go releaseCreditHold 1
-engines/crm_analytics.go MergeCustomers 2
 engines/crm_analytics.go ReceiveCleverTapSegmentSync 1
 engines/crm_campaigns.go SaveCRMCampaign 1
 engines/crm_campaigns.go SetCRMCampaignRunState 1
@@ -377,7 +376,6 @@ engines/transfer_lifecycle.go stampTransferValue 1
 engines/transfer_orders.go DispatchTransferOrderOpts 1
 engines/transfer_orders.go PackTransferOrder 1
 engines/transfer_orders.go patchSerialTx 1
-engines/transfer_waves.go AssignTransfersToWave 1
 engines/vendor_advance.go ApplyVendorAdvance 1
 engines/vendor_advance.go saveVendorAdvanceTx 1
 engines/vendor_change.go applyVendorChange 2
@@ -423,7 +421,6 @@ engines/wms_physical_inventory.go ReconcilePhysicalInventory 1
 engines/wms_physical_inventory.go StartPhysicalInventory 1
 engines/wms_physical_inventory.go SubmitPhysicalInventoryCount 1
 engines/wms_physical_inventory.go unfreezePhysicalInventoryBins 1
-engines/wms_picking.go AssignTasksToWave 1
 engines/wms_putaway_ext.go ApplyDynamicPickFaceMinMax 1
 engines/wms_putaway_ext.go PlannedCrossDockPutaway 1
 engines/wms_sortation.go AssignSortSlot 1

@@ -160,7 +160,7 @@ if (-not (Test-Path -LiteralPath $committedPub)) {
     Write-Host "Wrote $PubOut - commit it with the next release (the server pins this key on this deploy)." -ForegroundColor Yellow
 }
 
-$ldflags   = "-s -w -X custom_erp/internal/server.gitCommit=$commit -X custom_erp/internal/server.buildTime=$buildTime -X custom_erp/internal/server.releaseVersion=$Version"
+$ldflags   = "-s -w -X wholeops_erp/internal/server.gitCommit=$commit -X wholeops_erp/internal/server.buildTime=$buildTime -X wholeops_erp/internal/server.releaseVersion=$Version"
 
 $buildDir = Join-Path $PSScriptRoot "build"
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
@@ -242,7 +242,7 @@ if ($LASTEXITCODE -ne 0) { throw "could not mark deploy/backup.sh executable on 
 # Stage 49.10.6a: restore_media.sh, the only way back from the encrypted media copy.
 # Item 290.2: pitr.sh and its installer; remote_deploy.sh refreshes the copy Postgres
 # calls only on a box where point-in-time recovery is already on.
-foreach ($script in @("server_cleanup.sh", "install_cleanup_cron.sh", "erp.service", "install_service_unit.sh", "restore_drill.sh", "restore_media.sh", "pitr.sh", "install_pitr.sh")) {
+foreach ($script in @("server_cleanup.sh", "install_cleanup_cron.sh", "erp.service", "install_service_unit.sh", "restore_drill.sh", "restore_media.sh", "pitr.sh", "install_pitr.sh", "rename_database.sh")) {
     & scp "$RepoRoot\deploy\$script" "${Target}:$RemoteDir/deploy/$script"
     if ($LASTEXITCODE -ne 0) { throw "scp of deploy/$script failed" }
 }

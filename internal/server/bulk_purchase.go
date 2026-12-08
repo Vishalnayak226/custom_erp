@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 129: the Bulk Purchase Upload. A client fills one Excel file

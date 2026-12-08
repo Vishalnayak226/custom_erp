@@ -134,3 +134,10 @@ tr.back-picked > td { background-color: var(--primary-light); }
    Edge, Chrome and Firefox read these two; Safari keeps its own overlay. */
 :root { scrollbar-color: color-mix(in srgb, var(--text-muted) 45%, transparent) transparent; }
 * { scrollbar-width: thin; }
+
+/* 439.11: a wide list's sideways bar, kept at the foot of the window while
+   the list's own bar is below it (shell-steady.js). Height is the bar's own. */
+.hscroll-dock { position: fixed; bottom: 0; z-index: 25; overflow-x: auto; overflow-y: hidden; background: var(--panel-bg); border-top: 1px solid var(--border-color); }
+.hscroll-dock[hidden] { display: none; }
+.hscroll-dock > div { height: 1px; }
+@media print { .hscroll-dock { display: none; } }

@@ -28,7 +28,7 @@ Stage 49.5.1. Every command of the families below, one row each. **Actor** is th
 | Tender | 2 |
 | Quote / discount / override | 9 |
 | Return / refund / exchange | 15 |
-| Sale | 13 |
+| Sale | 14 |
 | Allocation / pick / ship | 23 |
 | Adjustment / count | 18 |
 | Vendor / payment | 10 |
@@ -38,7 +38,7 @@ Stage 49.5.1. Every command of the families below, one row each. **Actor** is th
 | Staged import | 10 |
 | Channel listing | 3 |
 | Assistant order | 1 |
-| **Total** | **171** |
+| **Total** | **172** |
 
 ## Export
 
@@ -152,6 +152,7 @@ Stage 49.5.1. Every command of the families below, one row each. **Actor** is th
 | `POST /api/v1/pos/advances` | authenticated · pos.default | advance number, GL posting (cash / clearing vs customer advance) | an open session; a customer | the advance balance equals receipts minus applications minus refunds, never negative | ClaimCommand(pos.advance.take) via commandKeyed | POS / CUSTOMER_ADVANCE_TAKEN; refusal: <error code> / Error (AuditRequired entries) |
 | `POST /api/v1/pos/advances/refund` | authenticated · pos.default | GL reversal and the refund's tender row | an advance with balance >= the refund | a refund cannot exceed the advance's remaining balance | client idempotency_key | POS / CUSTOMER_ADVANCE_REFUNDED; refusal: <error code> / Error (AuditRequired entries) |
 | `POST /api/v1/pos/bills/{id}/cancel` | authenticated · pos.default; module oms | the reversal's own number, reason stamp, GL and stock reversal | a posted bill of this store, within the cancel window, reason given; *approval rule may gate it* | the reversal mirrors the original exactly - stock back, GL reversed, tender refunded - and a bill cancels once | none - a repeat is a second command | POS_BILL_CANCELLED / SUCCESS; POS_BILL_CANCEL_REQUESTED / SUCCESS; refusal: <error code> / Error (AuditRequired entries); approval_log (approval engine) |
+| `POST /api/v1/pos/bills/{id}/correct` | authenticated · pos.default | the clearing-account journal, the bill's tenders and line allocation, the salesman and incentive, the correction log | a paid till bill whose till is still open, nothing returned, not paid on the terminal; the till's cashier or a Store Manager; reason given | the bill's money total never changes; the clearing accounts move by the difference only; every line still adds up to its net; a repeat changes nothing, and a retry under the same idempotency key answers the first result | ClaimCommand(pos.bill.correct) via commandKeyed | POS_BILL_CORRECTED / SUCCESS; refusal: <error code> / Error (AuditRequired entries) |
 | `POST /api/v1/pos/gift-card/issue` | authenticated · pos.default | card number, liability posting | an open session; tender received | card balance = issued - redeemed; issuing posts the liability once | ClaimCommand(pos.gift_card.issue) via commandKeyed | refusal: <error code> / Error (AuditRequired entries) |
 | `POST /api/v1/pos/held-bills` | authenticated · pos.default | hold number, time, holder | an open session; a quoted cart | a held bill reserves nothing and posts nothing until it is resumed through checkout | none - a repeat is a second command | POS_BILL / HELD; refusal: <error code> / Error (AuditRequired entries) |
 | `POST /api/v1/pos/held-bills/{id}/{action}` | authenticated · pos.default | the resumed cart's prices are re-quoted | the held bill exists in this store and is still held | resume or discard once; a resumed hold cannot be resumed again | none - a repeat is a second command | POS_BILL / DISCARDED; POS_BILL / RESUMED |
@@ -184,8 +185,8 @@ Stage 49.5.1. Every command of the families below, one row each. **Actor** is th
 | `POST /api/v1/wms/short-pick` | authenticated · wms.default; module oms,wms | shortage stamp, reallocation | a task in picking | short quantity never exceeds remaining; the shortage is recorded, not silently dropped | none - a repeat is a second command | GLOBAL-0011 / Error; refusal: <error code> / Error (AuditRequired entries) |
 | `POST /api/v1/wms/transfer/pack` | authenticated · wms.default; module wms | package number | a transfer picked | packed never exceeds picked | none - a repeat is a second command | PACK_TRANSFER_ORDER / SUCCESS; refusal: <error code> / Error (AuditRequired entries) |
 | `POST /api/v1/wms/wave/assign` | authenticated · wms.default; module wms | assignment stamp | a wave not yet complete | one picker per wave task | none - a repeat is a second command | GLOBAL-0011 / Error; WMS_WAVE_ASSIGN / SUCCESS; WMS_WAVE_ASSIGN_TRANSFER / SUCCESS; refusal: <error code> / Error (AuditRequired entries) |
-| `POST /api/v1/wms/wave/create` | authenticated · wms.default; module wms | wave number, task list | allocated orders | an order is in one wave at a time | none - a repeat is a second command | WMS_WAVE_ASSIGN / SUCCESS; WMS_WAVE_CREATE / SUCCESS; refusal: <error code> / Error (AuditRequired entries) |
-| `POST /api/v1/wms/wave/from-selection` | authenticated · wms.default; module wms | wave number | selected allocated orders | an order is in one wave at a time | none - a repeat is a second command | GLOBAL-0011 / Error; WMS_WAVE_ASSIGN / SUCCESS; WMS_WAVE_CREATE / SUCCESS; refusal: <error code> / Error (AuditRequired entries) |
+| `POST /api/v1/wms/wave/create` | authenticated · wms.default; module wms | wave number, task list | allocated orders | an order is in one wave at a time | none - a repeat is a second command | WMS_WAVE_CREATE / SUCCESS; refusal: <error code> / Error (AuditRequired entries) |
+| `POST /api/v1/wms/wave/from-selection` | authenticated · wms.default; module wms | wave number | selected allocated orders | an order is in one wave at a time | none - a repeat is a second command | GLOBAL-0011 / Error; WMS_WAVE_CREATE / SUCCESS; refusal: <error code> / Error (AuditRequired entries) |
 | `POST /api/v1/wms/wave/pick-confirm` | authenticated · wms.default; module wms | picked quantity per task, bin stock movement | an assigned wave task | picked never exceeds the task's quantity; bin stock moves once | none - a repeat is a second command | GLOBAL-0011 / Error; refusal: <error code> / Error (AuditRequired entries) |
 | `POST /api/v1/wms/wave/template/run` | authenticated · wms.default; module wms | wave number from the template's selection | a template | an order is in one wave at a time | none - a repeat is a second command | GLOBAL-0011 / Error; WMS_WAVE_CREATE / SUCCESS; refusal: <error code> / Error (AuditRequired entries) |
 | `POST /api/v1/wms/wave/transition` | authenticated · wms.default; module wms | status stamp | the transition the wave status machine allows | a wave's status moves forward only | none - a repeat is a second command | GLOBAL-0011 / Error; WMS_WAVE_STATUS_CHANGE / SUCCESS; refusal: <error code> / Error (AuditRequired entries) |
@@ -259,7 +260,7 @@ Stage 49.5.1. Every command of the families below, one row each. **Actor** is th
 | Command | Actor | Authoritative inputs | Preconditions | Invariants | Idempotency | Audit row |
 |---|---|---|---|---|---|---|
 | `POST /api/v1/crm/customer/merge` | authenticated · crm_loyalty.default; module crm_loyalty | survivor id, re-pointed documents, merge record | two customers; the survivor named | every document of the merged customer points at the survivor; balances and points are added, not lost | none - a repeat is a second command | CUSTOMER_MERGE / SUCCESS; refusal: <error code> / Error (AuditRequired entries) |
-| `POST /api/v1/crm/merges` | authenticated · crm_loyalty.default; module crm_loyalty | merge request record | two customers; *approval rule may gate it* | a merge is applied once per request | none - a repeat is a second command | approval_log (approval engine) |
+| `POST /api/v1/crm/merges` | authenticated · crm_loyalty.default; module crm_loyalty | merge request record | two customers; *approval rule may gate it* | a merge is applied once per request | none - a repeat is a second command | CUSTOMER_MERGE / SUCCESS; approval_log (approval engine) |
 | `POST /api/v1/pim/items/merge` | authenticated · pim.default; module pim | the item that stays, the duplicate | an admin or master-data role; same tax, unit and tracking on both; no open document blocks it | the duplicate's stock and average cost move in one transaction with no GL entry; its codes resolve to the item that stays; the duplicate is kept Inactive, never deleted; a replay changes nothing | ClaimCommand(dynamic); RunEconomicCommand(dynamic) | item.merge / Failure; item.merge / Success; refusal: <error code> / Error (AuditRequired entries) |
 
 ## Staged import

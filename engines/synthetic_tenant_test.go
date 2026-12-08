@@ -1,11 +1,11 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
+	"wholeops_erp/db"
 )
 
 // synthTestEnv points the generator's guard at the test database on purpose -
@@ -49,8 +49,8 @@ func TestSyntheticTenantGuard(t *testing.T) {
 	if err := CheckSyntheticTarget(); !synthScratchDB.MatchString(name) && err == nil {
 		t.Errorf("database %q is not named scratch and was not allowed, yet passed", name)
 	}
-	for dbName, want := range map[string]bool{"custom_erp": false, "custom_erp_inspect": false, "erp_prod": false,
-		"custom_erp_test": true, "erp_synth_10k": true, "bench_100k": true, "perf_lab": true, "scratch1": true} {
+	for dbName, want := range map[string]bool{"wholeops_erp": false, "wholeops_erp_inspect": false, "erp_prod": false,
+		"wholeops_erp_test": true, "erp_synth_10k": true, "bench_100k": true, "perf_lab": true, "scratch1": true} {
 		if got := synthScratchDB.MatchString(dbName); got != want {
 			t.Errorf("scratch(%q) = %v, want %v", dbName, got, want)
 		}

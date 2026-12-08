@@ -303,10 +303,10 @@ function drawTiers(panel) {
   const body = panel.querySelector('#loy-tiers');
   body.innerHTML = loyTiers.length ? loyTiers.map((t, i) => `<tr data-tier="${i}">
       <td><input class="form-input" data-f="tier" value="${loyEsc(t.tier)}" maxlength="50" placeholder="e.g. Gold"></td>
-      <td><input type="number" min="0" step="1" class="form-input" data-f="min_spend" value="${t.min_spend}"></td>
-      <td><input type="number" min="0.01" step="0.05" class="form-input" data-f="earn_multiplier" value="${t.earn_multiplier}"></td>
+      <td><input type="number" min="0" step="1" class="form-input" data-f="min_spend" value="${t.min_spend}" aria-label="Spend from"></td>
+      <td><input type="number" min="0.01" step="0.05" class="form-input" data-f="earn_multiplier" value="${t.earn_multiplier}" aria-label="Earn multiplier"></td>
       <td><input class="form-input" data-f="benefits" value="${loyEsc(t.benefits || '')}" placeholder="e.g. Free alterations"></td>
-      <td><input type="number" min="0" step="1" class="form-input" data-f="grace_days" value="${t.grace_days || 0}"></td>
+      <td><input type="number" min="0" step="1" class="form-input" data-f="grace_days" value="${t.grace_days || 0}" aria-label="Grace days"></td>
       <td class="s-86abda"><button class="action-btn" type="button" data-tier-save="${i}">Save</button>
         ${t.id ? `<button class="action-btn action-btn-danger" type="button" data-tier-del="${i}">Delete</button>` : ''}</td></tr>`).join('')
     : '<tr><td colspan="6" class="txn-hint">No tiers yet - add one.</td></tr>';

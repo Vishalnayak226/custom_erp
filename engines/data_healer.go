@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Data Healer (ask 207). A Heal is a one-time fix a client runs after a
@@ -99,7 +99,7 @@ type healDef struct {
 }
 
 func dataHeals() []healDef {
-	return append([]healDef{itemAliasHeal(), printerNameHeal(), orderRouteHeal(), binCodeHeal(), discountTypesHeal(), grniHeal(), barcodeLengthHeal()},
+	return append([]healDef{itemAliasHeal(), printerNameHeal(), orderRouteHeal(), binCodeHeal(), discountTypesHeal(), grniHeal(), barcodeLengthHeal(), ledgerLocationHeal(), locationLevelHeal()},
 		masterNameCaseHeals()...) // 380.3
 }
 

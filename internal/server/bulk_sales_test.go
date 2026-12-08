@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 142.3: Sales from one Excel file - the live template reads back

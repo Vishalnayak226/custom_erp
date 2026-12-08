@@ -1,9 +1,9 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"fmt"
 	"testing"
+	"wholeops_erp/db"
 )
 
 // Item 273.1: sales velocity is one sum in the database. The single-SKU read,
@@ -97,9 +97,9 @@ func TestSalesVelocityCountsInvoicesLessReturns(t *testing.T) {
 	seed("SV-R2", "ReturnRequest", "Rejected", `{"status":"Rejected","original_order_id":"SV-I1","items":[{"sku":"A","qty":4}]}`, "1 day")
 	seed("SV-R3", "SalesReturn", "Returned", `{"original_order_id":"SV-I1","items":[{"sku":"B","qty":4}]}`, "1 day")
 	seed("SV-R4", "ReturnRequest", "Requested", `{"status":"Requested","original_order_id":"SV-SO1","items":"[{\"sku\":\"A\",\"qty\":2}]"}`, "1 day") // an RTO names the order
-	seed("SV-R5", "ReturnRequest", "Closed", `{"status":"Closed","original_order_id":"SV-C1","items":[{"sku":"A","qty":6}]}`, "1 day")           // a till return
-	seed("SV-R6", "ReturnRequest", "Closed", `{"status":"Closed","original_order_id":"SV-I5","items":[{"sku":"A","qty":50}]}`, "1 day")          // its invoice is outside the window
-	seed("SV-R7", "ReturnRequest", "Closed", `{"status":"Closed","original_order_id":"SV-I7","items":[{"sku":"A","qty":5}]}`, "1 day")           // more back than billed
+	seed("SV-R5", "ReturnRequest", "Closed", `{"status":"Closed","original_order_id":"SV-C1","items":[{"sku":"A","qty":6}]}`, "1 day")                // a till return
+	seed("SV-R6", "ReturnRequest", "Closed", `{"status":"Closed","original_order_id":"SV-I5","items":[{"sku":"A","qty":50}]}`, "1 day")               // its invoice is outside the window
+	seed("SV-R7", "ReturnRequest", "Closed", `{"status":"Closed","original_order_id":"SV-I7","items":[{"sku":"A","qty":5}]}`, "1 day")                // more back than billed
 
 	want := map[string]map[string]float64{
 		"S1": {"A": (6 + 10 - 3) / 30.0, "B": 0},

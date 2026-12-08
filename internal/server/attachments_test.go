@@ -2,8 +2,6 @@ package server
 
 import (
 	"bytes"
-	"custom_erp/db"
-	"custom_erp/engines"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -16,6 +14,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 55.15b: a receipt is exactly as private as its expense claim. Runs the

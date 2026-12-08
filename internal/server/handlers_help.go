@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"custom_erp/internal/kb"
+	"wholeops_erp/internal/kb"
 )
 
 // Stage 39.4 + 39.6 - serving the Knowledge Center.

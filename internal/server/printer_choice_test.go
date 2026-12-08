@@ -1,9 +1,9 @@
 package server
 
 import (
-	"custom_erp/db"
-	"custom_erp/engines"
 	"testing"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 98.4: a print goes to this computer's own printer for its kind, else a

@@ -66,7 +66,7 @@ func SendOutboxEmail(tenantID string, m OutboxEmail) (status, note string) {
 	}
 	from := os.Getenv("SMTP_FROM")
 	if from == "" {
-		from = "no-reply@custom-erp.local"
+		from = "no-reply@wholeops-erp.local"
 	}
 	msg, err := buildOutboxMessage(from, recipients, m)
 	if err != nil {

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/internal/docgen"
+	"wholeops_erp/internal/docgen"
 )
 
 type CapabilityRegister struct {

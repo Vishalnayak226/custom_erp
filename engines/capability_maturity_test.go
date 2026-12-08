@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 47.17.5: every module in the catalog has at least one capability

@@ -1,12 +1,12 @@
 package server
 
 import (
-	"custom_erp/db"
-	"custom_erp/engines"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // 402.4: the file routes are classified, changing a channel's file layout is

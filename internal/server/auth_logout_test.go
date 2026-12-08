@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // TestLogoutEndsTheSessionOnTheServer (162.15): after POST /auth/logout the

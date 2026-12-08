@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // TestStage4938aCreateNamingAnotherStoreIsRefused (found by 49.3.8): the

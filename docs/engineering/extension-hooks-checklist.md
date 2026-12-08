@@ -60,7 +60,7 @@ gaps and process reminders around it, not the base build. Append new items as th
       change needed. A new `showOneTimeSecretDialog` (4th use of the existing custom-dialog chrome
       alongside showCustomAlert/Confirm/Prompt) shows a registered hook's secret or an issued
       token's value once, as a readonly pre-selected input. **Live-verified** end-to-end via
-      Playwright against a throwaway instance (port 8145, real `custom_erp` DB, a scratch-minted
+      Playwright against a throwaway instance (port 8145, real `wholeops_erp` DB, a scratch-minted
       HR/Admin token, no real user/session touched): registering a hook with a non-https target
       URL was correctly rejected inline with the backend's own error text, a valid https hook
       registered and showed its 64-char secret in the one-time dialog, the row appeared in the

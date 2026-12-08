@@ -23,10 +23,10 @@ func itemAliasHeal() healDef {
 	return healDef{
 		ID: healItemAlias, Item: "207.4", Title: "Item aliases", FieldLabel: "Item Alias",
 		Doctypes: []string{"ItemName", "Item"}, MaxLen: ItemAliasMaxLen,
-		count:    countItemAliasHeal,
-		records:  itemAliasHealRecords,
-		check:    checkItemAliasTyped,
-		apply:    applyItemAliasHeal,
+		count:   countItemAliasHeal,
+		records: itemAliasHealRecords,
+		check:   checkItemAliasTyped,
+		apply:   applyItemAliasHeal,
 	}
 }
 

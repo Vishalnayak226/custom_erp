@@ -1,9 +1,9 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"testing"
+	"wholeops_erp/db"
 )
 
 // Stage 26.5.12/26.5.13/26.5.15/26.5.16 (WMS Enterprise Maturity Sprint P2
@@ -51,7 +51,7 @@ func TestWMSP2(t *testing.T) {
 		pickBin := "BIN-SLOT-PICK"
 		reserveBin := "BIN-SLOT-RESERVE"
 		_, _ = db.DB.Exec("DELETE FROM "+schema+".bin_stock WHERE sku IN ($1,$2)", skuFast, skuSlow)
-		_, _ = db.DB.Exec("DELETE FROM "+schema+".documents WHERE id IN ('BINDOC-"+pickBin+"','BINDOC-"+reserveBin+"') OR (doctype='POSCart' AND data->>'code' LIKE 'CART-SLOT-%')")
+		_, _ = db.DB.Exec("DELETE FROM " + schema + ".documents WHERE id IN ('BINDOC-" + pickBin + "','BINDOC-" + reserveBin + "') OR (doctype='POSCart' AND data->>'code' LIKE 'CART-SLOT-%')")
 
 		seedBin(pickBin, location, "PickFace", "")
 		seedBin(reserveBin, location, "Reserve", "")

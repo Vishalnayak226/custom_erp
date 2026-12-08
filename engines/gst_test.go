@@ -1,9 +1,9 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"testing"
+	"wholeops_erp/db"
 )
 
 func TestGSTEnforcement(t *testing.T) {
@@ -132,10 +132,10 @@ func TestGSTEnforcement(t *testing.T) {
 		}
 		// gl_postings stores paise (Stage 45): 90 rupees CGST/SGST is 9000 paise.
 		var cgst, sgst int64
-		if err := db.DB.QueryRow("SELECT COALESCE(SUM(credit),0) FROM "+schema+".gl_postings WHERE document_id='TEST-GST-CART' AND account_code='2200'").Scan(&cgst); err != nil {
+		if err := db.DB.QueryRow("SELECT COALESCE(SUM(credit),0) FROM " + schema + ".gl_postings WHERE document_id='TEST-GST-CART' AND account_code='2200'").Scan(&cgst); err != nil {
 			t.Fatalf("query cgst: %v", err)
 		}
-		if err := db.DB.QueryRow("SELECT COALESCE(SUM(credit),0) FROM "+schema+".gl_postings WHERE document_id='TEST-GST-CART' AND account_code='2201'").Scan(&sgst); err != nil {
+		if err := db.DB.QueryRow("SELECT COALESCE(SUM(credit),0) FROM " + schema + ".gl_postings WHERE document_id='TEST-GST-CART' AND account_code='2201'").Scan(&sgst); err != nil {
 			t.Fatalf("query sgst: %v", err)
 		}
 		if cgst != 9000 || sgst != 9000 {

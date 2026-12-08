@@ -29,15 +29,15 @@ const ManifestSchemaVersion = 1
 // docs/security/secure-development-lifecycle.md for exactly where that plugs
 // in.
 type ReleaseManifest struct {
-	SchemaVersion int    `json:"schema_version"`
-	GeneratedAt   string `json:"generated_at"` // RFC3339 UTC
-	Repository    string `json:"repository"`   // module path, doubles as the source identity
-	Commit        string `json:"commit"`
-	CommitShort   string `json:"commit_short,omitempty"`
-	Branch        string `json:"branch,omitempty"`
-	Builder       string `json:"builder"` // "github-actions:<workflow>/<run_id>" or "local:<hostname>"
-	GoVersion     string `json:"go_version"`
-	GoToolchain   string `json:"go_toolchain"` // go.mod's `go` directive - the version that MUST have built this
+	SchemaVersion int           `json:"schema_version"`
+	GeneratedAt   string        `json:"generated_at"` // RFC3339 UTC
+	Repository    string        `json:"repository"`   // module path, doubles as the source identity
+	Commit        string        `json:"commit"`
+	CommitShort   string        `json:"commit_short,omitempty"`
+	Branch        string        `json:"branch,omitempty"`
+	Builder       string        `json:"builder"` // "github-actions:<workflow>/<run_id>" or "local:<hostname>"
+	GoVersion     string        `json:"go_version"`
+	GoToolchain   string        `json:"go_toolchain"` // go.mod's `go` directive - the version that MUST have built this
 	Dependencies  []LedgerEntry `json:"dependencies"`
 
 	Artifacts      []ArtifactHash `json:"artifacts"`

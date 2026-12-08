@@ -1,12 +1,12 @@
 package server
 
 import (
-	"custom_erp/db"
-	"custom_erp/engines"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 65.5: the Control Panel lists every client for a platform operator and

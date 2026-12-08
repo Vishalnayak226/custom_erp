@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 148.30: sales incentives. Module sales_incentives, off by default.
@@ -394,6 +394,15 @@ func ClawbackSaleIncentives(tenantID, sourceID, ref string, qtyBySKU map[string]
 	if err := db.SetSearchPath(tx, schema); err != nil {
 		return err
 	}
+	if err := clawbackSaleIncentivesTx(tx, tenantID, schema, sourceID, ref, qtyBySKU); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// clawbackSaleIncentivesTx is ClawbackSaleIncentives inside the caller's
+// transaction (ask 476.2: a corrected bill moves its incentive in its own).
+func clawbackSaleIncentivesTx(tx *sql.Tx, tenantID, schema, sourceID, ref string, qtyBySKU map[string]int) error {
 	rows, err := tx.Query(fmt.Sprintf(`SELECT a.id, a.line_no, a.sku, a.qty, a.amount_paise, a.salesman_id,
 			a.amount_paise + COALESCE((SELECT SUM(c.amount_paise) FROM %s.sales_incentive_entries c WHERE c.kind = 'Clawback' AND c.accrual_id = a.id), 0)
 		FROM %s.sales_incentive_entries a WHERE a.kind = 'Accrual' AND a.source_id = $1 ORDER BY a.line_no, a.id FOR UPDATE`, schema, schema), sourceID)
@@ -475,7 +484,94 @@ func ClawbackSaleIncentives(tenantID, sourceID, ref string, qtyBySKU map[string]
 			return fmt.Errorf("incentive clawback posting failed: %v", err)
 		}
 	}
-	return tx.Commit()
+	return nil
+}
+
+// moveSaleIncentivesTx gives a corrected bill's incentive to its new salesmen
+// (ask 476.2): what the bill still holds is clawed back under ref, and shares
+// accrue what its lines earn by today's rules. A salesman who held it before
+// and lost it (A, then B, then A again) gets their own accrual back at its
+// frozen rate, as a clawback of the clawback, since an accrual row is once per
+// line and salesman.
+func moveSaleIncentivesTx(tx *sql.Tx, tenantID, schema, docType, id, ref string, shares []incShare) error {
+	if err := clawbackSaleIncentivesTx(tx, tenantID, schema, id, ref, nil); err != nil {
+		return err
+	}
+	if len(shares) == 0 {
+		return nil
+	}
+	lines, _, err := loadIncentiveSale(tenantID, schema, docType, id)
+	if err != nil {
+		return err
+	}
+	rules := loadIncentiveRules(schema)
+	if len(lines) == 0 || len(rules) == 0 {
+		return nil
+	}
+	if err := validateIncentiveShares(schema, shares); err != nil {
+		return err
+	}
+	var total int64
+	today := BusinessToday()
+	for i, l := range lines {
+		margin := l.NetPaise - l.CostPaise
+		if margin <= 0 || l.NetPaise <= 0 {
+			continue
+		}
+		cat := itemCategory(tenantID, l.SKU)
+		rule, ok := pickIncentiveRule(rules, cat, float64(margin)*100/float64(l.NetPaise))
+		if !ok {
+			continue
+		}
+		amount := int64(math.Round(float64(margin) * rule.Pct / 100))
+		if amount <= 0 {
+			continue
+		}
+		for k, part := range splitPaise(amount, shares) {
+			if part == 0 {
+				continue
+			}
+			res, err := tx.Exec(fmt.Sprintf(`INSERT INTO %s.sales_incentive_entries
+				(kind, source_doctype, source_id, line_no, salesman_id, sku, category, qty, margin_paise, pct, split_pct, amount_paise, entry_date)
+				VALUES ('Accrual', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+				ON CONFLICT (source_doctype, source_id, line_no, salesman_id) WHERE kind = 'Accrual' DO NOTHING`, schema),
+				docType, id, i, shares[k].Salesman, l.SKU, cat, l.Qty, margin, rule.Pct, shares[k].Pct, part, today)
+			if err != nil {
+				return err
+			}
+			if n, _ := res.RowsAffected(); n > 0 {
+				total += part
+				continue
+			}
+			var back int64
+			err = tx.QueryRow(fmt.Sprintf(`INSERT INTO %s.sales_incentive_entries
+				(kind, source_doctype, source_id, line_no, ref, salesman_id, sku, qty, amount_paise, accrual_id, entry_date)
+				SELECT 'Clawback', a.source_doctype, a.source_id, a.line_no, $5, a.salesman_id, a.sku, a.qty,
+				       -COALESCE((SELECT SUM(c.amount_paise) FROM %s.sales_incentive_entries c WHERE c.kind = 'Clawback' AND c.accrual_id = a.id), 0), a.id, $6
+				FROM %s.sales_incentive_entries a
+				WHERE a.kind = 'Accrual' AND a.source_doctype = $1 AND a.source_id = $2 AND a.line_no = $3 AND a.salesman_id = $4
+				  AND COALESCE((SELECT SUM(c.amount_paise) FROM %s.sales_incentive_entries c WHERE c.kind = 'Clawback' AND c.accrual_id = a.id), 0) < 0
+				ON CONFLICT (accrual_id, ref) WHERE kind = 'Clawback' DO NOTHING
+				RETURNING amount_paise`, schema, schema, schema, schema),
+				docType, id, i, shares[k].Salesman, ref+":BACK", today).Scan(&back)
+			if err == sql.ErrNoRows {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			total += back
+		}
+	}
+	if total > 0 {
+		expense, accrued := incentiveAccounts(tenantID)
+		if err := PostDoubleEntryTx(tx, tenantID, schema, "SalesIncentive", id,
+			map[string]int64{expense: total}, map[string]int64{accrued: total}, "",
+			fmt.Sprintf("SalesIncentive:%s:%s:ACCRUE:%s", docType, id, ref)); err != nil {
+			return fmt.Errorf("incentive accrual posting failed: %v", err)
+		}
+	}
+	return nil
 }
 
 // ClawbackSaleIncentivesLogged is the return and cancel paths' call.

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // A record type with a mandatory link to an empty type warns by default and

@@ -24,7 +24,7 @@ export async function renderIntegrationCredentialsView(container) {
       <div class="form-group"><label class="form-label" for="ic-kind">Kind</label>
         <select id="ic-kind" class="form-select"><option value="courier">Courier</option><option value="channel">Channel</option><option value="clevertap">CleverTap</option></select></div>
       <div class="form-group" id="ic-code-box"><label class="form-label" for="ic-code" id="ic-code-label">Courier</label>
-        <select id="ic-courier" class="form-select">${couriers.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select>
+        <select id="ic-courier" class="form-select" aria-label="Courier">${couriers.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select>
         <input id="ic-code" class="form-input hidden" autocomplete="off"></div>
       <div class="form-group s-068a8d" id="ic-fields-box"><label class="form-label" for="ic-fields">Fields</label>
         <textarea id="ic-fields" class="form-input" rows="4" autocomplete="off" placeholder="name=value, one per line"></textarea></div>

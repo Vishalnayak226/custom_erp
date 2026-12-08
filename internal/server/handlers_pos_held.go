@@ -1,10 +1,10 @@
 package server
 
 import (
-	"custom_erp/engines"
 	"encoding/json"
 	"net/http"
 	"strings"
+	"wholeops_erp/engines"
 )
 
 // Stage 73.2.5 - hold and resume a bill at the till (engines/pos_held_bills.go).
@@ -96,6 +96,35 @@ func handleCancelPOSBill(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := engines.CancelPOSBillBy(r.Header.Get("Resolved-Tenant-ID"), r.Header.Get("Resolved-Role"), r.Header.Get("Resolved-User-ID"),
 		r.Header.Get("Resolved-Username"), r.PathValue("id"), req.Location, req.Reason)
+	if err != nil {
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+// handlePOSBillCorrection (ask 476.2) is what the correction dialog opens on:
+// the bill's money tenders and salesman, and whether this user may correct it.
+func handlePOSBillCorrection(w http.ResponseWriter, r *http.Request) {
+	out, err := engines.POSBillCorrectionStateFor(r.Header.Get("Resolved-Tenant-ID"), r.Header.Get("Resolved-Role"),
+		r.Header.Get("Resolved-Username"), r.PathValue("id"))
+	if err != nil {
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+// handleCorrectPOSBill (ask 476.2) corrects a saved bill's payment split and
+// salesman while its till is open; the role and the till are checked in the engine.
+func handleCorrectPOSBill(w http.ResponseWriter, r *http.Request) {
+	var req engines.POSBillCorrection
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Invalid request")
+		return
+	}
+	out, err := engines.CorrectPOSBill(r.Header.Get("Resolved-Tenant-ID"), r.Header.Get("Resolved-Role"),
+		r.Header.Get("Resolved-Username"), r.PathValue("id"), req)
 	if err != nil {
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return

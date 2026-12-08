@@ -30,9 +30,9 @@ GSP, mail server or webhook.
 |---|---|
 | URL | `https://customerp-production-4b1e48da.up.railway.app` |
 | Project / environment | `adb4add8-65bd-4f32-8119-aec57dd19cb3` / `a8891129-8969-4d32-a27f-57c79329d02c` (production) |
-| App service `custom_erp` | `b0905e25-26a4-4589-80c4-3e67acc16218`, built from the GitHub repo with the root `Dockerfile` |
+| App service `wholeops_erp` | `b0905e25-26a4-4589-80c4-3e67acc16218`, built from the GitHub repo with the root `Dockerfile` |
 | Postgres service | `2e1a764f-9bfe-4228-940d-d5c3b097d263`, PostgreSQL 16, private network only |
-| App volume | `custom_erp-volume` at `/data` (media in `/data/media`, item 56.4) |
+| App volume | `wholeops_erp-volume` at `/data` (media in `/data/media`, item 56.4) |
 | Database volume | `postgres-volume` at `/var/lib/postgresql/data` |
 | Admin | `railadmin` (Super Admin, MFA). The owner keeps the password, TOTP secret and recovery codes in `%USERPROFILE%\.railway\staging-admin.txt`, never in the repository |
 | API token | a workspace token in `%USERPROFILE%\.railway\token.txt` |
@@ -113,7 +113,7 @@ with a forged `X-Forwarded-For` and `X-Real-IP`, read what arrives, then delete 
 | Volume | Schedule | Kept |
 |---|---|---|
 | `postgres-volume` | daily and weekly | 6 days, 27 days |
-| `custom_erp-volume` | daily | 6 days |
+| `wholeops_erp-volume` | daily | 6 days |
 
 A first manual snapshot, `ask422-first`, was taken on 2026-12-02. Restoring a snapshot
 replaces the volume's contents; do it from the service's Backups tab.

@@ -4,7 +4,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 const { server } = require('./serve.cjs');
-const { validate } = require('./validate.cjs');
+const { validate, chapterFile, narration } = require('./validate.cjs');
 const root = path.resolve(__dirname, '..');
 const project = JSON.parse(fs.readFileSync(path.join(root, 'project.json'), 'utf8'));
 const errors = validate(project);
@@ -17,7 +17,8 @@ if (!chapters.length) throw new Error('No complete chapter selected. Pending seg
 const outputDir = path.resolve(process.env.SOP_OUTPUT_DIR || path.join(process.env.TEMP || '.', 'erp-sop-video'));
 if (outputDir.startsWith(root + path.sep)) throw new Error('Render to scratch outside the project, then review/copy in.');
 fs.mkdirSync(outputDir, { recursive: true });
-const output = path.join(outputDir, `${targetId}.webm`);
+// One chapter is named by its number and title (ask 473), so output/ sorts in watching order.
+const output = path.join(outputDir, targetId === 'all-ready' ? `${targetId}.webm` : path.basename(chapterFile(chapters[0])));
 const raw = path.join(outputDir, `${targetId}.raw.webm`);
 const playwright = require(require.resolve('playwright', { paths: [process.cwd(), process.env.USERPROFILE || process.env.HOME || ''] }));
 
@@ -45,7 +46,7 @@ async function main() {
   await page.exposeBinding('writeSopVideoChunk', (_, base64) => { fs.writeSync(file, Buffer.from(base64, 'base64')); chunks++; });
   try {
     await page.goto(origin + '/index.html', { waitUntil: 'domcontentloaded' });
-    const result = await page.evaluate(async ({ chapters, project, origin }) => {
+    const result = await page.evaluate(async ({ chapters, project, origin, scripts }) => {
       const canvas = document.createElement('canvas'); canvas.width = 1280; canvas.height = 720;
       const ctx = canvas.getContext('2d', { alpha: false });
       const recorder = new MediaRecorder(canvas.captureStream(25), { mimeType: 'video/webm;codecs=vp8', videoBitsPerSecond: 1800000 });
@@ -91,18 +92,21 @@ async function main() {
       };
       recorder.start(1000);
       for (const chapter of chapters) {
-        await card('Process start', chapter.title, `${chapter.actor}. ${chapter.start}`, 2400);
-        for (const id of chapter.segments) {
+        await card('Process start', `${chapter.number} ${chapter.title}`, `${chapter.actor}. ${chapter.start}`, 2400);
+        for (const [i, id] of chapter.segments.entries()) {
           const segment = project.segments.find(s => s.id === id);
-          await card('Next step', segment.title, segment.actor, 900);
+          // No voice (owner, 2026-12-05, ask 472.4): the card carries the step's
+          // narration, held long enough to read (about 4 words a second).
+          const said = scripts[segment.script] || '';
+          await card('Next step', `${chapter.number}.${i + 1} ${segment.title}`, said ? `${segment.actor}. ${said}` : segment.actor, Math.max(2500, said.split(' ').length * 260));
           await play(segment.file);
         }
-        await card('Process end', chapter.title, chapter.end, 2600);
+        await card('Process end', `${chapter.number} ${chapter.title}`, chapter.end, 2600);
       }
       const done = new Promise(resolve => recorder.onstop = resolve);
       recorder.stop(); await done; await chunkChain;
       return { chapters: chapters.map(c => c.id), segments_played: chapters.reduce((n, c) => n + c.segments.length, 0) };
-    }, { chapters, project, origin });
+    }, { chapters, project, origin, scripts: Object.fromEntries(narration()) });
     fs.closeSync(file);
     const ffmpeg = findFfmpeg();
     if (ffmpeg) {

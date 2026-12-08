@@ -1,12 +1,12 @@
 package server
 
 import (
-	"custom_erp/db"
-	"custom_erp/engines"
 	"encoding/json"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 130.4 (73.D.2, user decision 2026-10-22): an employee reads their own

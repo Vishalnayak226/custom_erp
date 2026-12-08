@@ -1,10 +1,10 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"fmt"
 	"time"
+	"wholeops_erp/db"
 
 	"github.com/lib/pq"
 )
@@ -41,8 +41,12 @@ func init() {
 	RegisterReport(ReportDefinition{
 		ID: "stock-ledger", Label: "Stock Ledger", Category: "Inventory",
 		Columns: []ReportColumn{
-			{Key: "created_at", Label: "Date"}, {Key: "item_id", Label: "SKU"},
-			{Key: "warehouse_id", Label: "Location"}, {Key: "qty", Label: "Qty Delta"},
+			{Key: "created_at", Label: "Date"},
+			// 467.2: the transaction by name, and the item's barcode and design.
+			{Key: "txn_name", Label: "Transaction"}, {Key: "item_id", Label: "SKU"},
+			{Key: "barcode", Label: "Barcode"}, {Key: "design", Label: "Design"},
+			// 459.3: the store, and where in it the movement went (Main, Inward, Damage...).
+			{Key: "warehouse_id", Label: "Store"}, {Key: "stock_location", Label: "Location"}, {Key: "qty", Label: "Qty Delta"},
 			{Key: "uom", Label: "UOM"}, // 49.5.5b.12: the snapshot each line was posted with
 			{Key: "running_balance", Label: "Running Balance"},
 			{Key: "voucher_type", Label: "Voucher Type"}, {Key: "voucher_id", Label: "Voucher ID"},
@@ -52,8 +56,9 @@ func init() {
 			{Key: "user_id", Label: "User"},
 		},
 		Params: []ReportParam{
-			{Key: "sku", Label: "SKU (optional)", Type: "text"},
-			{Key: "location_code", Label: "Location (optional)", Type: "text"},
+			// 467.2: one product - a barcode, a combination or a whole design.
+			{Key: "sku", Label: "Barcode, combination or design (optional)", Type: "text"},
+			{Key: "location_code", Label: "Store (optional)", Type: "text"},
 			{Key: "voucher_type", Label: "Voucher Type (optional)", Type: "text"},
 			{Key: "start", Label: "From (optional)", Type: "date"},
 			{Key: "end", Label: "To (optional)", Type: "date"},
@@ -218,23 +223,23 @@ func stockLedgerRows(tenantID, sku, locationCode, voucherType, start, end string
 			       COALESCE(data->>'voucher_type', '') AS voucher_type, COALESCE(data->>'voucher_id', '') AS voucher_id,
 			       COALESCE(data->>'from_location_id', '') AS from_location_id, COALESCE(data->>'to_location_id', '') AS to_location_id,
 			       COALESCE(data->>'from_status', '') AS from_status, COALESCE(data->>'to_status', '') AS to_status,
-			       COALESCE(data->>'user_id', '') AS user_id,
+			       COALESCE(data->>'user_id', '') AS user_id, COALESCE(data->>'stock_location', '') AS stock_location,
 			       COALESCE(data->>'uom', '') AS uom, COALESCE(data->>'valuation_rate', '') AS valuation_rate,
 			       COALESCE(data->>'sale_rate', '') AS sale_rate, COALESCE(data->>'tax_rate', '') AS tax_rate
 			FROM %s.documents
 			WHERE doctype = 'StockLedgerEntry'
-			  AND ($1 = '' OR data->>'item_id' = $1)
+			  AND ($1 = '' OR %s)
 			  AND ($2 = '' OR data->>'warehouse_id' = $2)
 			  %s
 		)
 		SELECT created_at, item_id, warehouse_id, qty, running_balance, voucher_type, voucher_id,
-		       from_location_id, to_location_id, from_status, to_status, user_id,
+		       from_location_id, to_location_id, from_status, to_status, user_id, stock_location,
 		       uom, valuation_rate, sale_rate, tax_rate, COUNT(*) OVER () AS total_rows
 		FROM card
 		WHERE ($3 = '' OR voucher_type = $3)
 		  AND ($4 = '' OR created_at >= public.erp_day_start($4::date))
 		  AND ($5 = '' OR created_at < public.erp_day_start($5::date + 1))
-		ORDER BY created_at %s, id %s %s`, schema, storeCut, order, order, limitSQL),
+		ORDER BY created_at %s, id %s %s`, schema, ledgerProductClause(schema, "data->>'item_id'", 1), storeCut, order, order, limitSQL),
 		args...)
 	if err != nil {
 		return nil, 0, err
@@ -243,12 +248,13 @@ func stockLedgerRows(tenantID, sku, locationCode, voucherType, start, end string
 
 	total := 0
 	out := []map[string]interface{}{}
+	names := stockLocationNames(schema)
 	for rows.Next() {
 		var r stockLedgerRow
-		var uom, valuation, sale, tax string
+		var uom, valuation, sale, tax, stockLoc string
 		if err := rows.Scan(&r.CreatedAt, &r.ItemID, &r.WarehouseID, &r.Qty, &r.RunningBalance,
 			&r.VoucherType, &r.VoucherID, &r.FromLocationID, &r.ToLocationID,
-			&r.FromStatus, &r.ToStatus, &r.UserID, &uom, &valuation, &sale, &tax, &total); err != nil {
+			&r.FromStatus, &r.ToStatus, &r.UserID, &stockLoc, &uom, &valuation, &sale, &tax, &total); err != nil {
 			continue
 		}
 		out = append(out, map[string]interface{}{
@@ -256,13 +262,14 @@ func stockLedgerRows(tenantID, sku, locationCode, voucherType, start, end string
 			"qty": r.Qty, "running_balance": r.RunningBalance,
 			"voucher_type": r.VoucherType, "voucher_id": r.VoucherID,
 			"from_location_id": r.FromLocationID, "to_location_id": r.ToLocationID,
-			"from_status": r.FromStatus, "to_status": r.ToStatus, "user_id": r.UserID,
+			"from_status": r.FromStatus, "to_status": r.ToStatus, "user_id": r.UserID, "stock_location": stockLocationName(names, stockLoc),
 			"uom": uom, "valuation_rate": valuation, "sale_rate": sale, "tax_rate": tax,
 		})
 	}
 	if page == nil {
 		total = len(out)
 	}
+	addLedgerProductFacts(schema, out)
 	return out, total, nil
 }
 

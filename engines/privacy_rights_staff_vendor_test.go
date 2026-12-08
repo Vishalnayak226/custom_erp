@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 func seedStaffVendor(t *testing.T, schema, doctype, id string, data map[string]interface{}) {

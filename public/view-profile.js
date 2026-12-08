@@ -210,14 +210,14 @@ function buildRecoveryCodesNode(codes) {
   dlBtn.textContent = 'Download';
   dlBtn.addEventListener('click', () => {
     const blob = new Blob(
-      ['CustomERP two-factor recovery codes\n' +
+      ['Wholeops ERP two-factor recovery codes\n' +
        'Each code can be used once, in place of your authenticator code.\n\n' +
        codes.join('\n') + '\n'],
       { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'custom-erp-recovery-codes.txt';
+    a.download = 'wholeops-erp-recovery-codes.txt';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

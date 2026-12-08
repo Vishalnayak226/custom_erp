@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 146.5.7: a dynamic product group may filter on attribute values with

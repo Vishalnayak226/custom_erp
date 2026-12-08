@@ -1,9 +1,9 @@
 package server
 
 import (
-	"custom_erp/engines"
 	"encoding/json"
 	"net/http"
+	"wholeops_erp/engines"
 )
 
 // Stage 37.8: Service management endpoints. ServiceContract is read/list/

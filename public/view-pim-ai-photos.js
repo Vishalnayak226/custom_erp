@@ -70,18 +70,9 @@ async function openDraft(id, label) {
   if (!res) return;
   if (!res.ok) { await showApiError(res, 'This photo could not be opened.', 'AI photos'); return; }
   const url = URL.createObjectURL(await res.blob());
-  const box = document.createElement('div');
-  box.className = 'img-lightbox';
-  box.setAttribute('role', 'dialog');
-  box.setAttribute('aria-label', label || 'Photo');
-  box.tabIndex = -1;
-  box.innerHTML = `<img src="${url}" alt="${esc(label)}">`;
-  const close = () => { box.remove(); URL.revokeObjectURL(url); document.removeEventListener('keydown', onKey); };
-  const onKey = e => { if (e.key === 'Escape') close(); };
-  box.addEventListener('click', close);
-  document.addEventListener('keydown', onKey);
-  document.body.appendChild(box);
-  box.focus();
+  // 458.1: the shared viewer, which zooms.
+  const { openImageViewer } = await import('./image-viewer.js' + new URL(import.meta.url).search);
+  openImageViewer(url, { label: label || 'Photo', onClose: () => URL.revokeObjectURL(url) });
 }
 
 function draftTile(d, pickable) {

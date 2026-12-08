@@ -22,7 +22,7 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // AskChip is one thing the question was read as: "Store: Koramangala".
@@ -66,12 +66,15 @@ type AskAnswer struct {
 	AsOf       string                   `json:"as_of,omitempty"`
 	Choices    []string                 `json:"choices,omitempty"`
 	SeeAlso    []AskLink                `json:"see_also,omitempty"`
+	Hints      []AskHint                `json:"hints,omitempty"` // fill-in questions when it was not read (470.1)
 }
 
 const (
-	askMaxQuestion = 300
-	askDefaultRows = 10
-	askMaxRows     = 25
+	askMaxQuestion  = 300
+	askMaxInput     = 2000 // a pasted question; Ask reads one sentence of it (470.6)
+	askDefaultRows  = 10
+	askMaxRows      = 25
+	askMaxStoreRows = 200 // a top list in each store (474.2)
 )
 
 // askExamples are offered when a question could not be read.
@@ -105,31 +108,49 @@ var askTopics = []askTopic{
 		"trend", "trends", "season", "seasons", "seasonal", "festival", "festivals", "festive", "diwali", "wedding season",
 		"regulation", "regulations", "rules for"}},
 	{"reorder", 3, []string{"reorder", "re order", "replenish", "replenishment", "running out", "run out", "out of stock", "low stock",
-		"stock out", "stockout", "what to buy", "what should i buy", "what should we buy", "buy more", "order more", "shortage"}},
+		"stock out", "stockout", "what to buy", "what should i buy", "what should we buy", "buy more", "order more", "shortage",
+		"what to order", "what should i order", "what should we order", "need to order", "running low", "low on stock", "almost out",
+		"about to finish", "short of", "refill", "restock"}},
 	{"slow", 3, []string{"slow", "slow moving", "slow movers", "dead stock", "ageing", "aging", "old stock", "not selling",
-		"non moving", "stuck"}},
+		"non moving", "stuck", "not moving", "unsold", "not sold", "least sold", "least selling", "worst selling", "worst seller",
+		"worst sellers", "lowest selling", "no sale", "no sales", "zero sale", "zero sales"}},
 	{"top_customers", 4, []string{"top customer", "top customers", "best customer", "best customers", "biggest customer",
 		"biggest customers", "loyal customer", "loyal customers", "most valuable customer", "most valuable customers"}},
 	{"top", 3, []string{"top", "best", "best selling", "best seller", "best sellers", "bestseller", "bestsellers", "fast moving",
-		"fast movers", "fast selling", "selling fast", "most sold", "popular", "top selling"}},
+		"fast movers", "fast selling", "selling fast", "most sold", "popular", "top selling", "most selling", "highest selling",
+		"best performing", "top performing", "best performer", "best performers", "top performer", "top performers", "top seller",
+		"top sellers", "highest sales", "highest sale", "maximum sale", "max sale", "hot selling", "hot seller", "hot sellers",
+		"trending", "star product", "star products", "moving fast"}},
 	{"worth", 3, []string{"worth", "value", "valuation", "stock value", "inventory value", "capital", "money in stock",
 		"money stuck", "money tied"}},
-	{"where", 3, []string{"where", "which store", "which stores", "which location", "which locations", "located", "location of"}},
+	{"where", 3, []string{"where", "which store", "which stores", "which location", "which locations", "located", "location of",
+		"which branch", "which shop", "which outlet", "store wise", "storewise", "branch wise", "location wise", "by store",
+		"per store", "each store"}},
 	{"margin", 3, []string{"margin", "margins", "markup", "gross profit", "gross margin"}},
 	{"profit", 3, []string{"profit", "profits", "loss", "losses", "net profit", "earn", "earned", "earning", "earnings",
 		"p and l", "pnl", "bottom line"}},
 	{"receivable", 3, []string{"owe us", "owes us", "owe me", "owes me", "receivable", "receivables", "debtors", "collect",
-		"collection", "collections", "customer dues", "outstanding from"}},
+		"collection", "collections", "customer dues", "outstanding from", "outstanding", "pending payment", "pending payments",
+		"payment pending", "payments pending", "due from", "dues from", "to collect", "money to collect", "customer outstanding",
+		"customers outstanding", "credit sales", "to receive"}},
 	{"payable", 3, []string{"we owe", "i owe", "payable", "payables", "creditors", "supplier dues", "vendor dues",
-		"pay suppliers", "pay vendors", "owe suppliers", "owe vendors"}},
-	{"returns", 3, []string{"return", "returns", "returned", "refund", "refunds", "credit note", "credit notes"}},
+		"pay suppliers", "pay vendors", "owe suppliers", "owe vendors", "supplier outstanding", "suppliers outstanding",
+		"vendor outstanding", "vendors outstanding", "due to suppliers", "due to vendors", "bills to pay"}},
+	{"returns", 3, []string{"return", "returns", "returned", "refund", "refunds", "credit note", "credit notes", "exchange",
+		"exchanges", "exchanged"}},
 	{"gst", 3, []string{"gst", "tax", "taxes", "itc", "input credit", "input tax", "tax payable", "gstr"}},
+	{"tender", 3, []string{"tender", "tenders", "tender wise", "tenderwise", "tender type", "tender types", "payment mode",
+		"payment modes", "mode of payment", "modes of payment", "mop", "paymode", "pay mode", "payment type", "payment types",
+		"payment method", "payment methods", "cash and card", "cash card upi", "upi", "card payments", "cash sales",
+		"card sales", "upi sales"}},
 	{"orders", 2, []string{"order", "orders", "open order", "open orders", "pending order", "pending orders", "late order", "late orders", "backlog",
 		"dispatch", "fulfil", "fulfill", "fulfilment", "fulfillment", "shipment", "shipments"}},
-	{"customers", 2, []string{"customer", "customers", "client", "clients", "buyers", "churn", "repeat", "footfall"}},
+	{"customers", 2, []string{"customer", "customers", "client", "clients", "buyers", "churn", "repeat", "footfall", "walk ins",
+		"walkins", "new customers", "visitors"}},
 	{"sales", 2, []string{"sales", "sale", "sold", "sell", "sells", "selling", "revenue", "turnover", "bills", "billing",
-		"income"}},
-	{"stock", 1, []string{"stock", "stocks", "inventory", "on hand", "how many", "quantity", "qty", "available", "pieces", "units"}},
+		"income", "how much business", "total business", "business done", "average bill", "abv", "atv", "basket size", "takings"}},
+	{"stock", 1, []string{"stock", "stocks", "inventory", "on hand", "how many", "quantity", "qty", "available", "pieces", "units",
+		"in hand", "closing stock", "stock left"}},
 }
 
 var askTopicLabels = map[string]string{
@@ -137,6 +158,7 @@ var askTopicLabels = map[string]string{
 	"top": "Top sellers", "top_customers": "Top customers", "sales": "Sales", "margin": "Margin", "profit": "Profit",
 	"receivable": "Owed to us", "payable": "We owe", "returns": "Returns", "gst": "GST", "orders": "Orders",
 	"customers": "Customers", "industry": "Industry", "strategy": "Strategy", "search": "Reports", "help": "Help",
+	"tender": "Tender-wise sales",
 }
 
 // askFollowUps are the next questions offered under each kind of answer.
@@ -156,6 +178,7 @@ var askFollowUps = map[string][]string{
 	"returns":       {"Sales this month", "Top selling items last 30 days"},
 	"gst":           {"Profit last month", "Sales last month"},
 	"orders":        {"Sales this month", "What should I reorder?"},
+	"tender":        {"Sales this month", "Top selling items last 30 days"},
 	"customers":     {"Who are our top customers?", "Sales this month"},
 	"industry":      {"How should we grow?", "Sales this month"},
 	"strategy":      {"What is happening in our industry?", "What is slow-moving?", "What should I reorder?"},
@@ -246,6 +269,10 @@ type askPeriod struct {
 	from, to time.Time
 	label    string
 	monthly  bool // a month or month to date: compared with the month before
+	// alt is the other way to read the words at..at+n: "this year" is read
+	// as the financial year and offered as the calendar year (462.1).
+	alt   string
+	at, n int
 }
 
 func (p *askPeriod) fromText() string { return p.from.Format("2006-01-02") }
@@ -322,6 +349,16 @@ func askParsePeriod(words []string, used []bool, today time.Time) *askPeriod {
 		phrases []string
 		make    func() *askPeriod
 	}{
+		{[]string{"day before yesterday"}, func() *askPeriod {
+			d := today.AddDate(0, 0, -2)
+			return &askPeriod{from: d, to: d, label: "day before yesterday"}
+		}},
+		{[]string{"last calendar year", "previous calendar year"}, func() *askPeriod {
+			return &askPeriod{from: askDay(today.Year()-1, time.January, 1), to: askDay(today.Year()-1, time.December, 31), label: "last calendar year"}
+		}},
+		{[]string{"this calendar year", "current calendar year", "calendar year"}, func() *askPeriod {
+			return &askPeriod{from: askDay(today.Year(), time.January, 1), to: today, label: "this calendar year"}
+		}},
 		{[]string{"last financial year", "previous financial year", "last fy", "previous fy", "last year", "previous year"}, func() *askPeriod {
 			s := askFYStart(today).AddDate(-1, 0, 0)
 			return &askPeriod{from: s, to: s.AddDate(1, 0, -1), label: "last financial year"}
@@ -360,33 +397,72 @@ func askParsePeriod(words []string, used []bool, today time.Time) *askPeriod {
 	for _, f := range fixed {
 		for _, p := range f.phrases {
 			if i := askFind(words, p); i >= 0 {
-				askMark(used, i, len(strings.Fields(p)))
-				return f.make()
+				n := len(strings.Fields(p))
+				askMark(used, i, n)
+				per := f.make()
+				switch p {
+				case "this year":
+					per.alt, per.at, per.n = "this calendar year", i, n
+				case "last year":
+					per.alt, per.at, per.n = "last calendar year", i, n
+				}
+				return per
 			}
 		}
 	}
-	// "last 7 days", "past 3 months"
-	for i := 0; i+2 < len(words); i++ {
+	// Q1-Q4, H1/H2 of the financial year, a fortnight, last weekend (470.7).
+	if p := askParseFYPart(words, used, today); p != nil {
+		return p
+	}
+	// "last 7 days", "past 3 months", "past week", "last few days"
+	for i := 0; i+1 < len(words); i++ {
 		if words[i] != "last" && words[i] != "past" && words[i] != "previous" {
 			continue
 		}
-		n, err := strconv.Atoi(words[i+1])
-		if err != nil || n < 1 || n > 999 {
+		n, unit, span := 0, "", 3
+		if i+2 < len(words) {
+			n, unit = -1, words[i+2]
+			if v, err := strconv.Atoi(words[i+1]); err == nil {
+				n = v
+			} else if words[i+1] == "few" {
+				n = 7
+			}
+		}
+		if n < 0 || unit == "" {
+			// "past week", "past month": the week or month up to today.
+			if words[i] != "past" {
+				continue
+			}
+			n, unit, span = 1, words[i+1], 2
+		}
+		if n < 1 || n > 999 {
 			continue
 		}
 		var from time.Time
-		switch strings.TrimSuffix(words[i+2], "s") {
+		switch strings.TrimSuffix(unit, "s") {
 		case "day":
 			from = today.AddDate(0, 0, -(n - 1))
 		case "week":
 			from = today.AddDate(0, 0, -(7*n - 1))
 		case "month":
 			from = today.AddDate(0, -n, 1)
+		case "year":
+			from = today.AddDate(-n, 0, 1)
 		default:
 			continue
 		}
-		askMark(used, i, 3)
-		return &askPeriod{from: from, to: today, label: fmt.Sprintf("last %d %s", n, words[i+2])}
+		askMark(used, i, span)
+		label := fmt.Sprintf("last %d %s", n, unit)
+		if span == 2 {
+			label = "past " + unit
+		}
+		return &askPeriod{from: from, to: today, label: label}
+	}
+	if p := askParseMonthRange(words, used, today); p != nil {
+		return p
+	}
+	if p := askParseDay(words, used, today); p != nil {
+		return p
 	}
 	// A month by name: "in october", "october 2025".
 	for i, w := range words {
@@ -410,38 +486,7 @@ func askParsePeriod(words []string, used []bool, today time.Time) *askPeriod {
 		askMark(used, i, n)
 		return askMonthPeriod(s, today, s.Format("January 2006"))
 	}
-	return nil
-}
-
-// askParseStore finds the store a question names by code or name, the longest
-// match first.
-func askParseStore(words []string, used []bool, stores []StoreOption) *StoreOption {
-	var best *StoreOption
-	bestAt, bestLen := -1, 0
-	for i := range stores {
-		for _, cand := range []string{askNormalise(stores[i].Code), askNormalise(stores[i].Name)} {
-			fields := strings.Fields(cand)
-			if len(cand) < 2 || len(fields) == 0 || askAllStopWords(fields) {
-				continue
-			}
-			if at := askFind(words, cand); at >= 0 && len(cand) > bestLen {
-				best, bestAt, bestLen = &stores[i], at, len(cand)
-			}
-		}
-	}
-	if best != nil {
-		askMark(used, bestAt, len(strings.Fields(askNormaliseStoreMatch(best, words, bestAt))))
-	}
-	return best
-}
-
-// askNormaliseStoreMatch is the store text that matched at at: its name when
-// that is what the question used, else its code.
-func askNormaliseStoreMatch(s *StoreOption, words []string, at int) string {
-	if name := askNormalise(s.Name); name != "" && askFind(words[at:], name) == 0 {
-		return name
-	}
-	return askNormalise(s.Code)
+	return askParseYear(words, used, today)
 }
 
 func askAllStopWords(words []string) bool {
@@ -453,14 +498,20 @@ func askAllStopWords(words []string) bool {
 	return true
 }
 
-// askParseTopN reads "top 5" / "best 20" as the number of rows to show.
+// askTopWords are the words a row count goes with: "top 5", "best 20", and
+// before them too, "3 best selling", "5 most sold" (462.1).
+var askTopWords = map[string]bool{"top": true, "best": true, "first": true, "highest": true, "biggest": true,
+	"leading": true, "fastest": true, "most": true}
+
+// askParseTopN reads the number of rows to show.
 func askParseTopN(words []string, used []bool) int {
-	for i := 0; i+1 < len(words); i++ {
-		if words[i] != "top" && words[i] != "best" && words[i] != "first" {
+	for i, w := range words {
+		n, err := strconv.Atoi(w)
+		if err != nil || n <= 0 || used[i] {
 			continue
 		}
-		if n, err := strconv.Atoi(words[i+1]); err == nil && n > 0 {
-			used[i+1] = true
+		if (i > 0 && askTopWords[words[i-1]] && words[i-1] != "most") || (i+1 < len(words) && askTopWords[words[i+1]]) {
+			used[i] = true
 			return min(n, askMaxRows)
 		}
 	}
@@ -469,10 +520,22 @@ func askParseTopN(words []string, used []bool) int {
 
 type askParsed struct {
 	words    []string
+	used     []bool // the words read as a period, store, count or topic
+	phrased  []bool // the words read as part of a topic phrase of two or more
+	readAs   string // the words read, when askReword or askSpellFix changed them
 	topic    string
 	scores   map[string]int
 	period   *askPeriod
+	periodAt string // the words read as the period, for a fill-in question (470.1)
 	store    *StoreOption
+	named    []StoreOption // every store named; store is set when there is one (470.5)
+	location *askLoc       // a stock location named (470.4)
+	by       string        // what a top list is counted by: "", design, category, salesperson (470.2)
+	byUnits  bool          // a top list ranked by units, not value
+	perStore bool          // a top list ranked inside each store (474.2)
+	hasOr    bool          // two store scopes joined by "or": the first is answered (474.3)
+	orNamed  []StoreOption // the other scope's stores; none means every store
+	fixes    []string      // words corrected, "jaynagar → Jayanagar" (474.6)
 	item     string
 	industry string
 	limit    int
@@ -480,40 +543,92 @@ type askParsed struct {
 
 // askParse reads a question by rules. It needs no database, so tests call it
 // directly.
-func askParse(question string, today time.Time, stores []StoreOption) askParsed {
-	words := strings.Fields(askNormalise(question))
+func askParse(question string, today time.Time, stores []StoreOption, locs ...askLoc) askParsed {
+	words, reworded := askReword(askNormalise(question), stores)
+	p := askParseWords(words, today, stores, locs)
+	if fixed, ok := askSpellFix(p, today, stores, locs); ok {
+		p, reworded = fixed, true
+	}
+	if reworded {
+		p.readAs = strings.Join(p.words, " ")
+	}
+	return p
+}
+
+// askParseWords reads a question's words once askReword has put them into
+// the words the rules know.
+func askParseWords(words []string, today time.Time, stores []StoreOption, locs []askLoc) askParsed {
 	used := make([]bool, len(words))
-	p := askParsed{words: words, scores: map[string]int{}}
+	p := askParsed{words: words, used: used, phrased: make([]bool, len(words)), scores: map[string]int{}}
 	// Periods and stores first: "last month" must not read as a topic word.
 	p.period = askParsePeriod(words, used, today)
-	p.store = askParseStore(words, used, stores)
-	p.limit = askParseTopN(words, used)
-	best := 0
-	for _, t := range askTopics {
-		score := 0
-		for _, ph := range t.phrases {
-			at := askFind(words, ph)
-			if at < 0 {
-				continue
-			}
-			// A phrase overlapping words already read ("top selling" after
-			// "top") scores nothing, but its words still are not an item.
-			n := len(strings.Fields(ph))
-			if !askAnyUsed(used, at, n) {
-				score += t.weight * n
-			}
-			askMark(used, at, n)
-		}
-		p.scores[t.id] = score
-		if score > best {
-			p.topic, best = t.id, score
+	var at []string
+	for i, u := range used {
+		if u {
+			at = append(at, words[i])
 		}
 	}
-	// "Which store sells the most" is about sales, not where stock sits.
+	p.periodAt = strings.Join(at, " ")
+	hits := askParseStores(words, used, stores)
+	for _, h := range hits {
+		if h.slip {
+			p.fixes = append(p.fixes, strings.Join(words[h.at:h.at+h.n], " ")+" → "+askHintStoreName(h.store))
+		}
+	}
+	// 474.3: "across all stores or HSR and Jayanagar" is two scopes. The first
+	// is answered and the other offered, never the two mixed.
+	if k := askFind(words, "or"); k > 0 {
+		var before, after []askStoreHit
+		for _, h := range hits {
+			if h.at < k {
+				before = append(before, h)
+			} else {
+				after = append(after, h)
+			}
+		}
+		allBefore, allAfter := askAllStores(words[:k]), askAllStores(words[k+1:])
+		if (len(before) > 0 || allBefore) && (len(after) > 0 || allAfter) && !(allBefore && allAfter) {
+			p.hasOr, hits = true, before
+			for _, h := range after {
+				p.orNamed = append(p.orNamed, h.store)
+			}
+		}
+	}
+	for _, h := range hits {
+		p.named = append(p.named, h.store)
+	}
+	if len(p.named) == 1 {
+		p.store = &p.named[0]
+	}
+	p.limit = askParseTopN(words, used)
+	p.by, p.byUnits = askParseBy(words, used)
+	free := append([]bool(nil), used...)
+	askScoreTopics(&p)
+	// "Which store sells kurtas" is about sales, not where stock sits.
 	if p.topic == "where" && (p.scores["sales"] > 0 || p.scores["top"] > 0) {
 		p.topic = "sales"
 		if p.scores["top"] > 0 {
 			p.topic = "top"
+		}
+	}
+	// "Which store sells the most" is sales store by store, not one item;
+	// "top 10 per store" is a list in each store (474.2).
+	p.perStore = p.topic == "top" && askPerStore(words)
+	if p.topic == "top" && askByStore(words) && !p.perStore {
+		p.topic = "sales"
+	}
+	// "Category wise sales" is a list of categories by sales (470.2).
+	if p.by != "" && p.topic == "sales" && !askByStore(words) {
+		p.topic = "top"
+	}
+	// "Main location inventory", "damaged stock" (470.4): a location named
+	// with stock, or with no other topic, is stock in that location.
+	if loc, at, n := askParseLocation(words, free, locs); loc != nil && (p.topic == "" || p.topic == "stock" || p.topic == "where" ||
+		p.topic == "worth" || askAnyWord(words, "location", "locations", "inventory", "stock")) {
+		p.location, p.topic = loc, "stock"
+		askMark(used, at, n)
+		if at+n < len(words) && (words[at+n] == "location" || words[at+n] == "locations") {
+			used[at+n] = true
 		}
 	}
 	for i, w := range words {
@@ -530,6 +645,14 @@ func askParse(question string, today time.Time, stores []StoreOption) askParsed 
 		}
 	}
 	p.item = strings.Join(left, " ")
+	// "Underlying product" names only a design (470.2): top designs.
+	if p.topic == "" && (p.by == "design" || p.by == "category") {
+		p.topic = "top"
+	}
+	// "HSR and Jaynagar store": stores and nothing else is sales there (470.5).
+	if p.topic == "" && len(p.named) > 0 && p.item == "" {
+		p.topic = "sales"
+	}
 	return p
 }
 
@@ -570,6 +693,8 @@ type askQuery struct {
 	today    time.Time
 	stores   []StoreOption
 	limited  bool // the user sees some stores, not all
+	locs     []askLoc
+	missed   string // item words that matched no item: the answer covers every item (470.6)
 	askParsed
 }
 
@@ -589,8 +714,8 @@ func askHelp(a *AskAnswer) {
 
 func AskQuestion(ctx context.Context, tenantID, role, userID, question string) (*AskAnswer, error) {
 	question = strings.TrimSpace(question)
-	if r := []rune(question); len(r) > askMaxQuestion {
-		question = string(r[:askMaxQuestion])
+	if r := []rune(question); len(r) > askMaxInput {
+		question = string(r[:askMaxInput])
 	}
 	a := &AskAnswer{Question: question}
 	// The page asks with no question when it opens, for its example chips.
@@ -604,7 +729,18 @@ func AskQuestion(ctx context.Context, tenantID, role, userID, question string) (
 	}
 	q := &askQuery{ctx: ctx, tenantID: tenantID, role: role, userID: userID, today: today}
 	q.stores, q.limited = askStores(tenantID, role, userID)
-	q.askParsed = askParse(question, today, q.stores)
+	q.locs = askLocations(tenantID)
+	// 470.6: of a long or pasted question, the first sentence Ask can read.
+	if len([]rune(question)) > askMaxQuestion {
+		question = askPickSentence(question, today, q.stores, q.locs)
+		a.Question = question
+	}
+	// 474.7: the client's own words go in first; Read as shows them.
+	text, taught := askApplyWords(question, askTenantWords(tenantID))
+	q.askParsed = askParse(text, today, q.stores, q.locs...)
+	if taught && q.readAs == "" {
+		q.readAs = strings.Join(q.words, " ")
+	}
 	if len(q.words) == 0 {
 		askHelp(a)
 		return a, nil
@@ -614,13 +750,21 @@ func AskQuestion(ctx context.Context, tenantID, role, userID, question string) (
 	byModel := false
 	if q.topic == "" {
 		if read := askBrainQuestion(ctx, question); read != "" {
-			if p := askParse(read, today, q.stores); p.topic != "" {
+			if p := askParse(read, today, q.stores, q.locs...); p.topic != "" {
 				q.askParsed, byModel = p, true
 				a.Understood = append(a.Understood, AskChip{"Read as", read})
 			}
 		}
 	}
+	if q.readAs != "" && !byModel {
+		a.Understood = append(a.Understood, AskChip{"Read as", q.readAs})
+	}
+	if len(q.fixes) > 0 {
+		a.Understood = append(a.Understood, AskChip{"Corrected", strings.Join(q.fixes, ", ")})
+	}
 	if q.topic == "" {
+		a.Hints = askHints(q.askParsed, today, q.stores, q.locs)
+		askRecordUnread(tenantID, question) // for Reports › Ask words (474.7)
 		q.topic = "search"
 	}
 	a.Topic = q.topic
@@ -628,7 +772,19 @@ func AskQuestion(ctx context.Context, tenantID, role, userID, question string) (
 	if q.store != nil {
 		a.Understood = append(a.Understood, AskChip{"Store", askStoreText(q.store)})
 	}
+	if len(q.named) > 1 {
+		names := make([]string, len(q.named))
+		for i := range q.named {
+			names[i] = askStoreText(&q.named[i])
+		}
+		a.Understood = append(a.Understood, AskChip{"Stores", strings.Join(names, " + ")})
+	}
+	if q.location != nil {
+		a.Understood = append(a.Understood, AskChip{"Location", q.location.Name})
+	}
 	switch q.topic {
+	case "tender":
+		q.answerTender(a)
 	case "stock":
 		q.answerStock(a)
 	case "where":
@@ -667,13 +823,85 @@ func AskQuestion(ctx context.Context, tenantID, role, userID, question string) (
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	extra := q.recover(a)
 	if byModel {
 		a.Answer = askBrainAnswer(ctx, question, a.Answer)
+	}
+	if q.missed != "" {
+		a.Answer = fmt.Sprintf("No item matches %q, so this is for every item. ", q.missed) + a.Answer
 	}
 	if len(a.Choices) == 0 {
 		a.Choices = askFollowUps[q.topic]
 	}
+	a.Choices = append(extra, a.Choices...)
+	// "This year" was read as the financial year: the calendar year is one
+	// click away.
+	if per := q.period; per != nil && per.alt != "" && per.at+per.n <= len(q.words) {
+		alt := append(append(append([]string{}, q.words[:per.at]...), per.alt), q.words[per.at+per.n:]...)
+		a.Choices = append([]string{strings.Join(alt, " ")}, a.Choices...)
+	}
 	return a, nil
+}
+
+// askRecoverTopics are the answers a store or period can widen.
+var askRecoverTopics = map[string]bool{"sales": true, "top": true, "tender": true, "margin": true, "profit": true,
+	"returns": true, "gst": true, "stock": true}
+
+// recover is the questions offered first under an answer: the other scope
+// of an "or" (474.3), and for an empty answer the same question over a
+// longer period or every store (474.4).
+func (q *askQuery) recover(a *AskAnswer) []string {
+	var out []string
+	if q.hasOr {
+		p := q.askParsed
+		p.named, p.store, p.hasOr, p.orNamed = q.orNamed, nil, false, nil
+		if len(p.named) == 1 {
+			p.store = &p.named[0]
+		}
+		if hints := askHints(p, q.today, q.stores, q.locs); len(hints) > 0 {
+			out = append(out, hints[0].Question)
+		}
+	}
+	empty := len(a.Rows) == 0 && (strings.HasPrefix(a.Answer, "No ") || strings.HasPrefix(a.Answer, "Nothing "))
+	if !empty || !askRecoverTopics[q.topic] {
+		return out
+	}
+	period := "this financial year"
+	if q.period != nil && (q.period.label == period || q.period.to.Sub(q.period.from) > 200*24*time.Hour) {
+		period = "last financial year"
+	}
+	for _, set := range []map[string]string{{"period": period}, {"store": "across all stores"}} {
+		if alt := askRephrase(q.askParsed, q.today, q.stores, q.locs, set); alt != "" {
+			out = append(out, alt)
+		}
+	}
+	return out
+}
+
+// askRephrase is the question a reading makes as its first fill-in question,
+// with set changing blanks to values they offer; "" when nothing changed.
+func askRephrase(p askParsed, today time.Time, stores []StoreOption, locs []askLoc, set map[string]string) string {
+	hints := askHints(p, today, stores, locs)
+	if len(hints) == 0 {
+		return ""
+	}
+	parts := append([]AskHintPart(nil), hints[0].Parts...)
+	changed := false
+	for i := range parts {
+		v, ok := set[parts[i].Slot]
+		if !ok || parts[i].Slot == "" || parts[i].Value == v {
+			continue
+		}
+		for _, o := range parts[i].Options {
+			if o.Value == v {
+				parts[i].Value, changed = v, true
+			}
+		}
+	}
+	if !changed {
+		return ""
+	}
+	return askHintQuestion(parts)
 }
 
 // askStores are the stores this user may see, for reading store names in a
@@ -747,7 +975,45 @@ func (q *askQuery) runQuiet(reportID string, params map[string]string) (*askRun,
 	if err != nil {
 		return nil, err
 	}
+	if cut, ok := q.inNamed(def, rows); ok {
+		return &askRun{def: def, rows: cut, total: len(cut)}, nil
+	}
 	return &askRun{def: def, rows: rows, total: max(page.Total, len(rows))}, nil
+}
+
+// inNamed keeps the rows of the stores a question named when it named more
+// than one (470.5): the report ran for every store. A report with no store
+// column is left whole, and the answer says it has no store split.
+func (q *askQuery) inNamed(def *ReportDefinition, rows []map[string]interface{}) ([]map[string]interface{}, bool) {
+	if len(q.named) < 2 {
+		return nil, false
+	}
+	key := ""
+	for _, k := range []string{"store_code", "location_code", "warehouse_id", "store", "location"} {
+		for _, c := range def.Columns {
+			if c.Key == k {
+				key = k
+				break
+			}
+		}
+		if key != "" {
+			break
+		}
+	}
+	if key == "" {
+		return nil, false
+	}
+	want := map[string]bool{}
+	for _, s := range q.named {
+		want[strings.ToLower(s.Code)] = true
+	}
+	out := rows[:0:0]
+	for _, r := range rows {
+		if want[strings.ToLower(askStr(r[key]))] {
+			out = append(out, r)
+		}
+	}
+	return out, true
 }
 
 // run is runQuiet that answers with the reason when the report cannot run,
@@ -807,7 +1073,7 @@ func (q *askQuery) inStore(rows []map[string]interface{}, key string) []map[stri
 // noStoreSplit says when a figure covers every store although the question
 // named one, or the user works at only some: the report has no store split.
 func (q *askQuery) noStoreSplit(a *AskAnswer) {
-	if q.store != nil || q.limited {
+	if q.store != nil || len(q.named) > 1 || q.limited {
 		a.Facts = append(a.Facts, AskFact{"Store", "all stores - this report has no store split"})
 	}
 }
@@ -853,8 +1119,10 @@ func (q *askQuery) items(a *AskAnswer, rows []map[string]interface{}, categoryKe
 			return out, true
 		}
 	}
-	a.Answer = fmt.Sprintf("No item matches %q.", q.item)
-	return nil, false
+	// 470.6: words that are no item and no category do not stop the answer;
+	// it covers every item and says so.
+	q.missed, q.item = q.item, ""
+	return rows, true
 }
 
 // askItemSearchExpr is the master search trigram index's expression
@@ -1063,6 +1331,13 @@ func (q *askQuery) where() string {
 	if q.store != nil {
 		return " at " + askStoreText(q.store)
 	}
+	if len(q.named) > 1 {
+		names := make([]string, len(q.named))
+		for i := range q.named {
+			names[i] = firstNonEmpty(q.named[i].Name, q.named[i].Code)
+		}
+		return " at " + strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
+	}
 	return ""
 }
 
@@ -1079,6 +1354,10 @@ func (q *askQuery) storeParams() map[string]string {
 // --- Answers --------------------------------------------------------------------
 
 func (q *askQuery) answerStock(a *AskAnswer) {
+	if q.location != nil {
+		q.answerStockAt(a)
+		return
+	}
 	r, ok := q.run(a, "current-stock", nil)
 	if !ok {
 		return
@@ -1300,20 +1579,294 @@ func (q *askQuery) answerTop(a *AskAnswer) {
 		q.hiddenAnswer(a, "Sales value")
 		return
 	}
-	g := askGroup(rows, []string{"sku"}, []string{"item_name"}, []string{"item_net_amount", "sold_qty"})
+	// 470.2: one row per SKU, or per design, category or salesperson.
+	by := askTopBy[q.by]
+	if q.by != "" {
+		a.Understood = append(a.Understood, AskChip{"By", by.one})
+		for _, row := range rows {
+			if askStr(row[by.key]) == "" {
+				row[by.key] = "(none)"
+			}
+		}
+	}
+	var texts []string
+	if by.name != "" {
+		texts = []string{by.name}
+	}
+	if q.perStore {
+		q.answerTopPerStore(a, r, rows, by.key, texts, by.many)
+		return
+	}
+	g := askGroup(rows, []string{by.key}, texts, []string{"item_net_amount", "sold_qty"})
+	measure, of := "item_net_amount", "sales"
+	if q.byUnits {
+		measure, of = "sold_qty", "units"
+		askSortDesc(g, measure)
+		a.Understood = append(a.Understood, AskChip{"Ranked by", "units"})
+	}
 	total := askSum(g, "item_net_amount")
-	if len(g) == 0 || total == 0 {
+	if len(g) == 0 || total == 0 && askSum(g, "sold_qty") == 0 {
 		a.Answer = "No sales " + p.label + q.where() + "."
 		return
 	}
 	top := g[0]
 	head := askHead(g, q.limit)
-	a.Answer = fmt.Sprintf("Your best seller %s is %s: %s from %s units. The top %d made %s of sales.", p.label,
-		firstNonEmpty(askStr(top["item_name"]), askStr(top["sku"])), askMoney(askNum(top["item_net_amount"])),
-		askQty(askNum(top["sold_qty"])), len(head), askPct(askSum(head, "item_net_amount"), total))
-	a.Facts = append(a.Facts, AskFact{"Sales", askMoney(total)}, AskFact{"Items sold", askQty(float64(len(g)))})
-	a.Columns = askColumns(r.def, nil, "sku", "item_name", "sold_qty", "item_net_amount")
+	name := askStr(top[by.key])
+	if by.name != "" {
+		name = firstNonEmpty(askStr(top[by.name]), name)
+	}
+	// 462.1: one item sold is said as one, and a top 3 of two items says so;
+	// "the top 1 made 100%" said nothing.
+	switch {
+	case len(g) == 1:
+		a.Answer = fmt.Sprintf("Only one %s sold %s%s: %s, %s units for %s.", by.one, p.label, q.where(), name,
+			askQty(askNum(top["sold_qty"])), askMoney(askNum(top["item_net_amount"])))
+	case len(g) < q.limit:
+		a.Answer = fmt.Sprintf("Your %s %s is %s: %s from %s units. Only %d %s sold.", by.best, p.label, name,
+			askMoney(askNum(top["item_net_amount"])), askQty(askNum(top["sold_qty"])), len(g), by.many)
+	default:
+		a.Answer = fmt.Sprintf("Your %s %s is %s: %s from %s units. The top %d made %s of %s.", by.best, p.label, name,
+			askMoney(askNum(top["item_net_amount"])), askQty(askNum(top["sold_qty"])), len(head),
+			askPct(askSum(head, measure), askSum(g, measure)), of)
+	}
+	a.Facts = append(a.Facts, AskFact{"Sales", askMoney(total)}, AskFact{"Units", askQty(askSum(g, "sold_qty"))},
+		AskFact{by.label, askQty(float64(len(g)))})
+	if by.name != "" {
+		a.Columns = askColumns(r.def, nil, by.key, by.name, "sold_qty", "item_net_amount")
+	} else {
+		a.Columns = askColumns(r.def, nil, by.key, "sold_qty", "item_net_amount")
+	}
 	a.Rows = head
+	// The owner's "Underlying Product": the same list by design, one click away.
+	if q.by == "" {
+		a.Choices = append([]string{strings.Join(q.words, " ") + " by design"}, askFollowUps["top"]...)
+	}
+}
+
+// answerTopPerStore is a top list ranked inside each store (474.2), stores
+// by name, ties broken by the row's code so the same data always reads the
+// same.
+func (q *askQuery) answerTopPerStore(a *AskAnswer, r *askRun, rows []map[string]interface{}, key string, texts []string, many string) {
+	p := q.periodOr(q.last30)
+	measure := "item_net_amount"
+	if q.byUnits {
+		measure = "sold_qty"
+	}
+	a.Understood = append(a.Understood, AskChip{"Ranked", "in each store"})
+	g := askGroup(rows, []string{"store_code", key}, append([]string{"store_name"}, texts...), []string{"item_net_amount", "sold_qty"})
+	sort.SliceStable(g, func(i, j int) bool {
+		si, sj := strings.ToLower(askStr(g[i]["store_name"])+askStr(g[i]["store_code"])), strings.ToLower(askStr(g[j]["store_name"])+askStr(g[j]["store_code"]))
+		if si != sj {
+			return si < sj
+		}
+		if mi, mj := askNum(g[i][measure]), askNum(g[j][measure]); mi != mj {
+			return mi > mj
+		}
+		return askStr(g[i][key]) < askStr(g[j][key])
+	})
+	var out []map[string]interface{}
+	rank := map[string]int{}
+	for _, row := range g {
+		s := askStr(row["store_code"])
+		if rank[s] < q.limit && len(out) < askMaxStoreRows {
+			rank[s]++
+			row["rank"] = float64(rank[s])
+			out = append(out, row)
+		}
+	}
+	if len(out) == 0 {
+		a.Answer = "No sales " + p.label + q.where() + "."
+		return
+	}
+	top := out[0]
+	name := askStr(top[key])
+	if len(texts) > 0 {
+		name = firstNonEmpty(askStr(top[texts[0]]), name)
+	}
+	a.Answer = fmt.Sprintf("Top %d %s in each of %s %s%s. At %s the first is %s: %s from %s units.", q.limit, many,
+		askPlural(len(rank), "store"), p.label, q.where(), askStr(top["store_name"]), name,
+		askMoney(askNum(top["item_net_amount"])), askQty(askNum(top["sold_qty"])))
+	a.Facts = append(a.Facts, AskFact{"Stores", askQty(float64(len(rank)))}, AskFact{"Sales", askMoney(askSum(g, "item_net_amount"))},
+		AskFact{"Units", askQty(askSum(g, "sold_qty"))})
+	cols := []string{"store_name", "rank", key}
+	cols = append(cols, texts...)
+	a.Columns = askColumns(r.def, map[string]string{"store_name": "Store", "rank": "#"}, append(cols, "sold_qty", "item_net_amount")...)
+	a.Rows = out
+}
+
+// askTopBy is how a top list says its rows (470.2): the column it groups by,
+// the name column beside it, and its words.
+var askTopBy = map[string]struct{ key, name, one, many, best, label string }{
+	"":            {"sku", "item_name", "item", "items", "best seller", "Items"},
+	"design":      {"design_no", "", "design", "designs", "best selling design", "Designs"},
+	"category":    {"category_name", "", "category", "categories", "best selling category", "Categories"},
+	"salesperson": {"salesperson_name", "", "salesperson", "salespeople", "top salesperson", "Salespeople"},
+}
+
+// answerTender is sales by tender type, cash, card or UPI (470.3).
+func (q *askQuery) answerTender(a *AskAnswer) {
+	p := q.periodOr(q.thisMonth)
+	q.periodChip(a, p)
+	r, ok := q.run(a, "cat-sales-tender-summary", q.salesParams(p))
+	if !ok {
+		return
+	}
+	if q.hidden(r.def, "tender_amount") {
+		q.hiddenAnswer(a, "Tender amounts")
+		return
+	}
+	for _, row := range r.rows {
+		if askStr(row["tender_type"]) == "" {
+			row["tender_type"] = "Other"
+		}
+	}
+	g := askGroup(r.rows, []string{"tender_type"}, nil, []string{"tender_amount", "bill_count"})
+	total := askSum(g, "tender_amount")
+	if len(g) == 0 || total == 0 {
+		a.Answer = "No sales " + p.label + q.where() + "."
+		return
+	}
+	var parts []string
+	for _, row := range askHead(g, 4) {
+		amt := askNum(row["tender_amount"])
+		parts = append(parts, fmt.Sprintf("%s %s (%s)", askStr(row["tender_type"]), askMoney(amt), askPct(amt, total)))
+		a.Facts = append(a.Facts, AskFact{askStr(row["tender_type"]), askMoney(amt)})
+	}
+	a.Answer = fmt.Sprintf("Sales by tender %s%s: %s.", p.label, q.where(), strings.Join(parts, ", "))
+	a.Facts = append([]AskFact{{"Total", askMoney(total)}}, a.Facts...)
+	if len(q.named) > 1 {
+		a.Columns = askColumns(r.def, nil, "store_name", "tender_type", "bill_count", "tender_amount")
+		a.Rows = askHead(askGroup(r.rows, []string{"store_code", "tender_type"}, []string{"store_name"}, []string{"tender_amount", "bill_count"}), askMaxRows)
+		return
+	}
+	a.Columns = askColumns(r.def, nil, "tender_type", "bill_count", "tender_amount")
+	a.Rows = askHead(g, q.limit)
+}
+
+// askLocColumns are the Stock by Location report's columns for the built-in
+// locations; the client's own locations share "own_locations".
+var askLocColumns = map[string]string{"MAIN": "main", "INWARD": "inward", "INTRANSIT": "in_transit", "QCHOLD": "qc_hold",
+	"DAMAGE": "damaged", "ONHOLD": "on_hold", "PURCHRET": "purchase_return"}
+
+// answerStockAt is the stock in one stock location, store by store (470.4).
+func (q *askQuery) answerStockAt(a *AskAnswer) {
+	loc := q.location
+	col := askLocColumns[loc.Code]
+	if col == "" {
+		col = "own_locations"
+		a.Points = append(a.Points, "Your own locations are counted together here; Stock on Hand shows each one.")
+	}
+	params := map[string]string{}
+	if q.store != nil {
+		params["store"] = q.store.Code
+	}
+	r, ok := q.run(a, "stock-by-location", params)
+	if !ok {
+		return
+	}
+	rows, ok := q.items(a, r.rows, "", "sku")
+	if !ok {
+		return
+	}
+	g := askGroup(rows, []string{"location_code"}, nil, []string{col})
+	kept := g[:0:0]
+	for _, row := range g {
+		if askNum(row[col]) != 0 {
+			row["store_name"] = q.storeName(askStr(row["location_code"]))
+			kept = append(kept, row)
+		}
+	}
+	if n := q.storesWithout(loc); n > 0 {
+		a.Points = append(a.Points, fmt.Sprintf("%s do not use %s.", askPlural(n, "store"), loc.Name))
+	}
+	if len(kept) == 0 {
+		a.Answer = fmt.Sprintf("Nothing in %s%s.", loc.Name, q.where())
+		return
+	}
+	skus := map[string]bool{}
+	for _, row := range rows {
+		if askNum(row[col]) != 0 {
+			skus[strings.ToLower(askStr(row["sku"]))] = true
+		}
+	}
+	total := askSum(kept, col)
+	a.Answer = fmt.Sprintf("%s units in %s%s, at %s. Most is at %s: %s.", askQty(total), loc.Name, q.where(),
+		askPlural(len(kept), "store"), askStr(kept[0]["store_name"]), askQty(askNum(kept[0][col])))
+	a.Facts = append(a.Facts, AskFact{loc.Name, askQty(total)}, AskFact{"Stores", askQty(float64(len(kept)))},
+		AskFact{"Items", askQty(float64(len(skus)))})
+	a.Columns = askColumns(r.def, map[string]string{"store_name": "Store", "location_code": "Code", col: loc.Name},
+		"store_name", "location_code", col)
+	n := q.limit
+	if n == askDefaultRows {
+		n = askMaxRows
+	}
+	a.Rows = askHead(kept, n)
+}
+
+// storesWithout is how many of the stores asked about do not use loc, so a
+// total across stores is not read as complete when it is not (474.5). Main
+// is in every store.
+func (q *askQuery) storesWithout(loc *askLoc) int {
+	schema, err := db.GetTenantSchema(q.tenantID)
+	if err != nil {
+		return 0
+	}
+	all, err := listStockLocations(db.DB, schema)
+	if err != nil {
+		return 0
+	}
+	var l *StockLocation
+	for i := range all {
+		if all[i].Code == loc.Code {
+			l = &all[i]
+		}
+	}
+	if l == nil || l.Bucket == "available" {
+		return 0
+	}
+	own, err := StoreLocationMatrix(q.tenantID)
+	if err != nil {
+		return 0
+	}
+	list := q.named
+	if len(list) == 0 {
+		list = q.stores
+	}
+	n := 0
+	for _, s := range list {
+		codes, saved := own[s.Code]
+		uses := l.Active && (!saved && l.DefaultForNew)
+		for _, c := range codes {
+			uses = uses || l.Active && c == l.Code
+		}
+		if uses && l.AppliesTo != "Both" && l.AppliesTo != "" && storeKind(schema, s.Code) != l.AppliesTo {
+			uses = false
+		}
+		if !uses {
+			n++
+		}
+	}
+	return n
+}
+
+// askLocations are the client's active stock locations, for reading their
+// names in a question (470.4).
+func askLocations(tenantID string) []askLoc {
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return nil
+	}
+	all, err := listStockLocations(db.DB, schema)
+	if err != nil {
+		return nil
+	}
+	out := make([]askLoc, 0, len(all))
+	for _, l := range all {
+		if l.Active {
+			out = append(out, askLoc{Code: l.Code, Name: l.Name})
+		}
+	}
+	return out
 }
 
 func (q *askQuery) answerTopCustomers(a *AskAnswer) {
@@ -1362,8 +1915,8 @@ func (q *askQuery) netSales(p *askPeriod) (*askRun, float64, float64, float64, e
 
 func (q *askQuery) answerSales(a *AskAnswer) {
 	p := q.periodOr(q.thisMonth)
-	if len(askItemWords(q.item)) > 0 {
-		q.answerItemSales(a, p)
+	// Words that match no item give the whole sales answer (470.6).
+	if len(askItemWords(q.item)) > 0 && q.answerItemSales(a, p) {
 		return
 	}
 	q.periodChip(a, p)
@@ -1402,26 +1955,33 @@ func (q *askQuery) answerSales(a *AskAnswer) {
 }
 
 // answerItemSales is sales of one item or category, from the item lines.
-func (q *askQuery) answerItemSales(a *AskAnswer, p *askPeriod) {
-	q.periodChip(a, p)
+// answerItemSales is the sales of the items a question names. It is false,
+// having said nothing, when the words match no item.
+func (q *askQuery) answerItemSales(a *AskAnswer, p *askPeriod) bool {
 	r, rows, ok := q.salesLines(a, "cat-sales-itemwise-detail", p)
+	if ok && q.missed != "" {
+		a.Source, a.Facts = nil, nil
+		return false
+	}
+	q.periodChip(a, p)
 	if !ok {
-		return
+		return true
 	}
 	if q.hidden(r.def, "item_net_amount") {
 		q.hiddenAnswer(a, "Sales value")
-		return
+		return true
 	}
 	net, units := askSum(rows, "item_net_amount"), askSum(rows, "sold_qty")
 	if len(rows) == 0 {
 		a.Answer = fmt.Sprintf("No sales of %q %s%s.", q.item, p.label, q.where())
-		return
+		return true
 	}
 	a.Answer = fmt.Sprintf("Sales of %q %s%s: %s from %s units.", q.item, p.label, q.where(), askMoney(net), askQty(units))
 	a.Facts = append(a.Facts, AskFact{"Sales", askMoney(net)}, AskFact{"Units", askQty(units)})
 	g := askGroup(rows, []string{"store_code"}, []string{"store_name"}, []string{"item_net_amount", "sold_qty"})
 	a.Columns = askColumns(r.def, nil, "store_name", "store_code", "sold_qty", "item_net_amount")
 	a.Rows = askHead(g, q.limit)
+	return true
 }
 
 func (q *askQuery) answerMargin(a *AskAnswer) {

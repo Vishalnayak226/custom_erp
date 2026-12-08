@@ -125,8 +125,8 @@ func TestSecretScannerDetectsPlantedShapes(t *testing.T) {
 		files = append(files, name)
 	}
 	clean := strings.Join([]string{
-		j("DATABASE_URL=postgres", "://erp:", "CHANGE_ME_STRONG_DB_PASSWORD@localhost:5432/custom_erp"),
-		j("TEST_DATABASE_URL=postgres", "://postgres:", "postgres@localhost:5490/custom_erp"),
+		j("DATABASE_URL=postgres", "://erp:", "CHANGE_ME_STRONG_DB_PASSWORD@localhost:5432/wholeops_erp"),
+		j("TEST_DATABASE_URL=postgres", "://postgres:", "postgres@localhost:5490/wholeops_erp"),
 		j("url := \"postgres", "://\" + user + \":\" + ${DB_PASSWORD} + \"@host\""),
 		j("AWS_ACCESS_KEY_ID=AK", "IA", "IOSFODNN7EXAMPLE"),
 		`"tokenUrl": "/api/public/v1/oauth/token"`,

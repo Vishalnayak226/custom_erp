@@ -1,13 +1,13 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Stage 43.2 - the stale/missing-backup alert, reading Stage 56.9's
@@ -46,7 +46,7 @@ func recordBackupRun(t *testing.T, scope, outcome string, finished time.Time) {
 	}
 	if _, err := db.DB.Exec(`
 		INSERT INTO public.backup_runs (scope, tenant_schema, outcome, file_name, size_bytes, duration_ms, host, started_at, finished_at)
-		VALUES ($1, $2, $3, 'custom_erp_fixture.dump.enc', 1048576, 4200, $4, $5, $5)`,
+		VALUES ($1, $2, $3, 'wholeops_erp_fixture.dump.enc', 1048576, 4200, $4, $5, $5)`,
 		scope, tenant, outcome, backupTestHost, finished); err != nil {
 		t.Fatalf("recording fixture run: %v", err)
 	}

@@ -15,7 +15,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"custom_erp/internal/releasever"
+	"wholeops_erp/internal/releasever"
 )
 
 func main() {

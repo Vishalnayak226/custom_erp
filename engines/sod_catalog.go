@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"sort"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 47.1.6 - segregation-of-duties conflict catalog and administrator

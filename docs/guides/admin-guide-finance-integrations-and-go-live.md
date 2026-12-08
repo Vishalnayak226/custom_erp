@@ -385,6 +385,8 @@ After saving, the sender shows its **Callback URL** (`…/api/v1/crm/hooks/<kind
 
 **4. Before the first real campaign (the pilot).** Add the senders. Add your own number and email to **Test numbers and emails**. Send a **Send a test** from a campaign. Check delivery reports arrive (Messages shows *Delivered*). Then send one small real campaign and reconcile its results with the provider's dashboard. On production only consented customers are messaged, so record consent first (USER_GUIDE §9D.2).
 
+**Under 18 (471.2).** A customer whose date of birth makes them under 18 that day gets no offer, whatever their consent says. This covers CRM campaigns and journeys and the Loyalty birthday and lapsed campaigns. Messages logs the skip as *UNDER_18*, and campaign counts and the **Reachable** tiles leave them out. Bills, order updates and one-time codes still go. A blank or unreadable date counts as an adult. Nothing on the record changes, so offers start again when the customer turns 18.
+
 **5. What runs by itself.** The send worker runs every 20 seconds: it starts approved campaigns, moves journeys on, sends queued messages, marks unanswered sends *Unknown*, and raises the ops alert (hourly at most) for stuck journeys, unknown outcomes, provider failures and budgets used up. Each night it deletes message records past their retention.
 
 #### B.3.23 Credit control on the order (Stage 148.3)

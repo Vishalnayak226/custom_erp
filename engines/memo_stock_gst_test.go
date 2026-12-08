@@ -3,7 +3,7 @@ package engines
 import (
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // memoGSTFixture gives the test store a legal entity in Maharashtra (27) and a

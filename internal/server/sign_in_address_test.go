@@ -2,12 +2,12 @@ package server
 
 import (
 	"bytes"
-	"custom_erp/db"
-	"custom_erp/engines"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 
 	"golang.org/x/crypto/bcrypt"
 )

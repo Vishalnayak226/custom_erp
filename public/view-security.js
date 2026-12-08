@@ -266,7 +266,7 @@ async function drawEmergency(target, again) {
   target.innerHTML = `
     <div class="table-panel s-bb3791">
       <div class="s-9260d3">
-        <select class="form-input s-47b618" data-sec="user">
+        <select class="form-input s-47b618" data-sec="user" aria-label="User">
           <option value="">Choose a user…</option>
           ${users.map(u => `<option value="${esc(u.id)}">${esc(u.username)} · ${esc(u.role)}</option>`).join('')}
         </select>

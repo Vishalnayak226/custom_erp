@@ -450,11 +450,11 @@ function crmRuleHTML(rule, path) {
   const kind = f.Kind;
   let value = '';
   if (kind === 'number') {
-    value = crmSelect(`r-cmp-${path}`, crmCmp, rule.cmp || '>=', 'data-k="cmp"') + crmInput(`r-v-${path}`, rule.value ?? '', 'data-k="value" inputmode="decimal" class="form-input crm-num"') +
-      (rule.cmp === 'between' ? crmInput(`r-v2-${path}`, rule.value2 ?? '', 'data-k="value2" inputmode="decimal" class="form-input crm-num"') : '');
+    value = crmSelect(`r-cmp-${path}`, crmCmp, rule.cmp || '>=', 'data-k="cmp" aria-label="Comparison"') + crmInput(`r-v-${path}`, rule.value ?? '', 'data-k="value" inputmode="decimal" class="form-input crm-num" aria-label="Value"') +
+      (rule.cmp === 'between' ? crmInput(`r-v2-${path}`, rule.value2 ?? '', 'data-k="value2" inputmode="decimal" class="form-input crm-num" aria-label="And"') : '');
   } else if (kind === 'select') {
-    value = (['lifecycle', 'rfm', 'gender'].includes(f.Field) ? crmSelect(`r-cmp-${path}`, [['=', 'is'], ['!=', 'is not']], rule.cmp || '=', 'data-k="cmp"') : '') +
-      crmSelect(`r-v-${path}`, f.Options || [], rule.value || '', 'data-k="value"');
+    value = (['lifecycle', 'rfm', 'gender'].includes(f.Field) ? crmSelect(`r-cmp-${path}`, [['=', 'is'], ['!=', 'is not']], rule.cmp || '=', 'data-k="cmp" aria-label="Comparison"') : '') +
+      crmSelect(`r-v-${path}`, f.Options || [], rule.value || '', 'data-k="value" aria-label="Value"');
   } else if (kind === 'bought') {
     value = `in the last ${crmInput(`r-d-${path}`, rule.days || '', 'data-k="days" inputmode="numeric" class="form-input crm-num" placeholder="days (blank = ever)"')} days
       ${crmInput(`r-cat-${path}`, rule.category || '', 'data-k="category" placeholder="category (optional)"')}
@@ -462,17 +462,17 @@ function crmRuleHTML(rule, path) {
       ${crmInput(`r-it-${path}`, rule.item || '', 'data-k="item" placeholder="item code (optional)"')}
       ${crmInput(`r-st-${path}`, rule.store || '', 'data-k="store" placeholder="store code (optional)"')}`;
   } else if (kind === 'list') {
-    value = `<select class="form-input" data-k="value" data-lists="${crmEsc(rule.value || '')}"><option value="${crmEsc(rule.value || '')}">${crmEsc(rule.value || 'Choose a list')}</option></select>`;
+    value = `<select class="form-input" data-k="value" aria-label="List" data-lists="${crmEsc(rule.value || '')}"><option value="${crmEsc(rule.value || '')}">${crmEsc(rule.value || 'Choose a list')}</option></select>`;
   } else {
-    value = (f.Field !== 'tags' ? crmSelect(`r-cmp-${path}`, [['=', 'is'], ['!=', 'is not']], rule.cmp || '=', 'data-k="cmp"') : '') + crmInput(`r-v-${path}`, rule.value || '', 'data-k="value"');
+    value = (f.Field !== 'tags' ? crmSelect(`r-cmp-${path}`, [['=', 'is'], ['!=', 'is not']], rule.cmp || '=', 'data-k="cmp" aria-label="Comparison"') : '') + crmInput(`r-v-${path}`, rule.value || '', 'data-k="value" aria-label="Value"');
   }
-  return `<div class="crm-rule" data-path="${path}">${crmSelect(`r-f-${path}`, fields.map(x => [x.Field, x.Label]), f.Field, 'data-k="field"')}<span class="crm-rule-value">${value}</span>
+  return `<div class="crm-rule" data-path="${path}">${crmSelect(`r-f-${path}`, fields.map(x => [x.Field, x.Label]), f.Field, 'data-k="field" aria-label="Field"')}<span class="crm-rule-value">${value}</span>
     <button type="button" class="action-btn" data-del="${path}" aria-label="Remove rule">Remove</button></div>`;
 }
 
 function crmGroupHTML(g, path, depth) {
   return `<div class="crm-group" data-gpath="${path}">
-    <div class="crm-group-head">${crmSelect(`g-op-${path}`, [['and', 'All of these'], ['or', 'Any of these']], g.op || 'and', 'data-gk="op"')}
+    <div class="crm-group-head">${crmSelect(`g-op-${path}`, [['and', 'All of these'], ['or', 'Any of these']], g.op || 'and', 'data-gk="op" aria-label="Match"')}
       <label class="crm-check"><input type="checkbox" data-gk="not" ${g.not ? 'checked' : ''}> NOT (exclude these)</label>
       ${depth > 0 ? `<button type="button" class="action-btn" data-del="${path}">Remove group</button>` : ''}</div>
     ${(g.rules || []).map((r, i) => r.group ? crmGroupHTML(r.group, `${path}.${i}`, depth + 1) : crmRuleHTML(r, `${path}.${i}`)).join('')}

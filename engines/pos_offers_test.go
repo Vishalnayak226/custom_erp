@@ -1,11 +1,11 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
+	"wholeops_erp/db"
 )
 
 // TestPOSOffers (Stage 30.7) covers the offer evaluator across all four offer

@@ -1274,18 +1274,36 @@ function parseLineCSV(text, design = false, prices = false) {
   const rows = [];
   String(text || '').split(/\r?\n/).forEach(raw => {
     const line = raw.trim();
-    if (!line) return;
-    const cells = line.split(/[,;\t]/).map(c => c.trim().replace(/^"(.*)"$/, '$1'));
-    rows.push(cells);
+    if (line) rows.push(splitCSVRow(line));
   });
   const q = design ? 2 : 1;
-  if (rows.length && isNaN(parseFloat(rows[0][q]))) rows.shift(); // the header
+  if (rows.length && isNaN(parseFloat(csvNumber(rows[0][q])))) rows.shift(); // the header
   return rows.map(c => {
-    const r = design ? { design: c[0] || '', code: c[1] || '', qty: parseFloat(c[2]) || 0 } : { code: c[0] || '', qty: parseFloat(c[1]) || 0 };
-    if (prices) { r.rate = (c[q + 1] || '').replace(/[₹\s]/g, ''); r.mrp = (c[q + 2] || '').replace(/[₹\s]/g, ''); }
+    const r = design ? { design: c[0] || '', code: c[1] || '', qty: parseFloat(csvNumber(c[2])) || 0 } : { code: c[0] || '', qty: parseFloat(csvNumber(c[1])) || 0 };
+    if (prices) { r.rate = csvNumber(c[q + 1]); r.mrp = csvNumber(c[q + 2]); }
     return r;
   }).filter(r => r.code || r.design);
 }
+// 454.1: one CSV row. A sheet quotes a cell that holds the separator, so a
+// price saved as "₹1,299.00" is one cell; "" inside quotes is a quote.
+function splitCSVRow(line) {
+  const cells = [];
+  let cur = '', quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch !== '"') cur += ch;
+      else if (line[i + 1] === '"') { cur += '"'; i++; }
+      else quoted = false;
+    } else if (ch === '"' && !cur.trim()) { quoted = true; cur = ''; }
+    else if (ch === ',' || ch === ';' || ch === '\t') { cells.push(cur.trim()); cur = ''; }
+    else cur += ch;
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+// A number as a sheet saves it: "₹1,299.00", "1,00,000", " 12 ".
+const csvNumber = v => String(v || '').replace(/[₹,\s]/g, '');
 const notPrice = v => v !== '' && !(Number(v) >= 0);
 
 function openLineUpload({ title = 'Upload lines', template = 'lines', design = false, prices = false, onRows }) {
@@ -1460,12 +1478,31 @@ async function wireNewLocationDefaults(body) {
   }
 }
 
+// 469.1 (user, 2026-12-05: "Facility level will be auto mapped wrt store or
+// warehouse or HO"): on a store's own page too, a blank Level shows its Type,
+// and a Type change moves a Level that was blank or still the old Type. A
+// Level picked by hand (Company, Division, DC) stays. The server fills a
+// blank one the same way on every save (FillLocationLevel).
+function wireLocationLevelFollowsType(body) {
+  const type = body.querySelector('[name="type"]');
+  const level = body.querySelector('select[name="level"]');
+  if (!type || !level || level.disabled) return;
+  const offered = v => v && [...level.options].some(o => o.value === v);
+  let was = type.value;
+  if (!level.value && offered(was)) level.value = was;
+  type.addEventListener('change', () => {
+    if ((!level.value || level.value === was) && offered(type.value)) level.value = type.value;
+    was = type.value;
+  });
+}
+
 // Stage 123.3 (user, 2026-10-19: "I want to edit user's code of store";
 // decided 2026-10-21): an admin types a store's own code on its Edit form.
 // Saving with a new code first renames the store everywhere it is used
 // (engines/location_code_change.go), after a confirm that says how much
 // points at it; the rest of the form then saves under the new code.
 function wireLocationCodeEdit(body, record) {
+  wireLocationLevelFollowsType(body); // 469.1: every edit form of a store passes here
   const input = body.querySelector('input[name="code"]');
   if (!input || !record?.id || !isAdminRoleName(localStorage.getItem('erp_role'))) return;
   input.readOnly = false;
@@ -1557,5 +1594,5 @@ function wireLocationRegion(body) {
 
 export { openDatePicker, closeDatePicker, openQuickCreateDialog, openCustomerForm, attachSmartHSNPicker, wireAttributeDefForm, attachFieldSuggestList,
   isStateFieldName, isStateCodeFieldName, buildStateSelect, fieldChecksumOK, fillStateFromTaxId, taxIdLabel,
-  loadMasterCodeSeries, masterCodeSetupRow, readMasterCodeFormat, groupFormSections, attachVariantOptionsEditor, openLineUpload,
+  loadMasterCodeSeries, masterCodeSetupRow, readMasterCodeFormat, groupFormSections, attachVariantOptionsEditor, openLineUpload, parseLineCSV,
   wireLocationCostCenter, wireLocationRegion, wireNewLocationDefaults, wireLocationCodeEdit, changeLocationCodeBeforeSave };

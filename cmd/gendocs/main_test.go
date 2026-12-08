@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/internal/docgen"
-	"custom_erp/internal/server"
+	"wholeops_erp/internal/docgen"
+	"wholeops_erp/internal/server"
 )
 
 func TestReferenceOutputsStayUnderExplicitRoot(t *testing.T) {

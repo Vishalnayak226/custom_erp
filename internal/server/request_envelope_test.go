@@ -3,7 +3,6 @@ package server
 import (
 	"bytes"
 	"context"
-	"custom_erp/db"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
@@ -14,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"wholeops_erp/db"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -385,6 +385,19 @@ func TestRequestEnvelopePassesLargeLegitimatePayloads(t *testing.T) {
 		// Only the sheet route takes a raw CSV body; the switch route stays JSON.
 		if rec, probe := send("/api/v1/oms/online-selling/stock-sync", "sku,channel,stock\r\nA,AMAZON,on\r\n"); probe.reached || rec.Code != http.StatusUnsupportedMediaType {
 			t.Errorf("text/csv on the JSON switch route must be refused with 415, got %d", rec.Code)
+		}
+	})
+
+	t.Run("label print of 100 stickers as one PDF (472.12)", func(t *testing.T) {
+		// 100 labels measured 2,942,700 bytes of request (2026-12-05); the PDF is one base64 string.
+		pdf := strings.Repeat("JVBERi0xLjQK", 2_950_000/12)
+		doc, _ := json.Marshal(map[string]interface{}{"job_type": "Document", "document_ref": "GRN-ENV", "copies": 1, "data_base64": pdf, "doc_format": "pdf"})
+		rec, probe := envelopeDo(t, token, jsonReq(http.MethodPost, "/api/v1/print/agent/payload", string(doc)))
+		if !probe.reached || rec.Code != http.StatusOK {
+			t.Fatalf("a %d-byte 100-label print must reach the handler, got %d %s", len(doc), rec.Code, rec.Body.String())
+		}
+		if rec, _ := envelopeDo(t, token, jsonReq(http.MethodPost, "/api/v1/doc/Item", string(doc))); rec.Code != http.StatusRequestEntityTooLarge {
+			t.Errorf("the same body on a default route must hit the 2 MiB cap, got %d", rec.Code)
 		}
 	})
 

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 47.13.4: stewardship of product attributes. One register entry per

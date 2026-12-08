@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/engines"
+	"wholeops_erp/engines"
 )
 
 // Stage 38 - the public API boundary.
@@ -363,12 +363,15 @@ func publicAPIMiddleware(requiredScope string, next http.HandlerFunc) http.Handl
 			return
 		}
 		// Stage 73.1.9: GL rows this call posts name the API key, not a user.
+		// The slot goes back from a defer so a handler panic returns it too
+		// (483.2); a leaked slot stays taken until restart, and enough of them
+		// shed every later call for the client.
 		func() {
+			defer tenantConcurrency.release(tenantID, false)
 			defer engines.BindPostingActor(engines.PostingActor{
 				PostedBy: "service:api-key:" + credential.KeyPrefix, SourceCommand: r.Method + " " + r.URL.Path})()
 			next.ServeHTTP(rec, r)
 		}()
-		tenantConcurrency.release(tenantID, false)
 
 		if claimed {
 			if rec.truncated {

@@ -12,7 +12,7 @@ import (
 	"fmt"
 	"strings"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // LineSubstitute is the item set as a line's substitute, or "".

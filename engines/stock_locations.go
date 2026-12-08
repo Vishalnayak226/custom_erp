@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 
 	"github.com/lib/pq"
 )
@@ -560,6 +560,7 @@ type LocationQty struct {
 	Qty      int    `json:"qty"`
 	Sellable bool   `json:"sellable"`
 	Enabled  bool   `json:"enabled"`
+	Bucket   string `json:"-"` // 459.2: how the catalog reports place its quantity
 }
 
 type bucketRow struct {

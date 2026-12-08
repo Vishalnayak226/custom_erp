@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 47.14.3: no dashboard figure ships without its contract. Every

@@ -1,11 +1,11 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"fmt"
 	"strconv"
 	"strings"
 	"unicode"
+	"wholeops_erp/db"
 )
 
 // Stage 108 (user, 2026-10-19, New Location form): "Short Code Suggested and
@@ -45,6 +45,39 @@ func SuggestLocationShortCode(name string) string {
 		code = code[:4]
 	}
 	return strings.ToUpper(string(code))
+}
+
+// FillLocationLevel (469.1, user 2026-12-05: "Facility level will be auto
+// mapped wrt store or warehouse or HO") gives a location saved with no Level
+// its Type as Level - Store, Warehouse or HO. ValidateDocument runs it on
+// every save of the merged record, so the forms, the API, an import and the
+// Setup Workbook all get it. A Level already set (Company, Division, DC
+// included) stays, and so does a blank one when the tenant's Level list does
+// not offer the Type. Older stores catch up through the location-level Heal.
+func FillLocationLevel(docData map[string]interface{}, fields []FieldMeta) {
+	if strings.TrimSpace(strField(docData, "level")) != "" {
+		return
+	}
+	typ := strings.TrimSpace(strField(docData, "type"))
+	if typ == "" {
+		return
+	}
+	for _, f := range fields {
+		if f.Fieldname == "level" && optionOffered(f.Options, typ) {
+			docData["level"] = typ
+			return
+		}
+	}
+}
+
+// optionOffered says whether a Select field's comma-separated options hold v.
+func optionOffered(options, v string) bool {
+	for _, o := range strings.Split(options, ",") {
+		if strings.TrimSpace(o) == v {
+			return true
+		}
+	}
+	return false
 }
 
 // PrepareNewLocationCodes fills a new location's blank Short Code (the

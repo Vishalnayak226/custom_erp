@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // A method the generic document endpoint does not offer (PUT, PATCH) is a

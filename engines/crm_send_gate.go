@@ -3,7 +3,6 @@ package engines
 import (
 	"context"
 	"crypto/md5"
-	"custom_erp/db"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
@@ -15,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Stage 101.9 - the send gate (the blueprint's M14, M36, M37 budgets): the one
@@ -74,6 +74,7 @@ var CRMReasonLabels = map[string]string{
 	"CHANNEL_OPT_OUT":       "The customer stopped this channel",
 	"TOPIC_OPT_OUT":         "The customer said no to this kind of message",
 	"NO_CONSENT":            "No recorded consent for offers on this channel",
+	"UNDER_18":              "The customer is under 18 - no offers", // 471.2
 	"CONSENT_WITHDRAWN":     "Consent was withdrawn before it was sent",
 	"SUPPRESSED_ERASED":     "This address belonged to an erased customer",
 	"SUPPRESSED_BOUNCED":    "This email address bounced",

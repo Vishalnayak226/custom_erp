@@ -165,7 +165,11 @@ function Wait-BoardHeavyTurn {
     # in line: ask 369's waited 120 min on 2026-12-02 while 402, 422 and 407, started later, ran.
     # -Jump (the real release) leaves no ticket and goes ahead of the line, but still waits for
     # the job that is running. The wait lines go to the caller's output every 2 minutes.
-    param([string]$Ask, [string]$By, [datetime]$Deadline, [ref]$GaveUp, [switch]$Jump)
+    # -HoldMinutes (468.5) writes an end time into the lock: past it, waiters treat the lock as
+    # stale, so a stalled map redraw or doc run cannot hold the line for good. Taking the lock sets
+    # ERP_HEAVY_HOLDER, so the holder's own children (the release's update-docs, a ready check's
+    # brain step) run without waiting for a turn their parent already holds.
+    param([string]$Ask, [string]$By, [datetime]$Deadline, [ref]$GaveUp, [switch]$Jump, [int]$HoldMinutes = 0)
     $GaveUp.Value = $null
     New-Item -ItemType Directory -Force -Path $script:BoardDir | Out-Null
     $lockPath = Join-Path $script:BoardDir 'heavy.lock'
@@ -205,13 +209,17 @@ function Wait-BoardHeavyTurn {
             $owner = $null
             if (Test-Path -LiteralPath $lockPath) {
                 try { $owner = Get-Content -LiteralPath $lockPath -Raw | ConvertFrom-Json } catch { }
-                if (-not $owner -or -not (Test-BoardPidAlive $owner.pid)) { Remove-Item -LiteralPath $lockPath -Force -ErrorAction SilentlyContinue; $owner = $null }
+                $expired = $owner -and $owner.until -and ([datetime]$owner.until -lt (Get-Date))
+                if (-not $owner -or -not (Test-BoardPidAlive $owner.pid) -or $expired) { Remove-Item -LiteralPath $lockPath -Force -ErrorAction SilentlyContinue; $owner = $null }
             }
             if (-not $busy.Count -and -not $owner -and $ahead -eq 0) {
                 try {
                     $fs = [IO.File]::Open($lockPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write)
-                    $b = [Text.Encoding]::UTF8.GetBytes((@{ pid = $PID; ask = $Ask; by = $By; at = (Get-Date).ToString('o') } | ConvertTo-Json -Compress))
+                    $info = @{ pid = $PID; ask = $Ask; by = $By; at = (Get-Date).ToString('o') }
+                    if ($HoldMinutes -gt 0) { $info.until = (Get-Date).AddMinutes($HoldMinutes).ToString('o') }
+                    $b = [Text.Encoding]::UTF8.GetBytes(($info | ConvertTo-Json -Compress))
                     $fs.Write($b, 0, $b.Length); $fs.Dispose()
+                    $env:ERP_HEAVY_HOLDER = "$PID"
                     return
                 } catch { }
             }
@@ -229,5 +237,44 @@ function Wait-BoardHeavyTurn {
         }
     } finally {
         if ($ticket) { Remove-Item -LiteralPath $ticket -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+function Test-BoardHeavyTurnNeeded {
+    # 468.5: true when a heavy script must first wait for the heavy-job turn - not when a turn
+    # holder (the release, a ready check, another heavy script) started it, and not in CI.
+    if ($env:ERP_HEAVY_HOLDER -and (Test-BoardPidAlive $env:ERP_HEAVY_HOLDER)) { return $false }
+    if ($env:CI -or $env:GITHUB_ACTIONS) { return $false }
+    return $true
+}
+
+function Invoke-InHeavyTurn {
+    # 468.5 (owner: "why it is reheating so much"): runs a heavy script - the code-map redraw,
+    # the doc regeneration, a Guide run - inside the same one-at-a-time turn as the ready check
+    # and the release, so they no longer pile up on the CPU. The script calls this when
+    # Test-BoardHeavyTurnNeeded says so; this waits for the turn (-Jump: ahead of the line, for
+    # a run the owner is watching), reruns the script in a child pwsh with the same parameters,
+    # frees the lock and returns the child's exit code for the script to exit with.
+    param([Parameter(Mandatory)][string]$By, [Parameter(Mandatory)][string]$Script, [hashtable]$Bound = @{},
+        [int]$WaitMinutes = 90, [int]$HoldMinutes = 60, [switch]$Jump)
+    $p = @{}
+    foreach ($k in $Bound.Keys) { $v = $Bound[$k]; $p[$k] = if ($v -is [switch]) { $v.IsPresent } else { $v } }
+    $why = $null
+    Wait-BoardHeavyTurn -By $By -Deadline (Get-Date).AddMinutes($WaitMinutes) -GaveUp ([ref]$why) -Jump:$Jump -HoldMinutes $HoldMinutes | Out-Host
+    if ($why) {
+        Write-Host "$By did not start: no heavy-job turn within $WaitMinutes min ($why). Run it again; it keeps its place in line for 60 min."
+        return 3
+    }
+    $lockPath = Join-Path $script:BoardDir 'heavy.lock'
+    try {
+        $json = ($p | ConvertTo-Json -Compress -Depth 5) -replace "'", "''"
+        $cmd = "`$p = '$json' | ConvertFrom-Json -AsHashtable; `$global:LASTEXITCODE = 0; & '$($Script -replace "'", "''")' @p; exit `$LASTEXITCODE"
+        & pwsh -NoProfile -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))) | Out-Host
+        return $LASTEXITCODE
+    } finally {
+        # Free the lock only while it is still ours: past -HoldMinutes another job may hold it.
+        $owner = $null; try { $owner = Get-Content -LiteralPath $lockPath -Raw -ErrorAction Stop | ConvertFrom-Json } catch { }
+        if ($owner -and "$($owner.pid)" -eq "$PID") { Remove-Item -LiteralPath $lockPath -Force -ErrorAction SilentlyContinue }
+        $env:ERP_HEAVY_HOLDER = $null
     }
 }

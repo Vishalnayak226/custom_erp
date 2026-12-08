@@ -1,10 +1,10 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"fmt"
 	"strings"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Stage 55.17a - marketing consent. The rule (user, 2026-10-18): no consent,
@@ -38,13 +38,46 @@ func consentField(channel string) string {
 
 // marketingConsentSQL is the SQL test that the Customer row under alias has
 // agreed to offers on channel. A tick from the form is a JSON true; a CSV
-// import may write "Yes" / "1"; both count. An unknown channel is FALSE.
+// import may write "Yes" / "1"; both count. An unknown channel is FALSE. A
+// customer under 18 has not agreed, whatever the tick says (471.2).
 func marketingConsentSQL(alias, channel string) string {
 	f := consentField(channel)
 	if f == "" {
 		return "FALSE"
 	}
-	return fmt.Sprintf(`LOWER(COALESCE(%s.data->>'%s', '')) IN ('true', '1', 'yes', 'on')`, alias, f)
+	return fmt.Sprintf(`(LOWER(COALESCE(%s.data->>'%s', '')) IN ('true', '1', 'yes', 'on') AND %s)`, alias, f, notUnder18SQL(alias))
+}
+
+// Item 471.2 (owner, 2026-12-05: "approved") - no offers to a customer under
+// 18. India's DPDP Act, s.9, needs a parent's verifiable consent before a
+// child's data is used and bars targeted advertising at children, so a
+// child's own tick is not consent. Age comes from date_of_birth (YYYY-MM-DD).
+// No date, or one that does not read as a date, counts as an adult; a date
+// after today is a typing slip, not a child. Service messages (bills, orders,
+// one-time codes) are not offers and still go.
+
+// customerUnder18 reports whether a Customer's date_of_birth makes them under
+// 18 on day. Its SQL twin is notUnder18SQL.
+func customerUnder18(customer map[string]interface{}, day time.Time) bool {
+	s := strField(customer, "date_of_birth")
+	if len(s) < 10 {
+		return false
+	}
+	dob, err := time.Parse("2006-01-02", s[:10])
+	if err != nil {
+		return false
+	}
+	y, m, d := day.Date()
+	today := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	return !dob.After(today) && dob.AddDate(18, 0, 0).After(today)
+}
+
+// notUnder18SQL is TRUE unless the Customer row under alias is under 18 on
+// the client's day, as customerUnder18 reads it.
+func notUnder18SQL(alias string) string {
+	return fmt.Sprintf(`NOT COALESCE(CASE WHEN %[1]s.data->>'date_of_birth' ~ '^\d{4}-\d{2}-\d{2}' THEN
+		substr(%[1]s.data->>'date_of_birth', 1, 10)::date > (public.erp_today() - interval '18 years')::date
+		AND substr(%[1]s.data->>'date_of_birth', 1, 10)::date <= public.erp_today() END, FALSE)`, alias)
 }
 
 // HasMarketingConsent reports whether a Customer record agreed to offers on

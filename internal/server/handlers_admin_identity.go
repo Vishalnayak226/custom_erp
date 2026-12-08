@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 
 	"golang.org/x/crypto/bcrypt"
 )

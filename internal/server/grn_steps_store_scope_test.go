@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // TestGRNStepsRefuseAnotherStoresReceipt (439.3): Guide `storescope` opened and

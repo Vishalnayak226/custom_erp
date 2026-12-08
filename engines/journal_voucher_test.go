@@ -1,9 +1,9 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"testing"
 	"time"
+	"wholeops_erp/db"
 )
 
 func TestJournalVoucherLifecycle(t *testing.T) {
@@ -150,7 +150,7 @@ func TestJournalVoucherLifecycle(t *testing.T) {
 		}
 
 		var spawnedCount int
-		if err := db.DB.QueryRow("SELECT COUNT(*) FROM "+schema+".documents WHERE doctype='JournalVoucher' AND status='Draft' AND data->>'narration' = 'TEST-JV recurring rent'").Scan(&spawnedCount); err != nil {
+		if err := db.DB.QueryRow("SELECT COUNT(*) FROM " + schema + ".documents WHERE doctype='JournalVoucher' AND status='Draft' AND data->>'narration' = 'TEST-JV recurring rent'").Scan(&spawnedCount); err != nil {
 			t.Fatalf("query spawned instances: %v", err)
 		}
 		if spawnedCount != 1 {
@@ -160,7 +160,7 @@ func TestJournalVoucherLifecycle(t *testing.T) {
 		// A second run on the same tick should not spawn a duplicate -
 		// next_run_date has already moved past today.
 		runRecurringJournalsForSchema(schema)
-		if err := db.DB.QueryRow("SELECT COUNT(*) FROM "+schema+".documents WHERE doctype='JournalVoucher' AND status='Draft' AND data->>'narration' = 'TEST-JV recurring rent'").Scan(&spawnedCount); err != nil {
+		if err := db.DB.QueryRow("SELECT COUNT(*) FROM " + schema + ".documents WHERE doctype='JournalVoucher' AND status='Draft' AND data->>'narration' = 'TEST-JV recurring rent'").Scan(&spawnedCount); err != nil {
 			t.Fatalf("query spawned instances (2nd run): %v", err)
 		}
 		if spawnedCount != 1 {

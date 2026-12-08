@@ -13,8 +13,8 @@ import (
 	"net/http"
 	"strings"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // bpSendTo reads Apply's "Send to" store: its id and name, or "" to keep the

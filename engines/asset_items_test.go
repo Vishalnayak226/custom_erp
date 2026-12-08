@@ -1,10 +1,10 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"errors"
 	"testing"
+	"wholeops_erp/db"
 )
 
 // TestFixedAssetItem is Stage 57.8: a Fixed Asset item bought on a PO is
@@ -149,7 +149,7 @@ func TestFixedAssetItem(t *testing.T) {
 			t.Errorf("OMS order: want ASSET-0273, got %v", err)
 		}
 		var orders int
-		_ = db.DB.QueryRow("SELECT COUNT(*) FROM "+schema+".documents WHERE doctype = 'SalesOrder' AND data->>'channel_order_id' = 'TEST578-ORDER'").Scan(&orders)
+		_ = db.DB.QueryRow("SELECT COUNT(*) FROM " + schema + ".documents WHERE doctype = 'SalesOrder' AND data->>'channel_order_id' = 'TEST578-ORDER'").Scan(&orders)
 		if orders != 0 {
 			t.Errorf("no order may be created for a fixed asset, found %d", orders)
 		}

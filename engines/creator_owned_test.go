@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // 370.7: a role that does not manage views lists the default for everyone,

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // 215.19: a B2B till bill gets an IRN through the same engine as a sales

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 func printerHealState(t *testing.T, tenant string) HealState {

@@ -8,6 +8,15 @@
 let askLast = null;
 let askExamples = null;
 
+// 470.1: fill-in questions under the box, asked for on each pause in typing
+// (GET .../ask?hints=1, rules only, no report runs); an empty box shows the
+// three usual ones (474.1). A late reply to older text is dropped; hints are
+// a help, so a failed call shows nothing.
+let askHintTimer = 0;
+let askHintSeq = 0;
+let askHintAsked = null;
+const askSlotNames = { n: 'How many', rows: 'Count by', rank: 'Rank by', store: 'Store', period: 'Period', topic: 'Question', location: 'Location', item: 'Item' };
+
 const askEsc = v => escapeHTMLText(v == null ? '' : String(v));
 
 function askCell(v, col) {
@@ -56,12 +65,48 @@ function renderAskAnswer(box, a) {
   box.innerHTML = parts.join('');
 }
 
+// The question a hint row makes with its picks as chosen.
+function askHintText(row) {
+  return [...row.querySelectorAll('[data-part]')]
+    .map(el => (el.tagName === 'SELECT' ? el.value : el.textContent).trim())
+    .filter(Boolean).join(' ');
+}
+
+function renderAskHints(root, hints) {
+  const box = root.querySelector('#ask-hints');
+  if (!box) return;
+  if (!hints || !hints.length) { box.hidden = true; box.innerHTML = ''; return; }
+  box.innerHTML = hints.map(h => `<div class="ask-hint">${(h.parts || []).map(p => p.slot
+    ? `<select class="ask-hint-pick" data-part aria-label="${askEsc(askSlotNames[p.slot] || p.slot)}">${(p.options || []).map(o =>
+      `<option value="${askEsc(o.value)}"${o.value === p.value ? ' selected' : ''}>${askEsc(o.label)}</option>`).join('')}</select>`
+    : `<span class="ask-hint-word" data-part>${askEsc(p.text)}</span>`).join('')}<button type="button" class="btn btn-secondary ask-hint-go" data-hint-go>Ask</button></div>`).join('');
+  box.hidden = false;
+}
+
+function askHintsSoon(root, now) {
+  clearTimeout(askHintTimer);
+  const q = root.querySelector('#ask-q').value.trim();
+  if (q === askHintAsked) return;
+  askHintTimer = setTimeout(async () => {
+    const seq = ++askHintSeq;
+    try {
+      const res = await apiFetch(`/api/v1/reports/ask?hints=1&q=${encodeURIComponent(q)}`);
+      if (!res || !res.ok || seq !== askHintSeq || !root.isConnected) return;
+      const data = await res.json();
+      if (seq !== askHintSeq) return;
+      askHintAsked = q;
+      renderAskHints(root, data.hints);
+    } catch (e) { /* the box works without hints */ }
+  }, now ? 0 : 400);
+}
+
 async function askQuestion(root, question) {
   const input = root.querySelector('#ask-q');
   const box = root.querySelector('#ask-answer');
   const q = (question || '').trim();
   if (!q) { input.focus(); return; }
   input.value = q;
+  askHintsSoon(root);
   root.querySelector('#ask-examples').hidden = true;
   box.innerHTML = '<p class="ask-wait">Looking it up&hellip;</p>';
   const button = root.querySelector('#ask-go');
@@ -74,6 +119,8 @@ async function askQuestion(root, question) {
     if (!box.isConnected) return;
     askLast = { q, answer };
     renderAskAnswer(box, answer);
+    // A question Ask could not read comes back with its fill-in questions.
+    if (answer.hints && answer.hints.length) { clearTimeout(askHintTimer); askHintSeq++; askHintAsked = q; renderAskHints(root, answer.hints); }
   } catch (e) {
     if (box.isConnected) box.innerHTML = '<p class="ask-wait">Could not answer that. Try again.</p>';
   } finally {
@@ -87,16 +134,30 @@ async function renderAskTab(panel, openReport) {
   panel.classList.add('ask-panel');
   panel.innerHTML = `
     <form class="ask-form" id="ask-form" role="search">
-      <input type="search" id="ask-q" class="form-input" maxlength="300" autocomplete="off" placeholder="Ask a question" aria-label="Question">
+      <input type="search" id="ask-q" class="form-input" maxlength="2000" autocomplete="off" placeholder="Ask a question" aria-label="Question">
       <button type="submit" class="btn btn-primary" id="ask-go">Ask</button>
     </form>
+    <div class="ask-hints" id="ask-hints" hidden></div>
     <div class="ask-chips" id="ask-examples">${askExamples ? askChips(askExamples) : ''}</div>
     <div id="ask-answer" aria-live="polite"></div>`;
   panel.querySelector('#ask-form').addEventListener('submit', e => {
     e.preventDefault();
     askQuestion(panel, panel.querySelector('#ask-q').value);
   });
+  const input = panel.querySelector('#ask-q');
+  input.addEventListener('input', () => askHintsSoon(panel));
+  // Tab puts the first fill-in question in the box; the next Tab moves on.
+  input.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || e.shiftKey) return;
+    const row = panel.querySelector('#ask-hints:not([hidden]) .ask-hint');
+    const text = row && askHintText(row);
+    if (!text || text === input.value.trim()) return;
+    e.preventDefault();
+    input.value = text;
+  });
   panel.addEventListener('click', e => {
+    const go = e.target.closest('[data-hint-go]');
+    if (go) { askQuestion(panel, askHintText(go.closest('.ask-hint'))); return; }
     const chip = e.target.closest('[data-ask]');
     if (chip) { askQuestion(panel, chip.dataset.ask); return; }
     const link = e.target.closest('[data-ask-report]');
@@ -111,6 +172,8 @@ async function renderAskTab(panel, openReport) {
     panel.querySelector('#ask-examples').hidden = true;
     renderAskAnswer(panel.querySelector('#ask-answer'), askLast.answer);
   }
+  askHintAsked = null;
+  askHintsSoon(panel, true);
   panel.querySelector('#ask-q').focus();
   if (!askExamples) {
     try {

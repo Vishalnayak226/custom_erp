@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // 320.1: with Send to, one upload makes the PO, receives the bill and takes

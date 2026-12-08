@@ -42,7 +42,7 @@ func ConnStringFromEnv() string {
 	if connStr := os.Getenv("DATABASE_URL"); connStr != "" {
 		return connStr
 	}
-	return "postgres://postgres@localhost:5435/custom_erp?sslmode=disable"
+	return "postgres://postgres@localhost:5435/wholeops_erp?sslmode=disable"
 }
 
 // InitDB initializes the global connection pool. Production calls this
@@ -87,7 +87,7 @@ func InitDB(connStr string) {
 // a customer name, a vendor name, a product description - hard-fails the
 // INSERT with a raw Postgres encoding error the moment someone types one
 // in, anywhere in this application. The application's own databases were
-// converted (custom_erp and custom_erp_test are UTF8 + ICU en-US as of
+// converted (wholeops_erp and wholeops_erp_test are UTF8 + ICU en-US as of
 // 2026-08-13), but the remedy is worth stating precisely, because the
 // earlier version of this comment overstated it as "recreate every
 // database", which is not what it takes:

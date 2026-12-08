@@ -11,9 +11,9 @@ import (
 	"os"
 	"time"
 
-	"custom_erp/db"
-	"custom_erp/engines"
-	"custom_erp/internal/server"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
+	"wholeops_erp/internal/server"
 )
 
 func main() {

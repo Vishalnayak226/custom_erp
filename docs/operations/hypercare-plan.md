@@ -81,9 +81,9 @@ Tighter than the runbook's steady-state targets; they revert on exit.
    went live 2026-08-07 (`0 2 * * *` as `erp`); before that there was nothing to
    check, which is why this step existed on paper for weeks without failing.
    ```
-   ssh root@<box> 'ls -lt /opt/erp/backups/custom_erp_*.dump.enc | head -3; tail -20 /var/log/erp-backup.log'
+   ssh root@<box> 'ls -lt /opt/erp/backups/wholeops_erp_*.dump.enc | head -3; tail -20 /var/log/erp-backup.log'
    ```
-   Expect a `custom_erp_<yesterday>T02*.dump.enc` at the top and a matching
+   Expect a `wholeops_erp_<yesterday>T02*.dump.enc` at the top and a matching
    `backup complete:` line. **An empty or unchanged log is itself the alarm** —
    a successful run appends one line per night, so no new line means the job did
    not run at all, which is a different failure from one that errored.

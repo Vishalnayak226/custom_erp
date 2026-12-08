@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 106.4 (user, 2026-10-19: "Everything should be editable" - Stock

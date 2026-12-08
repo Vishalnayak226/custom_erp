@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 130.9 (72.D d, user decision 2026-10-22): sellable / stocked per

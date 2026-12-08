@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 func partTestOpen(t *testing.T, schema, id string) float64 {

@@ -26,8 +26,8 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 const usage = `tenantctl - tenant provisioning and deprovisioning (Stage 49.1.5)

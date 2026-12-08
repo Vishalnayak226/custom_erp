@@ -181,6 +181,36 @@ verify_release_signature() {
 }
 verify_release_signature
 
+# --- 480.3: the database's one-time rename, custom_erp -> wholeops_erp, done
+# by rename_database.sh while the live build keeps serving (a few seconds
+# stopped). It does nothing once erp.env names wholeops_erp. If the live build
+# is not healthy on the renamed database, the rename is undone and the deploy
+# refused, so nothing is swapped on top of a changed database name.
+if [ -f "$REMOTE_DIR/deploy/rename_database.sh" ]; then
+  rename_rc=0
+  rename_out="$(bash "$REMOTE_DIR/deploy/rename_database.sh" 2>&1)" || rename_rc=$?
+  printf '%s\n' "$rename_out"
+  if [ "$rename_rc" -eq 1 ]; then
+    alert_ops "deploy of $DEPLOY_COMMIT: the database rename failed and could not be put back - needs a human now. $rename_out"
+    echo DEPLOY-ROLLBACK-FAILED
+    exit 1
+  elif [ "$rename_rc" -ne 0 ]; then
+    alert_ops "deploy of $DEPLOY_COMMIT REFUSED before the swap: the database rename was undone. $rename_out"
+    echo DEPLOY-REFUSED
+    exit 1
+  fi
+  if printf '%s\n' "$rename_out" | grep -q '^RENAME-DONE'; then
+    set -a; . "${ERP_ENV_FILE:-/etc/erp/erp.env}"; set +a
+    if ! wait_healthy; then
+      rename_rc=0
+      bash "$REMOTE_DIR/deploy/rename_database.sh" revert || rename_rc=$?
+      alert_ops "deploy of $DEPLOY_COMMIT REFUSED before the swap: the live build was not healthy on the renamed database, so the rename was undone (rc $rename_rc)."
+      if [ "$rename_rc" -eq 1 ]; then echo DEPLOY-ROLLBACK-FAILED; else echo DEPLOY-REFUSED; fi
+      exit 1
+    fi
+  fi
+fi
+
 # --- Snapshot the pre-deploy release before touching anything. db/ is
 # deliberately not snapshotted: migrations are additive and applied below
 # with the new binary regardless of whether the swap that follows succeeds,

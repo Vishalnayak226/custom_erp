@@ -50884,12 +50884,32 @@
           "sensitive": false
         },
         {
+          "key": "txn_name",
+          "label": "Transaction",
+          "sensitive": false
+        },
+        {
           "key": "item_id",
           "label": "SKU",
           "sensitive": false
         },
         {
+          "key": "barcode",
+          "label": "Barcode",
+          "sensitive": false
+        },
+        {
+          "key": "design",
+          "label": "Design",
+          "sensitive": false
+        },
+        {
           "key": "warehouse_id",
+          "label": "Store",
+          "sensitive": false
+        },
+        {
+          "key": "stock_location",
           "label": "Location",
           "sensitive": false
         },
@@ -50962,13 +50982,13 @@
       "params": [
         {
           "key": "sku",
-          "label": "SKU (optional)",
+          "label": "Barcode, combination or design (optional)",
           "type": "text",
           "required": false
         },
         {
           "key": "location_code",
-          "label": "Location (optional)",
+          "label": "Store (optional)",
           "type": "text",
           "required": false,
           "multi": true

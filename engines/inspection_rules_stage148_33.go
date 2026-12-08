@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 148.33: inspection asked for by rule. With the setting on, a goods

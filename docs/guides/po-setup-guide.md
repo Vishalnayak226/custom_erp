@@ -210,7 +210,7 @@ Create these in this order. Each one uses the one before it.
 
 | Category | Used when |
 |---|---|
-| **Cancellation** | **Short-closing** a PO the vendor will not complete. Short-close cannot be done without one. |
+| **Cancellation** | **Short-closing** a PO the vendor will not complete, and **Cancel** on the PO list. Short-close, and Cancel on a part-received PO, cannot be done without one; Cancel on a PO with nothing received also takes a typed reason. |
 | **Goods Receipt Rejection** | Units rejected at the GRN. |
 | **Goods Receipt Damage** | Units damaged at the GRN. |
 | **Purchase Return** | Sending goods back to the vendor. |

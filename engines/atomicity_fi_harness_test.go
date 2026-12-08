@@ -11,11 +11,11 @@ package engines
 // several callers and checks the effect is still exactly once.
 
 import (
-	"custom_erp/db"
-	"custom_erp/internal/testfault"
 	"fmt"
 	"sync"
 	"testing"
+	"wholeops_erp/db"
+	"wholeops_erp/internal/testfault"
 )
 
 // fiEnv is a unique slice of the shared tenant: every id carries marker, so a

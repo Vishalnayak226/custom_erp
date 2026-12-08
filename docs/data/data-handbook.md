@@ -9,10 +9,11 @@ audience: [data-stewards, implementation, engineering, privacy, security, operat
 applies_to: approved tenant master-data domains, migration packages, retention decisions and dictionary projections
 authority: proposed-policy
 confidentiality: internal
-last_verified: 2026-09-07
-review_by: 2026-10-07
+last_verified: 2026-12-08
+review_by: 2027-03-08
 supersedes: [DATA-MDM-001, DATA-IMPORT-001, DATA-LIFE-001, DOC-DATA-004]
 superseded_by: none
+verification_scope: links, the capture and generation commands and stage references checked against the tree and the tracker on 2026-12-08 (ask 489); owner approval pending
 ---
 
 # Data handbook
@@ -75,14 +76,14 @@ purpose and access class; the retention owner decides expiry and legal holds.
 
 Existing entry points include [CSV import](../../engines/import.go) and
 [PIM import tests](../../engines/pim_import_test.go). These are implementation references,
-not proof that all dirty 10k/100k packages or every domain rerun already pass. Stage 47.13
-owns the remaining hardening and executable acceptance.
+not proof that all dirty 10k/100k packages or every domain rerun already pass. Stage 47.13's
+hardening is built.
 
 ## Data lifecycle and retention decisions
 
 This section defines the decision record, not legal retention durations or compliance.
 Qualified owners must approve applicability before automated erasure/retention is enabled.
-Stages 47.7, 47.16 and 49.6 retain the implementation and legal-control gaps.
+Stage 47.16 retains the implementation and legal-control gaps (47.7 and 49.6 are built).
 
 Each category records purpose, system of record, personal/financial/authentication/audit
 classification, tenant/entity/location/owner scope, permitted roles, export/masking,

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/internal/releasegate"
+	"wholeops_erp/internal/releasegate"
 )
 
 // journeyIDs are the seven journeys a complete run drives.

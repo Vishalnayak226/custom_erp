@@ -48,8 +48,8 @@ async function renderPurchaseContractsView(container) {
   const body = document.getElementById('pc-lines');
   const addLine = () => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td><input class="form-input pc-sku" autocomplete="off"></td><td><input type="number" min="0" step="any" class="form-input num pc-rate"></td>
-      <td><input type="number" min="0" step="any" class="form-input num pc-capqty"></td><td><button type="button" class="action-btn action-btn-danger">Remove</button></td>`;
+    tr.innerHTML = `<td><input class="form-input pc-sku" autocomplete="off" aria-label="Item"></td><td><input type="number" min="0" step="any" class="form-input num pc-rate" aria-label="Rate"></td>
+      <td><input type="number" min="0" step="any" class="form-input num pc-capqty" aria-label="Cap qty"></td><td><button type="button" class="action-btn action-btn-danger">Remove</button></td>`;
     tr.querySelector('button').addEventListener('click', () => tr.remove());
     body.appendChild(tr);
     attachLinkTypeahead(tr.querySelector('.pc-sku'), 'Item');

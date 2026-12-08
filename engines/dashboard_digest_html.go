@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 100.3.4: a custom dashboard's scheduled email (DashboardDigest)
@@ -262,7 +262,7 @@ func sendDashboardDigestMail(tenantID, to, name, body, csvText string) (sent boo
 	}
 	from := os.Getenv("SMTP_FROM")
 	if from == "" {
-		from = "no-reply@custom-erp.local"
+		from = "no-reply@wholeops-erp.local"
 	}
 	var msg bytes.Buffer
 	mw := multipart.NewWriter(&msg)

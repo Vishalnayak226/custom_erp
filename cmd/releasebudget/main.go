@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/internal/webasset"
+	"wholeops_erp/internal/webasset"
 
 	_ "github.com/lib/pq"
 )

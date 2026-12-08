@@ -6,6 +6,8 @@ let currentReportTab = 'exec-dashboard';
 const REPORT_TABS = [
   { id: 'exec-dashboard', label: 'Home' },
   { id: 'ask', label: 'Ask' }, // 348.1 (view-ask.js)
+  { id: 'ask-words', label: 'Ask words' }, // 474.7 (view-ask-words.js), admin only
+  { id: 'ask-word-new', label: 'New Ask word' },
   { id: 'dashboards', label: 'Custom dashboards' }, // Stage 100 (view-dashboards.js)
   { id: 'payables-ageing', label: 'Payables Ageing' },
   { id: 'receivables-ageing', label: 'Receivables Ageing' },
@@ -45,6 +47,7 @@ async function fillReportsMenu(flyout) {
   flyout.lastElementChild.insertAdjacentHTML('beforebegin', rows);
   // Stage 100: custom dashboards sit under the Dashboard; 348.1: Ask sits first.
   flyout.firstElementChild.insertAdjacentHTML('afterend', '<li><a class="menu-item" id="menu-report-ask" data-go="reports:ask" data-like="menu-reports"><span>Ask</span></a></li>'
+    + (isAdminRoleName(localStorage.getItem('erp_role')) ? '<li><a class="menu-item" id="menu-report-ask-words" data-go="reports:ask-words" data-like="menu-reports"><span>Ask words</span></a></li>' : '')
     + '<li><a class="menu-item" id="menu-report-dashboards" data-go="reports:dashboards" data-like="menu-reports"><span>Custom dashboards</span></a></li>');
 }
 
@@ -55,7 +58,7 @@ async function renderReportsView(container) {
   header.className = 'page-header';
   header.innerHTML = `
     <div class="page-title-section">
-      <h1 class="page-title">${currentReportTab === 'exec-dashboard' ? 'Reports home' : currentReportTab === 'ask' ? 'Ask' : 'Reports'}</h1>
+      <h1 class="page-title">${currentReportTab === 'exec-dashboard' ? 'Reports home' : currentReportTab === 'ask' ? 'Ask' : currentReportTab === 'ask-words' ? 'Ask words' : currentReportTab === 'ask-word-new' ? 'New Ask word' : 'Reports'}</h1>
     </div>
   `;
   container.appendChild(header);
@@ -80,6 +83,9 @@ async function renderReportsView(container) {
     await (await import('./view-dashboards.js' + new URL(import.meta.url).search)).renderDashboardsTab(panel, open);
   } else if (currentReportTab === 'ask') {
     await (await import('./view-ask.js' + new URL(import.meta.url).search)).renderAskTab(panel, execDashboardOpenReport);
+  } else if (currentReportTab === 'ask-words' || currentReportTab === 'ask-word-new') {
+    const m = await import('./view-ask-words.js' + new URL(import.meta.url).search);
+    await (currentReportTab === 'ask-words' ? m.renderAskWordsTab(panel) : m.renderAskWordNewTab(panel));
   } else if (currentReportTab === 'payables-ageing') {
     await renderPayablesAgeingReport(panel);
   } else if (currentReportTab === 'receivables-ageing') {
@@ -358,7 +364,7 @@ let inventorySearchQuery = '';
 // and removes. The choice is the user's own UserShortcut (Stage 139's shape),
 // so it follows them to any computer.
 const STOCK_COLUMNS_TARGET = 'inventory:stock';
-// 276.4: Store (when the top bar shows every store), On hand and Available to
+// 276.4: Store, Location (459), On hand and Available to
 // sell come right after Item, so the numbers are on screen at 1366 px; the
 // attribute columns follow, then the rest of the quantities.
 const STOCK_LEAD_COLUMNS = [
@@ -367,6 +373,8 @@ const STOCK_LEAD_COLUMNS = [
   { key: 'barcode', label: 'Barcode' },
   { key: 'item_name', label: 'Item' },
   { key: 'location_code', label: 'Store' },
+  // Ask 459: the store's own locations holding the stock ("Main 8 · Damage 1").
+  { key: 'locations', label: 'Location' },
   { key: 'on_hand', label: 'On hand', num: true, title: 'Book stock before reservations and holds' },
   { key: 'available_to_sell', label: 'Available to sell', num: true, title: 'Matches the reservation admission calculation' },
   { key: 'full_name', label: 'Full name', off: true },
@@ -412,6 +420,10 @@ function stockOnHandHTML(rows, cols, showTasks, searched) {
         return `<td data-link-swept="1" title="${escapeHTMLText(r.full_name || '')}">${escapeHTMLText(r.item_name || r.sku || '')}</td>`;
       case 'location_code':
         return `<td data-link-doctype="Location" data-link-ref="${escapeHTMLText(r.location_code || '')}">${copyableCell(r.location_code, r.location_code)}</td>`;
+      case 'locations': {
+        const at = (r.locations || []).map(l => `${escapeHTMLText(l.name || l.code)} ${quantity(l.qty)}`).join(' · ');
+        return `<td data-link-swept="1">${at || '—'}</td>`;
+      }
       case 'breakdown':
         return `<td data-link-swept="1"><details><summary>Breakdown</summary><span>Base available: ${quantity(r.available)}; committed: ${quantity(r.committed)}; safety: ${quantity(r.safety_stock)}; blocked: ${quantity(r.blocked)}; QC hold: ${quantity(r.qc_hold)}; damaged: ${quantity(r.damaged)}; channel buffer: ${quantity(r.channel_buffer)}.</span></details></td>`;
     }
@@ -506,11 +518,12 @@ async function renderInventoryView(container) {
   });
 
   // The columns: the item's and the main quantities, one per attribute, then
-  // the rest. Store starts hidden when the top bar has picked one.
+  // the rest. Store and Location show even when the top bar has picked a
+  // store (ask 459: "store & location are diff").
   const allColumns = () => [...STOCK_LEAD_COLUMNS,
     ...(data.attributes || []).map(a => ({ key: `attr:${a.code}`, label: a.label || a.code, attr: a.code })),
     ...STOCK_REST_COLUMNS];
-  const visible = c => (prefs.cols[c.key] !== undefined ? !!prefs.cols[c.key] : c.key === 'location_code' ? !data.store : !c.off);
+  const visible = c => (prefs.cols[c.key] !== undefined ? !!prefs.cols[c.key] : !c.off);
 
   // Only the table body redraws on each keystroke - the search input itself
   // stays untouched so it doesn't lose focus/cursor position while typing

@@ -45,7 +45,7 @@ import (
 	"sort"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // --- row shapes -------------------------------------------------------
@@ -119,9 +119,9 @@ type warehouseOwnerConfig struct {
 	TotalLocations    int           `json:"total_locations"`
 	Locations         []locationRow `json:"locations"`
 
-	TotalBins         int           `json:"total_bins"`
-	BinsWithOwnerSet  int           `json:"bins_with_owner_set"`
-	BinsWithOwner     []binOwnerRow `json:"bins_with_owner"`
+	TotalBins        int           `json:"total_bins"`
+	BinsWithOwnerSet int           `json:"bins_with_owner_set"`
+	BinsWithOwner    []binOwnerRow `json:"bins_with_owner"`
 
 	BinStockOwnerTableExists bool               `json:"bin_stock_owner_table_exists"`
 	BinStockOwnerRows        []binStockOwnerRow `json:"bin_stock_owner_rows"`

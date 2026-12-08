@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // TestWmsFloorActionsRefuseAnotherStoresRecord (ask 336.1, 336.2): QA picked,

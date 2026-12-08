@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // TestStage140144HintFollowsTheKindOfRefusal: GLOBAL-0002's "Correct the

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Item 340.10: opening balances from Tally. At cut-over the books of the old

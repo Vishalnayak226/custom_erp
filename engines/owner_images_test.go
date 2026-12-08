@@ -1,8 +1,8 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"testing"
+	"wholeops_erp/db"
 )
 
 // 338.1: the till's line picture is the item's own main image; an item with
@@ -115,6 +115,9 @@ func TestCatalogImageMatch(t *testing.T) {
 		{"S401TEST-D-000001-2.jpg", "ProductFamily", "S401TEST/D/000001"},
 		{"S401Q778-front.jpg", "ProductFamily", "S401TEST/C/S401Q778"},
 		{"S401D2.jpg", "ProductFamily", "S401D2"},
+		{"S401PRE_S401D1.jpg", "ProductFamily", "S401D1"},
+		{"s401pre-S401I1-2.jpg", "Item", "S401I1"},
+		{"s401pre S401TEST_D_000001_Red_S.jpg", "Item", "S401TEST/D/000001-Red-S"},
 		{"S401Q777.jpg", "", ""},
 		{"S401DEL1.jpg", "", ""},
 		{"S401NOPE.jpg", "", ""},

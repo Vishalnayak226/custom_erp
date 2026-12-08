@@ -16,8 +16,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 func TestHandleSwitchIndustryRefusesWhenLocked(t *testing.T) {

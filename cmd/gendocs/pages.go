@@ -9,9 +9,9 @@ import (
 	"sort"
 	"strings"
 
-	"custom_erp/engines"
-	"custom_erp/internal/kb"
-	"custom_erp/internal/server"
+	"wholeops_erp/engines"
+	"wholeops_erp/internal/kb"
+	"wholeops_erp/internal/server"
 )
 
 // Stage 135.5: docs/qa/generated/page-inventory.md, the page / action-to-role

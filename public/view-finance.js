@@ -23,9 +23,15 @@ const FINANCE_TABS = [
 ];
 
 // Stage 155.1: each tab is its own sidebar entry ("finance:<tab>"); a bare link opens the first.
-const financeReload = () => { currentClosePeriodId = null; return renderView(`finance:${currentFinanceTab}`); };
+// 472.7: the close board stays open across its own reloads (assign, sign-off,
+// send for approval); any other way into Finance starts on the period list.
+// It used to clear the period on every reload, so the board never opened.
+let keepCloseBoard = false;
+const financeReload = () => { keepCloseBoard = !!currentClosePeriodId; return renderView(`finance:${currentFinanceTab}`); };
 
 async function renderFinanceView(container) {
+  if (!keepCloseBoard) currentClosePeriodId = null;
+  keepCloseBoard = false;
   currentFinanceTab = FINANCE_TABS.some(t => t.id === currentViewTab) ? currentViewTab : 'work';
   setActiveMenu(currentFinanceTab === 'work' ? 'menu-finance' : `menu-finance-${currentFinanceTab}`);
   const header = document.createElement('div');
@@ -734,7 +740,7 @@ function renderVendorInvoiceActions(v) {
       <button class="action-btn" data-vi-pay="${escapeHTMLText(id)}">Pay</button>
       <button class="action-btn s-46cec8" data-vi-advance="${escapeHTMLText(id)}" data-vendor="${escapeHTMLText(v.vendor_id || '')}" data-po="${escapeHTMLText(v.po_id || '')}" data-due="${escapeHTMLText(String(openBalance(v, 'invoice_amount', ['Matched'])))}">Advance</button>
       ${sections.length > 0 && settlementHistory(v, 'payments').length === 0 ? `
-        <select id="tds-select-${id}" class="form-select s-9c5c7b">${tdsOptions}</select>
+        <select id="tds-select-${id}" class="form-select s-9c5c7b" aria-label="TDS section">${tdsOptions}</select>
         <button class="action-btn" ${actionAttrs('payVendorInvoiceTDS', [id])}>Pay w/ TDS</button>
       ` : ''}
     `;
@@ -883,7 +889,7 @@ async function renderPaymentProposalsView(container) {
         <tbody>
           ${invoices.map(v => `
             <tr>
-              <td><input type="checkbox" class="pp-invoice-check" value="${v.id}"></td>
+              <td><input type="checkbox" class="pp-invoice-check" value="${v.id}" aria-label="Select ${escapeHTMLText(v.invoice_number || v.id)}"></td>
               <td class="s-355794">${copyableCell(v.invoice_number || v.id, v.invoice_number || v.id)}</td>
               <td>${v.vendor_id || ''}</td>
               <td>${formatMoney(openBalance(v, 'invoice_amount', ['Matched']))}</td>

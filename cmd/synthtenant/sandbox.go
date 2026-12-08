@@ -8,8 +8,8 @@ import (
 	"regexp"
 	"strings"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // 370.16: -sandbox is the one command a new developer runs. It makes (or

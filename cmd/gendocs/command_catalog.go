@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"custom_erp/internal/server"
+	"wholeops_erp/internal/server"
 )
 
 // Stage 49.5.1: docs/security/command-catalog.md - every command of the
@@ -104,6 +104,9 @@ var commandNotes = map[string]commandNote{
 	"POST /api/v1/pos/bills/{id}/cancel": {
 		Inputs: "the reversal's own number, reason stamp, GL and stock reversal", Preconditions: "a posted bill of this store, within the cancel window, reason given",
 		Invariants: "the reversal mirrors the original exactly - stock back, GL reversed, tender refunded - and a bill cancels once"},
+	"POST /api/v1/pos/bills/{id}/correct": {
+		Inputs: "the clearing-account journal, the bill's tenders and line allocation, the salesman and incentive, the correction log", Preconditions: "a paid till bill whose till is still open, nothing returned, not paid on the terminal; the till's cashier or a Store Manager; reason given",
+		Invariants: "the bill's money total never changes; the clearing accounts move by the difference only; every line still adds up to its net; a repeat changes nothing, and a retry under the same idempotency key answers the first result"},
 	"POST /api/v1/pos/offline-sales/{id}/validate": {
 		Inputs: "server prices and tax are recomputed from the till's record; the bill number is the server's", Preconditions: "an offline sale uploaded by this till for its own session day",
 		Invariants: "an offline sale is validated once per idempotency key; a different payload under the same key is refused"},

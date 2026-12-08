@@ -57,3 +57,14 @@ Continues [Part 4: Finance, integrations and go-live](admin-guide-finance-integr
   - **QC reject** = (quantity received minus accepted) of quantity received.
   - **Price variance** = billed rate against the ordered rate, weighted by accepted quantity; plus means dearer than ordered. The billed rate is the bill's lines, else the receipt's invoice rate.
   - **Bill mismatches** = bills now on hold for a mismatch, and their share of the bills against those orders (a bill released after a fix no longer counts).
+
+#### B.3.13a-2 Purchase to Store (474.8)
+
+**Procurement → Purchase to Store** (User Guide §6.10a) turns a CSV or Excel file into one Draft purchase order, then shows the job's next steps. Nothing to set up; it follows the roles you already have:
+
+- **Who sees it:** the Procurement module and **Read** on Purchase Order. **Check** and **Start** need **Create** on Purchase Order; **Make transfer** needs **Create** on Transfer Order (Settings → Roles).
+- **The PO** is made by the same rules as one saved on the PO screen: numbering for the receiving location, vendor price agreements, place of supply and GST. It starts as a **Draft**, and your PO approval rules apply when the buyer submits it.
+- **The transfers** are Drafts from the receiving location to the store, made like an allocation upload (User Guide §7.7). The first runs under the job's number, a later one under the number plus `/2`, `/3`... (481.1b). Each carries only units in stock that no live transfer carries yet, so goods received in parts go in parts, and a cancelled transfer's units go on the next one. Your transfer approval and dispatch rules apply.
+- **Limits:** up to 1,000 rows and 8 MB a file. The same file with the same choices on the same day opens the first job.
+- **Audit:** starting a job logs `PURCHASE_JOB_STARTED` and making its transfer logs `PURCHASE_JOB_TRANSFER` (Settings → Audit Logs).
+- A new client starts with no jobs; a test-data reset clears them with the documents.

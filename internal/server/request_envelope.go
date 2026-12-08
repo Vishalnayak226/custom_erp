@@ -106,6 +106,11 @@ var envelopeRoutes = []envelopeRoute{
 	// is now reachable instead of being capped at 2 MiB underneath.
 	{pattern: "/api/v1/pim/media/upload", maxBody: 10 << 20},
 	{pattern: "/api/v1/pim/media/bulk-upload", maxBody: 100 << 20},
+	// 479.3: a photo on the Images screen, the drop and PO Images is read up
+	// to the same 10 MB (readImageUpload); the 2 MB default refused a phone photo.
+	{pattern: "/api/v1/images", maxBody: 10 << 20},
+	{pattern: "/api/v1/images/drop", maxBody: 10 << 20},
+	{pattern: "/api/v1/procurement/purchase-order/*/images", maxBody: 10 << 20},
 	// Stage 55.15b: one 5 MB document attachment plus its multipart framing.
 	{pattern: "/api/v1/attachments/*/*", maxBody: 6 << 20},
 	{pattern: "/api/v1/import/*", maxBody: 16 << 20},
@@ -144,6 +149,11 @@ var envelopeRoutes = []envelopeRoute{
 	{pattern: "/api/v1/import-batches", maxBody: 11 << 20},
 	// Browsers send CSP violation reports with their own media types.
 	{pattern: "/api/v1/security/csp-report", extraTypes: []string{"application/csp-report", "application/reports+json"}},
+	// 472.12: a label print goes to PrintBridge as one document in one string.
+	// The browser draws each label as a PDF page: 100 labels measured 2.9 MB as
+	// base64 (2026-12-05), so 32 MiB is about 1,100 labels. At the 2 MiB default
+	// the body was refused unread, and the browser saw a connection reset.
+	{pattern: "/api/v1/print/agent/payload", maxBody: 32 << 20, maxString: 32 << 20},
 	// Sticker designs carry their logos inside one string field.
 	{pattern: "/api/v1/doc/StickerTemplate", maxString: int(envelopeMaxBody)},
 	{pattern: "/api/v1/doc/StickerTemplate/*", maxString: int(envelopeMaxBody)},

@@ -36,6 +36,9 @@ async function main() {
   const browser = await playwright.chromium.launch({ headless: true });
   const context = await browser.newContext({ storageState: authPath, viewport: { width: 1280, height: 720 }, recordVideo: { dir: outputDir, size: { width: 1280, height: 720 } }, reducedMotion: 'reduce' });
   await resetWorkingStore(context);
+  // A recording never prints (472.3): PrintBridge on the recording computer is kept out
+  // (its ports, public/print-agent.js), so a print takes the path of a computer without it.
+  await context.routeWebSocket(/:(8181|8182|8282|8283|8383|8384|8484|8485)(\/|$)/, ws => ws.close());
   const page = await context.newPage(); page.setDefaultTimeout(18000);
   const apiErrors = [];
   page.on('response', r => { if (new URL(r.url()).pathname.startsWith('/api/') && r.status() >= 400) apiErrors.push({ path: new URL(r.url()).pathname, status: r.status() }); });
@@ -100,7 +103,12 @@ async function main() {
     if (await page.locator('#login-container:not(.hidden)').count()) throw new Error('Login state expired; refresh the private storage state.');
     await h.overlay('card', `START  •  ${segment.title}\n${segment.actor}`);
     await page.waitForTimeout(2700);
-    result = await scenes[sceneId](page, h, state);
+    // A failed step leaves a picture of the screen it stopped on (ask 472),
+    // so the cause is seen, not guessed from a timeout.
+    result = await scenes[sceneId](page, h, state).catch(async error => {
+      await page.screenshot({ path: path.join(outputDir, `${sceneId}-failed.png`) }).catch(() => {});
+      throw error;
+    });
     await h.overlay('card', `END  •  ${segment.title}\n${result}`);
     await page.waitForTimeout(2800);
     videoPath = await page.video().path();

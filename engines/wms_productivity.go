@@ -1,11 +1,11 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Stage 26.5.13 (WMS Enterprise Maturity Sprint P2 follow-up): labor
@@ -73,12 +73,12 @@ func logTaskCompletionTx(tx *sql.Tx, tenantID, schema, taskType, userID, locatio
 // engine, since no per-task-type standard-time target exists anywhere else
 // in this codebase to compare against yet).
 type LaborProductivity struct {
-	UserID        string  `json:"user_id"`
-	TaskType      string  `json:"task_type"`
-	TaskCount     int     `json:"task_count"`
-	FirstTaskAt   string  `json:"first_task_at"`
-	LastTaskAt    string  `json:"last_task_at"`
-	TasksPerHour  float64 `json:"tasks_per_hour"`
+	UserID       string  `json:"user_id"`
+	TaskType     string  `json:"task_type"`
+	TaskCount    int     `json:"task_count"`
+	FirstTaskAt  string  `json:"first_task_at"`
+	LastTaskAt   string  `json:"last_task_at"`
+	TasksPerHour float64 `json:"tasks_per_hour"`
 }
 
 func GetLaborProductivity(tenantID, start, end string) ([]LaborProductivity, error) {

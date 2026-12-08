@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 141.4: a signed-in session gets 300 "default" calls a minute (one

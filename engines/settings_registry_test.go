@@ -1,8 +1,8 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"testing"
+	"wholeops_erp/db"
 )
 
 // TestSettingsRegistry (Stage 28.1) proves the three properties the config

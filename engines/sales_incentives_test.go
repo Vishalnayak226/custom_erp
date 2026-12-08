@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 148.30: sales incentives (module sales_incentives, off by default).

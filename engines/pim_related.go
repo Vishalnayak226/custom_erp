@@ -1,9 +1,9 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"fmt"
 	"strings"
+	"wholeops_erp/db"
 )
 
 // Stage 36.7.3: related products ("Find Duplicates and Related Products" in

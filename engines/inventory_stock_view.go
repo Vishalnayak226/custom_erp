@@ -1,10 +1,11 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
+	"wholeops_erp/db"
 
 	"github.com/lib/pq"
 )
@@ -300,9 +301,25 @@ func InventoryStockPage(tenantID string, f CurrentStockFilter) ([]map[string]int
 			cols = append(cols, c)
 		}
 	}
+	// Ask 459: where in its store each row's stock sits. A failed read leaves
+	// the column empty; the page itself still answers.
+	keys := make([]StockAt, len(rows))
+	for i, r := range rows {
+		keys[i].SKU, _ = r["sku"].(string)
+		keys[i].Store, _ = r["location_code"].(string)
+	}
+	splits, splitErr := stockLocationSplits(schema, keys)
+	if splitErr != nil {
+		log.Printf("InventoryStockPage: stock locations: %v", splitErr)
+	}
 	for i, r := range rows {
 		s, _ := r["sku"].(string)
 		it := info[s]
+		at := splits[keys[i]]
+		if at == nil {
+			at = []LocationQty{}
+		}
+		r["locations"] = at
 		r["design"], r["design_no"], r["item_name"], r["full_name"] = it.Design, it.DesignNo, it.Name, it.FullName
 		r["barcode"], r["category"] = it.Barcode, it.Category
 		attrs := lines[i]

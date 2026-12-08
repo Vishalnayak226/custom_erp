@@ -9,10 +9,11 @@ audience: [authors, reviewers, maintainers]
 applies_to: repository documentation
 authority: proposed-policy
 confidentiality: internal
-last_verified: 2026-09-06
-review_by: 2026-10-06
+last_verified: 2026-12-08
+review_by: 2027-03-08
 supersedes: none
 superseded_by: none
+verification_scope: commands, budgets, file references and the review rule checked against doclint, releasebudget and the KB build on 2026-12-08 (ask 489); owner approval pending
 ---
 
 # Documentation standard

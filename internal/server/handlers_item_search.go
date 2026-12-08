@@ -9,8 +9,8 @@ import (
 
 	"github.com/lib/pq"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Ask 363 (user, 2026-11-29: "Add design number and combination id in all

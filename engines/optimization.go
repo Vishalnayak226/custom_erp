@@ -1,11 +1,11 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"fmt"
 	"math"
 	"time"
+	"wholeops_erp/db"
 )
 
 // ReplenishmentSuggestion represents a reorder calculation for a SKU
@@ -40,6 +40,7 @@ type ReplenishmentSuggestion struct {
 //     rule). The return names the invoice, or the SalesOrder it billed (an RTO);
 //     it is taken off at the invoice's store. A return is never older than its
 //     invoice, so the date filter on returns only narrows the read.
+//
 // Till returns are not netted (owner's decision, ask 274). %[1]s is the tenant
 // schema; %[2]s narrows on s.location / s.sku. A line whose qty is not a
 // number is skipped.

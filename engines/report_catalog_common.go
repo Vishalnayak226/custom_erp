@@ -283,10 +283,37 @@ var catStoreCode catFn = func(r *catRow) interface{} {
 }
 var catStoreName catFn = func(r *catRow) interface{} { return r.nameOf("Location", r.storeID()) }
 
+// 459.2 (user, 2026-12-05: "store & location are diff"): Location Code /
+// Name is where in its store a row's stock sits (Main, Inward, Damage...) on
+// a row that knows it - a stock row split by location, a stock ledger line
+// from 459.3 or healed by 459.4. Any other row shows its store, as before.
+var catStockLocCode catFn = func(r *catRow) interface{} {
+	if code, ok := r.H["stock_location"].(string); ok {
+		return code
+	}
+	return catStoreCode(r)
+}
+
+var catStockLocName catFn = func(r *catRow) interface{} {
+	code, ok := r.H["stock_location"].(string)
+	if !ok {
+		return catStoreName(r)
+	}
+	if code == "" {
+		return ""
+	}
+	names, ok := r.lk.extra["stock_location_names"].(map[string]string)
+	if !ok {
+		names = stockLocationNames(r.lk.schema)
+		r.lk.extra["stock_location_names"] = names
+	}
+	return stockLocationName(names, code)
+}
+
 var catCommon = map[string]catFn{
 	// Store and company
-	"Store Code": catStoreCode, "Location Code": catStoreCode, "Outlet ID": catStoreCode,
-	"Store Name": catStoreName, "Location Name": catStoreName, "Outlet Name": catStoreName, "Warehouse": catStoreName,
+	"Store Code": catStoreCode, "Location Code": catStockLocCode, "Outlet ID": catStoreCode,
+	"Store Name": catStoreName, "Location Name": catStockLocName, "Outlet Name": catStoreName, "Warehouse": catStoreName,
 	"Legal Entity": func(r *catRow) interface{} { return r.legal()["name"] },
 	"GSTIN": func(r *catRow) interface{} {
 		return firstNonEmpty(catStr(r.store()["gstin"]), catStr(r.legal()["gstin"]))

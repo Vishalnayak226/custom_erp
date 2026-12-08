@@ -1,0 +1,15 @@
+/* Procurement › Purchase to Store (474.8), loaded by view-purchase-jobs.js.
+   Tables, buttons and inputs use the shared styles; this file lays out the
+   New page's fields and the job's steps. */
+.pj-pane { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pj-fields { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.pj-fields .form-group { flex: 1 1 200px; min-width: 0; margin: 0; }
+.pj-fields .form-input { width: 100%; }
+.pj-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pj-sum { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; }
+.pj-bad { color: var(--danger-strong); font-weight: 600; margin: 0; }
+.pj-table { max-width: 100%; overflow-x: auto; }
+.pj-step-no { color: var(--text-muted); width: 2em; }
+.pj-docs { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.pj-list-row { cursor: pointer; }
+.pj-list-row:hover, .pj-list-row:focus-visible { background: var(--primary-light); outline: none; }

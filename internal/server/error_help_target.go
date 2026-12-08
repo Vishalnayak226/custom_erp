@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"custom_erp/internal/kb"
+	"wholeops_erp/internal/kb"
 )
 
 // Stage 47.14.4: where an error code is explained in the in-app help. The

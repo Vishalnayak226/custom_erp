@@ -65,7 +65,7 @@ $wt = Join-Path $env:TEMP 'erp_release'
 $script:dryStops = [System.Collections.Generic.List[string]]::new()   # 440.1: document stops a dry run notes and goes past
 $script:ownerReasons = @()   # 450.2: unset, @($null).Count is 1, so a dry run with no high-risk change said "1 security reason(s) wait for the owner ()"
 $graphKeep = Join-Path $env:TEMP 'erp_release_graphify'   # graphify-out between runs (G7)
-$scratchDb = "custom_erp_release_$ts"
+$scratchDb = "wholeops_erp_release_$ts"
 $state = [ordered]@{ status = 'failed'; at = (Get-Date).ToString('o'); commit = ''; tree = ''; findings = @(); flaky = @(); held = @() }
 
 function Note([string]$line) { Write-Host "   $line"; $report.Add("- $line") }
@@ -1069,7 +1069,7 @@ foreach ($l in $settingsAdded) {
 }
 
 # ------------------------------------------------- G10 fresh database + tests
-# Every migration from empty (the shared custom_erp hides ordering and
+# Every migration from empty (the shared wholeops_erp hides ordering and
 # from-zero bugs), then the suite. Packages share test data, so each test
 # process gets its own copy of the migrated database (CREATE DATABASE ...
 # TEMPLATE, a file copy) and up to four run side by side: the engines tests in
@@ -1122,7 +1122,7 @@ if ($onGitHub) {
         # 365.6: GitHub's "other packages" job runs here first: every package with tests
         # outside engines and internal/server (about 20 s of tests). 0.34.0's first GitHub
         # round failed on cmd/gendocs, which no laptop gate ran.
-        $otherPkgs = @((Invoke-Native -Exe $go -Arguments @('list', '-f', '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}', './...') -WorkDir $wt) | Where-Object { $_ -and $_ -notin @('custom_erp/engines', 'custom_erp/internal/server') })
+        $otherPkgs = @((Invoke-Native -Exe $go -Arguments @('list', '-f', '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}', './...') -WorkDir $wt) | Where-Object { $_ -and $_ -notin @('wholeops_erp/engines', 'wholeops_erp/internal/server') })
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $otherOut = Invoke-Native -Exe $go -Arguments (@('test', '-p', '1', '-count=1', '-timeout', '20m') + $otherPkgs) -WorkDir $wt -AllowFail
         if ($LASTEXITCODE -ne 0) { Stop-Release "tests outside engines and internal/server failed (GitHub's other-packages job, 365.6):`n$((@($otherOut | Where-Object { $_ -match '^(\s*--- FAIL|FAIL|panic:|\s+\S+_test\.go:\d+:|\S+\.go:\d+:\d+:)' }) | Select-Object -First 30) -join "`n") - fix and click Release again; nothing was pushed" }
@@ -1221,15 +1221,15 @@ try {
         $split = Split-TestsByTime -Names $names -Times $times -Groups $groups
         $bucket = $split.Buckets; $load = $split.Load
         for ($g = 0; $g -lt $groups; $g++) {
-            $jobs.Add((New-TestJob "engines$($g + 1)" 'exe' 'custom_erp/engines' $testExes[0] $engDir "^($($bucket[$g] -join '|'))$" @()))
+            $jobs.Add((New-TestJob "engines$($g + 1)" 'exe' 'wholeops_erp/engines' $testExes[0] $engDir "^($($bucket[$g] -join '|'))$" @()))
             $jobs[$jobs.Count - 1].Expect = @($bucket[$g])
         }
         Note ("engines groups by last run's times: {0}" -f (($load | ForEach-Object { '{0:n0}s' -f $_ }) -join ' / '))
         $srvDir = Join-Path $wt 'internal/server'
         $srvNames = @((Invoke-Native -Exe $testExes[1] -Arguments @('-test.list', '.*') -WorkDir $srvDir) | Where-Object { $_ -match '^(Test|Example|Fuzz)\w*$' })
-        $jobs.Add((New-TestJob 'server' 'exe' 'custom_erp/internal/server' $testExes[1] $srvDir "^($($srvNames -join '|'))$" @()))
+        $jobs.Add((New-TestJob 'server' 'exe' 'wholeops_erp/internal/server' $testExes[1] $srvDir "^($($srvNames -join '|'))$" @()))
         $jobs[$jobs.Count - 1].Expect = $srvNames
-        $jobs.Add((New-TestJob 'small' 'go' '' $go $wt '' @($pkgs | Where-Object { $_ -notin @('custom_erp/engines', 'custom_erp/internal/server') })))
+        $jobs.Add((New-TestJob 'small' 'go' '' $go $wt '' @($pkgs | Where-Object { $_ -notin @('wholeops_erp/engines', 'wholeops_erp/internal/server') })))
     }
 
     # Run them all at once, each on its own database copy: four database-heavy
@@ -1278,7 +1278,7 @@ try {
         $pending = @(); $found = 0
         foreach ($l in $lines) {
             if ($l -match '^\s*--- FAIL: (\w+)') { $pending += $Matches[1] }
-            elseif ($j.Kind -eq 'go' -and $l -match '^(FAIL|ok)\s+(custom_erp/\S+)') { foreach ($t in $pending | Select-Object -Unique) { $failed.Add([pscustomobject]@{ Job = $j; Pkg = $Matches[2]; Test = $t }); $found++ }; $pending = @() }
+            elseif ($j.Kind -eq 'go' -and $l -match '^(FAIL|ok)\s+(wholeops_erp/\S+)') { foreach ($t in $pending | Select-Object -Unique) { $failed.Add([pscustomobject]@{ Job = $j; Pkg = $Matches[2]; Test = $t }); $found++ }; $pending = @() }
         }
         if ($j.Kind -eq 'exe') { foreach ($t in $pending | Select-Object -Unique) { $failed.Add([pscustomobject]@{ Job = $j; Pkg = $j.Pkg; Test = $t }); $found++ } }
         if (-not $found) { Stop-Release "test job $($j.Name) failed without a named test - see $testLog" }
@@ -1323,7 +1323,7 @@ foreach ($db in @($copies) + $scratchDb) { Invoke-Native -Exe $cfg.psql -Argumen
 # inspector, outside the repo - config.json "guide"): admin and cashier1 signed in, the POS
 # screen, one sale end to end (PO -> GRN -> sale -> same-day return, numbers read back) and
 # the Sales Register showing that bill. The tests prove the rules; this proves the app opens
-# and sells. Its migrations also run over a copy of the dev data (custom_erp_smoke, cloned
+# and sells. Its migrations also run over a copy of the dev data (wholeops_erp_smoke, cloned
 # once and reused), where G10 only migrates an empty database. Stops on an uncaught browser
 # error, a failed request or 5xx, a step that could not be done, a PANIC row, or a setup
 # failure of the release's own (migrate, server start); a number that differs between two
@@ -1345,7 +1345,7 @@ if ($onGitHub) {
     $smokePath = $env:PATH; $env:PATH = "$goDir;$env:PATH"   # Guide builds with the go on PATH: the release's own
     try {
         $smokeOut = Invoke-Native -Exe 'pwsh' -Arguments @('-NoProfile', '-File', $guidePs1, '-Suite', 'smoke', '-Roles', 'admin,cashier1',
-            '-WorkingTree', '-Repo', $wt, '-Db', 'custom_erp_smoke', '-BinSuffix', 'release', '-PgPort', [string]$cfg.pgPort) -AllowFail
+            '-WorkingTree', '-Repo', $wt, '-Db', 'wholeops_erp_smoke', '-BinSuffix', 'release', '-PgPort', [string]$cfg.pgPort) -AllowFail
         $smokeCode = $LASTEXITCODE
     } finally { $env:PATH = $smokePath }
     Invoke-Git @('add', '-A') $wt | Out-Null; $treeAfter = (Invoke-Git @('write-tree') $wt)[0]

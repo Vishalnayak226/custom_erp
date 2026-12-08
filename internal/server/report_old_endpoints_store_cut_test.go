@@ -7,8 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // 157.4c: the old GET /reports/current-stock and /reports/sales-register

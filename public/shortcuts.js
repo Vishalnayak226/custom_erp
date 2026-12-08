@@ -1174,6 +1174,9 @@ document.addEventListener('input', (e) => {
 
 let afterTimer = 0;
 function afterRender() {
+  // 488.2: F5's copy (theme-boot.js) keeps its own star and Back arrow until
+  // the live screen swaps in; this runs again then.
+  if (bootCopyShown()) return;
   // Stage 152.4: the star goes on in the frame the screen does (this observer
   // runs before paint), so the title row never shifts when it arrives.
   placeBack(); // 431.2
@@ -1186,6 +1189,7 @@ function afterRender() {
   clearTimeout(afterTimer);
   afterTimer = setTimeout(async () => {
     const root = document.getElementById('view-root');
+    if (bootCopyShown()) return;
     tagButtons(root);
     const d = currentDest();
     if (d) recordRecent(d, currentTitle(d));
@@ -1199,6 +1203,7 @@ function afterRender() {
 function afterNewShown() {
   formHosts().forEach(h => { applyRemembered(h); offerDraft(h); tagButtons(h); });
 }
+const bootCopyShown = () => !!document.getElementById('view-root')?.hasAttribute('data-boot-snap');
 
 // ---------------------------------------------------------------------------
 // After a save: Print · New · Copy · the next step
@@ -1366,6 +1371,8 @@ document.addEventListener('click', (e) => {
 });
 window.addEventListener('popstate', () => setTimeout(afterNewShown, 300));
 afterRender();
-loadFavs().then(drawFavMenu);
+// 488.2: a redraw in place (F5's copy) waits for this before it swaps in, so
+// the title's star is on the new screen from its first frame.
+export const shortcutFavsReady = loadFavs().then(drawFavMenu);
 
 export { openKeys as openShortcutKeys };

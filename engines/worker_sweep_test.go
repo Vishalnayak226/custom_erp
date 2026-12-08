@@ -6,7 +6,7 @@ import (
 	"sort"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // 283.2: dueSchemas sends a worker only to the clients with a due row, and

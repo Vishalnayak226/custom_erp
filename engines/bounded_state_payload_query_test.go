@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // stateLargeColumn is a column of a state table whose size is not fixed by

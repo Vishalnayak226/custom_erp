@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 func TestFinancialYearDates(t *testing.T) {

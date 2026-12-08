@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 148.4: revenue, cost of goods and goods-receipt inventory post through

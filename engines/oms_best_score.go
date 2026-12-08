@@ -21,7 +21,7 @@ import (
 	"strconv"
 	"strings"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 
 	"github.com/lib/pq"
 )

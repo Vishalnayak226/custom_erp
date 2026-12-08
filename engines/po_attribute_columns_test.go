@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // TestStage87POLineAttributes: a PO line's attributes are its design's values

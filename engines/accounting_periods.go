@@ -1,10 +1,10 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"fmt"
 	"strings"
+	"wholeops_erp/db"
 )
 
 type AccountingPeriod struct {
@@ -355,26 +355,44 @@ func periodTillBlockers(schema, endDate string) (openTills, unsynced int, err er
 // windows against Postgres's clock end-to-end, not a mix of Go and SQL
 // clocks.
 func rejectIfCurrentPeriodClosed(tx *sql.Tx, schema, docType, docID, transactionDate string) error {
-	var name string
-	var err error
-	if transactionDate == "" {
-		err = tx.QueryRow(fmt.Sprintf(`
-			SELECT period_name FROM %s.accounting_periods
-			WHERE status = 'Closed' AND public.erp_today() BETWEEN start_date AND end_date
-			LIMIT 1`, schema)).Scan(&name)
-	} else {
-		err = tx.QueryRow(fmt.Sprintf(`
-			SELECT period_name FROM %s.accounting_periods
-			WHERE status = 'Closed' AND $1::date BETWEEN start_date AND end_date
-			LIMIT 1`, schema), transactionDate).Scan(&name)
+	// 483.5: the period rows are read FOR SHARE. A close changes its row under
+	// a row lock (FOR UPDATE, or the history import's UPDATE), so a posting
+	// and a close of its month run one after the other: the close waits and
+	// its trial-balance snapshot includes the posting, or the posting waits
+	// and then reads Closed. Read without a lock, a posting that saw Open
+	// could commit after the close and outside its snapshot.
+	dateSQL, args := "public.erp_today()", []interface{}{}
+	if transactionDate != "" {
+		dateSQL, args = "$1::date", []interface{}{transactionDate}
 	}
-	if err == sql.ErrNoRows {
+	rows, err := tx.Query(fmt.Sprintf(`
+		SELECT period_name, status FROM %s.accounting_periods
+		WHERE %s BETWEEN start_date AND end_date
+		ORDER BY id FOR SHARE`, schema, dateSQL), args...)
+	if err != nil {
+		return err
+	}
+	var name string
+	for rows.Next() {
+		var period, status string
+		if err := rows.Scan(&period, &status); err != nil {
+			rows.Close()
+			return err
+		}
+		if status == "Closed" && name == "" {
+			name = period
+		}
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if name == "" {
 		// 340.18: a month reopened for one area takes only that area's
 		// postings and journals.
 		return rejectIfAreaReopen(tx, schema, docType, docID, transactionDate)
-	}
-	if err != nil {
-		return err
 	}
 
 	// Stage 26.6.6: a signed-off BackdatedPostingRequest lets this specific

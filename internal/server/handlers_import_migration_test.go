@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // 419.4-419.7: the migration routes. An upload is kept and recognised and

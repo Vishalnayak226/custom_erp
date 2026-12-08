@@ -3,7 +3,7 @@ package engines
 import (
 	"fmt"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Item 340.21 (Companies Act 2013 s.128(5)): the books of account and the

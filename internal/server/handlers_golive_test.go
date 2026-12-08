@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 47.12 / 49.17.3: the go-live routes are admin only, and the sign-off

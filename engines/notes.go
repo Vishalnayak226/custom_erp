@@ -1,12 +1,12 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"math"
 	"strings"
+	"wholeops_erp/db"
 )
 
 // outputGSTAccounts are the accounts a sales invoice books its output GST to

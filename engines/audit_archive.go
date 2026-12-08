@@ -9,7 +9,6 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"custom_erp/db"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
@@ -21,6 +20,7 @@ import (
 	"path/filepath"
 	"syscall"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Stage 47.7.6 - the archive half of A-07/A-30's audit evidence work.
@@ -68,11 +68,11 @@ func loadOrGenerateAuditArchiveKey() []byte {
 		}
 		return key
 	}
-	configDir, err := os.UserConfigDir()
+	keyDir, err := appKeyDir()
 	if err != nil {
 		log.Fatalf("cannot determine user config dir for audit archive key persistence: %v", err)
 	}
-	keyPath := filepath.Join(configDir, "custom_erp", "audit_archive_key.local")
+	keyPath := filepath.Join(keyDir, "audit_archive_key.local")
 	if data, err := os.ReadFile(keyPath); err == nil && len(data) == 32 {
 		return data
 	}

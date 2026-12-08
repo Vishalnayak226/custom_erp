@@ -406,7 +406,7 @@ const loadedViewModules = new Map();
 const viewModuleLoadAttempts = new Map();
 // 53.17: VIEW_MODULE_VERSION busts lazy view modules' cache after a deploy (the release bumps it
 // with index.html's app.js?v=); viewModuleCacheBust is set by Reset so it re-fetches them too.
-const VIEW_MODULE_VERSION = '114';
+const VIEW_MODULE_VERSION = '115';
 let viewModuleCacheBust = '';
 function loadViewModule(src) {
   if (loadedViewModules.has(src)) return loadedViewModules.get(src);
@@ -480,6 +480,7 @@ const LAZY_VIEW_MODULES = {
   grn: ['view-procurement.js', 'renderGRNWorkbenchView', 'Goods Receipt', 'txn-screen.css'],
   'gate-entry': ['view-gate-entry.js', 'renderGateEntryView', 'Gate entries', 'txn-screen.css'],
   'purchase-contracts': ['view-purchase-contracts.js', 'renderPurchaseContractsView', 'Contracts', 'txn-screen.css'],
+  'purchase-jobs': ['view-purchase-jobs.js', 'renderPurchaseJobsView', 'Purchase to Store', 'txn-screen.css'], // 474.8
   'service-entry': ['view-service-entry.js', 'renderServiceEntryView', 'Service entries', 'txn-screen.css'],
   'product-photos': ['view-images.js', 'renderProductPhotosView', 'Product Photos'], // 401.1
   'purchase-returns': ['view-procurement.js', 'renderPurchaseReturnsView', 'Purchase Return', 'txn-screen.css'],
@@ -526,9 +527,17 @@ const LAZY_VIEW_MODULES = {
 const viewStyles = {};
 function loadViewStyles(file) {
   return viewStyles[file] || (viewStyles[file] = new Promise(done => {
+    const href = `/${file}?v=${VIEW_MODULE_VERSION}`;
+    // 488.1: an F5's copy had it; theme-boot.js loaded it before the first frame.
+    const kept = document.querySelector(`link[data-boot-css][href="${href}"]`);
+    if (kept) {
+      if (kept.getAttribute('data-boot-css')) done();
+      else { kept.addEventListener('load', done); kept.addEventListener('error', done); }
+      return;
+    }
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = `/${file}?v=${VIEW_MODULE_VERSION}`;
+    link.href = href;
     link.onload = link.onerror = done;
     document.head.appendChild(link);
   }));
@@ -1047,10 +1056,19 @@ function paintLastShell() {
   try {
     const s = JSON.parse(sessionStorage.getItem('erp_shell')), root = document.getElementById('view-root');
     if (s.who !== localStorage.getItem('erp_username')) return;
+    // 488.1: theme-boot.js painted the copy before the first frame. A release
+    // came in between: its stylesheets and copy are the old build's - drop them.
+    if (s.build && s.build !== (document.querySelector('script[src*="/app.js"]')?.getAttribute('src') || '')) {
+      document.querySelectorAll('link[data-boot-css], [data-boot-copy]').forEach(l => l.remove());
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => !x.erpBoot);
+      if (root.hasAttribute('data-boot-snap')) { root.replaceChildren(); root.removeAttribute('data-boot-snap'); root.classList.remove('view-steady'); }
+      return;
+    }
     const lis = document.querySelectorAll('.sidebar-menu > li');
     if (lis.length === s.li.length) { lis.forEach((li, i) => { li.className = s.li[i]; }); menuShapeKept = true; }
     document.getElementById(s.act)?.classList.add('active');
-    if (s.view && s.hash === location.hash) {
+    if (root.hasAttribute('data-boot-snap')) { root.setAttribute('aria-busy', 'true'); bootSnap = true; }
+    else if (s.view && s.hash === location.hash) {
       root.classList.add('view-steady'); root.innerHTML = s.view; root.setAttribute('aria-busy', 'true'); bootSnap = true;
       root.querySelectorAll('[data-snap-style]').forEach(el => { el.style.cssText = el.dataset.snapStyle; el.removeAttribute('data-snap-style'); });
       // shown once its stylesheet is in
@@ -3055,7 +3073,10 @@ function fieldFormatFor(el) {
   const explicit = el.getAttribute('data-field-format');
   if (explicit) return FIELD_FORMATS.find(f => f.key === explicit) || null;
   const type = (el.getAttribute('type') || 'text').toLowerCase();
-  if (type === 'number' || type === 'checkbox' || type === 'radio' || type === 'hidden' || type === 'date') return null;
+  // 472.9: a file box holds a file, never a typed value. The Media Library's
+  // ".zip" upload (pim-medlib-bulk-zip) was read as a ZIP/PIN code, and the
+  // pincode rule emptied the chosen file on every pick.
+  if (type === 'number' || type === 'checkbox' || type === 'radio' || type === 'hidden' || type === 'date' || type === 'file') return null;
   return detectFieldFormat(el.getAttribute('name') || el.id || '');
 }
 
@@ -4228,14 +4249,14 @@ function recoveryCodesText() {
 // exports already take.
 function downloadRecoveryCodes() {
   const blob = new Blob(
-    ['CustomERP two-factor recovery codes\n' +
+    ['Wholeops ERP two-factor recovery codes\n' +
      'Each code can be used once, in place of your authenticator code.\n\n' +
      recoveryCodesText() + '\n'],
     { type: 'text/plain' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'custom-erp-recovery-codes.txt';
+  a.download = 'wholeops-erp-recovery-codes.txt';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -4503,7 +4524,8 @@ const MENU_PERMISSION_MAP = {
 	'menu-oms': { modules: ['OMS'] },
   'menu-customers': { doctypes: ['Customer'] },
   // Stage 57.17: these two had no rule at all, so every role saw them.
-  'menu-returns': { doctypes: ['SalesReturn'] },
+  // 455.2: the screen's own list, ReturnRequest. SalesReturn (never read there) hid it from the Store Manager who approves and refunds.
+  'menu-returns': { doctypes: ['ReturnRequest'] },
   'menu-loyalty': { doctypes: ['LoyaltyPointAdjustment'] },
   'menu-rf-traceability': { modules: ['Inventory'] },
 
@@ -4612,6 +4634,10 @@ const MENU_PERMISSION_MAP = {
   'menu-pim': { modules: ['PIM'] },
   // 162.4: each PIM page's own data, on top of the borrowed module rule (Dashboard, Media Library,
   // Checklists and Reports only need the module).
+  // 472.10: these two rules sat on the entries as data-doctype, which claimed the lists - so Product
+  // Family and PIM Product Group left Setup and were titled Workbench and My Work.
+  'menu-pim-workbench': { doctypes: ['ProductFamily'] },
+  'menu-pim-my-work': { doctypes: ['PIMProductGroup'] }, // its template runner reads the groups
   'menu-pim-templates': { doctypes: ['ChannelCategoryTemplate'] },
   'menu-pim-feeds': { doctypes: ['PIMFeed'] },
   'menu-pim-design-values': { doctypes: ['ProductAttributeValue'] },
@@ -4785,6 +4811,7 @@ const MENU_MODULE_MAP = {
     "views": [
       "purchase-orders",
       "purchase-contracts",
+      "purchase-jobs",
       "service-entry",
       "product-photos"
     ]
@@ -6858,9 +6885,12 @@ async function renderView(view, keep) {
   if (keep) root.setAttribute('aria-busy', 'true');
   else { root.innerHTML = ''; root.scrollTop = 0; }
 
+  // 488.3: the quiet outline of a screen (title, toolbar, a list), not
+  // "Loading..." on a blank page; the word stays for screen readers.
   const placeholder = document.createElement('div');
   placeholder.className = 'view-loading';
-  placeholder.innerHTML = '<div class="view-loading-bar"></div><span>Loading&hellip;</span>';
+  placeholder.setAttribute('role', 'status');
+  placeholder.innerHTML = '<div class="view-loading-outline" aria-hidden="true"><span></span><span></span><div><span></span><span></span><span></span><span></span><span></span><span></span></div></div><span class="view-loading-text">Loading&hellip;</span>';
   if (!keep) root.appendChild(placeholder);
 
   // Built off #view-root, so a stale call throws away nodes never shown -
@@ -6874,6 +6904,13 @@ async function renderView(view, keep) {
   document.body.prepend(scratch);
   try {
     await renderViewContent(view, scratch);
+    // 488.2: a redraw in place (F5's copy, Refresh, a store switch) swaps in
+    // with its names and its title's star, so a code never flashes where a
+    // name was; capped, and what is still out arrives on the screen as before.
+    if (keep && myToken === viewRenderToken) {
+      const favs = loadViewModule('./shortcuts.js').then(m => m.shortcutFavsReady);
+      await Promise.race([Promise.all([sweepLinkNames(scratch), favs]).catch(() => {}), new Promise(r => setTimeout(r, 1000))]);
+    }
   } finally {
     // finally, not after the await: a renderer that throws must not leave a
     // permanent "Loading..." on screen, which would be a worse lie than the
@@ -6885,6 +6922,7 @@ async function renderView(view, keep) {
     const memo = keep && window.steadyMemo?.(root);
     if (keep) root.replaceChildren();
     root.removeAttribute('aria-busy');
+    root.removeAttribute('data-boot-snap'); // 488.1
     root.classList.toggle('view-steady', !!keep);
     // Moving a node blurs it: a box the renderer focused (OMS Ship's Courier
     // box, 57.26(h)) gets its focus back once it is on screen.

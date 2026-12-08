@@ -3,7 +3,6 @@ package engines
 import (
 	"bytes"
 	"crypto/sha256"
-	"custom_erp/db"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -15,6 +14,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"wholeops_erp/db"
 )
 
 // Media Library / DAM (Stage 15.2, PIM Blueprint V2 §8). Genuinely new
@@ -302,6 +302,14 @@ func saveOwnedMediaFile(tenantID, ownerDoctype string, fileBytes []byte, filenam
 	if err != nil {
 		return nil, err
 	}
+	ext := strings.ToLower(filepath.Ext(filename))
+	// 479.2: the lightest copy that looks the same; its thumbnail from the same read.
+	light := lightenPhoto(fileBytes, fileType, GetSettingInt(tenantID, "pim.thumbnail_max_dim"))
+	if light.Type != fileType {
+		ext = ".jpg" // a PNG that is really a photo, now a JPEG
+	}
+	fileBytes, fileType = light.Bytes, light.Type
+	thumbBytes, thumbOK := light.Thumb, light.ThumbOK
 
 	checksum := checksumOf(fileBytes)
 	if existingID, err := findExistingMediaByChecksum(tenantID, itemCode, mediaRole, checksum); err == nil && existingID != "" {
@@ -312,8 +320,6 @@ func saveOwnedMediaFile(tenantID, ownerDoctype string, fileBytes []byte, filenam
 	if err != nil {
 		return nil, err
 	}
-	ext := strings.ToLower(filepath.Ext(filename))
-	thumbBytes, thumbOK := generateThumbnail(fileBytes, fileType, GetSettingInt(tenantID, "pim.thumbnail_max_dim"))
 	hasThumbnail := false
 	storedPath, objectKey := "", ""
 	if drive != nil {

@@ -50,7 +50,7 @@ loyalty and voucher redemption - through `commandKeyed` in routes.go
 `idempotency_key` body field. The findings left are commands that move an
 existing record on, guarded by that record's status.
 
-Routes audited: **769**; keyed: **41**; findings (money / stock without a key): **165**.
+Routes audited: **775**; keyed: **44**; findings (money / stock without a key): **164**.
 
 ## Findings
 
@@ -124,7 +124,6 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/loyalty/coupons/generate` | `handleCouponGenerate` | money |
 | `POST /api/v1/loyalty/transfers/{id}/confirm` | `handleLoyaltyTransferConfirm` | stock |
 | `POST /api/v1/manufacturing/complete` | `handleCompleteProductionOrder` | stock |
-| `POST /api/v1/manufacturing/confirm-operation` | `handleConfirmProductionOperation` | stock |
 | `POST /api/v1/manufacturing/issue-material` | `handleIssueProductionMaterial` | stock |
 | `POST /api/v1/manufacturing/scrap` | `handlePostProductionScrap` | stock |
 | `POST /api/v1/marketplace/channels/{channel}/listings/stock-sync` | `handleChannelListingsStockSync` | stock |
@@ -308,6 +307,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `DELETE /api/v1/me/passkeys/{id}` | `handleDeleteMyPasskey` | no | - | document |
 | `DELETE /api/v1/meta/{doctype}/fields/{id}` | `handleDeleteFieldDefinition` | no | - | document |
 | `DELETE /api/v1/oms/views/{id}` | `handleOMSDeleteSavedView` | no | - | document |
+| `DELETE /api/v1/reports/ask/words/{word}` | `handleDeleteAskWord` | no | - | document |
 | `POST /api/v1/addons` | `handleRequestAddon` | no | - | document |
 | `POST /api/v1/addons/check` | `handleCheckAddon` | n.a. (a question, not a command) | - | document |
 | `POST /api/v1/addons/{id}/handover` | `handleHandOverAddon` | no | - | stock |
@@ -592,7 +592,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/loyalty/transfers/{id}/confirm` | `handleLoyaltyTransferConfirm` | no | - | stock |
 | `POST /api/v1/manufacturing/acknowledge-bom-variance` | `handleAcknowledgeBOMVariance` | no | - | document |
 | `POST /api/v1/manufacturing/complete` | `handleCompleteProductionOrder` | no | - | stock |
-| `POST /api/v1/manufacturing/confirm-operation` | `handleConfirmProductionOperation` | no | - | stock |
+| `POST /api/v1/manufacturing/confirm-operation` | `handleConfirmProductionOperation` | yes (command key `manufacturing.operation.confirm`) | 7 days (command claim) | stock |
 | `POST /api/v1/manufacturing/issue-material` | `handleIssueProductionMaterial` | no | - | stock |
 | `POST /api/v1/manufacturing/partial-complete` | `handlePartialCompleteProductionOrder` | no | - | document |
 | `POST /api/v1/manufacturing/record-actual-cost` | `handleRecordActualProductionCost` | no | - | document |
@@ -748,6 +748,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/pos/advances` | `handlePOSAdvances` | yes (command key `pos.advance.take`) | 7 days (command claim) | money |
 | `POST /api/v1/pos/advances/refund` | `handlePOSAdvanceRefund` | yes (command key) | per engine (see handler) | money |
 | `POST /api/v1/pos/bills/{id}/cancel` | `handleCancelPOSBill` | no | - | document |
+| `POST /api/v1/pos/bills/{id}/correct` | `handleCorrectPOSBill` | yes (command key `pos.bill.correct`) | 7 days (command claim) | stock |
 | `POST /api/v1/pos/exchange/start` | `handleStartPOSExchange` | no | - | document |
 | `POST /api/v1/pos/gift-card/balance` | `handleGiftCardBalance` | no | - | money |
 | `POST /api/v1/pos/gift-card/issue` | `handleIssueGiftCard` | yes (command key `pos.gift_card.issue`) | 7 days (command claim) | money, stock |
@@ -799,7 +800,10 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/procurement/dropship-confirm` | `handleConfirmDropShip` | no | - | document |
 | `POST /api/v1/procurement/expense-bills` | `handleCreateExpenseBill` | no | - | document |
 | `POST /api/v1/procurement/expense-bills/{id}/link-po` | `handleLinkExpenseBill` | no | - | document |
+| `POST /api/v1/procurement/purchase-jobs` | `handlePurchaseJobUpload` | no | - | document |
+| `POST /api/v1/procurement/purchase-jobs/{id}/transfer` | `handlePurchaseJobTransfer` | yes (command key `procurement.purchase_job.transfer`) | 7 days (command claim) | stock |
 | `POST /api/v1/procurement/purchase-order/preview` | `handlePreviewPurchaseOrder` | n.a. (a question, not a command) | - | document |
+| `POST /api/v1/procurement/purchase-order/{id}/cancel` | `handlePOCancel` | no | - | document |
 | `POST /api/v1/procurement/purchase-order/{id}/images` | `handleUploadPOImage` | no | - | document |
 | `POST /api/v1/procurement/purchase-order/{id}/images/main` | `handlePOImageMain` | no | - | document |
 | `POST /api/v1/procurement/purchase-order/{id}/images/remove` | `handlePOImageRemove` | no | - | document |
@@ -848,6 +852,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/refunds/{id}/approve` | `handleApproveRefundRequest` | no | - | money |
 | `POST /api/v1/refunds/{id}/process` | `handleProcessRefundRequest` | no | - | money |
 | `POST /api/v1/refunds/{id}/reject` | `handleRejectRefundRequest` | no | - | money |
+| `POST /api/v1/reports/ask/words` | `handleSaveAskWord` | no | - | document |
 | `POST /api/v1/reports/export` | `handleCreateReportExport` | n.a. (a question, not a command) | - | document |
 | `POST /api/v1/reports/export/{id}/cancel` | `handleCancelReportExport` | no | - | document |
 | `POST /api/v1/reports/schedules/{kind}/{id}/{action}` | `handleReportScheduleAction` | yes (command key) | per engine (see handler) | document |

@@ -8,8 +8,8 @@ import (
 	"net/url"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // BLD-033's Home screen needs a "recent tasks" panel - what did this user

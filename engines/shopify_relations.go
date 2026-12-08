@@ -1,7 +1,6 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -9,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"wholeops_erp/db"
 )
 
 // Stage 146.5.12: typed product relations go to Shopify as its standard

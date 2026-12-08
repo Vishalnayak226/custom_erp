@@ -61,7 +61,7 @@ environment:
 
 ```powershell
 .\manage.ps1 stop -Env test
-.\manage.ps1 restore -Env test -File .\backups\test\custom_erp_test_YYYYMMDDTHHMMSSZ.dump.enc
+.\manage.ps1 restore -Env test -File .\backups\test\wholeops_erp_test_YYYYMMDDTHHMMSSZ.dump.enc
 ```
 
 The command refuses to run while that environment's server is still

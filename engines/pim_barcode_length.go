@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Item 368.1: barcode length per client and per category. A long EAN-13

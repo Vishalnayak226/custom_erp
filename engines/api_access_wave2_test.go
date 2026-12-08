@@ -1,11 +1,11 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"fmt"
 	"sync"
 	"testing"
 	"time"
+	"wholeops_erp/db"
 
 	"github.com/lib/pq"
 )
@@ -265,7 +265,9 @@ func TestModuleRouteEventsAndPendingRotate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.DB.Exec(`DELETE FROM tenant_default.api_credentials WHERE id=$1 OR rotated_from=$1`, out.Credential.ID) })
+	t.Cleanup(func() {
+		db.DB.Exec(`DELETE FROM tenant_default.api_credentials WHERE id=$1 OR rotated_from=$1`, out.Credential.ID)
+	})
 	if _, err := RotateAPIKey("default", out.Credential.ID, owner, 24*time.Hour); validationCode(err) != APIKeyPendingClaim {
 		t.Errorf("rotating a key waiting for its link: %v, want %s", err, APIKeyPendingClaim)
 	}

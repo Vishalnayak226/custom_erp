@@ -1,14 +1,14 @@
 package server
 
 import (
-	"custom_erp/db"
-	"custom_erp/engines"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
 	"testing"
 	"time"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // 47.11.1: the limiter's and the tenant-concurrency map's state stays

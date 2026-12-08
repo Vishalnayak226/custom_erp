@@ -6,8 +6,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 157.4b: the page params ask for the page and never reach the report as

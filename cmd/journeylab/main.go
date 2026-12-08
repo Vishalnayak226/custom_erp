@@ -18,9 +18,9 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/db"
-	"custom_erp/engines"
-	"custom_erp/internal/releasegate"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
+	"wholeops_erp/internal/releasegate"
 )
 
 func main() {

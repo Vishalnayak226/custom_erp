@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // channelStockDiffRowsMax bounds the rows one stock difference check returns.

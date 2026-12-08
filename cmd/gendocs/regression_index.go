@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"custom_erp/internal/server"
+	"wholeops_erp/internal/server"
 )
 
 // 370.16: the page inventory doubles as the screen-to-test index. For each

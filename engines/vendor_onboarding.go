@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Supplier onboarding and approved-vendor-only sourcing (PROC > Vendors).

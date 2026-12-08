@@ -1,10 +1,10 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"fmt"
 	"strings"
 	"time"
+	"wholeops_erp/db"
 )
 
 // 370.9 - one set of transaction states, and one place to resolve exceptions.
@@ -105,6 +105,7 @@ var commandViews = map[string]string{
 	"manufacturing": "manufacturing", "pim": "pim", "oms": "oms", "wms": "warehouse-cockpit",
 	"procurement.grn": "grn", "procurement.purchase_order": "purchase-orders", "gst.ewaybill": "einvoice",
 	"print.reprint": "reprint", "manufacturing.subcontract": "manufacturing:subcontracting", "pim.ai_photos": "pim:ai-photos",
+	"procurement.purchase_job": "purchase-jobs", // 474.8
 }
 
 func commandView(command string) string {
@@ -137,13 +138,15 @@ var commandLabels = map[string]string{
 	"approval.decide.batch": "Approval batch", "einvoice.document.action": "E-invoice",
 	"hr.payroll.run": "Payroll run", "hr.loan.disburse": "Loan payout", "loyalty.points.redeem": "Points redeem",
 	"crm.voucher.redeem": "Voucher redeem", "manufacturing.subcontract.send": "Job work send",
-	"custom_orders.create": "Custom order",
+	"custom_orders.create": "Custom order", "pos.bill.correct": "Edit payment",
+	"procurement.purchase_job.transfer": "Purchase to Store transfer", // 474.8
 	// 370.9 (ask 449): the keyed commands that showed their raw name.
 	"gst.ewaybill.action": "E-way bill", "print.reprint.request": "Reprint request", "pim.ai_photos.run": "AI photos run",
 	"procurement.grn.pay": "Goods receipt payment", "procurement.grn.post_all": "Goods receipt posting",
 	"procurement.grn.post_child": "Goods receipt posting", "procurement.purchase_order.send": "Purchase order send",
 	"manufacturing.subcontract.charge": "Job work charge", "manufacturing.subcontract.receive": "Job work receipt",
 	"manufacturing.subcontract.receive_lines": "Job work receipt",
+	"manufacturing.operation.confirm":         "Operation confirmation", // 483.7
 }
 
 func commandLabel(command string) string {

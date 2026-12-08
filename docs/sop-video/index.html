@@ -20,6 +20,8 @@
     .chapter.active { background: #e9f0fb; border-left: 4px solid #2f66b1; }
     .chapter strong { display: block; font-size: .93rem; }
     .chapter small { color: #52637c; }
+    .area { font-size: .8rem; text-transform: uppercase; letter-spacing: .1em; color: #52637c; margin: 14px 12px 4px; }
+    .area:first-child { margin-top: 4px; }
     .screen { background: #111d30; aspect-ratio: 16 / 9; display: grid; place-items: center; color: #fff; position: relative; }
     video { width: 100%; height: 100%; object-fit: contain; background: #111d30; display: none; }
     .card { padding: 48px; max-width: 75ch; text-align: center; }
@@ -31,6 +33,8 @@
     button.action.primary { background: #20569c; border-color: #20569c; color: #fff; }
     button.action:disabled { opacity: .45; cursor: not-allowed; }
     #position { margin-left: auto; color: #52637c; font-size: .9rem; }
+    .narration { margin: 0; padding: 14px 20px; border-bottom: 1px solid #e4eaf1; background: #f6f9fd; font-size: 1.05rem; line-height: 1.5; }
+    .narration:empty { display: none; }
     #description { padding: 18px 20px; }
     #description h3 { margin: 0 0 8px; }
     #description p { margin: 5px 0; }
@@ -50,16 +54,27 @@
     <section class="panel" aria-label="Video player">
       <div class="screen"><div class="card" id="card"><span class="eyebrow" id="card-label">Select a process</span><h2 id="card-title">Choose a chapter from the outline</h2><p id="card-text">Published clips play at their recorded, human pace. Pending steps are clearly marked.</p></div><video id="video" controls playsinline preload="metadata" aria-label="Process step video"></video></div>
       <div class="controls"><button class="action primary" id="start" disabled>Start this process</button><button class="action" id="previous" disabled>Previous step</button><button class="action" id="next" disabled>Next step</button><span id="position"></span></div>
+      <p id="narration" class="narration" aria-live="polite"></p>
       <div id="description"></div><ol id="steps"></ol>
     </section>
   </main>
   <script>
     'use strict';
-    let project, chapter, index = -1;
+    let project, chapter, index = -1, scripts = new Map();
+    // Each step's narration, from scripts.md ("## Heading" then its paragraph).
+    // The videos have no voice (owner, 2026-12-05), so it is shown as text.
+    function readScripts(text) {
+      const map = new Map();
+      for (const part of text.split(/^## /m).slice(1)) {
+        const [heading, ...rest] = part.split('\n');
+        map.set(heading.trim(), rest.join(' ').replace(/\s+/g, ' ').trim().replace(/^[“"]|[”"]$/g, ''));
+      }
+      return map;
+    }
     const byId = id => document.getElementById(id);
     const video = byId('video');
     function card(label, title, body) {
-      video.pause(); video.style.display = 'none'; byId('card').style.display = '';
+      video.pause(); video.style.display = 'none'; byId('card').style.display = ''; byId('narration').textContent = '';
       byId('card-label').textContent = label; byId('card-title').textContent = title; byId('card-text').textContent = body;
     }
     function chapterReady(c) { return c.segments.every(id => project.segments.some(s => s.id === id && s.status === 'ready')); }
@@ -68,7 +83,7 @@
       const steps = byId('steps'); steps.replaceChildren();
       chapter.segments.forEach((id, i) => {
         const s = segment(id), li = document.createElement('li'), b = document.createElement('button');
-        b.textContent = `${i + 1}. ${s.title} — ${s.actor}${s.status === 'ready' ? '' : ' (pending)'}`;
+        b.textContent = `${chapter.number}.${i + 1} ${s.title} — ${s.actor}${s.status === 'ready' ? '' : ' (pending)'}`;
         b.disabled = s.status !== 'ready'; b.className = i === index ? 'current' : '';
         b.addEventListener('click', () => playStep(i)); li.appendChild(b); steps.appendChild(li);
       });
@@ -77,9 +92,9 @@
       chapter = c; index = -1; video.removeAttribute('src'); video.load();
       document.querySelectorAll('.chapter').forEach(b => b.classList.toggle('active', b.dataset.id === c.id));
       byId('description').replaceChildren();
-      const h = document.createElement('h3'); h.textContent = c.title; byId('description').appendChild(h);
+      const h = document.createElement('h3'); h.textContent = `${c.number} ${c.title}`; byId('description').appendChild(h);
       for (const line of [`Who: ${c.actor}`, c.start, c.end]) { const p = document.createElement('p'); p.textContent = line; byId('description').appendChild(p); }
-      card('Process start', c.title, c.start);
+      card('Process start', `${c.number} ${c.title}`, c.start);
       byId('start').disabled = !chapterReady(c); byId('previous').disabled = true;
       byId('next').disabled = true; byId('position').textContent = chapterReady(c) ? `${c.segments.length} steps` : 'Recording in progress';
       renderSteps();
@@ -88,8 +103,9 @@
       if (i < 0 || i >= chapter.segments.length) { card('Process end', chapter.title, chapter.end); return; }
       const s = segment(chapter.segments[i]); if (s.status !== 'ready') return;
       index = i; byId('card').style.display = 'none'; video.style.display = 'block';
+      byId('narration').textContent = scripts.get(s.script) || '';
       video.src = s.file; video.play().catch(() => { byId('position').textContent = 'Press Play on the video to continue'; });
-      byId('position').textContent = `Step ${i + 1} of ${chapter.segments.length}: ${s.title}`;
+      byId('position').textContent = `Step ${chapter.number}.${i + 1} of ${chapter.segments.length}: ${s.title}`;
       byId('previous').disabled = i === 0; byId('next').disabled = i >= chapter.segments.length - 1;
       renderSteps();
     }
@@ -97,12 +113,20 @@
     byId('start').addEventListener('click', () => playStep(0));
     byId('previous').addEventListener('click', () => playStep(index - 1));
     byId('next').addEventListener('click', () => playStep(index + 1));
-    fetch('project.json', { cache: 'no-store' }).then(r => r.json()).then(data => {
-      project = data;
+    Promise.all([
+      fetch('project.json', { cache: 'no-store' }).then(r => r.json()),
+      fetch('scripts.md', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').catch(() => '')
+    ]).then(([data, text]) => {
+      project = data; scripts = readScripts(text);
+      // Watching order (ask 473): each area's heading, then its numbered chapters.
+      const areaTitle = new Map((project.areas || []).map(a => [a.number, a.title]));
+      let area = null;
       for (const c of project.chapters) {
+        const n = String(c.number).split('.')[0];
+        if (n !== area) { area = n; const h = document.createElement('h3'); h.className = 'area'; h.textContent = `${n} ${areaTitle.get(n) || ''}`; byId('chapters').appendChild(h); }
         const b = document.createElement('button'); b.className = 'chapter'; b.dataset.id = c.id;
         const strong = document.createElement('strong'), small = document.createElement('small');
-        strong.textContent = c.title; small.textContent = chapterReady(c) ? `${c.segments.length} steps · ready` : 'Recording in progress';
+        strong.textContent = `${c.number} ${c.title}`; small.textContent = chapterReady(c) ? `${c.segments.length} steps · ready` : 'Recording in progress';
         b.append(strong, small); b.addEventListener('click', () => selectChapter(c)); byId('chapters').appendChild(b);
       }
       if (project.chapters.length) selectChapter(project.chapters[0]);

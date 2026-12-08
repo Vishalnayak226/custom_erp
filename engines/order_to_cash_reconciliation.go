@@ -1,12 +1,15 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"fmt"
 	"math"
 	"sort"
 	"strings"
+	"time"
+	"wholeops_erp/db"
+
+	"github.com/lib/pq"
 )
 
 // Stage 49.5.5 (first slice): order -> shipment -> invoice -> payment. One
@@ -128,25 +131,92 @@ type cashDoc struct {
 	data   map[string]interface{}
 }
 
-func loadCashDocs(schema, doctype string, statuses ...string) ([]cashDoc, error) {
-	rows, err := db.DB.Query(fmt.Sprintf(`SELECT id, status, data::text FROM %s.documents
-		WHERE doctype = $1 AND deleted_at IS NULL AND status = ANY($2) ORDER BY id LIMIT %d`, schema, reconcileLimit),
-		doctype, "{"+strings.Join(statuses, ",")+"}")
-	if err != nil {
-		return nil, err
+// reconcilePage is how many documents one query reads. reconcileCeiling is
+// the most of one type a list reads; past it the list says it is incomplete
+// rather than look clean (483.10). A variable so a test can lower it.
+const reconcilePage = 1000
+
+var reconcileCeiling = 50000
+
+// scanCashDocs hands the live documents of one type and status to fn in id
+// order, a page at a time, so memory holds a page and not the whole type.
+// It reports whether it read them all. It replaced a single read capped at
+// 5000, past which documents were silently left out (483.10).
+func scanCashDocs(schema, doctype string, statuses []string, fn func(cashDoc)) (complete bool, err error) {
+	after, read := "", 0
+	for {
+		rows, err := db.DB.Query(fmt.Sprintf(`SELECT id, status, data::text FROM %s.documents
+			WHERE doctype = $1 AND deleted_at IS NULL AND status = ANY($2) AND id > $3 ORDER BY id LIMIT %d`, schema, reconcilePage),
+			doctype, "{"+strings.Join(statuses, ",")+"}", after)
+		if err != nil {
+			return false, err
+		}
+		n := 0
+		for rows.Next() && read < reconcileCeiling {
+			var d cashDoc
+			var raw string
+			if err := rows.Scan(&d.id, &d.status, &raw); err != nil {
+				rows.Close()
+				return false, err
+			}
+			_ = json.Unmarshal([]byte(raw), &d.data)
+			fn(d)
+			after, n, read = d.id, n+1, read+1
+		}
+		if err := rows.Close(); err != nil {
+			return false, err
+		}
+		if err := rows.Err(); err != nil {
+			return false, err
+		}
+		if read >= reconcileCeiling {
+			var more bool
+			err := db.DB.QueryRow(fmt.Sprintf(`SELECT EXISTS (SELECT 1 FROM %s.documents
+				WHERE doctype = $1 AND deleted_at IS NULL AND status = ANY($2) AND id > $3)`, schema),
+				doctype, "{"+strings.Join(statuses, ",")+"}", after).Scan(&more)
+			return !more, err
+		}
+		if n < reconcilePage {
+			return true, nil
+		}
 	}
-	defer rows.Close()
-	var out []cashDoc
-	for rows.Next() {
-		var d cashDoc
-		var raw string
-		if err := rows.Scan(&d.id, &d.status, &raw); err != nil {
+}
+
+// liveSalesOrders reads the customer of each of these orders that exists,
+// deleted ones left out. It asks for exactly the orders the documents name,
+// where it used to read an unordered 10000 and call the rest missing (483.10).
+func liveSalesOrders(schema string, ids map[string]bool) (map[string]string, error) {
+	out := map[string]string{}
+	list := make([]string, 0, len(ids))
+	for id := range ids {
+		if id != "" {
+			list = append(list, id)
+		}
+	}
+	sort.Strings(list)
+	for start := 0; start < len(list); start += reconcilePage {
+		chunk := list[start:min(start+reconcilePage, len(list))]
+		rows, err := db.DB.Query(fmt.Sprintf(`SELECT id, COALESCE(data->>'customer', '') FROM %s.documents
+			WHERE doctype = 'SalesOrder' AND deleted_at IS NULL AND id = ANY($1)`, schema), pq.Array(chunk))
+		if err != nil {
 			return nil, err
 		}
-		_ = json.Unmarshal([]byte(raw), &d.data)
-		out = append(out, d)
+		for rows.Next() {
+			var id, c string
+			if err := rows.Scan(&id, &c); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			out[id] = c
+		}
+		if err := rows.Close(); err != nil {
+			return nil, err
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // OrderToCashMismatches lists the mismatches. Dismissed ones whose figures
@@ -156,47 +226,30 @@ func OrderToCashMismatches(tenantID string, includeAccepted bool) ([]OrderToCash
 	if err != nil {
 		return nil, err
 	}
-	// order existence ignores status: any live SalesOrder counts
-	orderSeen := map[string]bool{}
-	orderCustomer := map[string]string{}
-	ids, err := db.DB.Query(fmt.Sprintf(`SELECT id, COALESCE(data->>'customer','') FROM %s.documents WHERE doctype = 'SalesOrder' AND deleted_at IS NULL LIMIT %d`, schema, reconcileLimit*2))
-	if err != nil {
-		return nil, err
-	}
-	for ids.Next() {
-		var id, c string
-		if err := ids.Scan(&id, &c); err == nil {
-			orderSeen[id], orderCustomer[id] = true, c
+	var incomplete []string // types not read to the end (483.10)
+	scan := func(doctype string, fn func(cashDoc), statuses ...string) error {
+		complete, err := scanCashDocs(schema, doctype, statuses, fn)
+		if err == nil && !complete {
+			incomplete = append(incomplete, doctype)
 		}
-	}
-	ids.Close()
-
-	pkgs, err := loadCashDocs(schema, "ShippingPackage", "Shipped")
-	if err != nil {
-		return nil, err
-	}
-	invs, err := loadCashDocs(schema, "SalesInvoice", "Approved", "Paid")
-	if err != nil {
-		return nil, err
-	}
-	recs, err := loadCashDocs(schema, "CustomerReceipt", "Posted")
-	if err != nil {
-		return nil, err
+		return err
 	}
 
 	pkgOrder := map[string]string{}
 	shipped := map[string]float64{}
 	shippedSku := map[string]map[string]float64{}
-	for _, p := range pkgs {
+	if err := scan("ShippingPackage", func(p cashDoc) {
 		o := strOf(p.data["order_id"])
 		pkgOrder[p.id] = o
 		if o != "" {
 			shipped[o] += qtyOf(p.data["items"])
 			addSku(shippedSku, o, skuQtyOf(p.data["items"]))
 		}
+	}, "Shipped"); err != nil {
+		return nil, err
 	}
 	paidOn := map[string]float64{}
-	for _, r := range recs {
+	if err := scan("CustomerReceipt", func(r cashDoc) {
 		if list, ok := r.data["invoices"].([]interface{}); ok {
 			for _, it := range list {
 				if m, ok := it.(map[string]interface{}); ok {
@@ -204,6 +257,44 @@ func OrderToCashMismatches(tenantID string, includeAccepted bool) ([]OrderToCash
 				}
 			}
 		}
+	}, "Posted"); err != nil {
+		return nil, err
+	}
+	// Invoices keep only what the checks below read.
+	var invs []cashDoc
+	if err := scan("SalesInvoice", func(inv cashDoc) {
+		keep := map[string]interface{}{}
+		for _, k := range []string{"sales_order_id", "shipping_package_id", "customer", "customer_id", "total_amount", "items",
+			"oms_bill_id", "delivery_challan", "recurring_contract_id"} {
+			if v, ok := inv.data[k]; ok {
+				keep[k] = v
+			}
+		}
+		inv.data = keep
+		invs = append(invs, inv)
+	}, "Approved", "Paid"); err != nil {
+		return nil, err
+	}
+
+	// order existence ignores status: any live SalesOrder counts
+	referenced := map[string]bool{}
+	for o := range shipped {
+		referenced[o] = true
+	}
+	for _, inv := range invs {
+		order := strOf(inv.data["sales_order_id"])
+		if order == "" {
+			order = pkgOrder[strOf(inv.data["shipping_package_id"])]
+		}
+		referenced[order] = true
+	}
+	orderCustomer, err := liveSalesOrders(schema, referenced)
+	if err != nil {
+		return nil, err
+	}
+	orderSeen := map[string]bool{}
+	for id := range orderCustomer {
+		orderSeen[id] = true
 	}
 
 	invoicedQty := map[string]float64{}
@@ -317,6 +408,13 @@ func OrderToCashMismatches(tenantID string, includeAccepted bool) ([]OrderToCash
 		return nil, err
 	}
 	rows = append(rows, cmdRows...)
+	// 483.10: a list that did not read everything never looks clean, and no
+	// dismissal hides that (the figures it was dismissed against never match).
+	for _, doctype := range incomplete {
+		rows = append(rows, OrderToCashRow{Kind: "Reconciliation incomplete", Ref: doctype, Owner: "Accounts",
+			Hint:        fmt.Sprintf("Only the first %d %s records were read, so mismatches past them are not listed.", reconcileCeiling, doctype),
+			fingerprint: fmt.Sprintf("incomplete|%d", time.Now().UnixNano())})
+	}
 	for i := range rows {
 		if rows[i].fingerprint != "" {
 			continue

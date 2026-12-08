@@ -1,11 +1,11 @@
 package engines
 
 import (
-	"custom_erp/db"
-	"custom_erp/internal/releasever"
 	"fmt"
 	"strings"
 	"time"
+	"wholeops_erp/db"
+	"wholeops_erp/internal/releasever"
 )
 
 // Release numbering (Stage 90): the rule itself is internal/releasever, so

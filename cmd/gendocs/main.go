@@ -35,10 +35,10 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/engines"
-	"custom_erp/internal/docgen"
-	"custom_erp/internal/server"
 	"github.com/lib/pq"
+	"wholeops_erp/engines"
+	"wholeops_erp/internal/docgen"
+	"wholeops_erp/internal/server"
 )
 
 func main() {

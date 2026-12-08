@@ -102,18 +102,21 @@ async function renderDashboard(container) {
 const LEDGER_LIMIT = 500;
 let ledgerOffset = 0;
 const ledgerFilter = { sku: '', location_code: '', voucher_type: '', start: '', end: '' };
+let ledgerAutoStart = '';
 
 async function renderLedger(container) {
-  if (!ledgerFilter.start && !ledgerFilter.end) {
+  // 467.1: the last 30 days, until one product is chosen: then its whole journey.
+  if (!ledgerFilter.sku && !ledgerFilter.start && !ledgerFilter.end) {
     const d = new Date(Date.now() - 30 * 86400000);
-    ledgerFilter.start = d.toISOString().slice(0, 10);
+    ledgerFilter.start = ledgerAutoStart = d.toISOString().slice(0, 10);
   }
+  const journey = !!ledgerFilter.sku;
   // Stage 145.2: the Store is the top-bar store, unless the lists show every store.
   const working = await loadViewModule('/view-store.js?v=1').then(m => m.ensureWorkingStore()).catch(() => null);
   const fixedStore = working && working.code && !window.erpStoreViewAll ? working : null;
   bar(container, 'Inventory Ledger');
   const filters = panel(container, `<div class="s-97380c">
-      <div class="form-group s-116966"><label class="form-label" for="inv-l-sku">Item</label><input class="form-input s-54f91a" id="inv-l-sku" value="${esc(ledgerFilter.sku)}" autocomplete="off"></div>
+      <div class="form-group s-116966"><label class="form-label" for="inv-l-sku">Product</label><input class="form-input s-54f91a" id="inv-l-sku" value="${esc(ledgerFilter.sku)}" placeholder="Barcode, combination or design" autocomplete="off"></div>
       <div class="form-group s-116966"><label class="form-label" for="inv-l-loc">Store</label>${fixedStore
         ? `<input class="form-input s-7c07cd" id="inv-l-loc" value="${esc(fixedStore.name || fixedStore.code)}" readonly title="The store picked in the top bar">`
         : `<input class="form-input s-7c07cd" id="inv-l-loc" value="${esc(ledgerFilter.location_code)}" autocomplete="off">`}</div>
@@ -131,19 +134,20 @@ async function renderLedger(container) {
     ledgerFilter.voucher_type = document.getElementById('inv-l-type').value.trim();
     ledgerFilter.start = document.getElementById('inv-l-start').value;
     ledgerFilter.end = document.getElementById('inv-l-end').value;
+    if (ledgerFilter.sku && ledgerFilter.start === ledgerAutoStart) ledgerFilter.start = '';
   };
   filters.querySelector('[data-inv-l-show]').addEventListener('click', () => { read(); ledgerOffset = 0; renderView('inventory:ledger'); });
   filters.querySelector('[data-inv-l-clear]').addEventListener('click', () => { Object.keys(ledgerFilter).forEach(k => { ledgerFilter[k] = ''; }); ledgerOffset = 0; renderView('inventory:ledger'); });
 
   const params = new URLSearchParams(Object.entries({ ...ledgerFilter, ...(fixedStore ? { location_code: fixedStore.code } : {}) }).filter(([, v]) => v));
-  const res = await apiFetch(`/api/v1/reports/run/stock-ledger?${params}&page_size=${LEDGER_LIMIT}&page_offset=${ledgerOffset}&page_order=newest`);
+  const res = await apiFetch(`/api/v1/reports/run/stock-ledger?${params}&page_size=${LEDGER_LIMIT}&page_offset=${ledgerOffset}${journey ? '' : '&page_order=newest'}`);
   const host = panel(container, '');
   // 134.6: past the report's row cap the server refuses (REPORT-0161) rather
   // than load every movement - say how to narrow it, the filters stay above.
   if (res && res.status === 422) {
     const body = await res.json().catch(() => ({}));
     if (body.code === 'REPORT-0161') {
-      host.innerHTML = '<p class="text-muted s-c74152">More movements match than one screen can load. Choose an item or a store, or a shorter date range, above and click Show.</p>';
+      host.innerHTML = '<p class="text-muted s-c74152">More movements match than one screen can load. Choose a product or a store, or a shorter date range, above and click Show.</p>';
       return;
     }
   }
@@ -152,16 +156,18 @@ async function renderLedger(container) {
   const rows = Array.isArray(result) ? result : (result.rows || []);
   const total = (result.paging && result.paging.total) || rows.length;
   host.innerHTML = `<div class="table-wrapper"><table>
-    <thead><tr><th>When</th><th>Item</th><th>Store</th><th class="num">In</th><th class="num">Out</th><th class="num">Balance</th><th>Document</th><th>From → to</th><th>By</th></tr></thead>
+    <thead><tr><th>When</th><th>Transaction</th><th>Item</th><th>Store</th><th>Location</th><th class="num">In</th><th class="num">Out</th><th class="num">Balance</th><th>From → to</th><th>By</th></tr></thead>
     <tbody>${rows.length ? rows.map(r => {
       const q = num(r.qty);
       const moved = [r.from_location_id || r.from_status, r.to_location_id || r.to_status].filter(Boolean).join(' → ');
       // 276.8: the short values stay on one line.
-      return `<tr><td class="nowrap">${when(r.created_at)}</td><td class="nowrap">${esc(r.item_id)}</td><td class="nowrap">${esc(r.warehouse_id)}</td>
-        <td class="num">${q > 0 ? fmtQty(q) : ''}</td><td class="num">${q < 0 ? fmtQty(-q) : ''}</td><td class="num">${fmtQty(r.running_balance)}</td>
-        <td>${esc(r.voucher_type)} <span class="text-muted">${copyableCell(r.voucher_id, r.voucher_id)}</span></td><td class="nowrap">${esc(moved)}</td><td class="nowrap">${esc(r.user_id || '')}</td></tr>`;
-    }).join('') : '<tr><td colspan="9" class="s-b4fdf8">No movement matches. Widen the dates or clear the filters.</td></tr>'}</tbody></table></div>
-    ${total > rows.length ? `<div class="text-muted s-c7bd98"><button type="button" class="btn btn-outline" data-inv-l-newer ${ledgerOffset > 0 ? '' : 'disabled'}>Newer</button><span>${ledgerOffset + 1}-${ledgerOffset + rows.length} of ${total}</span><button type="button" class="btn btn-outline" data-inv-l-older ${ledgerOffset + rows.length < total ? '' : 'disabled'}>Older</button></div>` : ''}`;
+      // 467.1: the transaction by name with its document number; in +, out -.
+      return `<tr><td class="nowrap">${when(r.created_at)}</td><td>${esc(r.txn_name || r.voucher_type)} <span class="text-muted">${copyableCell(r.voucher_id, r.voucher_id)}</span></td>
+        <td class="nowrap">${esc(r.item_id)}</td><td class="nowrap">${esc(r.warehouse_id)}</td><td class="nowrap">${esc(r.stock_location || '')}</td>
+        <td class="num">${q > 0 ? '+' + fmtQty(q) : ''}</td><td class="num">${q < 0 ? '-' + fmtQty(-q) : ''}</td><td class="num">${fmtQty(r.running_balance)}</td>
+        <td class="nowrap">${esc(moved)}</td><td class="nowrap">${esc(r.user_id || '')}</td></tr>`;
+    }).join('') : '<tr><td colspan="10" class="s-b4fdf8">No movement matches. Widen the dates or clear the filters.</td></tr>'}</tbody></table></div>
+    ${total > rows.length ? `<div class="text-muted s-c7bd98"><button type="button" class="btn btn-outline" data-inv-l-newer ${ledgerOffset > 0 ? '' : 'disabled'}>${journey ? 'Earlier' : 'Newer'}</button><span>${ledgerOffset + 1}-${ledgerOffset + rows.length} of ${total}</span><button type="button" class="btn btn-outline" data-inv-l-older ${ledgerOffset + rows.length < total ? '' : 'disabled'}>${journey ? 'Later' : 'Older'}</button></div>` : ''}`;
   host.querySelector('[data-inv-l-newer]')?.addEventListener('click', () => { ledgerOffset = Math.max(0, ledgerOffset - LEDGER_LIMIT); renderView('inventory:ledger'); });
   host.querySelector('[data-inv-l-older]')?.addEventListener('click', () => { ledgerOffset += LEDGER_LIMIT; renderView('inventory:ledger'); });
 }

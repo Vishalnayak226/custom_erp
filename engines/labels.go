@@ -1,7 +1,7 @@
 package engines
 
 import (
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // GetLabels retrieves all dynamic label replacements for the tenant

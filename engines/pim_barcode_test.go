@@ -1,10 +1,10 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"strconv"
 	"strings"
 	"testing"
+	"wholeops_erp/db"
 )
 
 // Known real-world GTINs (commonly cited retail examples) - using published
@@ -40,11 +40,11 @@ func TestValidateBarcodeCheckDigitRejectsWrongDigit(t *testing.T) {
 // unchanged after this stage.
 func TestValidateBarcodeCheckDigitIgnoresNonStandardShapes(t *testing.T) {
 	for _, barcode := range []string{
-		"BC-PP-A",           // free text
-		"TESTTT9001",        // free text, 10 chars
-		"8901234567890222",  // 16 digits - not a standard GTIN length
-		"1234567",           // 7 digits - not a standard GTIN length
-		"",                  // blank is handled by the caller, not here
+		"BC-PP-A",          // free text
+		"TESTTT9001",       // free text, 10 chars
+		"8901234567890222", // 16 digits - not a standard GTIN length
+		"1234567",          // 7 digits - not a standard GTIN length
+		"",                 // blank is handled by the caller, not here
 	} {
 		if err := ValidateBarcodeCheckDigit(barcode); err != nil {
 			t.Errorf("ValidateBarcodeCheckDigit(%q) = %v, want nil (not GTIN-shaped)", barcode, err)

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"custom_erp/engines"
+	"wholeops_erp/engines"
 )
 
 // Stage 30.7: the POS offer preview endpoint.

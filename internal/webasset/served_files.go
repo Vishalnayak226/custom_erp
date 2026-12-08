@@ -85,9 +85,9 @@ type memFile struct {
 	info fs.FileInfo
 }
 
-func (m *memFile) Close() error                         { return nil }
-func (m *memFile) Readdir(int) ([]fs.FileInfo, error)   { return nil, fs.ErrInvalid }
-func (m *memFile) Stat() (fs.FileInfo, error)           { return m.info, nil }
+func (m *memFile) Close() error                       { return nil }
+func (m *memFile) Readdir(int) ([]fs.FileInfo, error) { return nil, fs.ErrInvalid }
+func (m *memFile) Stat() (fs.FileInfo, error)         { return m.info, nil }
 
 type sizedInfo struct {
 	fs.FileInfo

@@ -3,7 +3,7 @@ package engines
 import (
 	"fmt"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // SettingApprovalSplitGuard turns on the approval engine's threshold-split

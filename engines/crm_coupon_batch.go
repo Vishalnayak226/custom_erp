@@ -8,10 +8,10 @@ package engines
 // they are made as Draft and each goes to the approver.
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"fmt"
 	"strings"
+	"wholeops_erp/db"
 )
 
 const couponBatchMax = 500

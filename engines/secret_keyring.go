@@ -116,11 +116,11 @@ func loadVersionedKeyring(envName, localFilename string) (keys []versionedKey, s
 }
 
 func loadOrGenerateLocalKey(envName, localFilename string) []byte {
-	configDir, err := os.UserConfigDir()
+	keyDir, err := appKeyDir()
 	if err != nil {
 		log.Fatalf("cannot determine user config dir for %s persistence: %v", envName, err)
 	}
-	keyPath := filepath.Join(configDir, "custom_erp", localFilename)
+	keyPath := filepath.Join(keyDir, localFilename)
 
 	if data, err := os.ReadFile(keyPath); err == nil && len(data) == 32 {
 		return data

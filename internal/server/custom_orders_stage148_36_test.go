@@ -2,8 +2,6 @@ package server
 
 import (
 	"bytes"
-	"custom_erp/db"
-	"custom_erp/engines"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -12,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 148.36: the configurator through its routes. Off: the routes and the

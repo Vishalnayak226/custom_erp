@@ -1,11 +1,11 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"strings"
 	"testing"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Stage 47.12.1 / 47.12.2 / 47.12.3 / 47.12.7 / 49.17.3: the scope answers, the
@@ -369,7 +369,7 @@ func TestHostRunLogCountsTheLinuxNightly(t *testing.T) {
 	defer clean()
 	at := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
 	if _, err := db.DB.Exec(`INSERT INTO public.backup_runs (scope, outcome, file_name, host, started_at, finished_at)
-		VALUES ('database', 'Success', 'custom_erp_test.dump.enc', $1, $2, $2),
+		VALUES ('database', 'Success', 'wholeops_erp_test.dump.enc', $1, $2, $2),
 		       ('database', 'Failed', NULL, $1, $3, $3),
 		       ('tenant', 'Success', 'tenant_x.enc', $1, $3, $3)`, host, at, at.Add(time.Hour)); err != nil {
 		t.Fatalf("seed backup_runs: %v", err)

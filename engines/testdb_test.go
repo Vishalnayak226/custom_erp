@@ -30,7 +30,7 @@ func testConnStrUnsanctioned() string {
 	if v := os.Getenv("TEST_DATABASE_URL"); v != "" {
 		return v
 	}
-	return "postgres://postgres@localhost:5435/custom_erp?sslmode=disable"
+	return "postgres://postgres@localhost:5435/wholeops_erp?sslmode=disable"
 }
 
 // withSanctionedPurge adds the run-time setting to a postgres:// URL (lib/pq

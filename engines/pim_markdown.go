@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Markdown calendar: a MarkdownPlan lowers the price of some items (or a whole

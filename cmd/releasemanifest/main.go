@@ -40,7 +40,7 @@ import (
 	"runtime"
 	"strings"
 
-	"custom_erp/internal/supplychain"
+	"wholeops_erp/internal/supplychain"
 )
 
 // artifactFlag collects repeated -artifact name=path flags.

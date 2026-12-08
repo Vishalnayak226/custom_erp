@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 49.5.7 - adversarial invariant tests on the real sale path.

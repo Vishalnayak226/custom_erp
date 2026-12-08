@@ -22,7 +22,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"custom_erp/internal/securityscan"
+	"wholeops_erp/internal/securityscan"
 )
 
 func main() {

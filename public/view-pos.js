@@ -116,27 +116,20 @@ function renderPOSView(container) {
           <button type="button" id="pos-gstin-note" class="txn-hint pos-gstin-note hidden"></button>
         </div>
         <div class="form-group">
-          <label class="form-label" for="pos-payment-mode">Payment Mode</label>
+          <label class="form-label" for="pos-remarks">Remarks</label>
+          <input id="pos-remarks" class="form-input" maxlength="200" placeholder="Optional" autocomplete="off">
+        </div>
+        <!-- Ask 476.1: Payment Mode (85.E2), the salesman (85.E3) and cash
+             tendered (53.11) are asked in the Payment step at Complete Sale
+             (view-pos-extras.js); they stay here, hidden, as the till's state. -->
+        <div hidden>
           <select id="pos-payment-mode" class="form-input">
             <option value="Cash">Cash</option>
             <option value="Card">Card</option>
             <option value="UPI">UPI</option>
           </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="pos-remarks">Remarks</label>
-          <input id="pos-remarks" class="form-input" maxlength="200" placeholder="Optional" autocomplete="off">
-        </div>
-        <!-- Stage 53.11: cash tendered and change due (in the bar). Shown for
-             Cash only; a card or UPI sale is for the exact amount. -->
-        <!-- Stage 85.E3: shown when the store asks for the salesman. -->
-        <div class="form-group hidden" id="pos-salesman-group">
-          <label class="form-label" for="pos-salesman">Salesman</label>
-          <select id="pos-salesman" class="form-input"></select>
-        </div>
-        <div class="form-group" id="pos-tender-group">
-          <label class="form-label" for="pos-cash-tendered">Cash tendered</label>
-          <input type="number" min="0" step="0.01" id="pos-cash-tendered" class="form-input" placeholder="0.00">
+          <div class="hidden" id="pos-salesman-group"><label for="pos-salesman">Salesman</label><select id="pos-salesman"></select></div>
+          <div id="pos-tender-group"><input type="number" min="0" step="0.01" id="pos-cash-tendered"></div>
         </div>
       </div>
       <div class="pos-customer-actions">
@@ -311,7 +304,7 @@ function renderPOSView(container) {
   returnPane.id = 'pos-return-pane';
   returnPane.dataset.pane = 'return';
   panel.appendChild(returnPane);
-  posExtras().then(m => { if (returnPane.isConnected) { m.renderPOSReturnPanel(returnPane); m.wirePOSPayModeActions(posTill); } }, () => {}); // 260.1
+  posExtras().then(m => { if (returnPane.isConnected) m.renderPOSReturnPanel(returnPane); }, () => {});
   // Stage 85.D3: the Advance tab (view-pos-customer.js).
   const advancePane = document.createElement('div');
   advancePane.className = 'txn-pane hidden';
@@ -1291,12 +1284,16 @@ async function submitPOSCheckoutInner() {
   const totalBox = document.getElementById('pos-cart-total') || { dataset: {} };
   const billTotal = parseFloat(totalBox.dataset.gross || totalBox.textContent) || 0;
   // 215.2/215.4: a B2B bill's buyer details, and the day's cash for the customer.
-  const customerStep = await (await posCustomerMod()).posEnsureCustomer({ total: billTotal, cash: posCashPart(), cart: posCurrentCartNumber() });
+  const customerStep = await (await posCustomerMod()).posEnsureCustomer({ total: billTotal });
   if (!customerStep) return;
+  // Ask 476.1: the Payment step - the tenders and their amounts, the salesman,
+  // cash received - then the cash limit on the cash part it chose (215.4).
+  const payStep = await (await posExtras()).openPOSPaymentStep(posTill);
+  if (!payStep || !(await posCustomerRef.posCashLimitOK({ cash: posCashPart(), cart: posCurrentCartNumber() }))) return;
   // Stage 85.E2/85.E3: the tender's own name and reference, and the salesman.
   // 185.1: what the picked tender pays - the rest after any split tenders -
   // and the bill, so each bill asks for its own reference.
-  const tillPayment = await posCustomerRef.posTillPayment({ amount: Math.round(((parseFloat(totalBox.textContent) || 0) - posTenders.reduce((s, t) => s + t.amount, 0)) * 100) / 100, cart: posCurrentCartNumber() });
+  const tillPayment = await posCustomerRef.posTillPayment({ amount: Math.round(((parseFloat(totalBox.textContent) || 0) - posTenders.reduce((s, t) => s + t.amount, 0)) * 100) / 100, cart: posCurrentCartNumber(), reference: payStep.reference });
   if (!tillPayment) return;
   // Stage 72.2: a gift / free-with-item line is priced 0 by the server on
   // purpose (it used to be refused here, so no free item could ever be billed).
@@ -1607,7 +1604,7 @@ function freezePOSTill(sale) {
       <span data-css="font-size:18px; font-weight:700; color:${colour};">${cfgEsc(sale.heading)}</span>
       <span class="s-b14cdc">${cfgEsc(sale.billNumber ? `Bill ${sale.billNumber}` : (sale.cartNumber || ''))}</span>
       <span class="s-b14cdc">${cfgEsc(posStoreLabel())}</span>
-      <span class="s-b14cdc">${cfgEsc(sale.paymentMode || '')}</span>
+      <span class="s-b14cdc" id="pos-done-pay" data-bill="${cfgEsc(sale.cartNumber || '')}">${cfgEsc(sale.paymentMode || '')}</span>
     </div>
     ${sale.note ? `<div class="s-afa980">${cfgEsc(sale.note)}</div>` : ''}
     ${sale.remarks ? `<div class="s-b14cdc">Remarks: ${cfgEsc(sale.remarks)}</div>` : ''}
@@ -1619,19 +1616,30 @@ function freezePOSTill(sale) {
       ${(sale.giftCards || []).map(g => money(`Gift card ${g.card}`, -g.amount)).join('')}
       ${sale.advanceUsed > 0 ? money('Advance / credit used', -sale.advanceUsed) : ''}
       ${money(sale.status === 'paid' ? 'Collected' : 'Total', sale.amountDue, true)}
+      <div id="pos-done-cash">
       ${sale.tendered !== null && sale.tendered !== undefined ? money('Cash tendered', sale.tendered) : ''}
       ${sale.changeDue !== null && sale.changeDue !== undefined ? money('Change due', sale.changeDue, true) : ''}
+      </div>
     </div>
     <div class="s-a1aa18">
       <button class="btn btn-primary" id="pos-new-sale-btn" type="button">New Sale (Reset)</button>
       ${sale.canPrint ? '<button class="btn btn-outline" id="pos-print-receipt-btn" type="button">Print Receipt</button>' : ''}
       ${sale.gstBill && sale.status === 'paid' ? '<button class="btn btn-outline" id="pos-print-gst-btn" type="button">Print GST Invoice</button>' : ''}
+      ${sale.status === 'paid' ? '<button class="btn btn-outline" id="pos-edit-pay-btn" type="button">Edit payment</button>' : ''}
     </div>
   `;
   panel.classList.remove('hidden');
 
   const newBtn = document.getElementById('pos-new-sale-btn');
   if (newBtn) { newBtn.addEventListener('click', startNewPOSSale); newBtn.focus(); }
+  // Ask 476.2: the payment and salesman of the bill just saved, while the till is open.
+  // A corrected payment makes the cash given and the change shown stale, so they go (also off a reprint).
+  document.getElementById('pos-edit-pay-btn')?.addEventListener('click', () => posExtras().then(m => m.openPOSBillCorrection(sale.cartNumber, out => {
+    if (!(out.changed || []).includes('payment')) return;
+    sale.tendered = sale.changeDue = null;
+    sale.cashTendered = 0;
+    document.getElementById('pos-done-cash')?.remove();
+  })));
   // Stage 143.4: Print Receipt shows the bill first; Print there prints.
   // 213.3: in the print dialog - paper, template and printer for this bill,
   // the print profile's (or the roll) first; the plain receipt when the bill
@@ -1780,7 +1788,6 @@ function clearPOSRedemption() {
   posSecondPayment = false;
   posBelowCostOK = false;
   posExchange = null;
-  document.getElementById('pos-split-row')?.remove();
   document.getElementById('pos-exchange-row')?.remove();
   // Stage 30.7: a completed/queued sale must not leave its offers or coupon
   // sitting on the next customer's cart.

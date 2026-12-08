@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 49.3.7 - tenant migration and customization proof.

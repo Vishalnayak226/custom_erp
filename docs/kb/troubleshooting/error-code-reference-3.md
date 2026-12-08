@@ -20,7 +20,7 @@ applies_to: source registries; not release acceptance
 # Error code reference (part 3)
 
 This page continues the [error code reference](error-code-reference.md), which
-lists every area and explains how to read a code. It holds **294** codes, from
+lists every area and explains how to read a code. It holds **295** codes, from
 Inventory / Warehouse to Procurement / RFQ.
 
 ## Contents
@@ -37,7 +37,7 @@ Inventory / Warehouse to Procurement / RFQ.
 - [Order Management](#order-management) - 12 codes
 - [PIM](#pim) - 66 codes
 - [PIM / Product Publishing](#pim-product-publishing) - 8 codes
-- [POS / Billing](#pos-billing) - 52 codes
+- [POS / Billing](#pos-billing) - 53 codes
 - [POS / Offline & Cash Drawer](#pos-offline-cash-drawer) - 8 codes
 - [Patch / Bug Governance](#patch-bug-governance) - 3 codes
 - [Payments](#payments) - 7 codes
@@ -339,7 +339,7 @@ Inventory / Warehouse to Procurement / RFQ.
 | `POSOFF-0434` | Gift card not active (not issued, blocked, expired, cancelled) | This gift card cannot be used right now. | Check its status under Gift Card -> Balance; a blocked card is released by a manager. | High | 422 |
 | `POSOFF-0435` | Gift card amount outside the card's rules | That amount is not allowed for this gift card. | Use one of the card's denominations, or an amount between its minimum and maximum. | Medium | 422 |
 | `POSOFF-0436` | Gift card event already processed with different details (ITM-016) | This gift card action was already processed. | Check the card's history before trying again - do not issue or redeem twice. | High | 409 |
-| `POSOFF-0604` | Split payment adds up to more than the bill | The split payment is more than the bill. | Open More -> Split payment and lower one of the parts; the Payment Mode takes whatever is left. | Medium | 422 |
+| `POSOFF-0604` | Split payment adds up to more than the bill | The split payment is more than the bill. | Lower one of the amounts in the Payment step (or Edit payment) until the balance reads Paid in full. | Medium | 422 |
 | `POSOFF-0605` | Split payment names a payment mode the till does not take | A split payment can only be Cash, Card or UPI. | Use Cash, Card or UPI for each part; pay by gift card or points with their own buttons. | Low | 422 |
 | `POSOFF-0606` | Refund cannot go back onto a blocked or cancelled gift card | Part of this refund goes back to a gift card that is blocked or cancelled. | A manager releases the card (Gift Card -> Release a blocked card), then the refund is processed again. | High | 422 |
 | `POSOFF-0607` | Cash movement not valid (type, amount, reason, or more than the drawer holds) | This cash movement can't be recorded. | Choose Paid In, Paid Out or Safe Drop, an amount the drawer can cover, and a Cash Movement reason code. | Medium | 422 |
@@ -351,7 +351,7 @@ Inventory / Warehouse to Procurement / RFQ.
 | `POSOFF-0613` | Voucher can no longer be used when the sale completes (used up, expired, another customer's) | The voucher on this bill can't be used any more. | Remove the voucher code from the Coupon box, or ask the customer for another; the bill is priced again without it. | Medium | 422 |
 | `POSOFF-0866` | High-value bill without the buyer's details | This bill needs the buyer's details. | Take the customer's mobile number and fill in their address (line 1, state and city or PIN) in Customer details, then complete the sale. | High | 422 |
 | `POSOFF-0867` | Bill above the PAN limit without PAN or Form 97 | This bill needs the buyer's PAN. | Add the PAN in Customer details, or tick Form 97 when the buyer has no PAN and has signed the declaration. | High | 422 |
-| `POSOFF-0868` | Cash on one bill at or above the legal cash limit | This much cash cannot be taken on one bill. | Take part of the payment by card or UPI (Split payment) so the cash stays under the limit. | High | 422 |
+| `POSOFF-0868` | Cash on one bill at or above the legal cash limit | This much cash cannot be taken on one bill. | Take part of the payment by card or UPI in the Payment step (two amounts) so the cash stays under the limit. | High | 422 |
 | `POSOFF-0871` | Customer advance missing its customer, amount or a payment mode the till takes | The advance is not complete. | Take the customer's mobile number (not Walk-in), the amount, and Cash, Card or UPI. | Medium | 422 |
 | `POSOFF-0872` | Advance not found, used twice on a bill, larger than the bill, or used offline | This advance cannot be used on this bill. | Use the customer's own open advance, once, for no more than the bill - online at the till. | Medium | 422 |
 | `POSOFF-0873` | Advance used on another customer's bill | An advance can only be used by the customer who paid it. | Put the customer who paid the advance on the bill, or take another payment. | High | 422 |
@@ -376,6 +376,7 @@ Inventory / Warehouse to Procurement / RFQ.
 | `POSOFF-1371` | Till series refused (not a store, all 99 tills taken) or an offline bill number refused at sync (not this store's till series, malformed, or already on a bill) | This offline bill number can't be used. | Check the number on the customer's receipt against the till that rang it up. If it is on another bill already, reject the sale with the reason and re-bill it online; a till gets its series when its screen opens online. | High | 422 |
 | `POSOFF-1372` | Sale below cost - an item's price after the cashier's price change and bill discount, without GST, is under its cost, and pos.below_cost_sale is Warn | An item on this bill is sold below cost. | Check the price and the bill discount. If the price is right, confirm and the bill goes through; it is listed in the Sold below cost report. | Medium | 409 |
 | `POSOFF-1373` | Sale below cost needs approval (pos.below_cost_sale) but no Point of Sale approval rule exists to send it to | A sale below cost needs approval, and no approver is set up. | Bill the item at or above cost, or ask an admin to add a POSCart rule (Settings > Approval Rules) or change Settings > Point of Sale > A sale below cost. | High | 409 |
+| `POSOFF-1380` | Saved bill's payment or salesman cannot be corrected (till closed, returned, cancelled, paid on the card terminal, or no reason) | This bill can't be corrected. | Correct a bill before its till is closed, and before anything on it is returned - give the reason. After that, take a return and bill it again. | Medium | 422 |
 | `STORE-0854` | Store switch while the user's till session is open at the current store | Your till session is still open at this store. | Close the session (POS -> More... -> Close Session), then switch store. | High | 422 |
 
 ## POS / Offline & Cash Drawer

@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/engines"
 	"github.com/lib/pq"
+	"wholeops_erp/engines"
 )
 
 // RegistrySnapshot contains structural metadata only: never document rows,

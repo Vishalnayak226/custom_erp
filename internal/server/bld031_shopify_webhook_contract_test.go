@@ -11,8 +11,8 @@ import (
 	"sync"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // BLD-031 - providers, public API and extensions: the "bad signatures" local

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 47.14.5 over HTTP: the Roles screen's landing door, and the nav block
@@ -143,5 +143,58 @@ func TestMenuPIMEntriesGateOnTheirOwnRecords(t *testing.T) {
 		if !strings.Contains(app, "'"+m[1]+"': { doctypes: [") {
 			t.Errorf("%s borrows the PIM module rule and has no rule of its own in MENU_PERMISSION_MAP", m[1])
 		}
+	}
+}
+
+// 455.2: a screen's menu entry is gated on a record type the screen itself
+// reads. Returns was gated on SalesReturn, which view-returns.js never reads,
+// so the Store Manager who approves and refunds returns (ReturnRequest and
+// RefundRequest) had no Returns entry, and since 439.2 no link to it either.
+// For every screen entry whose rule names record types, the screen's own
+// file must name at least one of them.
+func TestMenuScreenEntriesGateOnRecordsTheScreenReads(t *testing.T) {
+	app := readPublicAsset(t, "app.js")
+	block := func(decl string) string {
+		i := strings.Index(app, decl)
+		if i < 0 {
+			t.Fatalf("app.js has no %q", decl)
+		}
+		rest := app[i:]
+		return rest[:strings.Index(rest, "\n};")]
+	}
+	rules := map[string][]string{}
+	for _, m := range regexp.MustCompile(`'(menu-[a-z0-9-]+)':\s*\{\s*doctypes:\s*\[([^\]]*)\]`).FindAllStringSubmatch(block("const MENU_PERMISSION_MAP = {"), -1) {
+		for _, d := range regexp.MustCompile(`'([A-Za-z]+)'`).FindAllStringSubmatch(m[2], -1) {
+			rules[m[1]] = append(rules[m[1]], d[1])
+		}
+	}
+	files := map[string]string{}
+	for _, m := range regexp.MustCompile(`(?m)^\s*'?([a-z0-9-]+)'?:\s*\['([a-z0-9-]+\.js)'`).FindAllStringSubmatch(block("const LAZY_VIEW_MODULES = {"), -1) {
+		files[m[1]] = m[2]
+	}
+	// Screens that show their records through routes of their own, not by
+	// the record type's name: the gate is still the records on screen.
+	ownRoutes := map[string]string{
+		"sortation": "SortSlot rows through /api/v1/wms/sortation/*",
+	}
+	checked := 0
+	for _, m := range regexp.MustCompile(`'?([a-z0-9-]+)'?:\s*'(menu-[a-z0-9-]+)'`).FindAllStringSubmatch(block("const STATIC_VIEW_MENU_IDS = {"), -1) {
+		view, menu := m[1], m[2]
+		types, file := rules[menu], files[view]
+		if len(types) == 0 || file == "" || ownRoutes[view] != "" {
+			continue
+		}
+		src := readPublicAsset(t, file)
+		checked++
+		reads := false
+		for _, d := range types {
+			reads = reads || strings.Contains(src, d)
+		}
+		if !reads {
+			t.Errorf("%s (screen %q) is gated on %v, which %s never reads: gate it on the screen's own records", menu, view, types, file)
+		}
+	}
+	if checked < 10 {
+		t.Fatalf("only %d screen entries checked; the parsing of app.js has drifted", checked)
 	}
 }

@@ -530,6 +530,7 @@ function drawPOList(screen, orders, ordersLoadFailed) {
             po.status !== 'Cancelled' && lineCount > 0 && { label: 'Images', act: ['openPOImages', [po.id]] },
             po.status !== 'Draft' && po.status !== 'Cancelled' && { label: 'Send to Vendor', act: ['sendPurchaseOrderToVendor', [po.id]] },
             po.status === 'Approved' && { label: 'Vendor link', act: ['openPOVendorLink', [po.id, poNumber]] },
+            live && canUpdateDoctype('PurchaseOrder') && { label: 'Cancel', danger: true, effect: 'Takes no receipts', act: ['cancelPurchaseOrder', [po.id, poNumber]] }, // 484.3
             canDeleteDoctype('PurchaseOrder') && { label: 'Delete', danger: true, effect: 'Hidden from every list', act: ['deletePurchaseOrder', [po.id, poNumber]] },
           ])}
         </td>
@@ -2809,7 +2810,8 @@ window.amendPurchaseOrder = async function(poId, { copy = false } = {}) {
   if (!copy) {
     const rr = await apiFetch(`/api/v1/procurement/purchase-order/${encodeURIComponent(poId)}/reconciliation`);
     const rec = rr && rr.ok ? await rr.json().catch(() => null) : null;
-    const grn = rec && (rec.grns || [])[0];
+    // 484.2: a cancelled receipt does not count, as on the server (PurchaseOrderReceipts).
+    const grn = rec && (rec.grns || []).find(g => g.status !== 'Cancelled');
     if (grn) {
       if (await showCustomConfirm(`Goods received on GRN ${grn.number || grn.id}. This PO can no longer be edited. Open its balance?`, 'Edit Purchase Order')) {
         window.showPOBalance(poId);
@@ -2862,6 +2864,43 @@ window.amendPurchaseOrder = async function(poId, { copy = false } = {}) {
 };
 
 window.copyPurchaseOrder = (poId) => window.amendPurchaseOrder(poId, { copy: true });
+
+// 484.3 (the owner: "I need PO cancelation. It should work" / "If partial grn
+// done, partal PO can be closed. Once GRN done can't do anything"): Cancel on
+// the list, with a reason. Nothing received: the PO is cancelled. Part
+// received: what is still open is closed (the short-close). Fully received:
+// nothing is left to cancel. The server decides; this only words the question.
+window.cancelPurchaseOrder = async function(poId, poNumber) {
+  const n = v => { const x = Number(v) || 0; return x === Math.round(x) ? String(x) : x.toFixed(2); };
+  const rr = await apiFetch(`/api/v1/procurement/purchase-order/${encodeURIComponent(poId)}/reconciliation`);
+  const rec = rr && rr.ok ? await rr.json().catch(() => null) : null;
+  const grns = rec ? (rec.grns || []).filter(g => g.status !== 'Cancelled') : [];
+  const open = rec ? (rec.lines || []).reduce((s, l) => s + (Number(l.open) || 0), 0) : 0;
+  if (grns.length && open <= 0) { await showCustomAlert(`PO ${poNumber} is fully received. Nothing is left to cancel.`, 'Cancel PO'); return; }
+  const part = grns.length > 0;
+  const picker = await import('./reason-picker.js' + TRADE_DOCS_QUERY).catch(() => null);
+  if (!picker) { await showCustomAlert('The reason list could not be loaded. Refresh and try again.', 'Cancel PO'); return; }
+  if (part && !((await picker.loadReasons('Cancellation')).codes || []).length) {
+    await showCustomAlert('Closing the rest of a PO needs a reason code of type Cancellation. Add one under Masters › Reason Codes.', 'Cancel PO');
+    return;
+  }
+  const reason = await picker.chooseReason({
+    category: 'Cancellation', codeRequired: part,
+    title: part ? `Cancel the rest of PO ${poNumber}` : `Cancel PO ${poNumber}`,
+    question: part ? `Received on ${grns.map(g => g.number || g.id).join(', ')}. Close the ${n(open)} unit(s) still open?` : 'Why is it cancelled?' });
+  if (!reason) return;
+  const r = await apiFetch(`/api/v1/procurement/purchase-order/${encodeURIComponent(poId)}/cancel`, {
+    method: 'POST', body: JSON.stringify({ reason_code: reason.code, note: reason.text }) });
+  if (!r) return;
+  if (!r.ok) { await showApiError(r, 'The purchase order could not be cancelled.', 'Cancel PO'); return; }
+  const out = await r.json().catch(() => ({}));
+  if (out.status === 'Closed') {
+    await showCustomAlert(`PO ${poNumber} closed: ${n(out.closed_units)} open unit(s) cancelled.${(out.claims || []).length ? ` Claim for the rejected / damaged goods: ${out.claims.join(', ')} (Procurement → Purchase Return).` : ''}`, 'Cancel PO');
+  } else {
+    showToast(`PO ${poNumber} cancelled`, { variant: 'success' });
+  }
+  renderView('purchase-orders');
+};
 
 // ---------------------------------------------------------------------------
 // Printed PO and vendor dispatch (Stage 40.1; designed prints Stage 63)

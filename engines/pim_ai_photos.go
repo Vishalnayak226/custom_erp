@@ -3,7 +3,6 @@ package engines
 import (
 	"bytes"
 	"context"
-	"custom_erp/db"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
@@ -19,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Ask 413: AI product photos. From a design's or an item's own photo, the
@@ -1022,6 +1022,7 @@ func generateAIPhoto(ctx context.Context, tenantID, userID, jobID string, s *AIP
 		LogAuditEvent(tenantID, userID, "AI_PHOTO", "FAILED", fmt.Sprintf("%s %s with %s: %v", owner.Code, in.Key, model, err))
 		return nil, err
 	}
+	img.Bytes = aiPhotoCompact(img.Bytes) // a high-quality JPEG, not the portal's large PNG (478.2)
 	fileType := http.DetectContentType(img.Bytes[:min(len(img.Bytes), 512)])
 	ext := mimeExtension(fileType)
 	if _, err := validateMediaFile("ai"+ext, img.Bytes); err != nil {

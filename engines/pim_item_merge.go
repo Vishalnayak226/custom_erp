@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Product merge. Two items that are really one product (a duplicate code) are

@@ -9,10 +9,11 @@ audience: [developers]
 applies_to: isolated development checkout
 authority: canonical
 confidentiality: internal
-last_verified: 2026-09-07
-review_by: 2026-10-07
+last_verified: 2026-12-08
+review_by: 2027-03-08
 supersedes: none
 superseded_by: none
+verification_scope: commands, files, flags, routes and the CSP state checked against the tree on 2026-12-08 (ask 489)
 ---
 
 # Developer setup and verification
@@ -23,8 +24,8 @@ this procedure contains stable steps without workstation credentials.
 
 1. Install the Go version required by `go.mod`, PostgreSQL 16-compatible tooling, Git and
    PowerShell 7 for the repository's operational wrappers. Go dependencies are in `go.mod`/
-   `go.sum`. The browser application uses native assets; its optional npm bundle is not
-   required for normal development.
+   `go.sum`. The browser app is served from `public/` as it is:
+   no npm, bundler or build step (constitution Article 1).
 2. Obtain approved development connection/configuration through the local secret/config
    mechanism. Set `DATABASE_URL` for the intended database; do not rely on an implicit
    connection when operating data or evidence tools. Keep real external side effects off.
@@ -105,11 +106,11 @@ the handover fits its 150-line budget.
 
 - Keep tenant identity and schema resolution server-side. Do not add shared services, Redis or a
   broker without measured need and an approved architecture change.
-- CSP: `script-src`'s inline exception **is retired** (2026-10-04) and enforced, after both phases
-  measured zero violations across all 29 views. The report-only header now carries the next
-  candidate, strict `style-src` (629 inline-style violations reported, not enforced) — retire it
-  the same way: migrate, confirm zero report-only violations, then flip. HTML-sink classification
-  (47.8.1) stays open; ~300 candidates are listed in
+- CSP: `script-src` and `style-src` are both enforced as `'self'`, with no inline exception
+  (`script-src`'s was retired on 2026-10-04). The report-only header copies the enforced policy,
+  so violations reach `/api/v1/security/csp-report`; with `CSP_TRUSTED_TYPES_TRIAL=on` it also
+  carries the next step, Trusted Types (49.4.3), reported and not enforced. HTML-sink
+  classification (47.8.1) is done; its list is
   `docs/security/browser-boundary-sink-classification.json`. See the
   [browser inventory](../security/browser-boundary-inventory.md).
 - `OPS_ALERT_WEBHOOK_URL` and `OPS_ALERT_RESPONDER` are both unset. Local drills point the webhook

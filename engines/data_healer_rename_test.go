@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Item 201.4: changing an item's name on past documents.

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // 50.12 / BLD-024..027 (ask 193): package transitions, downgrade and
@@ -313,7 +313,7 @@ func TestBLD026SubscriptionLifecycle(t *testing.T) {
 
 	// Start: one plan and one subscription at Razorpay, however many times it is asked.
 	sub, err := StartSaaSSubscription(ctx, tenantID, planKey, "op")
-	if err != nil || sub.State != SaaSStatePending || sub.RazorpayID != "sub_A8" + "1" || sub.ShortURL == "" {
+	if err != nil || sub.State != SaaSStatePending || sub.RazorpayID != "sub_A8"+"1" || sub.ShortURL == "" {
 		t.Fatalf("start = %+v %v", sub, err)
 	}
 	if fake.lastSub["customer_notify"] != true || fake.lastSub["total_count"] != 120.0 {

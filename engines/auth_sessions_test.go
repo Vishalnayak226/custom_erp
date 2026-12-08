@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // TestUserSessionsSignOutAndIdle (162.15): the middleware's session check

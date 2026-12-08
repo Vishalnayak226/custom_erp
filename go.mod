@@ -1,4 +1,4 @@
-module custom_erp
+module wholeops_erp
 
 go 1.27.4
 

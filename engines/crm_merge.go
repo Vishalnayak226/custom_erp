@@ -1,12 +1,12 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
+	"wholeops_erp/db"
 )
 
 // Stage 101.1.3 - duplicates and merge, extending 26.7.9's MergeCustomers.
@@ -274,9 +274,18 @@ func crmExecuteMerge(tenantID, mergeDocID, actor string) error {
 	if err != nil {
 		return err
 	}
+	// 483.11: the customers move and the request turns Merged in one commit,
+	// under the request's row lock, so a second run (a repeated approval)
+	// waits and then finds it done. They used to be two commits: a failure
+	// between them left a request every retry refused as "already merged".
+	tx, err := db.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
 	var raw []byte
 	var status string
-	if err := db.DB.QueryRow(fmt.Sprintf(`SELECT data, status FROM %s.documents WHERE id = $1 AND doctype = $2`, schema), mergeDocID, crmMergeDoctype).Scan(&raw, &status); err != nil {
+	if err := tx.QueryRow(fmt.Sprintf(`SELECT data, status FROM %s.documents WHERE id = $1 AND doctype = $2 FOR UPDATE`, schema), mergeDocID, crmMergeDoctype).Scan(&raw, &status); err != nil {
 		return err
 	}
 	if status == "Merged" {
@@ -284,11 +293,31 @@ func crmExecuteMerge(tenantID, mergeDocID, actor string) error {
 	}
 	var d map[string]interface{}
 	_ = json.Unmarshal(raw, &d)
-	if err := MergeCustomers(tenantID, strField(d, "keep_id"), strField(d, "merge_id"), actor); err != nil {
+	keepID, mergeID := strField(d, "keep_id"), strField(d, "merge_id")
+	// A request stuck by that old gap: its customer already sits on the kept
+	// record, so it is only marked done - nothing moves or is audited twice.
+	// On another record it needs a person to look.
+	var mergeStatus, mergedInto string
+	_ = tx.QueryRow(fmt.Sprintf(`SELECT status, COALESCE(data->>'merged_into', '') FROM %s.documents WHERE doctype = 'Customer' AND id = $1`, schema), mergeID).Scan(&mergeStatus, &mergedInto)
+	resumed := mergeStatus == "Merged"
+	if resumed && mergedInto != keepID {
+		return crmErr(CRMCodeMerge, "customer %s was already merged into %s, not %s - review this request", mergeID, mergedInto, keepID)
+	}
+	if !resumed {
+		if err := mergeCustomersTx(tx, schema, keepID, mergeID, actor); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(fmt.Sprintf(`UPDATE %s.documents SET status = 'Merged', data = data || '{"status":"Merged"}'::jsonb, updated_at = CURRENT_TIMESTAMP WHERE id = $1`, schema), mergeDocID); err != nil {
 		return err
 	}
-	_, err = db.DB.Exec(fmt.Sprintf(`UPDATE %s.documents SET status = 'Merged', data = data || '{"status":"Merged"}'::jsonb, updated_at = CURRENT_TIMESTAMP WHERE id = $1`, schema), mergeDocID)
-	return err
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if !resumed {
+		LogAuditEvent(tenantID, actor, "CUSTOMER_MERGE", "SUCCESS", fmt.Sprintf("merged %s into %s", mergeID, keepID))
+	}
+	return nil
 }
 
 // crmMergeRowsTx moves the CRM's own rows from the duplicate onto the record

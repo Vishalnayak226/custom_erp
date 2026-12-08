@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // 332.15 Store hours: the setting's form, the open-minute count, and the

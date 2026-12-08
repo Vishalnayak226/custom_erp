@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // TestWmsSharedBinCodeStaysInItsStore (ask 336.3, 336.4): two stores both

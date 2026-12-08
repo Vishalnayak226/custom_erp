@@ -2,7 +2,6 @@ package engines
 
 import (
 	"crypto/sha256"
-	"custom_erp/db"
 	"database/sql"
 	"encoding/hex"
 	"fmt"
@@ -10,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Ask 403 (the voucher BRD fit-gap): the rules a coupon follows. The record

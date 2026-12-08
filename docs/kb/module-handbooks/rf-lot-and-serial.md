@@ -9,10 +9,11 @@ audience: warehouse operator, supervisor
 applies_to: source release 0.1.0; Stage 47.6 task shell
 authority: canonical
 confidentiality: internal
-last_verified: 2026-09-08
-review_by: 2026-10-08
+last_verified: 2026-12-08
+review_by: 2027-03-08
 supersedes: none
 superseded_by: none
+verification_scope: labels, tasks and statuses checked against view-rf-traceability.js and the WMS menu on 2026-12-08 (ask 489); not a device check
 section: Module Handbooks
 order: 26
 summary: Put a lot away, issue it, update a serial or run an expiry sweep from the floor task screen.

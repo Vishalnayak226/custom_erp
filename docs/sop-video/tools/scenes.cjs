@@ -25,7 +25,8 @@ function docScene(doctype, nameField, values, key, label = doctype) {
 
 module.exports = {
   department_setup: docScene('Department', 'name', state => ({ name: `SOP Buying ${state.tag}` }), 'department'),
-  vendor_setup: docScene('Vendor', 'name', state => ({ name: `SOP Supply ${state.tag}`, state: 'Karnataka' }), 'vendor'),
+  // A vendor needs its GSTIN, or URP when it is not registered (since 0.28).
+  vendor_setup: docScene('Vendor', 'name', state => ({ name: `SOP Supply ${state.tag}`, gstin: '29AABCS5678K1ZO', state: 'Karnataka' }), 'vendor'),
   // An item is named from the Item Name list, which sits under a category and
   // a product type. A new company has none of the three, so set them up first.
   item_name_setup: async (page, h, state) => {
@@ -42,14 +43,14 @@ module.exports = {
   },
   location_check: async (page, h, state) => {
     await h.open('/#/setup/Location', 'Before a PO or receipt, confirm the receiving warehouse is active and belongs to the right entity.');
+    // The warehouse and shop come from seed.cjs (ask 472), by the names the clips show.
+    if (!state.location?.name || !state.store?.name) throw new Error('Run seed.cjs first: it sets up the warehouse and the shop.');
     // The list's own rows carry Edit; a code-change table above it lists the same names.
-    const row = page.locator('#view-root tbody tr').filter({ hasText: 'Audit Distribution Center' }).filter({ has: page.getByRole('button', { name: /edit/i }) }).first();
+    const row = page.locator('#view-root tbody tr').filter({ hasText: state.location.name }).filter({ has: page.getByRole('button', { name: /edit/i }) }).first();
     await row.waitFor();
     await h.step('Find the receiving warehouse by its name.', async () => { await row.scrollIntoViewIfNeeded(); }, '#view-root tbody');
     await h.step('Open the record to check its type, entity and status.', () => row.getByRole('button', { name: /edit/i }).click());
     await page.locator('#dynamic-modal.open').waitFor();
-    state.location = { name: 'Audit Distribution Center', id: 'Location/HQ/2026/000001' };
-    state.store = { name: 'Audit Retail Store', id: 'Location/HQ/2026/000002' }; // the training shop, used by the till and transfer chapters
     await h.note('This is an existing training warehouse. In a new company, an administrator creates it before ordering.');
     await h.step('Close without changing this already-configured warehouse.', () => page.locator('#dynamic-modal').getByRole('button', { name: /cancel/i }).click());
     return 'Receiving warehouse verified; no existing record changed.';
@@ -85,7 +86,7 @@ module.exports = {
     }, '#po-vendor');
     for (const [selector, label] of [['#po-location', 'billing location'], ['#po-warehouse', 'receiving warehouse']]) {
       await h.step(`Choose the ${label} by name.`, async () => {
-        await h.type(selector, 'Audit'); await page.waitForTimeout(900); // human reading time; lets the suggestion list settle
+        await h.type(selector, state.location.name.split(' ')[0]); await page.waitForTimeout(900); // human reading time; lets the suggestion list settle
         await page.locator('.typeahead-item').filter({ hasText: state.location.name }).first().click();
       }, selector);
     }
@@ -147,7 +148,9 @@ module.exports = {
     await h.open('/#/view/purchase-orders', 'Goods arrive against an approved purchase order. Start the receipt from the PO itself.');
     const poRow = await showRowById(page, h, state.po.id, `PO ${number} is Approved, so its goods can be received.`);
     // The vendor's invoice total is the PO's grand total (incl. GST) in this normal case.
-    const total = Number(((await poRow.locator('td').nth(6).innerText()).match(/[\d,]+(\.\d+)?/) || ['0'])[0].replace(/,/g, ''));
+    // Found by its heading, not its place: the list's columns can be chosen (Columns).
+    const totalCol = await page.locator('#view-root thead th').evaluateAll(ths => ths.findIndex(th => /grand total/i.test(th.innerText)));
+    const total = Number(((await poRow.locator('td').nth(totalCol).innerText()).match(/[\d,]+(\.\d+)?/) || ['0'])[0].replace(/,/g, ''));
     if (!(total > 0)) throw new Error('No grand total on the PO row.');
     await h.step('Choose Receive goods on its row. The PO and its lines load.', () => poRow.getByRole('button', { name: 'Receive goods' }).click());
     await page.locator('#grn-lines-list tbody tr').first().waitFor({ timeout: 15000 });

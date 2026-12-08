@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 47.13.2: a field with help text carries it in the meta and into the

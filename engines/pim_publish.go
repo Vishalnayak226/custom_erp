@@ -3,7 +3,6 @@ package engines
 import (
 	"context"
 	"crypto/sha256"
-	"custom_erp/db"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -12,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Channel Publishing (Stage 15.2, PIM Blueprint V2 §7/§11/§14). The queue
@@ -287,8 +287,18 @@ func QueuePublish(tenantID, itemCode, channelCode, actorUserID string) (jobID in
 	}
 	payloadHash := computePublishPayloadHash(tenantID, itemCode, channelCode)
 
+	// 483.6: the check and the insert hold a lock on the item, channel and
+	// content, so two presses at once queue one job.
+	qtx, err := db.DB.Begin()
+	if err != nil {
+		return 0, false, err
+	}
+	defer qtx.Rollback()
+	if _, err := qtx.Exec(`SELECT pg_advisory_xact_lock(hashtext($1))`, schema+":pim-publish:"+itemCode+":"+channelCode+":"+payloadHash); err != nil {
+		return 0, false, err
+	}
 	var existingID int
-	err = db.DB.QueryRow(fmt.Sprintf(`
+	err = qtx.QueryRow(fmt.Sprintf(`
 		SELECT job_id FROM %s.pim_publish_queue
 		WHERE item_code = $1 AND channel_code = $2 AND payload_hash = $3 AND status IN ('Queued','Processing','Published')
 		ORDER BY job_id DESC LIMIT 1`, schema), itemCode, channelCode, payloadHash).Scan(&existingID)
@@ -297,10 +307,13 @@ func QueuePublish(tenantID, itemCode, channelCode, actorUserID string) (jobID in
 	}
 
 	var newJobID int
-	err = db.DB.QueryRow(fmt.Sprintf(`
+	err = qtx.QueryRow(fmt.Sprintf(`
 		INSERT INTO %s.pim_publish_queue (item_code, channel_code, payload_hash, status)
 		VALUES ($1, $2, $3, 'Queued') RETURNING job_id`, schema), itemCode, channelCode, payloadHash).Scan(&newJobID)
 	if err != nil {
+		return 0, false, err
+	}
+	if err := qtx.Commit(); err != nil {
 		return 0, false, err
 	}
 
@@ -429,9 +442,26 @@ func StartPublishQueueWorker(ctx context.Context, interval time.Duration) {
 // client the same question first (283.2).
 const publishQueueDueWhere = `status = 'Queued'`
 
+// publishUnconfirmedAfter is how long a job may stay Processing before it is
+// taken as interrupted mid-send (483.6).
+const publishUnconfirmedAfter = 30 * time.Minute
+
 func processPublishQueue(schema string) {
+	// 483.6: a job left Processing was claimed and maybe sent, but its result
+	// was never written (a crash, a failed write). Sending it again could list
+	// the item twice, so it waits for a person: pull the channel's state, then
+	// queue again.
+	_, _ = db.DB.Exec(fmt.Sprintf(`
+		WITH stuck AS (
+			UPDATE %[1]s.pim_publish_queue SET status = 'Unconfirmed', updated_at = CURRENT_TIMESTAMP
+			WHERE status = 'Processing' AND updated_at < CURRENT_TIMESTAMP - make_interval(secs => $1)
+			RETURNING job_id, item_code, channel_code)
+		INSERT INTO %[1]s.pim_publish_log (job_id, item_code, channel_code, status, error_message)
+		SELECT job_id, item_code, channel_code, 'Unconfirmed', 'The send was interrupted before its result was saved - the channel may already have it. Pull its state, then queue it again.' FROM stuck`, schema),
+		publishUnconfirmedAfter.Seconds())
+
 	rows, err := db.DB.Query(fmt.Sprintf(`
-		SELECT job_id, item_code, channel_code FROM %s.pim_publish_queue
+		SELECT job_id, item_code, channel_code, payload_hash FROM %s.pim_publish_queue
 		WHERE `+publishQueueDueWhere+` ORDER BY created_at LIMIT 10`, schema))
 	if err != nil {
 		return
@@ -440,11 +470,12 @@ func processPublishQueue(schema string) {
 		id          int
 		itemCode    string
 		channelCode string
+		hash        string
 	}
 	var jobs []job
 	for rows.Next() {
 		var j job
-		if err := rows.Scan(&j.id, &j.itemCode, &j.channelCode); err == nil {
+		if err := rows.Scan(&j.id, &j.itemCode, &j.channelCode, &j.hash); err == nil {
 			jobs = append(jobs, j)
 		}
 	}
@@ -469,6 +500,25 @@ func processPublishQueue(schema string) {
 			continue
 		}
 
+		// 483.6: claim the job before sending, so a second worker skips it.
+		claim, err := db.DB.Exec(fmt.Sprintf(`UPDATE %s.pim_publish_queue SET status = 'Processing', updated_at = CURRENT_TIMESTAMP WHERE job_id = $1 AND status = 'Queued'`, schema), j.id)
+		if err != nil {
+			continue
+		}
+		if n, _ := claim.RowsAffected(); n == 0 {
+			continue
+		}
+		requeue := func() {
+			_, _ = db.DB.Exec(fmt.Sprintf(`UPDATE %s.pim_publish_queue SET status = 'Queued', updated_at = CURRENT_TIMESTAMP WHERE job_id = $1 AND status = 'Processing'`, schema), j.id)
+		}
+		// 483.6: the job sends the approved content it was queued with. The
+		// send is built from what is approved now, so content approved again
+		// since then is not sent under this job: it must be queued again.
+		if current := computePublishPayloadHash(tenantID, j.itemCode, j.channelCode); current != j.hash {
+			_ = finishPublishJob(schema, j.id, j.itemCode, j.channelCode, "Superseded", 0, "", "", "The approved content changed after this was queued - queue it again to send the new version.", nil)
+			continue
+		}
+
 		var externalID string
 		var payload *ChannelProductPayload
 		var publishErr error
@@ -484,6 +534,7 @@ func processPublishQueue(schema string) {
 		// touch retry_count, try again next tick" treatment rather than
 		// falling into the generic Failed branch below.
 		if verr, ok := publishErr.(*ValidationError); ok && verr.Code == "CONN-0225" {
+			requeue()
 			continue
 		}
 		status := "Published"
@@ -510,12 +561,13 @@ func processPublishQueue(schema string) {
 		if status == "Failed" {
 			retryIncrement = 1
 		}
-		if _, updErr := db.DB.Exec(fmt.Sprintf(`UPDATE %s.pim_publish_queue SET status = $1, retry_count = retry_count + $2, updated_at = CURRENT_TIMESTAMP WHERE job_id = $3`, schema), status, retryIncrement, j.id); updErr != nil {
-			log.Printf("[PIM-PUBLISH] failed to update queue row for job %d: %v", j.id, updErr)
+		// 483.6: the outcome and its log row are one write. If it fails the
+		// job stays Processing - never Queued, which would send it again - and
+		// turns Unconfirmed for a person after publishUnconfirmedAfter.
+		if updErr := finishPublishJob(schema, j.id, j.itemCode, j.channelCode, status, retryIncrement, externalID, errCode, errMsg, payloadSnapshot); updErr != nil {
+			log.Printf("[PIM-PUBLISH] job %d was %s but its result could not be saved: %v", j.id, status, updErr)
+			continue
 		}
-		_, _ = db.DB.Exec(fmt.Sprintf(`
-			INSERT INTO %s.pim_publish_log (job_id, item_code, channel_code, status, external_id, error_message, error_code, payload_snapshot) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, schema),
-			j.id, j.itemCode, j.channelCode, status, externalID, errMsg, errCode, payloadSnapshot)
 
 		if tx, errTx := db.DB.Begin(); errTx == nil {
 			_ = db.SetSearchPath(tx, schema)
@@ -532,6 +584,30 @@ func processPublishQueue(schema string) {
 		advanceProfileToPublishOutcome(schema, j.itemCode, status)
 		log.Printf("[PIM-PUBLISH] job %d: %s -> %s via %s (%s)", j.id, j.itemCode, j.channelCode, platform, status)
 	}
+}
+
+// finishPublishJob records a claimed job's outcome and its log row in one
+// transaction (483.6). Only a job still Processing - claimed by this worker -
+// is finished.
+func finishPublishJob(schema string, jobID int, itemCode, channelCode, status string, retryIncrement int, externalID, errCode, errMsg string, payloadSnapshot []byte) error {
+	tx, err := db.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(fmt.Sprintf(`UPDATE %s.pim_publish_queue SET status = $1, retry_count = retry_count + $2, updated_at = CURRENT_TIMESTAMP WHERE job_id = $3 AND status = 'Processing'`, schema), status, retryIncrement, jobID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("job %d is no longer Processing", jobID)
+	}
+	if _, err := tx.Exec(fmt.Sprintf(`
+		INSERT INTO %s.pim_publish_log (job_id, item_code, channel_code, status, external_id, error_message, error_code, payload_snapshot) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, schema),
+		jobID, itemCode, channelCode, status, externalID, errMsg, errCode, payloadSnapshot); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // fetchChannelPlatform returns a Channel's platform field ("" if unset -

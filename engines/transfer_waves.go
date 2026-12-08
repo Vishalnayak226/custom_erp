@@ -1,13 +1,13 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Stage 146.3.5 (D7): transfers picked from bins, in waves. With wms.transfer_waves
@@ -57,9 +57,18 @@ func AssignTransfersToWave(tenantID, waveID string, transferIDs []string, userID
 	if len(transferIDs) == 0 {
 		return 0, transferWaveError("name at least one transfer")
 	}
-	schema, err := db.GetTenantSchema(tenantID)
-	if err != nil {
+	res, err := AssignToWave(tenantID, waveID, nil, transferIDs, userID)
+	return res.Transfers, err
+}
+
+// assignTransfersToWaveTx checks and tags the transfers inside the wave
+// assignment's transaction (483.9), each read under its row lock.
+func assignTransfersToWaveTx(tx *sql.Tx, tenantID, schema, waveID string, transferIDs []string, actor string) (int, error) {
+	if err := SetAuditActorTx(tx, actor); err != nil {
 		return 0, err
+	}
+	if !GetSettingBool(tenantID, TransferWavesSetting) {
+		return 0, transferWaveError("transfers cannot join waves - turn on \"Transfers can join waves\" in Configuration")
 	}
 	wave, err := getWave(schema, waveID)
 	if err != nil {
@@ -73,8 +82,8 @@ func AssignTransfersToWave(tenantID, waveID string, transferIDs []string, userID
 	}
 	for _, id := range transferIDs {
 		var status, from string
-		if err := db.DB.QueryRow(fmt.Sprintf(`SELECT status, COALESCE(data->>'from_warehouse', '') FROM %s.documents
-			WHERE doctype = 'TransferOrder' AND id = $1 AND deleted_at IS NULL`, schema), id).Scan(&status, &from); err != nil {
+		if err := tx.QueryRow(fmt.Sprintf(`SELECT status, COALESCE(data->>'from_warehouse', '') FROM %s.documents
+			WHERE doctype = 'TransferOrder' AND id = $1 AND deleted_at IS NULL FOR UPDATE`, schema), id).Scan(&status, &from); err != nil {
 			if err == sql.ErrNoRows {
 				return 0, transferWaveError("transfer %s not found", id)
 			}
@@ -88,12 +97,11 @@ func AssignTransfersToWave(tenantID, waveID string, transferIDs []string, userID
 		}
 	}
 	for _, id := range transferIDs {
-		if _, err := db.DB.Exec(fmt.Sprintf(`UPDATE %s.documents SET data = data || jsonb_build_object('wave_id', $1::text), updated_at = CURRENT_TIMESTAMP
+		if _, err := tx.Exec(fmt.Sprintf(`UPDATE %s.documents SET data = data || jsonb_build_object('wave_id', $1::text), updated_at = CURRENT_TIMESTAMP
 			WHERE doctype = 'TransferOrder' AND id = $2`, schema), waveID, id); err != nil {
 			return 0, err
 		}
 	}
-	LogAuditEvent(tenantID, userID, "WMS_WAVE_ASSIGN_TRANSFER", "SUCCESS", fmt.Sprintf("Added %d transfer(s) to wave %s", len(transferIDs), waveID))
 	return len(transferIDs), nil
 }
 

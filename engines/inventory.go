@@ -1,13 +1,13 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
 	"time"
+	"wholeops_erp/db"
 
 	"github.com/lib/pq"
 )
@@ -41,6 +41,7 @@ type StockLedgerEntry struct {
 	BatchNo           string // Stage 42.1.3: the lot this movement was of. Empty for non-batch-tracked stock, which is most of it - it is what makes the ledger answerable for recall without a second history table.
 	SerialNo          string // Stage 42.1.8: the unit this movement was of. Same convention as BatchNo - empty for non-serial-tracked stock, and what makes GetSerialMovementHistory a read of this table rather than a second store.
 	OwnerID           string // Stage 42.5.5: the 3PL owner this movement was of. Same convention as BatchNo/SerialNo - empty unless the stock has been explicitly owner-segregated with RecordOwnerStock/ConsumeOwnerStock.
+	StockLocation     string // Ask 459.3: where in the store (Main, Inward, Damage...); insertStockLedgerEntry fills it when empty
 	stockLineSnapshot        // 49.5.5b: the UOM and rates as they were when this line posted
 }
 
@@ -70,6 +71,9 @@ func insertStockLedgerEntry(q interface {
 		}
 	}
 
+	if e.StockLocation == "" { // 459.3: every new line says where in its store
+		e.StockLocation = ledgerStockLocation(q, schema, e)
+	}
 	if err := fillLedgerSnapshot(q, schema, &e); err != nil { // 49.5.5b.9-.11
 		return err
 	}
@@ -129,6 +133,9 @@ func stockLedgerEntryDoc(e StockLedgerEntry) (string, []byte, error) {
 	if e.OwnerID != "" {
 		docData["owner_id"] = e.OwnerID
 	}
+	// 459.3: always present, "" where the line moves nothing in its store, so
+	// the 459.4 Heal finds only lines written before it.
+	docData["stock_location"] = e.StockLocation
 	e.stockLineSnapshot.writeTo(docData)
 
 	marshaled, err := json.Marshal(docData)

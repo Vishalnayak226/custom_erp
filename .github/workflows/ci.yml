@@ -24,11 +24,11 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_USER: postgres
-          POSTGRES_DB: custom_erp
+          POSTGRES_DB: wholeops_erp
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           # Mapped to 5435 (not the default 5432) because both test files hardcode
-          # postgres://postgres@localhost:5435/custom_erp - matches local dev too.
+          # postgres://postgres@localhost:5435/wholeops_erp - matches local dev too.
           - 5435:5432
         options: >-
           --health-cmd pg_isready
@@ -78,7 +78,7 @@ jobs:
         id: schema
         run: /tmp/erp-server-ci -migrate
         env:
-          DATABASE_URL: postgres://postgres@localhost:5435/custom_erp?sslmode=disable
+          DATABASE_URL: postgres://postgres@localhost:5435/wholeops_erp?sslmode=disable
 
       - name: Enforce release artifact budgets
         # BLD-048: thresholds here are the canonical NFR-COST-001/NFR-DOC-001
@@ -95,7 +95,7 @@ jobs:
             -out /tmp/erp-release-budget/report.json
           cat /tmp/erp-release-budget/report.json
         env:
-          DATABASE_URL: postgres://postgres@localhost:5435/custom_erp?sslmode=disable
+          DATABASE_URL: postgres://postgres@localhost:5435/wholeops_erp?sslmode=disable
 
       - name: Verify schema is complete
         # Guards the step above: proves the migrations actually landed rather than
@@ -116,7 +116,7 @@ jobs:
             tenant_default.system_settings; do
             schema="${t%%.*}"; name="${t##*.}"
             found=$(psql -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='$schema' AND table_name='$name'" \
-              -h localhost -p 5435 -U postgres -d custom_erp)
+              -h localhost -p 5435 -U postgres -d wholeops_erp)
             if [ "$found" != "1" ]; then
               echo "::error::missing table $t - migrations did not fully apply"
               missing=1
@@ -239,7 +239,7 @@ jobs:
           BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOFLAGS=-mod=readonly \
             go build -trimpath \
-              -ldflags="-s -w -X custom_erp/internal/server.gitCommit=${COMMIT:0:12} -X custom_erp/internal/server.buildTime=${BUILD_TIME}" \
+              -ldflags="-s -w -X wholeops_erp/internal/server.gitCommit=${COMMIT:0:12} -X wholeops_erp/internal/server.buildTime=${BUILD_TIME}" \
               -o build/erp-server ./cmd/server
 
       - name: Enforce and record release artifact budgets

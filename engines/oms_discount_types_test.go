@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // TestConnectorOrderLinesDiscounts (346.7): a pulled order's line discounts

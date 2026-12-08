@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"sync"
 
-	"custom_erp/engines"
+	"wholeops_erp/engines"
 )
 
 // Stage 47.1.1 - route-capability registry (audit findings A-01/A-09,
@@ -532,7 +532,12 @@ var routeCapabilities = map[string]RouteClassification{
 	"GET /api/v1/print/catalog":                                  {LevelAuthenticated, "doc.default"},
 	"GET /api/v1/procurement/purchase-order/{id}/excel":          {LevelAuthenticated, "procurement.default"},
 	"GET /api/v1/procurement/purchase-order/{id}/reconciliation": {LevelAuthenticated, "procurement.default"},
+	"GET /api/v1/procurement/purchase-jobs":                      {LevelAuthenticated, "procurement.default"}, // 474.8
+	"GET /api/v1/procurement/purchase-jobs/{id}":                 {LevelAuthenticated, "procurement.default"}, // 474.8
 	"GET /api/v1/reports/ask":                                    {LevelAuthenticated, "reports.default"},
+	"GET /api/v1/reports/ask/words":                              {LevelAdmin, "reports.ask_words"},
+	"POST /api/v1/reports/ask/words":                             {LevelAdmin, "reports.ask_words"},
+	"DELETE /api/v1/reports/ask/words/{word}":                    {LevelAdmin, "reports.ask_words"},
 	"GET /api/v1/reports/catalog":                                {LevelAuthenticated, "reports.default"},
 	"GET /api/v1/reports/current-stock":                          {LevelAuthenticated, "reports.default"},
 	"GET /api/v1/reports/drilldown/{id}":                         {LevelAuthenticated, "reports.default"},
@@ -1066,6 +1071,8 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/pos/held-bills/{id}/{action}":                     {LevelAuthenticated, "pos.default"},       // Stage 73.2.5
 	"POST /api/v1/pos/exchange/start":                               {LevelAuthenticated, "pos.default"},       // Stage 73.2.6
 	"POST /api/v1/pos/bills/{id}/cancel":                            {LevelAuthenticated, "pos.default"},       // Stage 130.9 (role checked in the engine)
+	"GET /api/v1/pos/bills/{id}/correction":                         {LevelAuthenticated, "pos.default"},       // ask 476.2
+	"POST /api/v1/pos/bills/{id}/correct":                           {LevelAuthenticated, "pos.default"},       // ask 476.2 (role and till checked in the engine)
 	"POST /api/v1/pos/gift-card/issue":                              {LevelAuthenticated, "pos.default"},       // Stage 72.8
 	"POST /api/v1/pos/gift-card/balance":                            {LevelAuthenticated, "pos.default"},       // Stage 72.8
 	"POST /api/v1/stored-value/cards":                               {LevelAuthenticated, "pos.default"},       // Stage 72.8, manager-only in handler
@@ -1099,11 +1106,14 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/print/agent/sign":                                 {LevelAuthenticated, "stickers.default"},
 	"POST /api/v1/procurement/convert-requisition":                  {LevelAuthenticated, "procurement.default"},
 	"POST /api/v1/procurement/combine-requisitions":                 {LevelAuthenticated, "procurement.default"},
+	"POST /api/v1/procurement/purchase-jobs":                        {LevelAuthenticated, "procurement.default"}, // 474.8
+	"POST /api/v1/procurement/purchase-jobs/{id}/transfer":          {LevelAuthenticated, "procurement.default"}, // 474.8
 	"POST /api/v1/procurement/purchase-order/preview":               {LevelAuthenticated, "procurement.default"},
 	"GET /api/v1/procurement/purchase-returns/context":              {LevelAuthenticated, "procurement.default"},
 	"POST /api/v1/procurement/purchase-returns/{id}/post":           {LevelAuthenticated, "procurement.default"},
 	"POST /api/v1/procurement/purchase-order/{id}/send":             {LevelAuthenticated, "procurement.default"},
 	"POST /api/v1/procurement/purchase-order/{id}/short-close":      {LevelAuthenticated, "procurement.default"},
+	"POST /api/v1/procurement/purchase-order/{id}/cancel":           {LevelAuthenticated, "procurement.default"}, // 484.3
 	"POST /api/v1/procurement/vendor-invoice/match":                 {LevelAuthenticated, "procurement.default"},
 	"POST /api/v1/procurement/contract/{id}/activate":               {LevelAuthenticated, "procurement.default"},
 	"POST /api/v1/procurement/contract/{id}/close":                  {LevelAuthenticated, "procurement.default"},

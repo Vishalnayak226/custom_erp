@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"custom_erp/engines"
+	"wholeops_erp/engines"
 )
 
 // Stage 26.5 (WMS Enterprise Maturity Sprint): cross-dock staging, LPN/
@@ -260,24 +260,18 @@ func handleWaveAssign(w http.ResponseWriter, r *http.Request) {
 	if !requireRecordInScope(w, r, "Wave", req.WaveID, "assign") || !requireRecordsInScope(w, r, "FulfillmentTask", req.TaskIDs, "assign") { // 336
 		return
 	}
-	tagged := 0
-	if len(req.TaskIDs) > 0 || len(req.TransferIDs) == 0 {
-		n, err := engines.AssignTasksToWave(tenantID, req.WaveID, req.TaskIDs, userID)
-		if err != nil {
-			writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
-			return
-		}
-		tagged = n
+	if len(req.TaskIDs) == 0 && len(req.TransferIDs) == 0 {
+		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "at least one task id is required")
+		return
 	}
-	if len(req.TransferIDs) > 0 {
-		n, err := engines.AssignTransfersToWave(tenantID, req.WaveID, req.TransferIDs, userID)
-		if err != nil {
-			writeEngineError(w, r, err, http.StatusUnprocessableEntity)
-			return
-		}
-		tagged += n
+	// 483.9: tasks and transfers are tagged in one transaction - a refused
+	// transfer leaves the tasks untouched - and finished tasks are named.
+	res, err := engines.AssignToWave(tenantID, req.WaveID, req.TaskIDs, req.TransferIDs, userID)
+	if err != nil {
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+		return
 	}
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{"tagged": tagged})
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"tagged": res.Tasks + res.Transfers, "skipped_tasks": res.Skipped})
 }
 
 func handleWavePickList(w http.ResponseWriter, r *http.Request) {

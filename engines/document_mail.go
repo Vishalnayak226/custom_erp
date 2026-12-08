@@ -92,7 +92,7 @@ func SendDocumentEmail(tenantID, userID string, d PrintDocument, m DocumentMail)
 	}
 	from := os.Getenv("SMTP_FROM")
 	if from == "" {
-		from = "no-reply@custom-erp.local"
+		from = "no-reply@wholeops-erp.local"
 	}
 	msg, err := buildDocumentMessage(d, from, recipients, subject, m)
 	if err != nil {

@@ -147,13 +147,15 @@ function bpPhotoJobs(result) {
 async function bpUploadPhotos(box, result) {
   const jobs = bpPhotoJobs(result);
   if (!jobs.length) return;
+  const { lightenPhoto } = await import('./photo-lighten.js' + new URL(import.meta.url).search);
   let done = 0;
   const missing = [], failed = [];
   for (let i = 0; i < jobs.length; i++) {
     const j = jobs[i];
-    const file = bpPhotos.get(j.name.toLowerCase());
-    if (!file) { if (j.doctype === 'Item') missing.push(j.name); continue; }
+    const pickedPhoto = bpPhotos.get(j.name.toLowerCase());
+    if (!pickedPhoto) { if (j.doctype === 'Item') missing.push(j.name); continue; }
     box.innerHTML = `<p class="s-433de3">Adding photos… ${i + 1} of ${jobs.length}</p>`;
+    const file = await lightenPhoto(pickedPhoto); // 479.1: light, whatever its size
     let res = null;
     for (let attempt = 0; attempt < 4; attempt++) {
       const fd = new FormData();

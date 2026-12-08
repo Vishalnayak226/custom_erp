@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // 34.4 tests. No test reaches myntra.com: every call goes to an httptest

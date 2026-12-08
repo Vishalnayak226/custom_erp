@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Item 340.12: a payment run waits for approval, nothing posts until the bank

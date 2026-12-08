@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // 168.12 / 168.8: per-category attribute rules with nearest-wins inheritance.

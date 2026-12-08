@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 49.11.7: a privileged sign-in leaves a session row; a cashier's does

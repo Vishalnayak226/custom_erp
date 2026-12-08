@@ -5,8 +5,8 @@ order: 30
 summary: Turn a need into stock on the shelf — raise a requisition, shop it round vendors with an optional RFQ, commit to a fully tax-classified Purchase Order, and post the Goods Receipt that actually moves the stock.
 audience: procurement officer, store manager, admin
 last_verified: 2026-12-03
-screens: [purchase-orders, product-photos, purchase-requisitions, grn, gate-entry, rfq, purchase-returns, module:procurement, module:inbound, vendor-invoices, reports, approvals, configuration, doctype:vendor, asn]
-screen_sections: [product-photos=design-and-combination-id-photos-images, asn=advance-shipment-notice-asn, doctype:vendor=vendor-onboarding, purchase-requisitions=1-purchase-requisition, rfq=2-rfq-and-vendor-quote-comparison, purchase-orders=3-purchase-order-composer, gate-entry=gate-entry, grn=4-goods-receipt-grn, purchase-returns=sending-goods-back-purchase-return, vendor-invoices=after-the-grn-vendor-invoice-and-payment]
+screens: [purchase-orders, purchase-jobs, product-photos, purchase-requisitions, grn, gate-entry, rfq, purchase-returns, module:procurement, module:inbound, vendor-invoices, reports, approvals, configuration, doctype:vendor, asn]
+screen_sections: [purchase-jobs=purchase-to-store-a-file-to-a-draft-po, product-photos=design-and-combination-id-photos-images, asn=advance-shipment-notice-asn, doctype:vendor=vendor-onboarding, purchase-requisitions=1-purchase-requisition, rfq=2-rfq-and-vendor-quote-comparison, purchase-orders=3-purchase-order-composer, gate-entry=gate-entry, grn=4-goods-receipt-grn, purchase-returns=sending-goods-back-purchase-return, vendor-invoices=after-the-grn-vendor-invoice-and-payment]
 doc_id: DOC-7252AA9770
 type: procedure
 status: draft
@@ -417,6 +417,16 @@ create purchase orders (`GET/POST /api/v1/procurement/purchase-order/{id}/images
 `/api/v1/images` with the record's own read / update permission. Product
 Photos uses `GET/POST /api/v1/images/drop`: the page needs update on designs
 or combinations, and each photo also needs update on the record it goes to.
+
+### Purchase to Store: a file to a draft PO
+
+**Procurement → Purchase to Store** (short code `PST`) turns a CSV or Excel file of **SKU** and **Qty** (and, if needed, **Price** and **Store qty**) into one Draft purchase order, then follows the goods to a store. Nothing posts on this page: each person does their own step on their own screen.
+
+1. **New job**: pick the **Vendor**, **Receive at** and, to send goods on, the **Store**. **Template** downloads an empty file.
+2. **Check** reads every row and the purchase order's own rules (an item with no HSN code, a receiving location with no state). Each problem names its row, column and reason; the job cannot start while any is listed.
+3. **Start** makes the Draft PO and opens the job. Its steps: the PO (submit and approve it on **Purchase orders**), **Receive** at the receiving location, **Make transfer** for the store's share, and the store's receipt on **Stock movement**. **Next** names the first step not done and who does it.
+
+Goods can arrive in parts: each part received can go on to the store with its own transfer. Every step in full: User Guide §6.10a.
 
 ### PO amendment
 

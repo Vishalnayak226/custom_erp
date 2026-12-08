@@ -15,8 +15,8 @@ import (
 	"sync"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/internal/testfault"
+	"wholeops_erp/db"
+	"wholeops_erp/internal/testfault"
 )
 
 // checkoutSteps are the writes a completed sale makes inside its transaction.

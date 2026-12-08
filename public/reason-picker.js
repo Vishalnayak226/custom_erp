@@ -30,9 +30,12 @@ export function reasonSelectHTML(reasons, opts = {}) {
 
 // chooseReason asks for a reason in a small dialog - the codes as a list and
 // an optional note - and resolves to { code, text }, or null when cancelled.
-// The server decides whether a typed reason alone is enough.
-export async function chooseReason({ category, title, question }) {
-  const reasons = await loadReasons(category);
+// The server decides whether a typed reason alone is enough; codeRequired
+// asks for a listed code whatever the client setting (484.3: closing a PO's
+// open rest is a short-close, which always takes one).
+export async function chooseReason({ category, title, question, codeRequired = false }) {
+  const loaded = await loadReasons(category);
+  const reasons = codeRequired ? { ...loaded, required: true } : loaded;
   return new Promise(resolve => {
     const returnFocus = document.activeElement;
     const overlay = document.createElement('div');

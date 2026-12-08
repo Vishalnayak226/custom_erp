@@ -1,12 +1,12 @@
 package server
 
 import (
-	"custom_erp/db"
-	"custom_erp/engines"
 	"fmt"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // TestStockAgeListWhenOffIsAnAnswer (193): the Quality screen asks for stock

@@ -9,10 +9,11 @@ audience: [product, engineering, QA]
 applies_to: proposed reference configurations; release acceptance required
 authority: proposed-policy
 confidentiality: internal
-last_verified: 2026-09-07
-review_by: 2026-10-07
+last_verified: 2026-12-08
+review_by: 2027-03-08
 supersedes: none
 superseded_by: none
+verification_scope: requirement text, links and open-stage references checked against the tree and the tracker on 2026-12-08 (ask 489); domain acceptance pending
 ---
 
 # Procurement requirements
@@ -39,4 +40,4 @@ Acceptance: Partial receipt/invoice/payment and cancellation reconcile vendor li
 
 ## Review and evidence
 
-The process owner validates the outcome; QA executes the scenarios. [Traceability](../../generated/requirements-traceability.md) identifies implementation/test/help locations. Open Stage work: 17, 47.13. A test file is not signed execution evidence.
+The process owner validates the outcome; QA executes the scenarios. [Traceability](../../generated/requirements-traceability.md) identifies implementation/test/help locations. Stages 17 and 47.13 are built; no stage work is open. A test file is not signed execution evidence.

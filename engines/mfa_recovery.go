@@ -3,10 +3,10 @@ package engines
 import (
 	"crypto/rand"
 	"crypto/sha256"
-	"custom_erp/db"
 	"encoding/hex"
 	"fmt"
 	"strings"
+	"wholeops_erp/db"
 )
 
 // MFA recovery codes and authenticator re-enrollment (Stage 32.5).

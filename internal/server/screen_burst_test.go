@@ -1,14 +1,14 @@
 package server
 
 import (
-	"custom_erp/db"
-	"custom_erp/engines"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sort"
 	"sync"
 	"testing"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // screenOpenReads is what one browser fires when a signed-in user opens a

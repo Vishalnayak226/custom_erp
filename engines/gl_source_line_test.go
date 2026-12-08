@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 170.1: with finance.gl_source_line on, a sales invoice posts one row

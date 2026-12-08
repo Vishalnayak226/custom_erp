@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Item 340.16: the dry run of a journal waiting for approval answers its

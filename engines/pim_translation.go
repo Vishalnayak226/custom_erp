@@ -1,8 +1,8 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"fmt"
+	"wholeops_erp/db"
 )
 
 // Stage 36.7.5: bulk catalog translation - the bulk workflow to populate

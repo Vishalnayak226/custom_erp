@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // bulkPurchaseTemplate is the Stage 129.1 workbook clients were given before

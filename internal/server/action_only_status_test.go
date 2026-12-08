@@ -2,12 +2,12 @@ package server
 
 import (
 	"bytes"
-	"custom_erp/db"
-	"custom_erp/engines"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 132.17: a status that stands for stock or money already moved is set

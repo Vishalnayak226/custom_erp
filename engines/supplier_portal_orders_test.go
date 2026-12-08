@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 func portalPO(f *creditFixture, id, vendor, status string, qty float64) {

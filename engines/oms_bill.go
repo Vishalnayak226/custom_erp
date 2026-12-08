@@ -1,10 +1,10 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"fmt"
 	"time"
+	"wholeops_erp/db"
 )
 
 // SettingOMSBillPOSSeries (346.8, D2): on, the OMS bill takes the next number

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"unicode/utf16"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 func migrationUTF16LE(s string) []byte {

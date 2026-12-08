@@ -395,8 +395,9 @@ async function confirmProductionOperation(orderId) {
     employee = await showCustomPrompt('Employee code (blank = you):', '', 'Confirm Operation');
     if (employee === null) return;
   }
+  // 483.7: a resend after no answer reuses the command key, so one confirmation is recorded.
   const res = await apiFetch('/api/v1/manufacturing/confirm-operation', {
-    method: 'POST',
+    method: 'POST', commandKey: 'production.operation.confirm',
     body: JSON.stringify({ order_id: orderId, seq, good_qty: parseFloat(goodStr) || 0, scrap_qty: parseFloat(scrapStr) || 0, minutes: parseFloat(minStr) || 0, employee_id: employee.trim() })
   });
   if (!res) return;

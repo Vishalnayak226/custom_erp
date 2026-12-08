@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 148.16: memo stock. Fixtures come from the 148.1 costing tests.

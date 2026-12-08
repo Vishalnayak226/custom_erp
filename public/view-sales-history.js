@@ -283,6 +283,7 @@ function billHTML(r, lines) {
     <div class="s-b9b7b5">
       ${isReturn ? '' : `<button type="button" class="btn btn-primary${canReturn ? '' : ' u-off'}" data-slh-do="return"${canReturn ? '' : ` disabled title="${esc(why)}"`}>Return</button>`}
       <button type="button" class="btn btn-outline" data-slh-do="print">Reprint</button>
+      ${!isReturn && r.source !== 'Online' && String(r.date || '').slice(0, 10) === isoDay(new Date()) ? '<button type="button" class="btn btn-outline" data-slh-do="editpay">Edit payment</button>' : ''}
       ${isReturn ? '<button type="button" class="btn btn-outline" data-slh-do="returns">Open in Returns</button>' : ''}
       ${isReturn && r.against_id ? '<button type="button" class="btn btn-outline" data-slh-do="original">Original bill</button>' : ''}
     </div>`;
@@ -313,6 +314,11 @@ async function onBillClick(e) {
     const [doctype, txn] = r.kind === 'Return' ? ['ReturnRequest', 'SalesReturn']
       : r.source === 'Online' ? ['SalesInvoice', 'SalesInvoice'] : ['POSCart', 'POSTaxInvoice'];
     (await import('./trade-docs.js' + V)).printTransactionDocument(doctype, r.id, { txn });
+    return;
+  }
+  // Ask 476.2: today's store bill - a till closes each day, and then it is final.
+  if (act === 'editpay') {
+    (await import('./view-pos-extras.js' + V)).openPOSBillCorrection(r.id, () => { if (slhOpen === r) openSalesHistoryRow(r, false); });
     return;
   }
   if (act === 'returns') { await window.renderView('returns'); return; }

@@ -19,7 +19,57 @@ applies_to: source registries; not release acceptance
 
 # Release notes
 
-Generated from `docs/project_ledger.md`'s own Stage sections - the newest **207** of **437** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+Generated from `docs/project_ledger.md`'s own Stage sections - the newest **223** of **458** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+
+## 2026-12-08
+
+**"Fix the borad. The board should only tell what is open and what is ETA simple and clean and professional" / "What is the objective What is is pending to build" - `/board` shows open work only: objective, what is pending, ETA** *(ask 487, erp-c0; 487.1-487.2)*
+
+**"See the refresh video. Not all look good. Make it better sohisticated/astetic/ like a app never feel like a browser refresh" - F5 now shows the screen as it was, styled and whole, from the first frame; the live screen takes over with its names already in; opening a screen shows a faint outline, not "Loading…"** *(ask 488, erp-ed; 488.1-488.3)*
+
+## 2026-12-07
+
+**"Read minn's db & find all error & ix" / "PO edit is not happening" / "I need PO cancelation" / "Read telegram folder latest & fix bug for minn" - minn's stickers retried in PrintBridge 0.3.4, Cancel on the PO list (whole PO, or the rest of a part-received one), minn's error log sorted** *(ask 484, erp-19; 484.1-484.4)*
+
+**"Fix all" - the Wholeops improvement checklist's source leads, reproduced and fixed** *(ask 485, erp-14)*
+
+**Code-backed whole-suite review** *(ask 483, items 483.1–483.11)*
+
+## 2026-12-06
+
+**Whole-suite out-of-box draft** *(ask 482, items 482.1–482.9)*
+
+**Wholeops follow-up review after the November roadmap** *(ask 481, item 481.1)*
+
+**"Approved" - Reports › Ask words, where an admin teaches Ask the business's own words, and Procurement › Purchase to Store, the Work Assistant: a file becomes one Draft PO and the job follows it to the store** *(engines + server + public + migrations + guides; ask 477, erp-90; 474.7, 474.8, 474.8.1-474.8.4; not committed)*
+
+**"I need only two ai images white background and model image/product's focused image" / "& Generated image will be hq but less size" / "out of 5 built i may generate 2 only." / "give me rivised costing for 300 per month and 2000 one time generation" - the two-photo costing, and AI photos saved as a high-quality JPEG** *(engines/pim_ai_photo_cutout.go and its test, engines/pim_ai_photos.go, admin guide §B.3.5d; ask 478, erp-06; 478.1 Done, 478.2 Built, not verified; not committed)*
+
+**"Lossless image size compression after upload ... zoom in look the same ... r2 we can upload thousands of images" / "same for ai generated one" / "No image cap, Need a smart erp to convert to least weight image" - every photo is stored as the lightest copy that looks the same, made in the browser before upload, with the server as backstop; nothing refused for size** *(public + engines + server + guides; ask 479, erp-69; 479.1-479.3)*
+
+## 2026-12-05
+
+**"This will be asked before saving. WHo is sales man and mode of payement. I may give 100 in cash 100 in card. & I need edit post saving also. If I did mistake." - Complete Sale asks for the payment and the salesman in one step, with split tenders, and a saved bill's payment and salesman can be corrected** *(engines + server + public + guides; ask 476, erp-37; 476.1, 476.2)*
+
+**"Custom ERP- Rename to Wholeops ERP everywhere if left" - the last "Custom ERP" / "CustomERP" names in the product now say "Wholeops ERP"** *(engines + server + public + deploy + docs; ask 475, erp-c8; 475.1)*
+
+**"I need the sql query style hint always to fill and replace to 100% always answer" / "Read this and enrich AI feaure" - Reports › Ask gets fill-in questions with pick-list blanks, reads the owner's words for top sellers, tenders, stock locations and several stores, and never dead-ends** *(engines + server + public + guides; asks 470 and 474, erp-90; 470.1-470.7, 474.1-474.6; 474.7-474.8 wait on the owner)*
+
+**"See what is useful and bring all of those" / "approved" - four Instagram posts, checked against the ERP: all but one point already built; the one gap, offers to under-18s, is closed** *(engines/ + guides, ask 471; 471.1-471.2; not committed)*
+
+**"Facility level will be auto mapped wrt store or warehouse or HO." - Level follows Type on every store, and stores saved blank catch up** *(public + engines + admin guides; ask 469, erp-e9; 469.1, 469.2)*
+
+**"Build all above." / "Ledger will show entire products jounenery ... txn name date +1,-1" / "Store Ledger will be barcode/Comb/Design wise" - four live writes on app and minn, and the Stock Ledger follows one product** *(live sites + engines + public + user guide; asks 463 and 467, erp-40 / erp-d7; 376.3, 368.2, 316.3, 398.2, 467.1, 467.2)*
+
+**"Need to make ask much much smarter for human language" - Reports › Ask reads Hindi in English letters, short forms, slips and many more ways to say a date or a top list** *(engines + guides; ask 462, erp-90; 462.1)*
+
+**"Any clean up can be done" / "& see if what is slowing down laptop in any way." / "Or heating up" - C: kept clean, the heat traced to the build volume** *(outside the repo, ask 468, erp-06; 468.1 and 468.2 Done, 468.3 Needs decision)*
+
+**"Photo Upload is working" / "Is it connected to Minn?" / "Design and Combination ID Prefix or Suffix can be there" / "Where is the config? & Do for minn" - a photo name may carry a prefix, and minn's image drive waits on its key** *(engines + user guide; asks 464-466, erp-9d; 465.1, 361.1)*
+
+**"I want the image to be open & zoom in" / "store & location are diff fix it" / "Transfer icon is opening history" - a zooming picture viewer, Store and Location apart in stock and its reports, Next task links that open ready** *(public + engines + guides; asks 458-462, erp-90; 458.1, 459.1-459.4, 460.1, 460.2)*
+
+**"build next 20 items" / "build all approved" - pictures not fetched again on leaving a screen, and Returns back for the Store Manager** *(public + guard test + admin guide; asks 455 and 456, erp-40; 455.1, 455.2)*
 
 ## 2026-12-04
 
@@ -494,28 +544,4 @@ Detail is in the tracker: the ask 168 run header in the Asks log, and each item 
 **"build all print modules open items" - bin labels through sticker templates, Sales Order as a sticker source, GRN quantity headings that no longer break, and the print items that only needed a live check walked on a scratch server** *(code + tests + guides, ask 167; NOT COMMITTED)*
 
 What changes for existing clients: the Bin list and the Bin Generator have **Print labels**, which opens a dialog (template, copies, Print to the sticker printer, **A4 sheet** for the old print window) with a built-in *Bin label 50 × 25*; **Sales Order** is in the sticker screen's Module list; the built-in GRN print's quantity headings are 10 wide (the table total is still 114). No migration, no new route.
-
-## 2026-11-12
-
-**"Once deploymeent is done, Start next 20 items to build" - a stock ledger key index, cached setup checks, the synthetic client's PO step in batches and a 100k end-to-end run, a smaller `app.js`, reason-code tabs, the last three strict record types, journal voucher lines checked on every save, market-specific product values, a store move from the Users screen, favourites for every role, notification clock badges, erasure that reaches files and saved views, go-live evidence that goes stale, a replay journey, both guides split into parts** *(code + tests + guides, session erp-10, ask 166; NOT COMMITTED)*
-
-What changes for existing clients: the Users screen says when a home-store move went for approval; the Setup reason-code list has category tabs; Security Events shows Due / Overdue on each notification decision and links the incident runbook; a role made in Setup can keep favourites; SetOffVoucher, StewardshipChange and ImportBatch refuse a status move with no rule; a JournalVoucher saved or imported through the generic route is refused when its lines do not balance (FIN-0844) and its total is set from its lines; an erasure also deletes the person's attachment files and saved views; go-live integration evidence goes stale when a destination is added or switched off. The admin Home card's Finance checks can take up to a minute to show a posting change. Both guides are now an index plus part files.
-
-**"all recommended" - four decisions built: strict transitions for the last eight approval / WMS / service record types, a High-severity reason that holds a purchase return or a transfer loss for approval, signed public image addresses for marketplace feeds, a Privacy approver role** *(code + tests + guides, session erp-4c, ask 165; committed in 1c026d1, release 0.23.0)*
-
-What changes for existing clients: PasswordResetRequest, SupplierSubmission, Appraisal, Grievance, LPN, SortSlot, ServiceTicket and Appointment refuse a status move with no rule (GLOBAL-0019), and rejecting one of the four approval records needs a reason; a purchase return or a transfer loss with a High-severity reason waits in Pending Approval; a new Privacy Approver role can be named on a notification decision. Public image addresses stay off until the owner sets `PUBLIC_MEDIA_SIGNING_KEY` and turns the setting on. Two migrations change metadata only (rules, a hold record type, one favourites grant); no client document is touched.
-
-**"Start Building next 20 items" - Cashier no longer sees PIM Reports, labelled fields and darker muted text, one number and date format everywhere, 2,764 inline styles moved to classes, faster screen switches and inbox, a batch-loading synthetic client, a release-candidate check at Deploy, threshold-splitting guard, joiner / mover / leaver approval, sign-in addresses, security-log history backfill, setup checks from the Finance pack** *(code + tests + guides, session erp-0c; released in 0.23.0 `1c026d1`, not yet deployed)*
-
-What changes for existing clients: a Cashier no longer sees PIM Reports; numbers and dates read the same on every screen (day-first, `03 Feb 2026`); saving an Employee no longer re-activates a disabled user and a leaving Employee disables their user; Users shows each user's last sign-in address; the Security tab gains Access review and, on the Event export box, History from / Send history; Deploy stops before the backup when the commit has no passing release-candidate record. Two new settings, both **Off**: `approvals.threshold_split_guard` and `security.identity_change_approval`.
-
-**"Once both done, Push and release ... DO all 4 of above" - the four steps left by "Implement all": the disk clean-up run, a duplicate price-override function removed, recommendations for the rest of the unused code, the old remote branches, then the release** *(session erp-30, was erp-0f)*
-
-Detail is in the tracker under *OPS › Repository & developer tooling* (103.1, 103.4.1, 103.5).
-
-## 2026-11-11
-
-**"Start next 20 open items building" - the ledger in the caller's transaction, 18 more keyed routes, locked-record answers, stated import totals, the reason-code catalogue, faster screen switches, long lists that filter every row, full-disk safety, Go 1.27.4 with govulncheck blocking, the upgrade channel, history / binary / backup secret scans, a bigger synthetic client** *(code + tests + guides, session erp-8c; released in 0.23.0 `1c026d1`, not yet deployed)*
-
-What changes for existing clients: reversing a journal voucher is one step and a second reversal is refused; editing a dispatched challan or a posted purchase return says what to do instead of a bare refusal; an opening-balance import can state its totals and approval refuses a file that does not tie; reason codes gain **Also used in**, **Severity** and **Needs a note**, plus 23 starter codes, and with codes required a transfer shortfall or a sales return needs a code; a second sign-off on a cutover pack is refused; switching back to an open screen no longer redraws its star and views twice; a filter or sort on a long list includes every row; a full disk leaves no partial audit archive or logo; new clients get every starter reason code; backups are written owner-only with the key kept off the command line (the restore drill too); Deploy honours the host's `UPGRADE_CHANNEL`.
 

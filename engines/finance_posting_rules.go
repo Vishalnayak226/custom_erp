@@ -29,7 +29,7 @@ import (
 	"strings"
 	"sync"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // PostingShare is one account of a split side, in basis points (60% = 6000).

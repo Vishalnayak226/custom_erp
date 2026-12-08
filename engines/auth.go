@@ -4,7 +4,6 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"custom_erp/db"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -17,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"wholeops_erp/db"
 )
 
 var jwtSecret = loadOrGenerateJWTSecret()
@@ -54,11 +54,11 @@ func loadOrGenerateJWTSecret() []byte {
 		return []byte(v)
 	}
 
-	configDir, err := os.UserConfigDir()
+	keyDir, err := appKeyDir()
 	if err != nil {
 		log.Fatalf("cannot determine user config dir for JWT secret persistence: %v", err)
 	}
-	secretPath := filepath.Join(configDir, "custom_erp", "jwt_secret.local")
+	secretPath := filepath.Join(keyDir, "jwt_secret.local")
 
 	if data, err := os.ReadFile(secretPath); err == nil && len(data) > 0 {
 		return data

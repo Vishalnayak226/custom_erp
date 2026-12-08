@@ -12,7 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Item 419.2 (ask 419, smart migration): a file's columns are recognised

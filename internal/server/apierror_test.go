@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // TestErrorEnvelopeCarriesDetailAndUserAction covers Stage 30.2.4. The

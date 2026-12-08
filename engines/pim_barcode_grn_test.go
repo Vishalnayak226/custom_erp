@@ -9,8 +9,8 @@ package engines
 // touch the shared "default" dev tenant.
 
 import (
-	"custom_erp/db"
 	"testing"
+	"wholeops_erp/db"
 )
 
 func TestEnsureItemBarcodesGeneratesOnlyWhenMissing(t *testing.T) {

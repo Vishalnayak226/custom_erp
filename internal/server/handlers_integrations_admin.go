@@ -11,8 +11,8 @@ import (
 	"os"
 	"time"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 9 integrations (Unicommerce, Pine Labs, CleverTap), integration

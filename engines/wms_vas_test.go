@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/internal/testfault"
+	"wholeops_erp/db"
+	"wholeops_erp/internal/testfault"
 )
 
 // 252.1: completing a VAS task consumes its components, produces its output

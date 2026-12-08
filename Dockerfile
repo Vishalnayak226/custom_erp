@@ -57,7 +57,7 @@ COPY . .
 ARG GIT_COMMIT=dev
 ARG BUILD_TIME=unknown
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
-    -ldflags="-s -w -X custom_erp/internal/server.gitCommit=${GIT_COMMIT} -X custom_erp/internal/server.buildTime=${BUILD_TIME}" \
+    -ldflags="-s -w -X wholeops_erp/internal/server.gitCommit=${GIT_COMMIT} -X wholeops_erp/internal/server.buildTime=${BUILD_TIME}" \
     -o /out/erp-server ./cmd/server
 
 # Runtime stage. RUNTIME_BASE is declared global at the top of this file —

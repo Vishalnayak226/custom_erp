@@ -7,11 +7,11 @@ package engines
 // replay and a race move nothing further.
 
 import (
-	"custom_erp/db"
-	"custom_erp/internal/testfault"
 	"encoding/json"
 	"fmt"
 	"testing"
+	"wholeops_erp/db"
+	"wholeops_erp/internal/testfault"
 )
 
 // fiAdjustment seeds a Draft stock adjustment taking 3 of 10 off, built the way

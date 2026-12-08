@@ -189,8 +189,8 @@ function drawTxns() {
     <thead><tr><th>Transaction</th><th>From</th><th>To</th><th>How it works</th><th></th></tr></thead>
     <tbody>${setup.defaults.map(d => `<tr data-txn="${esc(d.txn_type)}">
       <td><b>${esc(d.txn_type)}</b></td>
-      <td>${d.from_editable ? `<select class="form-input" data-from>${locationOptions(d.from_location, l => l.movable && (d.txn_type !== 'POS Sale' || l.sellable))}</select>` : esc(name(d.from_location))}</td>
-      <td>${d.to_editable ? `<select class="form-input" data-to>${locationOptions(d.to_location, l => l.movable)}</select>` : esc(name(d.to_location))}</td>
+      <td>${d.from_editable ? `<select class="form-input" data-from aria-label="${esc(d.txn_type)}: from">${locationOptions(d.from_location, l => l.movable && (d.txn_type !== 'POS Sale' || l.sellable))}</select>` : esc(name(d.from_location))}</td>
+      <td>${d.to_editable ? `<select class="form-input" data-to aria-label="${esc(d.txn_type)}: to">${locationOptions(d.to_location, l => l.movable)}</select>` : esc(name(d.to_location))}</td>
       <td><div class="txn-hint">${esc(d.note)}</div></td>
       <td>${d.from_editable || d.to_editable ? '<button type="button" class="action-btn" data-save-txn>Save</button>' : ''}</td>
     </tr>`).join('')}</tbody></table>`;

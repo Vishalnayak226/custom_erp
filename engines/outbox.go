@@ -8,7 +8,7 @@ import (
 	"log"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // PublishEvent queues an event in the outbox table within a transaction.

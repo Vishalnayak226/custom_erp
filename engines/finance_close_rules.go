@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Item 340.18: month close - tasks by rule, a trial-balance snapshot at each

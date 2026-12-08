@@ -1,10 +1,10 @@
 package server
 
 import (
-	"custom_erp/engines"
 	"encoding/json"
 	"net/http"
 	"strings"
+	"wholeops_erp/engines"
 )
 
 func handleConnectorDescriptors(w http.ResponseWriter, r *http.Request) {

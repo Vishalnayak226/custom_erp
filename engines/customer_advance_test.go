@@ -1,10 +1,10 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"errors"
 	"testing"
+	"wholeops_erp/db"
 )
 
 // Stage 85.D3: a customer advance is stored value for one customer. Pinned:
@@ -42,7 +42,7 @@ func TestCustomerAdvanceLifecycle(t *testing.T) {
 			db.DB.Exec("ALTER TABLE " + schema + ".stored_value_ledger ENABLE TRIGGER stored_value_ledger_append_only")
 			db.DB.Exec("DELETE FROM "+schema+".stored_value_instruments WHERE instrument_id = $1", id)
 		}
-		db.DB.Exec("DELETE FROM "+schema+".gl_postings WHERE document_id = 'S85F-CART'")
+		db.DB.Exec("DELETE FROM " + schema + ".gl_postings WHERE document_id = 'S85F-CART'")
 		db.DB.Exec("DELETE FROM "+schema+".documents WHERE id IN ($1, $2, $3, $4)", store, buyer, other, session)
 		db.DB.Exec("DELETE FROM "+schema+".sequence_counters WHERE store_code = $1", store)
 	}

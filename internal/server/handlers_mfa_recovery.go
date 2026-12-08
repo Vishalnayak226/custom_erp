@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -145,7 +145,7 @@ func handleMFAReenrollStart(w http.ResponseWriter, r *http.Request) {
 	engines.LogAuditEventCtx(r.Context(), tenantID, username, "PROFILE", "MFA_REENROLL_STARTED", "New authenticator secret issued, awaiting confirmation")
 	_ = json.NewEncoder(w).Encode(map[string]string{
 		"secret":      secret,
-		"otpauth_url": engines.BuildOTPAuthURL(secret, username, "CustomERP"),
+		"otpauth_url": engines.BuildOTPAuthURL(secret, username, "Wholeops ERP"),
 	})
 }
 

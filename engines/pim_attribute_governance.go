@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Units per attribute value (168.14) and approval of regulated attribute

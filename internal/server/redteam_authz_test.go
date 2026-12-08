@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 47.0.1 / audit finding A-01 ("Cashier can read confidential HR,

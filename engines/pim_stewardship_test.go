@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 47.13.4 (stewardship register, survivorship, provenance) and 146.5.9
@@ -216,6 +216,13 @@ func TestChannelImageOrderReachesPublishAndFeed(t *testing.T) {
 		_, _, n, _ := ReadMediaFile(tenantID, id)
 		idNames[id] = n
 	}
+	// Today's order is the media list's own (by id, which ends in the stored file's
+	// hash), not the upload order: a photo is made light as it is saved (479), so the
+	// ids, and how they sort, follow the stored bytes and not this fixture's.
+	base, _, err := ListMediaForItemChannel(tenantID, "ITM-9", "")
+	if err != nil || len(base) != 3 {
+		t.Fatalf("today's order: %v %v", base, err)
+	}
 	join := func(s []string) string { return strings.Join(s, ",") }
 	today := join(payloadNames("AMZ"))
 	if len(ids) != 3 || len(payloadNames("AMZ")) != 3 || join(payloadNames("EBAY")) != today {
@@ -245,7 +252,7 @@ func TestChannelImageOrderReachesPublishAndFeed(t *testing.T) {
 			t.Errorf("feed %s for AMZ = %q want %s", key, v, w)
 		}
 	}
-	if v, _ := channelExportExtras(tenantID, "EBAY")("ITM-9", "image_url"); v != "https://img.example/"+ids[0] {
+	if v, _ := channelExportExtras(tenantID, "EBAY")("ITM-9", "image_url"); v != "https://img.example/"+base[0].ID {
 		t.Errorf("feed for EBAY changed: %q", v)
 	}
 
@@ -269,10 +276,10 @@ func TestChannelImageOrderReachesPublishAndFeed(t *testing.T) {
 		t.Fatal(err)
 	}
 	list, _, err := ListMediaForItemChannel(tenantID, "ITM-9", "AMZ")
-	if err != nil || len(list) != 3 || list[0].ID != ids[0] || list[1].ID != ids[1] || list[2].ID != ids[2] {
+	if err != nil || len(list) != 3 || list[0].ID != base[0].ID || list[1].ID != base[1].ID || list[2].ID != base[2].ID {
 		t.Fatalf("after clearing: %v %v", list, err)
 	}
-	if v, _ := channelExportExtras(tenantID, "AMZ")("ITM-9", "image_url"); v != "https://img.example/"+ids[0] {
+	if v, _ := channelExportExtras(tenantID, "AMZ")("ITM-9", "image_url"); v != "https://img.example/"+base[0].ID {
 		t.Errorf("feed after clearing: %q", v)
 	}
 }

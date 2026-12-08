@@ -463,6 +463,9 @@ async function renderPlaceHoldView(container) {
       const context = JSON.parse(savedContext);
       document.getElementById('hold-sku').value = String(context.sku || '');
       document.getElementById('hold-location').value = String(context.location || '');
+      // 460.2: opened from Stock on Hand, ready: its impact shown, the cursor on Hold Code.
+      showHoldImpact();
+      document.getElementById('hold-code').focus();
     } catch (error) { /* A stale local hint must not block a fresh hold. */ }
   }
 }
@@ -800,7 +803,7 @@ async function renderAppointmentCalendarView(container) {
   controls.innerHTML = `
     <div class="s-53ef53">
       <button class="btn btn-outline" id="cal-prev-btn" type="button">&larr;</button>
-      <input type="date" id="cal-date" class="form-input s-56cae7" value="${calendarDate}">
+      <input type="date" id="cal-date" class="form-input s-56cae7" value="${calendarDate}" aria-label="Date">
       <button class="btn btn-outline" id="cal-next-btn" type="button">&rarr;</button>
       <button class="btn btn-outline" id="cal-view-toggle" type="button">${calendarWeekView ? 'Switch to Day' : 'Switch to Week'}</button>
       <div class="s-97445a"></div>
@@ -2824,6 +2827,11 @@ async function renderCycleCountView(container) {
   document.getElementById('cyclecount-lines-btn').addEventListener('click', loadCycleCountLines);
   const lastSession = sessionStorage.getItem('erp_cycle_count_last_session');
   if (lastSession) document.getElementById('cyclecount-session').value = lastSession;
+  // 460.2: Count on a Stock on Hand row opens the count itself, item and
+  // store filled: type what was counted and save. (This render gives way.)
+  if (stockContext?.sku && stockContext?.location && canCreateDoctype('CycleCountLine')) {
+    document.getElementById('cyclecount-start-source-btn')?.click();
+  }
 }
 
 // Stage 26.5.9: ABC cycle-count planner - which SKUs are due for their next

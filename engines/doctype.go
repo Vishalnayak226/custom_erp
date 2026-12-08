@@ -1,7 +1,6 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -11,6 +10,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"wholeops_erp/db"
 )
 
 // The blanket per-field length cap applied when a field has no explicit
@@ -563,6 +563,9 @@ func validateDocumentWith(tenantID string, doctype string, docData map[string]in
 		// a registered doctype_meta row with no matching fields ever
 		// seeded) can't be validated or rendered as a real form.
 		return &ValidationError{Code: "META-0196", Message: fmt.Sprintf("doctype %s metadata fields not found", doctype)}
+	}
+	if doctype == "Location" { // 469.1: a blank Level takes the Type
+		FillLocationLevel(docData, fields)
 	}
 
 	// Stage 41: clean phone-shaped fields before anything else looks at

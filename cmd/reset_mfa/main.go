@@ -75,7 +75,7 @@ func main() {
 
 	connStr := os.Getenv("DATABASE_URL")
 	if connStr == "" {
-		connStr = "postgres://postgres@localhost:5435/custom_erp?sslmode=disable"
+		connStr = "postgres://postgres@localhost:5435/wholeops_erp?sslmode=disable"
 	}
 	db, err := sql.Open("postgres", connStr)
 	if err != nil {

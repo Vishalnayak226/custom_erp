@@ -1,10 +1,10 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"fmt"
 	"strings"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Stage 101.7.1 - CRM reports (the blueprint's report catalog) and the CRM
@@ -395,10 +395,11 @@ func GetCRMDashboard(tenantID string) (*CRMDashboard, error) {
 		d.Customers += l.Count
 	}
 	var sms, wa, em int
+	adult := notUnder18SQL("cf") // under 18 is not reachable for offers (471.2)
 	_ = db.DB.QueryRow(crmFactsCTE(schema, crmLifecycleThresholds(schema), false)+` SELECT
-		COUNT(*) FILTER (WHERE LOWER(COALESCE(data->>'consent_sms', '')) IN ('true', '1', 'yes', 'on')),
-		COUNT(*) FILTER (WHERE LOWER(COALESCE(data->>'consent_whatsapp', '')) IN ('true', '1', 'yes', 'on')),
-		COUNT(*) FILTER (WHERE LOWER(COALESCE(data->>'consent_email', '')) IN ('true', '1', 'yes', 'on')) FROM cf`).Scan(&sms, &wa, &em)
+		COUNT(*) FILTER (WHERE LOWER(COALESCE(data->>'consent_sms', '')) IN ('true', '1', 'yes', 'on') AND `+adult+`),
+		COUNT(*) FILTER (WHERE LOWER(COALESCE(data->>'consent_whatsapp', '')) IN ('true', '1', 'yes', 'on') AND `+adult+`),
+		COUNT(*) FILTER (WHERE LOWER(COALESCE(data->>'consent_email', '')) IN ('true', '1', 'yes', 'on') AND `+adult+`) FROM cf`).Scan(&sms, &wa, &em)
 	d.Reachable[CRMChannelSMS], d.Reachable[CRMChannelWhatsApp], d.Reachable[CRMChannelEmail] = sms, wa, em
 	rows, err := db.DB.Query(fmt.Sprintf(`SELECT status, COUNT(*) FROM %s.crm_sends WHERE created_at >= date_trunc('month', LOCALTIMESTAMP) GROUP BY status`, schema))
 	if err == nil {

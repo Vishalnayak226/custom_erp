@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/internal/testfault"
+	"wholeops_erp/db"
+	"wholeops_erp/internal/testfault"
 )
 
 // 250.1: a wave pick confirm is all or nothing. With the second order's save

@@ -29,7 +29,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // MigrationRunKind is the ImportJob kind a migration run is kept as.

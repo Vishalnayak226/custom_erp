@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // 185.1: a store's UPI ID (or a UPI tender's own) reaches the till with the

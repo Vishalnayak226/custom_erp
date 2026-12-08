@@ -1,4 +1,4 @@
-# Custom ERP systemd unit -- the Linux equivalent of manage.ps1's process
+# Wholeops ERP systemd unit -- the Linux equivalent of manage.ps1's process
 # supervision (auto-restart, start-on-boot, graceful stop).
 #
 # Install:
@@ -21,7 +21,7 @@
 # network + a database connection, and that is fine).
 
 [Unit]
-Description=Custom ERP server
+Description=Wholeops ERP server
 After=network.target postgresql.service
 Wants=postgresql.service
 # 49.7.2: stop systemd restarting a crash-looping process forever - 5 failed

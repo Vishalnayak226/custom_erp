@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 func retentionTestSetup(t *testing.T) (string, string) {

@@ -30,7 +30,7 @@
 #   deploy/restore_media.sh <downloaded <prefix>/media folder> /opt/erp/media_store
 # and the audit archive copy (406.5, see audit_archive_sync below) the same way:
 #   deploy/restore_media.sh <downloaded <prefix>/audit-archives folder> /opt/erp/audit-archives
-#   deploy/restore_media.sh <downloaded <prefix>/keys folder> /opt/erp/.config/custom_erp
+#   deploy/restore_media.sh <downloaded <prefix>/keys folder> /opt/erp/.config/wholeops_erp
 #
 # ---------------------------------------------------------------------------
 # Tenant-scoped export (26.1.6)
@@ -241,7 +241,8 @@ media_sync() {
 # AUDIT_ARCHIVE_KEY): a copy nobody can open is no copy. The key goes up sealed
 # with the backup key, each night (it is 32 bytes), to <prefix>/keys/.
 audit_archive_sync() {
-  local key="${AUDIT_ARCHIVE_KEY_FILE:-/opt/erp/.config/custom_erp/audit_archive_key.local}" sealed rc=0
+  local kd=/opt/erp/.config/wholeops_erp; [ -d "$kd" ] || kd=/opt/erp/.config/custom_erp   # 480.2: the old key folder until the first build after the rename
+  local key="${AUDIT_ARCHIVE_KEY_FILE:-$kd/audit_archive_key.local}" sealed rc=0
   folder_sync "${AUDIT_ARCHIVE_DIR:-/opt/erp/audit-archives}" \
     "${AUDIT_ARCHIVE_MANIFEST:-$BACKUP_DIR/audit_archive_manifest_enc.tsv}" \
     audit-archives audit_archive "audit archive" || rc=$?
@@ -451,7 +452,7 @@ if [ -n "$TENANT_SCHEMA" ]; then
   fi
   dump="$BACKUP_DIR/${TENANT_SCHEMA}_$ts.dump"
 else
-  dump="$BACKUP_DIR/custom_erp_$ts.dump"
+  dump="$BACKUP_DIR/wholeops_erp_$ts.dump"
 fi
 enc="$dump.enc"
 
@@ -473,7 +474,8 @@ enc_done=1 # 49.13.7: from here a failed run keeps the finished, checksummed bac
 if [ -n "$TENANT_SCHEMA" ]; then
   prune_glob="${TENANT_SCHEMA}_*"
 else
-  prune_glob='custom_erp_*'
+  prune_glob='wholeops_erp_*'
+  find "$BACKUP_DIR" \( -name 'custom_erp_*.enc' -o -name 'custom_erp_*.enc.sha256' \) -mtime +"$RETAIN_DAYS" -delete   # 480.3: dumps named before the rename
 fi
 find "$BACKUP_DIR" -name "$prune_glob.enc" -mtime +"$RETAIN_DAYS" -delete
 find "$BACKUP_DIR" -name "$prune_glob.enc.sha256" -mtime +"$RETAIN_DAYS" -delete

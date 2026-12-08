@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 47.14.5: per-role landing, and the maturity labels behind the sidebar.

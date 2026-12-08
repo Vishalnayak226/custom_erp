@@ -13,7 +13,7 @@ last_verified: 2026-12-02
 review_by: 2027-03-02
 supersedes: none
 superseded_by: none
-verification_scope: Guide `scorecard` suite on a local scratch copy of 0.34.0 (custom_erp_inspect), byRole journey, pace 0.25, at 1366x768, 683x384 (1366x768 at 200% zoom) and Guide's phone (390x664, touch); one run per size
+verification_scope: Guide `scorecard` suite on a local scratch copy of 0.34.0 (wholeops_erp_inspect), byRole journey, pace 0.25, at 1366x768, 683x384 (1366x768 at 200% zoom) and Guide's phone (390x664, touch); one run per size
 ---
 
 # Task scorecard

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 func countDetail(list []string, want string) int {

@@ -1,11 +1,11 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"strings"
+	"wholeops_erp/db"
 )
 
 // Channel credential encryption (Stage 16.1). Mirrors engines/auth.go's

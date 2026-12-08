@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Item 348.3: Ask's optional self-hosted model. fakeAskModel answers
@@ -194,7 +194,9 @@ func TestAskQuestionWithModel(t *testing.T) {
 		t.Errorf("rules-read question: %d model calls, answer %q", calls, a.Answer)
 	}
 
-	a, err = AskQuestion(ctx, tenantID, RoleAdmin, "ask-test-user", "kya bik raha hai")
+	// "kya bik raha hai" was this question until the rules learnt Hindi
+	// typed in English letters (462.1); this one they still cannot read.
+	a, err = AskQuestion(ctx, tenantID, RoleAdmin, "ask-test-user", "kuch naya batao")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/internal/supplychain"
+	"wholeops_erp/internal/supplychain"
 )
 
 func git(root string, args ...string) (string, error) {

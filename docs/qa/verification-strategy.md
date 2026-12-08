@@ -9,10 +9,11 @@ audience: [QA, engineering, implementation, release-reviewers]
 applies_to: named reference configurations and releases
 authority: proposed-policy
 confidentiality: internal
-last_verified: 2026-09-07
-review_by: 2026-10-07
+last_verified: 2026-12-08
+review_by: 2027-03-08
 supersedes: none
 superseded_by: none
+verification_scope: links and test-layer rules checked against the tree and the constitution on 2026-12-08 (ask 489); owner approval pending
 ---
 
 # Verification strategy and evidence boundaries

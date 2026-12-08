@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // The generic metadata-driven document engine (GET/POST/PUT/DELETE

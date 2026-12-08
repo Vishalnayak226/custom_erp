@@ -1,12 +1,12 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Stage 101.8 - consent ledger, preference page and unsubscribe, erasure that
@@ -320,6 +320,8 @@ func crmConsentStates(schema string, c crmCustomer) ([]CRMConsentState, error) {
 				st.Reason = "ERASED"
 			case suppressed[ch] != "":
 				st.Reason = suppressed[ch]
+			case p == CRMPurposeMarketing && customerUnder18(c.Data, time.Now()):
+				st.Reason = "UNDER_18" // 471.2: a child's own consent is not consent
 			default:
 				st.Reason = code
 			}

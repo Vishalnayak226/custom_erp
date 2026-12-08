@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // CSV bulk import/PIM import preview, channel credential config, the
@@ -288,7 +288,18 @@ func handleBigCommerceWebhook(w http.ResponseWriter, r *http.Request) {
 		engines.ReleaseInboundWebhook(tenantID, source, "", body) // the retry is processed
 		engines.LogAuditEvent(tenantID, "system", "BIGCOMMERCE_ORDER_IMPORT", "FAILURE",
 			fmt.Sprintf("channel=%s scope=%s bc_order=%d: %v", channelCode, hook.Scope, hook.Data.ID, importErr))
-		_ = json.NewEncoder(w).Encode(map[string]string{"status": "acknowledged", "import_error": importErr.Error()})
+		// 483.3: the 200 is only given once the order is kept for a retry job
+		// (Jobs screen; replayable once dead-lettered). BigCommerce has no pull
+		// to fall back on, so if even that cannot be saved, BigCommerce is
+		// asked to send the hook again instead.
+		jobID, queueErr := engines.QueueBigCommerceOrderRetry(tenantID, channelCode, hook.Data.ID)
+		if queueErr != nil {
+			engines.LogSystemError(tenantID, r.Header.Get("Resolved-Correlation-ID"), "ERROR", r.URL.Path,
+				fmt.Sprintf("bigcommerce order %d: import failed (%v) and its retry could not be queued: %v", hook.Data.ID, importErr, queueErr), "")
+			writeAPIErrorGeneric(w, r, http.StatusServiceUnavailable, "The order could not be imported or kept for a retry - send it again.")
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]string{"status": "acknowledged", "import_error": importErr.Error(), "retry_job": jobID})
 		return
 	}
 	engines.LogAuditEvent(tenantID, "system", "BIGCOMMERCE_ORDER_IMPORT", "SUCCESS",

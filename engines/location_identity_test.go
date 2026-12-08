@@ -1,12 +1,12 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"fmt"
 	"strconv"
 	"testing"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Stage 108: the standard Short Code, and a new location's blank Short /
@@ -25,6 +25,42 @@ func TestSuggestLocationShortCode(t *testing.T) {
 		if got := SuggestLocationShortCode(name); got != want {
 			t.Errorf("SuggestLocationShortCode(%q) = %q, want %q", name, got, want)
 		}
+	}
+}
+
+// 469.1: a blank Level takes the Type; a set one, or a Type the Level list
+// does not offer, is left alone.
+func TestFillLocationLevel(t *testing.T) {
+	fields := []FieldMeta{{Fieldname: "level", Fieldtype: "Select", Options: "HO,Company,Division,DC,Warehouse,Store"}}
+	for _, c := range []struct {
+		doc  map[string]interface{}
+		want interface{}
+	}{
+		{map[string]interface{}{"type": "Store"}, "Store"},
+		{map[string]interface{}{"type": "Warehouse", "level": ""}, "Warehouse"},
+		{map[string]interface{}{"type": "HO", "level": "  "}, "HO"},
+		{map[string]interface{}{"type": "Store", "level": "DC"}, "DC"},
+		{map[string]interface{}{"type": "Kiosk", "level": ""}, ""},
+		{map[string]interface{}{"level": ""}, ""},
+	} {
+		FillLocationLevel(c.doc, fields)
+		if c.doc["level"] != c.want && !(c.want == "" && c.doc["level"] == nil) {
+			t.Errorf("type %v: level = %v, want %v", c.doc["type"], c.doc["level"], c.want)
+		}
+	}
+	// A tenant whose Level list still lacks Store keeps a blank Level.
+	old := []FieldMeta{{Fieldname: "level", Fieldtype: "Select", Options: "Company,Division,DC,Warehouse"}}
+	doc := map[string]interface{}{"type": "Store", "level": ""}
+	if FillLocationLevel(doc, old); doc["level"] != "" {
+		t.Errorf("level = %v on a list without Store, want blank", doc["level"])
+	}
+
+	// Every save passes ValidateDocument, which fills it before any check.
+	db.InitDB(testConnStr())
+	saved := map[string]interface{}{"name": "Level Probe", "type": "Warehouse", "level": ""}
+	_ = ValidateDocument("default", "Location", saved)
+	if saved["level"] != "Warehouse" {
+		t.Errorf("ValidateDocument left level = %v, want Warehouse", saved["level"])
 	}
 }
 

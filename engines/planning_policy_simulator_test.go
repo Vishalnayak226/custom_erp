@@ -1,10 +1,10 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"strings"
 	"testing"
+	"wholeops_erp/db"
 )
 
 // TestPolicySimulatorReplay is item 323.29: the day-by-day replay, by hand.
@@ -46,7 +46,7 @@ func TestPolicySimulatorReadsHistory(t *testing.T) {
 	}
 	doc("SIM-L1", "Location", map[string]interface{}{"code": "SIM-L1", "name": "L1", "type": "Store", "legal_entity": "E1"})
 	doc("ITEM-SIM", "Item", map[string]interface{}{"code": "SIM", "name": "Sim", "standard_cost": 100})
-	exec("INSERT INTO "+schema+".planning_demand_daily (day, sku, location_code, sales, returns, cancels, lost) "+
+	exec("INSERT INTO " + schema + ".planning_demand_daily (day, sku, location_code, sales, returns, cancels, lost) " +
 		"SELECT public.erp_today() - g, 'SIM', 'SIM-L1', 2, 0, 0, 0 FROM generate_series(1, 30) g")
 
 	rows, err := SimulatePolicy(tenantID, "SIM", "SIM-L1", 30, SimPolicyInput{Type: "min-max", Min: 20, Max: 40})

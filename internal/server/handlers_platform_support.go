@@ -1,11 +1,11 @@
 package server
 
 import (
-	"custom_erp/engines"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
+	"wholeops_erp/engines"
 )
 
 // Stage 125.2: the platform operator opens any client from the Control Panel

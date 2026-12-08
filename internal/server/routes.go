@@ -11,9 +11,9 @@ import (
 	"syscall"
 	"time"
 
-	"custom_erp/db"
-	"custom_erp/engines"
-	"custom_erp/internal/webasset"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
+	"wholeops_erp/internal/webasset"
 )
 
 // Run is the server's real entrypoint (called from cmd/server/main.go) - DB
@@ -902,6 +902,9 @@ func registerRoutes() {
 	http.HandleFunc("POST /api/v1/pos/exchange/start", apiMiddleware(moduleGate("oms", handleStartPOSExchange)))
 	// Stage 130.9: cancel today's posted bill (handlers_pos_held.go).
 	http.HandleFunc("POST /api/v1/pos/bills/{id}/cancel", apiMiddleware(moduleGate("oms", handleCancelPOSBill)))
+	// Ask 476.2: correct a saved bill's payment and salesman (handlers_pos_held.go).
+	http.HandleFunc("GET /api/v1/pos/bills/{id}/correction", apiMiddleware(handlePOSBillCorrection))
+	http.HandleFunc("POST /api/v1/pos/bills/{id}/correct", apiMiddleware(commandKeyed("pos.bill.correct", handleCorrectPOSBill)))
 	// Stage 73.2.11: manual point adjustments (handlers_loyalty_admin.go).
 	http.HandleFunc("/api/v1/loyalty/adjustments", apiMiddleware(moduleGate("crm_loyalty", handleLoyaltyAdjustments)))
 	// Stage 146.2.6: points transfer between customers (handlers_loyalty_admin.go).
@@ -1137,7 +1140,10 @@ func registerRoutes() {
 	// drill-down/async-export, on top of the same reports above and new
 	// catalog additions (engines/report_definitions.go).
 	http.HandleFunc("GET /api/v1/reports/catalog", apiMiddleware(moduleGate("reports", handleReportCatalog)))
-	http.HandleFunc("GET /api/v1/reports/ask", apiMiddleware(moduleGate("reports", handleReportAsk))) // 348.1
+	http.HandleFunc("GET /api/v1/reports/ask", apiMiddleware(moduleGate("reports", handleReportAsk)))                     // 348.1
+	http.HandleFunc("GET /api/v1/reports/ask/words", apiMiddleware(moduleGate("reports", handleListAskWords)))            // 474.7
+	http.HandleFunc("POST /api/v1/reports/ask/words", apiMiddleware(moduleGate("reports", handleSaveAskWord)))            // 474.7
+	http.HandleFunc("DELETE /api/v1/reports/ask/words/{word}", apiMiddleware(moduleGate("reports", handleDeleteAskWord))) // 474.7
 	http.HandleFunc("GET /api/v1/reports/run/{id}", apiMiddleware(moduleGate("reports", handleRunReport)))
 	http.HandleFunc("GET /api/v1/reports/drilldown/{id}", apiMiddleware(moduleGate("reports", handleReportDrillDown)))
 	http.HandleFunc("POST /api/v1/reports/export", apiMiddleware(moduleGate("reports", handleCreateReportExport)))
@@ -1356,7 +1362,8 @@ func registerRoutes() {
 	http.HandleFunc("POST /api/v1/manufacturing/partial-complete", apiMiddleware(moduleGate("manufacturing", handlePartialCompleteProductionOrder)))
 	http.HandleFunc("POST /api/v1/manufacturing/scrap", apiMiddleware(moduleGate("manufacturing", handlePostProductionScrap)))
 	http.HandleFunc("POST /api/v1/manufacturing/rework", apiMiddleware(moduleGate("manufacturing", handleSendProductionToRework)))
-	http.HandleFunc("POST /api/v1/manufacturing/confirm-operation", apiMiddleware(moduleGate("manufacturing", handleConfirmProductionOperation)))
+	// 483.7: keyed, so a resend after a lost answer records one confirmation.
+	http.HandleFunc("POST /api/v1/manufacturing/confirm-operation", apiMiddleware(moduleGate("manufacturing", commandKeyed("manufacturing.operation.confirm", handleConfirmProductionOperation))))
 	http.HandleFunc("GET /api/v1/manufacturing/confirmations", apiMiddleware(moduleGate("manufacturing", handleListProductionConfirmations))) // 170.10
 	http.HandleFunc("POST /api/v1/manufacturing/acknowledge-bom-variance", apiMiddleware(moduleGate("manufacturing", handleAcknowledgeBOMVariance)))
 	http.HandleFunc("POST /api/v1/manufacturing/record-actual-cost", apiMiddleware(moduleGate("manufacturing", handleRecordActualProductionCost)))
@@ -1567,6 +1574,11 @@ func registerRoutes() {
 	// Purchase requisition conversion (Stage 17.7)
 	http.HandleFunc("POST /api/v1/procurement/convert-requisition", apiMiddleware(moduleGate("procurement", handleConvertRequisition)))
 	http.HandleFunc("POST /api/v1/procurement/combine-requisitions", apiMiddleware(moduleGate("procurement", handleCombineRequisitions)))
+	// Ask 474.8: Purchase to Store - a file becomes a Draft PO, then the job's next steps.
+	http.HandleFunc("GET /api/v1/procurement/purchase-jobs", apiMiddleware(moduleGate("procurement", handleListPurchaseJobs)))
+	http.HandleFunc("POST /api/v1/procurement/purchase-jobs", apiMiddleware(moduleGate("procurement", handlePurchaseJobUpload)))
+	http.HandleFunc("GET /api/v1/procurement/purchase-jobs/{id}", apiMiddleware(moduleGate("procurement", handleGetPurchaseJob)))
+	http.HandleFunc("POST /api/v1/procurement/purchase-jobs/{id}/transfer", apiMiddleware(moduleGate("procurement", commandKeyed("procurement.purchase_job.transfer", handlePurchaseJobTransfer))))
 	// Stage 57.15: Purchase Return. Create/edit via /api/v1/doc/PurchaseReturn.
 	http.HandleFunc("GET /api/v1/procurement/purchase-returns/context", apiMiddleware(moduleGate("procurement", handlePurchaseReturnContext)))
 	http.HandleFunc("POST /api/v1/procurement/purchase-returns/{id}/post", apiMiddleware(moduleGate("procurement", handlePostPurchaseReturn)))
@@ -1677,6 +1689,7 @@ func registerRoutes() {
 	// Stage 73.2.4 (D05): PO reconciliation and short-close.
 	http.HandleFunc("GET /api/v1/procurement/purchase-order/{id}/reconciliation", apiMiddleware(moduleGate("procurement", handlePOReconciliation)))
 	http.HandleFunc("POST /api/v1/procurement/purchase-order/{id}/short-close", apiMiddleware(moduleGate("procurement", handlePOShortClose)))
+	http.HandleFunc("POST /api/v1/procurement/purchase-order/{id}/cancel", apiMiddleware(moduleGate("procurement", handlePOCancel))) // 484.3
 	// Stage 148.11: PO line control, and cancelling lines of a transfer.
 	http.HandleFunc("POST /api/v1/procurement/purchase-order/{id}/line/{n}/control", apiMiddleware(moduleGate("procurement", handlePOLineControl)))
 	http.HandleFunc("POST /api/v1/procurement/purchase-order/{id}/line/{n}/stop", apiMiddleware(moduleGate("procurement", handlePOLineStop)))

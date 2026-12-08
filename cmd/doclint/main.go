@@ -18,8 +18,8 @@ import (
 	"time"
 	"unicode"
 
-	"custom_erp/internal/docgen"
-	"custom_erp/internal/kb"
+	"wholeops_erp/internal/docgen"
+	"wholeops_erp/internal/kb"
 )
 
 type Rule struct {

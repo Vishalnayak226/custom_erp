@@ -19,7 +19,6 @@ package engines
 
 import (
 	"context"
-	"custom_erp/db"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -27,6 +26,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"wholeops_erp/db"
 )
 
 // drillSink captures every alert delivered during one drill.
@@ -171,7 +171,7 @@ func TestDrillIncidentTwoStaleBackup(t *testing.T) {
 		[]string{"backup"},
 		// Must not disclose the backup's file name or host to a
 		// third-party channel.
-		[]string{"custom_erp_fixture.dump.enc", backupTestHost})
+		[]string{"wholeops_erp_fixture.dump.enc", backupTestHost})
 	t.Logf("incident 2 delivered: %s", text)
 }
 

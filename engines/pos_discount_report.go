@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // The "Discounts by type" report (346.3: "report needs to be bifurcated"):

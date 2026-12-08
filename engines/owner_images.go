@@ -1,13 +1,13 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
 	"strings"
+	"wholeops_erp/db"
 
 	"github.com/lib/pq"
 )
@@ -396,8 +396,10 @@ func normaliseImageName(s string) string {
 // after: its full number, or the part after the last "/" (000006,
 // 000006-Red-S) when only one owner has it. The file may add a suffix
 // ("000006-Red-S-2", "000006 back"). The longest match wins, so
-// 000006-Red-S-2 is the combination and 000006-back the design. where ("on
-// this PO") ends the reason a file matched nothing.
+// 000006-Red-S-2 is the combination and 000006-back the design. A prefix
+// ("1-000006", "a_000006-Red-S") is looked at only when no owner starts the
+// name, so a name that matched before still finds the same owner (ask 465).
+// where ("on this PO") ends the reason a file matched nothing.
 func matchImageFile(owners []*ImageOwner, filename, where string) (*ImageOwner, string) {
 	base := filename
 	if i := strings.LastIndex(base, "."); i > 0 {
@@ -419,24 +421,32 @@ func matchImageFile(owners []*ImageOwner, filename, where string) (*ImageOwner, 
 			shortCount[s]++
 		}
 	}
-	var best *ImageOwner
-	bestLen, tie := 0, false
-	for _, o := range owners {
-		forms := []string{normaliseImageName(o.Code)}
-		if s := shortOf(o.Code); s != "" && shortCount[s] == 1 {
-			forms = append(forms, s)
-		}
-		for _, f := range forms {
-			if f == "" || !(name == f || strings.HasPrefix(name, f+"-")) {
-				continue
+	pick := func(fits func(f string) bool) (best *ImageOwner, tie bool) {
+		bestLen := 0
+		for _, o := range owners {
+			forms := []string{normaliseImageName(o.Code)}
+			if s := shortOf(o.Code); s != "" && shortCount[s] == 1 {
+				forms = append(forms, s)
 			}
-			switch {
-			case len(f) > bestLen:
-				best, bestLen, tie = o, len(f), false
-			case len(f) == bestLen && best != o:
-				tie = true
+			for _, f := range forms {
+				if f == "" || !fits(f) {
+					continue
+				}
+				switch {
+				case len(f) > bestLen:
+					best, bestLen, tie = o, len(f), false
+				case len(f) == bestLen && best != o:
+					tie = true
+				}
 			}
 		}
+		return best, tie
+	}
+	best, tie := pick(func(f string) bool { return name == f || strings.HasPrefix(name, f+"-") })
+	if best == nil {
+		best, tie = pick(func(f string) bool {
+			return strings.HasSuffix(name, "-"+f) || strings.Contains(name, "-"+f+"-")
+		})
 	}
 	if best == nil {
 		return nil, "no design or combination " + where + " is named like this file"
@@ -561,15 +571,18 @@ func imageNameSQL(expr string) string {
 
 // catalogImageOwners are the designs and combinations a file name could
 // mean: each whose full number, or part after its last "/", is the name or
-// the start of it. Every record sharing such an ending is among them, so
+// a run of its parts (the start of it, or after a prefix - ask 465). Every
+// record sharing such an ending is among them, so
 // matchImageFile's one-record rule for the short form holds catalog-wide. A
 // design and an item with the same number are one owner, the design (their
 // images are kept by that number).
 func catalogImageOwners(tenantID, name string) ([]*ImageOwner, error) {
 	parts := strings.Split(name, "-")
-	forms := make([]string, 0, len(parts))
-	for i := len(parts); i > 0; i-- {
-		forms = append(forms, strings.Join(parts[:i], "-"))
+	forms := make([]string, 0, len(parts)*(len(parts)+1)/2)
+	for i := range parts {
+		for j := len(parts); j > i; j-- {
+			forms = append(forms, strings.Join(parts[i:j], "-"))
+		}
 	}
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {

@@ -193,6 +193,7 @@ Jump straight to the thing you're trying to do.
       - [6.7 Buying equipment for the business (Fixed Assets)](user-guide-purchase-orders.md#67-buying-equipment-for-the-business-fixed-assets)
       - [6.8 Item types: gifts, free items, accessories and backflush materials](user-guide-purchase-orders.md#68-item-types-gifts-free-items-accessories-and-backflush-materials)
       - [6.9 Choosing an item name's attributes in the PO (designs and combinations)](user-guide-purchase-orders.md#69-choosing-an-item-names-attributes-in-the-po-designs-and-combinations)
+      - [6.10a Purchase to Store: a file to a draft PO, then each next step (474.8)](user-guide-purchase-orders.md#610a-purchase-to-store-a-file-to-a-draft-po-then-each-next-step-4748)
 4. **[Receiving goods and moving stock](user-guide-receiving-and-transfers.md)**
       - [6.10 Receiving goods in steps: receive, verify, price check, MRP, pay](user-guide-receiving-and-transfers.md#610-receiving-goods-in-steps-receive-verify-price-check-mrp-pay)
       - [6.11 Adding photos to designs and Combination IDs (after the PO)](user-guide-receiving-and-transfers.md#611-adding-photos-to-designs-and-combination-ids-after-the-po)

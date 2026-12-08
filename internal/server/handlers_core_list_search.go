@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // Stage 47.10 (ask 192, user 2026-11-15: "Build all recommended"): search on

@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 49.1.3 - the fail-fast production configuration validator.
@@ -383,7 +383,7 @@ func secretFilePermissionFindings() []BaselineFinding {
 	if runtime.GOOS == "windows" {
 		return nil
 	}
-	configDir, err := os.UserConfigDir()
+	keyDir, err := appKeyDir()
 	if err != nil {
 		return nil
 	}
@@ -392,7 +392,7 @@ func secretFilePermissionFindings() []BaselineFinding {
 		{"jwt_secret.local", "the session signing key"},
 		{"channel_cred_key.local", "the connector credential encryption key"},
 	} {
-		info, err := os.Stat(filepath.Join(configDir, "custom_erp", f.file))
+		info, err := os.Stat(filepath.Join(keyDir, f.file))
 		if err != nil {
 			continue // not generated on this host - the env var is set, which is the good case
 		}

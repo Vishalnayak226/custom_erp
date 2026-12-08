@@ -19,8 +19,8 @@ import (
 	"strings"
 	"testing"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 func postPackageSelection(t *testing.T, token, tenantID string, packages []string) (int, map[string]interface{}) {

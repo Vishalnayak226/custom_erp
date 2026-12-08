@@ -2,7 +2,6 @@ package engines
 
 import (
 	"bytes"
-	"custom_erp/db"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"wholeops_erp/db"
 )
 
 // fakeS3 is an in-process S3-compatible bucket. It re-signs every request
@@ -287,6 +287,15 @@ func TestStage95MatchImageFile(t *testing.T) {
 		{"000006-Red-S_2.jpg", red},
 		{"000006-Red-M (1).jpeg", redM},
 		{"000006-Red.jpg", design},
+		// Ask 465: a prefix before the number, used only when no owner
+		// starts the name.
+		{"1-000006.jpg", design},
+		{"a_000006-Red-S.jpg", red},
+		{"IMG_000006-Red-M_2.jpg", redM},
+		{"x-Design_HO_26-27_000006-1.jpg", design},
+		{"000006-x-000006-Red-S.jpg", design},
+		{"1-000006-Red-S-000006-Red-M.jpg", nil},
+		{"photo-000007.jpg", nil},
 		{"000007.jpg", nil},
 		{"photo.jpg", nil},
 	}

@@ -1,10 +1,10 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"encoding/json"
 	"math"
 	"testing"
+	"wholeops_erp/db"
 )
 
 // TestSeasonBuyReadsForecast runs the report on a client: the stored forecast
@@ -33,7 +33,7 @@ func TestSeasonBuyReadsForecast(t *testing.T) {
 	for _, sku := range []string{"SB1", "SB2", "SB3"} {
 		exec("INSERT INTO "+schema+".planning_forecast (sku, location_code, method, daily_rate, sigma_daily) VALUES ($1, 'SB-L1', 'test', 1, 0.5)", sku)
 	}
-	exec("INSERT INTO "+schema+".inventory_availability (sku, location_code, on_hand, available) VALUES ('SB1', 'SB-L1', 30, 30)")
+	exec("INSERT INTO " + schema + ".inventory_availability (sku, location_code, on_hand, available) VALUES ('SB1', 'SB-L1', 30, 30)")
 
 	rows, err := SeasonBuy(tenantID, "LOC-SB1", "coats", 100)
 	if err != nil {

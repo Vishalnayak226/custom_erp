@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // 330.1: minn's System Status said "Recovery-point target is breached" and
@@ -26,7 +26,7 @@ func TestBackupStatusReadsTheLinuxNightly(t *testing.T) {
 	defer clean()
 	now := time.Now().UTC()
 	if _, err := db.DB.Exec(`INSERT INTO public.backup_runs (scope, outcome, file_name, host, started_at, finished_at)
-		VALUES ('database', 'Success', 'custom_erp_test.dump.enc', $1, $2, $2)`, host, now); err != nil {
+		VALUES ('database', 'Success', 'wholeops_erp_test.dump.enc', $1, $2, $2)`, host, now); err != nil {
 		t.Fatalf("seed backup_runs: %v", err)
 	}
 	if _, err := db.DB.Exec(`INSERT INTO public.ops_run_log (run_type, environment, status, detail, started_at, finished_at)
@@ -58,7 +58,7 @@ func TestBackupStatusReadsTheLinuxNightly(t *testing.T) {
 	}
 	var sawBackup bool
 	for _, o := range got.History {
-		if o.Environment == host && o.RunType == "backup" && o.Status == "success" && o.Detail == "custom_erp_test.dump.enc" {
+		if o.Environment == host && o.RunType == "backup" && o.Status == "success" && o.Detail == "wholeops_erp_test.dump.enc" {
 			sawBackup = true
 		}
 	}

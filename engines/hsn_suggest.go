@@ -1,7 +1,6 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	_ "embed"
 	"encoding/json"
@@ -10,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"wholeops_erp/db"
 )
 
 // HSN suggestions (Stage 66).

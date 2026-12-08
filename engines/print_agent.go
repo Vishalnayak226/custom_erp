@@ -7,7 +7,6 @@ import (
 	"crypto/sha512"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"custom_erp/db"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
@@ -19,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"wholeops_erp/db"
 )
 
 // Silent printing through the print agent (Stage 31.1; PrintBridge since
@@ -113,12 +113,11 @@ func loadAgentKeyMaterial() agentKeyMaterial {
 			return
 		}
 
-		configDir, err := os.UserConfigDir()
+		dir, err := appKeyDir()
 		if err != nil {
 			agentMaterial = agentKeyMaterial{err: fmt.Errorf("cannot determine user config dir for the print signing key: %w", err)}
 			return
 		}
-		dir := filepath.Join(configDir, "custom_erp")
 		for _, names := range [][2]string{{agentKeyFileName, agentCertFileName}, {legacyKeyFileName, legacyCertFileName}} {
 			if m := readAgentKeyPair(filepath.Join(dir, names[0]), filepath.Join(dir, names[1])); m.err == nil {
 				agentMaterial = m
@@ -190,8 +189,8 @@ func generateAgentKeyPair(dir, keyPath, certPath string) agentKeyMaterial {
 	tmpl := x509.Certificate{
 		SerialNumber: serial,
 		Subject: pkix.Name{
-			CommonName:   "Custom ERP Print Authority",
-			Organization: []string{"Custom ERP"},
+			CommonName:   "Wholeops ERP Print Authority",
+			Organization: []string{"Wholeops ERP"},
 		},
 		NotBefore: time.Now().Add(-1 * time.Hour),
 		// The agent checks the certificate's date range on every signed call. Ten

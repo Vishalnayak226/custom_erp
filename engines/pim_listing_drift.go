@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Digital-shelf drift: where a channel listing no longer matches the item

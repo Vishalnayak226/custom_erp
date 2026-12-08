@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 // Stage 49.11.7: privileged sessions. A sign-in by a full-access user leaves

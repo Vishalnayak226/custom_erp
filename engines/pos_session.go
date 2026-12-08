@@ -1,7 +1,6 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -9,6 +8,7 @@ import (
 	"log"
 	"math"
 	"strings"
+	"wholeops_erp/db"
 )
 
 // Stage 20 Track B.1 (20.7/20.8): cashier session lifecycle with cash
@@ -325,9 +325,19 @@ func closePOSSession(tenantID, sessionID, cashier string, countedCash float64, v
 		return nil, err
 	}
 
+	// 481.1a: the till row is held FOR UPDATE from this read to the status
+	// change, so a bill correction (which reads it FOR SHARE) lands before
+	// the expected cash is counted or waits and then finds the till closed.
+	// Stage 162.9: the variance posts in this same transaction (140.12.11),
+	// so the session is never Closed with its cash variance missing.
+	closeTx, err := db.DB.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer closeTx.Rollback()
 	var dataStr, status string
-	err = db.DB.QueryRow(fmt.Sprintf(`
-		SELECT data, status FROM %s.documents WHERE doctype = 'POSSession' AND id = $1`, schema), sessionID).
+	err = closeTx.QueryRow(fmt.Sprintf(`
+		SELECT data, status FROM %s.documents WHERE doctype = 'POSSession' AND id = $1 FOR UPDATE`, schema), sessionID).
 		Scan(&dataStr, &status)
 	if err != nil {
 		return nil, fmt.Errorf("session not found: %v", err)
@@ -390,14 +400,6 @@ func closePOSSession(tenantID, sessionID, cashier string, countedCash float64, v
 	if err != nil {
 		return nil, err
 	}
-	// Stage 162.9: a close within tolerance posts its variance in the same
-	// transaction as the status change (140.12.11), so the session is never
-	// Closed with its cash variance missing from the ledger.
-	closeTx, err := db.DB.Begin()
-	if err != nil {
-		return nil, err
-	}
-	defer closeTx.Rollback()
 	if _, err = closeTx.Exec(fmt.Sprintf(`
 		UPDATE %s.documents SET data = $1, status = $3, updated_at = CURRENT_TIMESTAMP
 		WHERE id = $2`, schema), marshaled, sessionID, res.Status); err != nil {

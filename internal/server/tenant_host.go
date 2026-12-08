@@ -19,8 +19,8 @@ import (
 	"sync"
 	"time"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // tenantHostCacheTTL bounds how stale the slug->tenant map may be. Host

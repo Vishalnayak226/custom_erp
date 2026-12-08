@@ -26,7 +26,7 @@ Restore is intentionally destructive and environment-specific:
 
 ```powershell
 .\manage.ps1 stop -Env test
-.\manage.ps1 restore -Env test -File .\backups\test\custom_erp_test_YYYYMMDDTHHMMSSZ.dump.enc
+.\manage.ps1 restore -Env test -File .\backups\test\wholeops_erp_test_YYYYMMDDTHHMMSSZ.dump.enc
 ```
 
 The command refuses to restore while the target ERP server is listening and requires the exact confirmation `RESTORE <environment>`. A `.enc` file is transparently decrypted to a temp file, restored via `pg_restore --clean --if-exists --no-owner`, then the temp file is deleted; start the environment only after the command reports success.
@@ -34,7 +34,7 @@ The command refuses to restore while the target ERP server is listening and requ
 For a documented, non-interactive restore, pass that same exact value explicitly rather than bypassing confirmation:
 
 ```powershell
-.\manage.ps1 restore -Env test -File .\backups\dev\custom_erp_YYYYMMDDTHHMMSSZ.dump.enc -ConfirmRestore "RESTORE test"
+.\manage.ps1 restore -Env test -File .\backups\dev\wholeops_erp_YYYYMMDDTHHMMSSZ.dump.enc -ConfirmRestore "RESTORE test"
 ```
 
 ## Automated monthly restore drill
@@ -79,7 +79,7 @@ It is idempotent (a marker comment identifies its own crontab line, so re-runnin
 | `OFFSITE_S3_REGION` | optional, `auto` (R2) by default |
 | `OFFSITE_S3_PREFIX` | optional, the host's short name by default |
 
-- **What goes up:** `<prefix>/database/custom_erp_<ts>.dump.enc` (+ `.sha256`) each night; a tenant export goes under `<prefix>/tenant/`. The nightly also copies new or changed files under `/opt/erp/media_store` (product images, expense receipts, vendor invoice copies) to `<prefix>/media/<path>.enc` — upload-only, driven by `media_manifest_enc.tsv` in the backup folder (a file goes up once, again only if its size or time changes; nothing is deleted off-box). It copies the audit archive the same way (406.5): new files under `/opt/erp/audit-archives` go to `<prefix>/audit-archives/<path>.enc` (manifest `audit_archive_manifest_enc.tsv`, run scope `audit_archive`), and after a good copy the archive's key `/opt/erp/.config/custom_erp/audit_archive_key.local` goes to `<prefix>/keys/audit_archive_key.local.enc`, sealed with the dump's key. Give the bucket a **30-day lifecycle rule on `<prefix>/database/` and `<prefix>/tenant/` only** (and an object lock if offered) — that is the off-box retention for dumps. **Never let a lifecycle rule cover `<prefix>/media/`, `<prefix>/audit-archives/` or `<prefix>/keys/`** (see below).
+- **What goes up:** `<prefix>/database/wholeops_erp_<ts>.dump.enc` (+ `.sha256`) each night; a tenant export goes under `<prefix>/tenant/`. The nightly also copies new or changed files under `/opt/erp/media_store` (product images, expense receipts, vendor invoice copies) to `<prefix>/media/<path>.enc` — upload-only, driven by `media_manifest_enc.tsv` in the backup folder (a file goes up once, again only if its size or time changes; nothing is deleted off-box). It copies the audit archive the same way (406.5): new files under `/opt/erp/audit-archives` go to `<prefix>/audit-archives/<path>.enc` (manifest `audit_archive_manifest_enc.tsv`, run scope `audit_archive`), and after a good copy the archive's key `/opt/erp/.config/wholeops_erp/audit_archive_key.local` goes to `<prefix>/keys/audit_archive_key.local.enc`, sealed with the dump's key. Give the bucket a **30-day lifecycle rule on `<prefix>/database/` and `<prefix>/tenant/` only** (and an object lock if offered) — that is the off-box retention for dumps. **Never let a lifecycle rule cover `<prefix>/media/`, `<prefix>/audit-archives/` or `<prefix>/keys/`** (see below).
 - **Keep media out of the lifecycle rule (Stage 49.10.6c.1).** A media file goes up once and is never re-sent while it is unchanged, so a rule that expires everything after 30 days deletes the only off-box copy of every image, receipt and invoice copy older than that — the bucket would hold just the last month of uploads. The rule is set by hand in the provider's console, never by a script. In Cloudflare R2: **R2 → the bucket → Settings → Object lifecycle rules → Add rule**; name it `database-30d`, scope it to the prefix `<prefix>/database/` (not the whole bucket), have it delete objects after 30 days, save; add `tenant-30d` the same way for `<prefix>/tenant/`; then edit or delete any rule that applies to **all objects** (no prefix) or to `<prefix>/` — the default *Abort incomplete multipart uploads* rule may stay. Other providers have the same setting under *Lifecycle* (a rule with a prefix filter). Then check it from the server: `cd /opt/erp && set -a && . /etc/erp/erp.env && set +a && sudo -u erp -E bash deploy/backup.sh --check-media-retention` reads the bucket's rules (one read-only request; nothing dumped, uploaded or recorded) and answers `no expiry rule covers <prefix>/media/ or <prefix>/audit-archives/` (exit 0), names the rule that would delete media or the audit archive copy and its age (exit 1), or says it could not read the rules (exit 3 — a token limited to objects may not read bucket settings; check the console by hand then). The nightly runs the same check after the media copy and alerts **`BACKUP_MEDIA_EXPIRES`** while a rule covers media.
 - **Media is encrypted too (Stage 49.10.6a).** Each file is sealed before it leaves, with the dump's key and cipher (`BACKUP_ENCRYPTION_KEY`, openssl AES-256-CBC, PBKDF2, salted); without the key the media copy is refused, recorded as a failed `media` run and alerted (`BACKUP_OFFSITE_FAILED`). Until this change media went up as plain files: the first nightly after the release sends every file again, encrypted, under the new manifest. Then delete the old plain objects — everything under `<prefix>/media/` whose name does not end in `.enc` — by hand: with media kept out of the lifecycle rule (49.10.6c.1) nothing ages them out.
 - **No new tool:** curl signs the requests itself (`--aws-sigv4`, curl 7.75+). The key pair is handed to curl on stdin, so it never appears in `ps`.
@@ -97,7 +97,7 @@ It is idempotent (a marker comment identifies its own crontab line, so re-runnin
   ```
 
   It decrypts every `*.enc` file to the same path without `.enc`, leaves a file already there alone (so it can be re-run), skips old plain objects, and names any file that does not decrypt — a wrong key restores nothing. It ends with `media restore: N restored, N already present, N failed` and exits non-zero if any failed. Every deploy ships the script to `/opt/erp/deploy/`.
-- **Restore the audit archive (406.5)** the same way: download `<prefix>/audit-archives/` and `<prefix>/keys/`, then run `restore_media.sh /tmp/archive-download /opt/erp/audit-archives` and `restore_media.sh /tmp/keys-download /opt/erp/.config/custom_erp` as the `erp` user. Restore the key before the server reads an archive: without it every archived file fails its check, and a new key would be generated that opens none of them.
+- **Restore the audit archive (406.5)** the same way: download `<prefix>/audit-archives/` and `<prefix>/keys/`, then run `restore_media.sh /tmp/archive-download /opt/erp/audit-archives` and `restore_media.sh /tmp/keys-download /opt/erp/.config/wholeops_erp` as the `erp` user. Restore the key before the server reads an archive: without it every archived file fails its check, and a new key would be generated that opens none of them.
 
 ### Point-in-time recovery (item 290.2)
 
@@ -217,10 +217,10 @@ The installed line is:
 `hypercare-plan.md`'s "two consecutive failed nightly backups" rollback trigger depends on someone looking. Nothing alerts on failure yet (that needs 20.2's webhook), so this is a manual check:
 
 ```bash
-ssh root@<box> 'ls -lt /opt/erp/backups/custom_erp_*.dump.enc | head -3; tail -20 /var/log/erp-backup.log'
+ssh root@<box> 'ls -lt /opt/erp/backups/wholeops_erp_*.dump.enc | head -3; tail -20 /var/log/erp-backup.log'
 ```
 
-A healthy box shows a `custom_erp_<yesterday>T02*.dump.enc` at the top and a matching `backup complete:` line in the log. **An empty or stale log is itself the alarm** — a successful run appends one line per night, so no new line means the job did not run at all, which is a different failure from a run that errored.
+A healthy box shows a `wholeops_erp_<yesterday>T02*.dump.enc` at the top and a matching `backup complete:` line in the log. **An empty or stale log is itself the alarm** — a successful run appends one line per night, so no new line means the job did not run at all, which is a different failure from a run that errored.
 
 **Since Stage 56.9 every run also writes a row to `public.backup_runs`** (scope `database` or `tenant`, outcome `Success`/`Failed`, file name, size, duration, sha256, host). The server's hourly monitor reads the newest successful `database` row — not the backup folder — so it works even where the app and the backup job do not share a disk. Check it directly with:
 
@@ -232,7 +232,7 @@ A run whose row could not be written (for example, the 56.9 migration not yet ap
 
 Prove a backup actually restores:
 
-This is the Linux counterpart of `manage.ps1 restore-drill`, which only ever existed on the Windows dev machine. It verifies the sha256 sidecar, restores the newest whole-database backup into a **throwaway** database, compares row counts against live, and drops the scratch database. It never changes live data: it adds one row with its result to `public.ops_run_log`, which **Settings → System Status** and the go-live backup line read (330.1).
+This is the Linux counterpart of `manage.ps1 restore-drill`, which only ever existed on the Windows dev machine. It verifies the sha256 sidecar, restores the newest whole-database backup into a **throwaway** database, compares row counts against live, runs `erp-server -verify-restore` on the copy, and drops the scratch database. Row counts alone are not a verified recovery (483.8): with no `erp-server` at `$ERP_BIN` (default `/opt/erp/erp-server`), or a verifier that fails or does not know `-verify-restore`, the drill records **fail**. It never changes live data: it adds one row with its result to `public.ops_run_log`, which **Settings → System Status** and the go-live backup line read (330.1).
 
 The invocation this file used to give — `sudo -u erp /bin/bash -c 'source /etc/erp/erp.env && restore_drill.sh'` — **cannot work on production and never could.** The `erp` role is correctly least-privileged (`rolcreatedb=false`, `rolsuper=false`), so it cannot create the scratch database, and the drill dies on `permission denied to create database` before restoring anything. Granting `erp` CREATEDB would weaken the running system in order to test a backup. Use the `DRILL_ADMIN_URL` override instead, with the newest backup staged where the `postgres` user can read it (`/opt/erp` is `drwxr-x--- erp:erp`, which `postgres` cannot traverse):
 
@@ -240,10 +240,10 @@ Run it as `root` (this is the run that passed on 2026-12-01):
 
 ```bash
 STAGE=/var/lib/postgresql/drill_stage
-KEYDIR=/var/lib/postgresql/.config/custom_erp
+KEYDIR=/var/lib/postgresql/.config/wholeops_erp
 MARK=$(mktemp); touch "$MARK"; sleep 1
 rm -rf "$STAGE"; mkdir -p "$STAGE"
-cp /opt/erp/backups/$(ls -t /opt/erp/backups/custom_erp_*.dump.enc | head -1 | xargs basename)* "$STAGE"/
+cp /opt/erp/backups/$(ls -t /opt/erp/backups/wholeops_erp_*.dump.enc | head -1 | xargs basename)* "$STAGE"/
 cp /opt/erp/deploy/restore_drill.sh /opt/erp/erp-server "$STAGE"/
 sed -i -E 's#[^ ]*/([^/ ]+\.dump\.enc)$#\1#' "$STAGE"/*.sha256   # absolute -> bare filename
 chown -R postgres:postgres "$STAGE"
@@ -300,7 +300,7 @@ openssl enc -d -aes-256-cbc -pbkdf2 -in FILE.dump.enc -pass pass:"$BACKUP_ENCRYP
 See [`restore-drill-log.md`](restore-drill-log.md) for the full append-only history. Most recent entry as of this writing:
 
 - Date: 2026-07-20
-- Backup: `custom_erp_20260720T180402Z.dump.enc` (dev, encrypted)
-- Target: `custom_erp_test`
+- Backup: `wholeops_erp_20260720T180402Z.dump.enc` (dev, encrypted)
+- Target: `wholeops_erp_test`
 - Result: PASS in 3.6s; `public.tenants` (2) and `tenant_default.doctype_meta` (62) read back correctly after decrypt + restore
 - Verifier: automated (`manage.ps1 restore-drill`)

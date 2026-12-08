@@ -32,6 +32,48 @@ type bigCommerceConnector struct{}
 
 func init() {
 	registerConnector("BigCommerce", bigCommerceConnector{})
+	RegisterJobHandler(bigCommerceOrderImportJobType, importBigCommerceOrderJob)
+}
+
+// 483.3: an order whose import failed when its webhook arrived is retried by
+// this job. The webhook is still answered 200 (BigCommerce disables a hook
+// that keeps failing), and BigCommerce has no order pull to fall back on, so
+// without the job the order was only an audit line. One job per order; the
+// import itself finds an order already imported, so a retry never doubles it.
+const bigCommerceOrderImportJobType = "bigcommerce.order_import"
+
+// QueueBigCommerceOrderRetry keeps a failed BigCommerce order for the retry
+// job and returns the job. A job for the order that already ran out of
+// attempts is started again, as the new webhook says the order still matters.
+func QueueBigCommerceOrderRetry(tenantID, channelCode string, bcOrderID int64) (string, error) {
+	jobID, err := EnqueueJobContext(SystemJobContext("bigcommerce-webhook"), tenantID, bigCommerceOrderImportJobType,
+		map[string]interface{}{"tenant_id": tenantID, "channel_code": channelCode, "bc_order_id": fmt.Sprint(bcOrderID)},
+		fmt.Sprintf("%s:%d", channelCode, bcOrderID))
+	if err != nil {
+		return "", err
+	}
+	if err := ReplayJob(tenantID, jobID); err != nil && !strings.Contains(err.Error(), "not in a replayable state") {
+		return "", err
+	}
+	return jobID, nil
+}
+
+func importBigCommerceOrderJob(ctx context.Context, _ string, job Job) (map[string]interface{}, error) {
+	str := func(k string) string { v, _ := job.Payload[k].(string); return v }
+	var bcOrderID int64
+	if _, err := fmt.Sscan(str("bc_order_id"), &bcOrderID); err != nil || bcOrderID <= 0 {
+		return nil, JobStopError{Err: fmt.Errorf("bigcommerce order id %q is not a number", str("bc_order_id"))}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err // stopped or out of time: the job runner tries again later
+	}
+	orderID, err := ImportBigCommerceOrder(str("tenant_id"), str("channel_code"), bcOrderID)
+	if err != nil {
+		return nil, err
+	}
+	LogAuditEvent(str("tenant_id"), "system", "BIGCOMMERCE_ORDER_IMPORT", "SUCCESS",
+		fmt.Sprintf("channel=%s bc_order=%d order=%s (retry job %s)", str("channel_code"), bcOrderID, orderID, job.ID))
+	return map[string]interface{}{"order_id": orderID}, nil
 }
 
 func (bigCommerceConnector) RateLimit() (int, time.Duration) {

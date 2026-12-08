@@ -12,6 +12,7 @@
     {
       "id": "department_setup",
       "title": "Set up a department",
+      "script": "Department setup",
       "actor": "Administrator",
       "file": "media/department-setup.webm",
       "status": "ready",
@@ -20,6 +21,7 @@
     {
       "id": "vendor_setup",
       "title": "Set up a vendor",
+      "script": "Vendor setup",
       "actor": "Administrator",
       "file": "media/vendor-setup.webm",
       "status": "ready",
@@ -28,6 +30,7 @@
     {
       "id": "item_name_setup",
       "title": "Set up a category, product type and item name",
+      "script": "Category, product type and item name",
       "actor": "Administrator",
       "file": "media/item-name-setup.webm",
       "status": "ready",
@@ -36,6 +39,7 @@
     {
       "id": "item_setup",
       "title": "Set up an item",
+      "script": "Item setup",
       "actor": "Administrator",
       "file": "media/item-setup.webm",
       "status": "ready",
@@ -44,6 +48,7 @@
     {
       "id": "location_check",
       "title": "Confirm the receiving location",
+      "script": "Location check",
       "actor": "Administrator",
       "file": "media/location-check.webm",
       "status": "ready",
@@ -52,6 +57,7 @@
     {
       "id": "requisition_create",
       "title": "Create and verify a requisition",
+      "script": "Requisition create",
       "actor": "Requester",
       "file": "media/requisition-create.webm",
       "status": "ready",
@@ -60,6 +66,7 @@
     {
       "id": "po_create",
       "title": "Create a purchase order draft",
+      "script": "PO create",
       "actor": "Buyer",
       "file": "media/po-create.webm",
       "status": "ready",
@@ -68,6 +75,7 @@
     {
       "id": "po_submit",
       "title": "Submit the purchase order for approval",
+      "script": "PO submit",
       "actor": "Buyer",
       "file": "media/po-submit.webm",
       "status": "ready",
@@ -76,6 +84,7 @@
     {
       "id": "po_approval",
       "title": "Approve the purchase order",
+      "script": "PO approval",
       "actor": "Approver",
       "file": "media/po-approval.webm",
       "status": "ready",
@@ -84,6 +93,7 @@
     {
       "id": "grn_post",
       "title": "Receive and verify the goods",
+      "script": "GRN post",
       "actor": "Receiver",
       "file": "media/grn-post.webm",
       "status": "ready",
@@ -92,6 +102,7 @@
     {
       "id": "role_setup",
       "title": "Create a role and give it a module",
+      "script": "Role setup",
       "actor": "Administrator",
       "file": "media/role-setup.webm",
       "status": "ready",
@@ -100,6 +111,7 @@
     {
       "id": "user_setup",
       "title": "Create a user with that role",
+      "script": "User setup",
       "actor": "Administrator",
       "file": "media/user-setup.webm",
       "status": "ready",
@@ -108,6 +120,7 @@
     {
       "id": "bin_zone_setup",
       "title": "Set up a bin, creating its zone in place",
+      "script": "Bin and zone setup",
       "actor": "Administrator",
       "file": "media/bin-zone-setup.webm",
       "status": "ready",
@@ -116,6 +129,7 @@
     {
       "id": "rfq_quotes",
       "title": "Request quotes, invite a vendor, award the purchase order",
+      "script": "Request for quotation",
       "actor": "Buyer",
       "file": "media/rfq-quotes.webm",
       "status": "ready",
@@ -123,15 +137,35 @@
     },
     {
       "id": "transfer_stock",
-      "title": "Move stock from the warehouse to the shop",
+      "title": "Create the transfer and send it for approval",
+      "script": "Stock transfer",
       "actor": "Stock controller",
       "file": "media/transfer-stock.webm",
       "status": "ready",
       "fixture_contract": "warehouse-shop-item-qty20"
     },
     {
+      "id": "transfer_approve",
+      "title": "Approve the transfer",
+      "script": "Transfer approval",
+      "actor": "Store manager at the sending warehouse",
+      "file": "media/transfer-approve.webm",
+      "status": "ready",
+      "fixture_contract": "transfer-id"
+    },
+    {
+      "id": "transfer_receive",
+      "title": "Dispatch it and receive it at the shop",
+      "script": "Transfer dispatch and receipt",
+      "actor": "Stock controller",
+      "file": "media/transfer-receive.webm",
+      "status": "ready",
+      "fixture_contract": "transfer-id"
+    },
+    {
       "id": "pos_open_till",
       "title": "Open the till for the shift",
+      "script": "Open the till",
       "actor": "Cashier",
       "file": "media/pos-open-till.webm",
       "status": "ready",
@@ -140,6 +174,7 @@
     {
       "id": "pos_sale",
       "title": "Ring up a cash sale",
+      "script": "Cash sale",
       "actor": "Cashier",
       "file": "media/pos-sale.webm",
       "status": "ready",
@@ -148,6 +183,7 @@
     {
       "id": "pos_close_till",
       "title": "Count the cash and close the till",
+      "script": "Close the till",
       "actor": "Cashier",
       "file": "media/pos-close-till.webm",
       "status": "ready",
@@ -156,6 +192,7 @@
     {
       "id": "supplier_invoice",
       "title": "Pay the supplier's matched bill",
+      "script": "Supplier bill",
       "actor": "Accounts",
       "file": "media/supplier-invoice.webm",
       "status": "ready",
@@ -164,6 +201,7 @@
     {
       "id": "oms_manual_order",
       "title": "Take a phone order",
+      "script": "Phone order",
       "actor": "Order desk",
       "file": "media/oms-manual-order.webm",
       "status": "ready",
@@ -172,6 +210,7 @@
     {
       "id": "fulfillment_dispatch",
       "title": "Pick, pack and dispatch",
+      "script": "Pick, pack and dispatch",
       "actor": "Warehouse",
       "file": "media/fulfillment-dispatch.webm",
       "status": "ready",
@@ -180,6 +219,7 @@
     {
       "id": "sales_invoice_post",
       "title": "Settle the order's invoice",
+      "script": "Settle the order's invoice",
       "actor": "Accounts",
       "file": "media/sales-invoice-post.webm",
       "status": "ready",
@@ -188,6 +228,7 @@
     {
       "id": "jv_create",
       "title": "Raise a journal voucher",
+      "script": "Raise a journal voucher",
       "actor": "Accountant",
       "file": "media/jv-create.webm",
       "status": "ready",
@@ -196,14 +237,52 @@
     {
       "id": "jv_approve",
       "title": "Approve and post the journal voucher",
+      "script": "Approve a journal voucher",
       "actor": "Controller",
       "file": "media/jv-approve.webm",
       "status": "ready",
       "fixture_contract": "submitted-journal-voucher"
     },
     {
+      "id": "period_close",
+      "title": "Sign the close tasks and close the month",
+      "script": "Period close",
+      "actor": "Accountant",
+      "file": "media/period-close.webm",
+      "status": "ready",
+      "fixture_contract": "previous-month-open"
+    },
+    {
+      "id": "bank_account_setup",
+      "title": "Set up the bank account",
+      "script": "Bank account",
+      "actor": "Accountant",
+      "file": "media/bank-account-setup.webm",
+      "status": "ready",
+      "fixture_contract": "ledger-account-1100"
+    },
+    {
+      "id": "bank_statement_import",
+      "title": "Import the bank statement",
+      "script": "Bank statement import",
+      "actor": "Accountant",
+      "file": "media/bank-statement-import.webm",
+      "status": "ready",
+      "fixture_contract": "bank-account"
+    },
+    {
+      "id": "bank_reconcile",
+      "title": "Match the statement against the books",
+      "script": "Bank reconciliation",
+      "actor": "Accountant",
+      "file": "media/bank-reconcile.webm",
+      "status": "ready",
+      "fixture_contract": "statement-lines-and-payments"
+    },
+    {
       "id": "customer_setup",
       "title": "Set up a customer",
+      "script": "Customer setup",
       "actor": "Administrator",
       "file": "media/customer-setup.webm",
       "status": "ready",
@@ -212,6 +291,7 @@
     {
       "id": "debit_note",
       "title": "Raise and post a debit note to a supplier",
+      "script": "Debit note",
       "actor": "Accounts",
       "file": "media/debit-note.webm",
       "status": "ready",
@@ -220,6 +300,7 @@
     {
       "id": "credit_note",
       "title": "Raise and post a credit note to a customer",
+      "script": "Credit note",
       "actor": "Accounts",
       "file": "media/credit-note.webm",
       "status": "ready",
@@ -228,6 +309,7 @@
     {
       "id": "bin_second_setup",
       "title": "Add a second bin",
+      "script": "Second bin",
       "actor": "Warehouse administrator",
       "file": "media/bin-second-setup.webm",
       "status": "ready",
@@ -236,6 +318,7 @@
     {
       "id": "putaway_stock",
       "title": "Put received stock away into a bin",
+      "script": "Putaway",
       "actor": "Warehouse",
       "file": "media/putaway-stock.webm",
       "status": "ready",
@@ -244,14 +327,61 @@
     {
       "id": "location_movement",
       "title": "Move stock from one bin to another",
+      "script": "Bin-to-bin move",
       "actor": "Warehouse",
       "file": "media/location-movement.webm",
       "status": "ready",
       "fixture_contract": "two-bins-stock-in-first"
     },
     {
+      "id": "stock_adjustment",
+      "title": "Take damaged stock off the books",
+      "script": "Stock adjustment",
+      "actor": "Stock controller",
+      "file": "media/stock-adjustment.webm",
+      "status": "ready",
+      "fixture_contract": "item-with-stock"
+    },
+    {
+      "id": "hold_code_setup",
+      "title": "Set up a hold code",
+      "script": "Hold code",
+      "actor": "Inventory supervisor",
+      "file": "media/hold-code-setup.webm",
+      "status": "ready",
+      "fixture_contract": "none"
+    },
+    {
+      "id": "hold_place",
+      "title": "Hold stock for a quality check",
+      "script": "Place a hold",
+      "actor": "Stock controller",
+      "file": "media/hold-place.webm",
+      "status": "ready",
+      "fixture_contract": "item-with-stock-hold-code"
+    },
+    {
+      "id": "hold_release",
+      "title": "Ask for the hold to be released",
+      "script": "Hold release request",
+      "actor": "Stock controller",
+      "file": "media/hold-release.webm",
+      "status": "ready",
+      "fixture_contract": "active-hold"
+    },
+    {
+      "id": "hold_release_approve",
+      "title": "Approve the release",
+      "script": "Hold release approval",
+      "actor": "Store manager",
+      "file": "media/hold-release-approve.webm",
+      "status": "ready",
+      "fixture_contract": "pending-hold-release"
+    },
+    {
       "id": "product_group_setup",
       "title": "Group products for a promotion",
+      "script": "Product group",
       "actor": "Merchandiser",
       "file": "media/product-group-setup.webm",
       "status": "ready",
@@ -260,6 +390,7 @@
     {
       "id": "offer_setup",
       "title": "Create a coupon offer on a product group",
+      "script": "Coupon offer",
       "actor": "Merchandiser",
       "file": "media/offer-setup.webm",
       "status": "ready",
@@ -268,14 +399,70 @@
     {
       "id": "pos_sale_coupon",
       "title": "Apply the coupon at the till",
+      "script": "Coupon at the till",
       "actor": "Cashier",
       "file": "media/pos-sale-coupon.webm",
       "status": "ready",
       "fixture_contract": "open-session-offer-coupon"
     },
     {
+      "id": "loyalty_member",
+      "title": "Register the member with their mobile",
+      "script": "Loyalty member",
+      "actor": "Store manager or CRM",
+      "file": "media/loyalty-member.webm",
+      "status": "ready",
+      "fixture_contract": "none"
+    },
+    {
+      "id": "loyalty_earn",
+      "title": "Earn points on a bill",
+      "script": "Loyalty earn",
+      "actor": "Cashier",
+      "file": "media/loyalty-earn.webm",
+      "status": "ready",
+      "fixture_contract": "open-session-member"
+    },
+    {
+      "id": "loyalty_redeem",
+      "title": "Redeem points on the next bill",
+      "script": "Loyalty redeem",
+      "actor": "Cashier",
+      "file": "media/loyalty-redeem.webm",
+      "status": "ready",
+      "fixture_contract": "member-with-points"
+    },
+    {
+      "id": "loyalty_readback",
+      "title": "Read the customer's points",
+      "script": "Loyalty readback",
+      "actor": "Store manager or CRM",
+      "file": "media/loyalty-readback.webm",
+      "status": "ready",
+      "fixture_contract": "member-earned-and-redeemed"
+    },
+    {
+      "id": "pos_return_raise",
+      "title": "Raise the return at the till",
+      "script": "Return at the till",
+      "actor": "Cashier",
+      "file": "media/pos-return-raise.webm",
+      "status": "ready",
+      "fixture_contract": "completed-cash-bill"
+    },
+    {
+      "id": "return_refund",
+      "title": "Approve, receive, inspect and refund",
+      "script": "Return refund",
+      "actor": "Store manager",
+      "file": "media/return-refund.webm",
+      "status": "ready",
+      "fixture_contract": "raised-return"
+    },
+    {
       "id": "purchase_return",
       "title": "Return goods to the supplier",
+      "script": "Purchase return",
       "actor": "Receiver",
       "file": "media/purchase-return.webm",
       "status": "ready",
@@ -284,6 +471,7 @@
     {
       "id": "employee_setup",
       "title": "Add an employee",
+      "script": "Add an employee",
       "actor": "HR",
       "file": "media/employee-setup.webm",
       "status": "ready",
@@ -292,6 +480,7 @@
     {
       "id": "salary_structure_setup",
       "title": "Give the employee a salary structure",
+      "script": "Salary structure",
       "actor": "HR",
       "file": "media/salary-structure-setup.webm",
       "status": "ready",
@@ -300,6 +489,7 @@
     {
       "id": "leave_request",
       "title": "Apply for and approve leave",
+      "script": "Leave",
       "actor": "HR and manager",
       "file": "media/leave-request.webm",
       "status": "ready",
@@ -308,6 +498,7 @@
     {
       "id": "attendance_mark",
       "title": "Mark attendance",
+      "script": "Attendance",
       "actor": "HR",
       "file": "media/attendance-mark.webm",
       "status": "ready",
@@ -316,6 +507,7 @@
     {
       "id": "payroll_run",
       "title": "Run payroll and post it",
+      "script": "Payroll",
       "actor": "HR and accounts",
       "file": "media/payroll-run.webm",
       "status": "ready",
@@ -324,6 +516,7 @@
     {
       "id": "expense_claim",
       "title": "Claim an expense",
+      "script": "Expense claim",
       "actor": "Employee or clerk",
       "file": "media/expense-claim.webm",
       "status": "ready",
@@ -332,6 +525,7 @@
     {
       "id": "expense_approve",
       "title": "Approve the expense claim",
+      "script": "Approve an expense claim",
       "actor": "Store manager",
       "file": "media/expense-approve.webm",
       "status": "ready",
@@ -340,6 +534,7 @@
     {
       "id": "expense_pay",
       "title": "Verify and pay the claim",
+      "script": "Pay an expense claim",
       "actor": "Finance",
       "file": "media/expense-pay.webm",
       "status": "ready",
@@ -348,6 +543,7 @@
     {
       "id": "asset_register",
       "title": "Register and capitalise a fixed asset",
+      "script": "Register a fixed asset",
       "actor": "Accounts",
       "file": "media/asset-register.webm",
       "status": "ready",
@@ -356,6 +552,7 @@
     {
       "id": "asset_transfer",
       "title": "Transfer the asset to another location",
+      "script": "Transfer an asset",
       "actor": "Accounts",
       "file": "media/asset-transfer.webm",
       "status": "ready",
@@ -364,6 +561,7 @@
     {
       "id": "fg_item_setup",
       "title": "Set up the finished product",
+      "script": "Finished product",
       "actor": "Administrator",
       "file": "media/fg-item-setup.webm",
       "status": "ready",
@@ -372,6 +570,7 @@
     {
       "id": "bom_create",
       "title": "Create the bill of materials",
+      "script": "Bill of materials",
       "actor": "Production planner",
       "file": "media/bom-create.webm",
       "status": "ready",
@@ -380,6 +579,7 @@
     {
       "id": "production_order",
       "title": "Make it: issue material and receive finished goods",
+      "script": "Production order",
       "actor": "Production",
       "file": "media/production-order.webm",
       "status": "ready",
@@ -388,6 +588,7 @@
     {
       "id": "quality_inspection",
       "title": "Inspect the production batch",
+      "script": "Quality inspection",
       "actor": "Quality",
       "file": "media/quality-inspection.webm",
       "status": "ready",
@@ -396,6 +597,7 @@
     {
       "id": "quality_approve",
       "title": "Approve the inspection result",
+      "script": "Approve an inspection",
       "actor": "Store manager",
       "file": "media/quality-approve.webm",
       "status": "ready",
@@ -404,6 +606,7 @@
     {
       "id": "pim_family_setup",
       "title": "Create a product family",
+      "script": "Product family",
       "actor": "Catalogue manager",
       "file": "media/pim-family-setup.webm",
       "status": "ready",
@@ -412,6 +615,7 @@
     {
       "id": "pim_attribute_setup",
       "title": "Define an attribute",
+      "script": "Attribute",
       "actor": "Catalogue manager",
       "file": "media/pim-attribute-setup.webm",
       "status": "ready",
@@ -420,6 +624,7 @@
     {
       "id": "pim_family_attribute",
       "title": "Make the attribute required for the family",
+      "script": "Required attribute",
       "actor": "Catalogue manager",
       "file": "media/pim-family-attribute.webm",
       "status": "ready",
@@ -428,6 +633,7 @@
     {
       "id": "pim_item_family",
       "title": "Put the product in its family",
+      "script": "Product in its family",
       "actor": "Catalogue manager",
       "file": "media/pim-item-family.webm",
       "status": "ready",
@@ -436,6 +642,7 @@
     {
       "id": "pim_workbench",
       "title": "Enrich the product on the Workbench",
+      "script": "Workbench",
       "actor": "Catalogue manager",
       "file": "media/pim-workbench.webm",
       "status": "ready",
@@ -444,6 +651,7 @@
     {
       "id": "service_contract_setup",
       "title": "Record an annual maintenance contract",
+      "script": "Service contract",
       "actor": "Service manager",
       "file": "media/service-contract-setup.webm",
       "status": "ready",
@@ -452,6 +660,7 @@
     {
       "id": "service_ticket_raise",
       "title": "Log a service ticket and assign a technician",
+      "script": "Log a service ticket",
       "actor": "Service manager",
       "file": "media/service-ticket-raise.webm",
       "status": "ready",
@@ -460,6 +669,7 @@
     {
       "id": "service_ticket_resolve",
       "title": "Work the ticket to closure",
+      "script": "Work a ticket to closure",
       "actor": "Service manager",
       "file": "media/service-ticket-resolve.webm",
       "status": "ready",
@@ -468,6 +678,7 @@
     {
       "id": "crm_customer_birthday",
       "title": "Record a customer's date of birth",
+      "script": "Customer date of birth",
       "actor": "Marketing (head office)",
       "file": "media/crm-customer-birthday.webm",
       "status": "ready",
@@ -476,14 +687,25 @@
     {
       "id": "campaign_setup",
       "title": "Set up a birthday campaign",
+      "script": "Birthday campaign",
       "actor": "Marketing (head office)",
       "file": "media/campaign-setup.webm",
       "status": "ready",
       "fixture_contract": "none"
     },
     {
+      "id": "lapsed_campaign_setup",
+      "title": "Set up a lapsed-customer campaign",
+      "script": "Lapsed customer campaign",
+      "actor": "Marketing",
+      "file": "media/lapsed-campaign-setup.webm",
+      "status": "ready",
+      "fixture_contract": "none"
+    },
+    {
       "id": "campaign_roi",
       "title": "Read the campaign's return",
+      "script": "Campaign return",
       "actor": "Marketing (head office)",
       "file": "media/campaign-roi.webm",
       "status": "ready",
@@ -492,6 +714,7 @@
     {
       "id": "report_gst_summary",
       "title": "Check the month's GST position",
+      "script": "GST position",
       "actor": "Accounts",
       "file": "media/report-gst-summary.webm",
       "status": "ready",
@@ -500,6 +723,7 @@
     {
       "id": "report_catalog_export",
       "title": "Run a catalog report and export it",
+      "script": "Catalog report and export",
       "actor": "Accounts",
       "file": "media/report-catalog-export.webm",
       "status": "ready",
@@ -508,6 +732,7 @@
     {
       "id": "printer_setup",
       "title": "Record the label printer",
+      "script": "Label printer",
       "actor": "Store keeper",
       "file": "media/printer-setup.webm",
       "status": "ready",
@@ -516,15 +741,341 @@
     {
       "id": "sticker_print_grn",
       "title": "Print barcode labels for a goods receipt",
+      "script": "Labels for a goods receipt",
       "actor": "Store keeper",
       "file": "media/sticker-print-grn.webm",
       "status": "ready",
       "fixture_contract": "approved-grn-printer"
+    },
+    {
+      "id": "asn_create",
+      "title": "Record the vendor's advance shipment notice",
+      "script": "ASN",
+      "actor": "Buyer",
+      "file": "media/asn-create.webm",
+      "status": "ready",
+      "fixture_contract": "approved-po"
+    },
+    {
+      "id": "grn_from_asn",
+      "title": "Receive against the ASN: a short receipt",
+      "script": "Receipt from ASN",
+      "actor": "Receiver",
+      "file": "media/grn-from-asn.webm",
+      "status": "ready",
+      "fixture_contract": "asn-expected"
+    },
+    {
+      "id": "po_short_close",
+      "title": "Short-close the PO's open balance",
+      "script": "PO short-close",
+      "actor": "Buyer",
+      "file": "media/po-short-close.webm",
+      "status": "ready",
+      "fixture_contract": "po-partly-received"
+    },
+    {
+      "id": "count_reason_setup",
+      "title": "Set up a reason for count differences",
+      "script": "Count reason",
+      "actor": "Stock controller",
+      "file": "media/count-reason-setup.webm",
+      "status": "ready",
+      "fixture_contract": "none"
+    },
+    {
+      "id": "cycle_count_enter",
+      "title": "Count an item on the shelf",
+      "script": "Cycle count",
+      "actor": "Counter",
+      "file": "media/cycle-count-enter.webm",
+      "status": "ready",
+      "fixture_contract": "item-with-stock"
+    },
+    {
+      "id": "cycle_count_reconcile",
+      "title": "Reconcile the count against the books",
+      "script": "Count reconcile",
+      "actor": "Stock controller",
+      "file": "media/cycle-count-reconcile.webm",
+      "status": "ready",
+      "fixture_contract": "count-saved"
+    },
+    {
+      "id": "cycle_count_approve",
+      "title": "Approve the count difference",
+      "script": "Count approval",
+      "actor": "Store manager",
+      "file": "media/cycle-count-approve.webm",
+      "status": "ready",
+      "fixture_contract": "count-pending-approval"
+    },
+    {
+      "id": "stock_valuation",
+      "title": "Read what the stock is worth",
+      "script": "Stock valuation",
+      "actor": "Account Head",
+      "file": "media/stock-valuation.webm",
+      "status": "ready",
+      "fixture_contract": "item-with-stock"
+    },
+    {
+      "id": "legal_entity_setup",
+      "title": "Complete the company's legal entity",
+      "script": "Legal entity",
+      "actor": "Administrator",
+      "file": "media/legal-entity-setup.webm",
+      "status": "ready",
+      "fixture_contract": "company-at-sign-up"
+    },
+    {
+      "id": "number_series_setup",
+      "title": "Fit a number series to the GST limit",
+      "script": "Number series",
+      "actor": "Administrator",
+      "file": "media/number-series-setup.webm",
+      "status": "ready",
+      "fixture_contract": "none"
+    },
+    {
+      "id": "hsn_setup",
+      "title": "Add an HSN code with its GST rate",
+      "script": "HSN code",
+      "actor": "Administrator",
+      "file": "media/hsn-setup.webm",
+      "status": "ready",
+      "fixture_contract": "none"
+    },
+    {
+      "id": "inspection_fail_dispose",
+      "title": "Decide a failed inspection: hold the stock",
+      "script": "Failed inspection",
+      "actor": "Quality owner",
+      "file": "media/inspection-fail-dispose.webm",
+      "status": "ready",
+      "fixture_contract": "grn-posted-and-quality-hold-code"
+    },
+    {
+      "id": "asset_dispose",
+      "title": "Dispose of an asset",
+      "script": "Dispose of an asset",
+      "actor": "Account Head",
+      "file": "media/asset-dispose.webm",
+      "status": "ready",
+      "fixture_contract": "asset-capitalised"
+    },
+    {
+      "id": "appraisal_cycle_setup",
+      "title": "Set up an appraisal cycle and its KRAs",
+      "script": "Appraisal cycle",
+      "actor": "HR",
+      "file": "media/appraisal-cycle-setup.webm",
+      "status": "ready",
+      "fixture_contract": "none"
+    },
+    {
+      "id": "appraisal_draft",
+      "title": "Rate an employee and submit for review",
+      "script": "Appraisal",
+      "actor": "Appraiser",
+      "file": "media/appraisal-draft.webm",
+      "status": "ready",
+      "fixture_contract": "employee-and-active-cycle"
+    },
+    {
+      "id": "appraisal_review",
+      "title": "Review and approve an appraisal",
+      "script": "Appraisal review",
+      "actor": "Reviewer",
+      "file": "media/appraisal-review.webm",
+      "status": "ready",
+      "fixture_contract": "appraisal-submitted"
+    },
+    {
+      "id": "dock_door_setup",
+      "title": "Set up a dock door",
+      "script": "Dock door",
+      "actor": "Warehouse owner",
+      "file": "media/dock-door-setup.webm",
+      "status": "ready",
+      "fixture_contract": "none"
+    },
+    {
+      "id": "inbound_appointment",
+      "title": "Book an inbound truck appointment",
+      "script": "Inbound appointment",
+      "actor": "Warehouse owner",
+      "file": "media/inbound-appointment.webm",
+      "status": "ready",
+      "fixture_contract": "dock-door-and-asn"
+    },
+    {
+      "id": "channel_order_accept",
+      "title": "Accept an order that arrived from a sales channel",
+      "script": "Channel order accept",
+      "actor": "OMS owner",
+      "file": "media/channel-order-accept.webm",
+      "status": "ready",
+      "fixture_contract": "item-with-stock"
+    },
+    {
+      "id": "oms_customer_return",
+      "title": "Raise a customer return on a shipped online order",
+      "script": "Online customer return",
+      "actor": "OMS owner",
+      "file": "media/oms-customer-return.webm",
+      "status": "ready",
+      "fixture_contract": "order-shipped"
+    },
+    {
+      "id": "access_review",
+      "title": "Review who still needs access",
+      "script": "Access review",
+      "actor": "Security owner",
+      "file": "media/access-review.webm",
+      "status": "ready",
+      "fixture_contract": "users-exist"
+    },
+    {
+      "id": "notification_template",
+      "title": "Set up a customer notification",
+      "script": "Notification template",
+      "actor": "OMS owner",
+      "file": "media/notification-template.webm",
+      "status": "ready",
+      "fixture_contract": "none"
+    },
+    {
+      "id": "media_bulk_upload",
+      "title": "Upload product photos in bulk",
+      "script": "Product photos",
+      "actor": "Merchandiser",
+      "file": "media/media-bulk-upload.webm",
+      "status": "ready",
+      "fixture_contract": "item-exists"
+    },
+    {
+      "id": "planning_policy_setup",
+      "title": "Set a min-max planning policy",
+      "script": "Planning policy",
+      "actor": "Planner",
+      "file": "media/planning-policy-setup.webm",
+      "status": "ready",
+      "fixture_contract": "none"
+    },
+    {
+      "id": "planning_run",
+      "title": "Run planning and approve a proposal",
+      "script": "Planning run",
+      "actor": "Planner",
+      "file": "media/planning-run.webm",
+      "status": "ready",
+      "fixture_contract": "planning-policy"
+    },
+    {
+      "id": "label_reprint",
+      "title": "Re-print a label with its reason",
+      "script": "Label reprint",
+      "actor": "Print owner",
+      "file": "media/label-reprint.webm",
+      "status": "ready",
+      "fixture_contract": "labels-printed"
+    }
+  ],
+  "areas": [
+    {
+      "number": "1",
+      "title": "Setup"
+    },
+    {
+      "number": "2",
+      "title": "Buying"
+    },
+    {
+      "number": "3",
+      "title": "Stock and warehouse"
+    },
+    {
+      "number": "4",
+      "title": "Store selling"
+    },
+    {
+      "number": "5",
+      "title": "Online orders"
+    },
+    {
+      "number": "6",
+      "title": "Accounts and reports"
+    },
+    {
+      "number": "7",
+      "title": "People and assets"
+    },
+    {
+      "number": "8",
+      "title": "Manufacturing and quality"
+    },
+    {
+      "number": "9",
+      "title": "Customers and service"
     }
   ],
   "chapters": [
     {
+      "id": "users_and_roles",
+      "number": "1.1",
+      "title": "Users and roles - a person who sees only their module",
+      "actor": "Administrator",
+      "start": "Start: decide what this person should be able to see, before creating their account.",
+      "end": "End: an Active user whose role sees only the granted module; at first sign-in they set their own password.",
+      "segments": [
+        "role_setup",
+        "user_setup"
+      ]
+    },
+    {
+      "id": "pim_setup",
+      "number": "1.2",
+      "title": "PIM - set up a family and complete a product, in order",
+      "actor": "Administrator and catalogue manager",
+      "start": "Start: the product exists as an Item; nothing describes it for selling yet.",
+      "end": "End: the product sits in a family with a required attribute filled in and its selling content submitted for approval.",
+      "segments": [
+        "fg_item_setup",
+        "pim_family_setup",
+        "pim_attribute_setup",
+        "pim_family_attribute",
+        "pim_item_family",
+        "pim_workbench"
+      ]
+    },
+    {
+      "id": "company_setup",
+      "number": "1.3",
+      "title": "Company setup - legal entity, number series and GST rates",
+      "actor": "Administrator",
+      "start": "Start: a new company, with only its name and GSTIN from sign-up.",
+      "end": "End: the legal entity is complete, the invoice series fits GST, and an HSN code carries its GST rate.",
+      "segments": [
+        "legal_entity_setup",
+        "number_series_setup",
+        "hsn_setup"
+      ]
+    },
+    {
+      "id": "product_photos",
+      "number": "1.4",
+      "title": "Product photos - a ZIP of photos named by item code",
+      "actor": "Merchandiser",
+      "start": "Start: an item needs its photos.",
+      "end": "End: the main image and a gallery photo are on the item, each in its role.",
+      "segments": [
+        "media_bulk_upload"
+      ]
+    },
+    {
       "id": "purchase_requisition",
+      "number": "2.1",
       "title": "Purchase requisition — from setup to saved request",
       "actor": "Requester and administrator",
       "start": "Start: request a needed item and know the department responsible.",
@@ -535,7 +1086,22 @@
       ]
     },
     {
+      "id": "request_for_quotation",
+      "number": "2.2",
+      "title": "Request for quotation - from vendor to purchase order",
+      "actor": "Administrator and buyer",
+      "start": "Start: the supplier you will invite must exist as a vendor, and what you buy as an item.",
+      "end": "End: the RFQ awarded to the best quote, which becomes a Draft purchase order.",
+      "segments": [
+        "vendor_setup",
+        "item_name_setup",
+        "item_setup",
+        "rfq_quotes"
+      ]
+    },
+    {
       "id": "purchase_order",
+      "number": "2.3",
       "title": "Purchase order — from master setup to approval",
       "actor": "Administrator, buyer and approver",
       "start": "Start: confirm a vendor, item and receiving warehouse before ordering.",
@@ -552,6 +1118,7 @@
     },
     {
       "id": "goods_receipt",
+      "number": "2.4",
       "title": "Goods receipt — repeat setup, then receive against PO",
       "actor": "Administrator, buyer, approver and receiver",
       "start": "Start: reconfirm the vendor, item, warehouse and approved PO; do not receive against an unrelated order.",
@@ -568,65 +1135,20 @@
       ]
     },
     {
-      "id": "users_and_roles",
-      "title": "Users and roles - a person who sees only their module",
-      "actor": "Administrator",
-      "start": "Start: decide what this person should be able to see, before creating their account.",
-      "end": "End: an Active user whose role sees only the granted module; at first sign-in they set their own password.",
+      "id": "stickers",
+      "number": "2.5",
+      "title": "Stickers - barcode labels for goods received",
+      "actor": "Store keeper",
+      "start": "Start: goods have been received on an approved GRN.",
+      "end": "End: a label printer is on file, and one barcode label per accepted unit is printed from the GRN and logged against it.",
       "segments": [
-        "role_setup",
-        "user_setup"
-      ]
-    },
-    {
-      "id": "bin_setup",
-      "title": "Bins and zones - set up a storage position",
-      "actor": "Administrator",
-      "start": "Start: confirm the warehouse the bin belongs to.",
-      "end": "End: a saved bin in a named zone at that warehouse; the zone was created without leaving the form.",
-      "segments": [
-        "location_check",
-        "bin_zone_setup"
-      ]
-    },
-    {
-      "id": "request_for_quotation",
-      "title": "Request for quotation - from vendor to purchase order",
-      "actor": "Administrator and buyer",
-      "start": "Start: the supplier you will invite must exist as a vendor, and what you buy as an item.",
-      "end": "End: the RFQ awarded to the best quote, which becomes a Draft purchase order.",
-      "segments": [
-        "vendor_setup",
-        "item_name_setup",
-        "item_setup",
-        "rfq_quotes"
-      ]
-    },
-    {
-      "id": "stock_transfer",
-      "title": "Stock transfer - warehouse to shop",
-      "actor": "Administrator and stock controller",
-      "start": "Start: confirm the sending warehouse holds the stock you will move.",
-      "end": "End: a Received transfer and the shop's stock row showing the units that arrived.",
-      "segments": [
-        "location_check",
-        "transfer_stock"
-      ]
-    },
-    {
-      "id": "pos_shift",
-      "title": "Point of sale - one cashier shift",
-      "actor": "Cashier",
-      "start": "Start: the shop is a selling location with stock, and the cashier's account is assigned to it.",
-      "end": "End: a completed cash sale and a closed session whose counted cash matches the expected amount.",
-      "segments": [
-        "pos_open_till",
-        "pos_sale",
-        "pos_close_till"
+        "printer_setup",
+        "sticker_print_grn"
       ]
     },
     {
       "id": "supplier_bill",
+      "number": "2.6",
       "title": "Supplier bill - from order and receipt to a paid, matched invoice",
       "actor": "Buyer, approver, receiver and accounts",
       "start": "Start: reconfirm the vendor, item and warehouse, raise and approve the PO, receive the goods - the bill is checked against both.",
@@ -644,30 +1166,27 @@
       ]
     },
     {
-      "id": "online_order",
-      "title": "Online order - from phone order to paid invoice",
-      "actor": "Order desk, warehouse and accounts",
-      "start": "Start: the item has stock at a warehouse; a customer places an order by phone.",
-      "end": "End: the order is Shipped, its stock and cost are posted, and its invoice is posted and settled.",
+      "id": "purchase_return_chapter",
+      "number": "2.7",
+      "title": "Purchase return - send goods back against their GRN",
+      "actor": "Buyer, approver and receiver",
+      "start": "Start: goods arrived on a receipt against an approved PO, and some must go back.",
+      "end": "End: the returned units have left stock and a posted debit note records what the supplier owes.",
       "segments": [
-        "oms_manual_order",
-        "fulfillment_dispatch",
-        "sales_invoice_post"
-      ]
-    },
-    {
-      "id": "journal_voucher",
-      "title": "Journal voucher - a month-end accrual, raised and approved",
-      "actor": "Accountant and controller",
-      "start": "Start: a cost is owed this month but will be paid next month (October salaries).",
-      "end": "End: a balanced voucher, approved by a second person, posted to Salary Expense and Salary Payable.",
-      "segments": [
-        "jv_create",
-        "jv_approve"
+        "vendor_setup",
+        "item_name_setup",
+        "item_setup",
+        "location_check",
+        "po_create",
+        "po_submit",
+        "po_approval",
+        "grn_post",
+        "purchase_return"
       ]
     },
     {
       "id": "debit_credit_notes",
+      "number": "2.8",
       "title": "Debit and credit notes - adjusting what suppliers and customers owe",
       "actor": "Buyer, approver and accounts",
       "start": "Start: a supplier agreed a rebate on an approved order; a customer was overcharged.",
@@ -686,7 +1205,61 @@
       ]
     },
     {
+      "id": "asn_short_receipt",
+      "number": "2.9",
+      "title": "ASN and a short receipt - the vendor ships less than ordered",
+      "actor": "Buyer + receiver",
+      "start": "Start: an approved PO for 100 units; the vendor sends an advance shipment notice for 90.",
+      "end": "End: 90 units are received against the ASN, and the PO's open 10 are short-closed with a reason.",
+      "segments": [
+        "po_create",
+        "po_submit",
+        "po_approval",
+        "asn_create",
+        "grn_from_asn",
+        "po_short_close"
+      ]
+    },
+    {
+      "id": "label_reprint_chapter",
+      "number": "2.10",
+      "title": "Label reprint - a torn label, printed again with its reason",
+      "actor": "Print owner",
+      "start": "Start: a label printed for a receipt is torn or lost.",
+      "end": "End: the label is printed again, and the print history keeps why.",
+      "segments": [
+        "label_reprint"
+      ]
+    },
+    {
+      "id": "bin_setup",
+      "number": "3.1",
+      "title": "Bins and zones - set up a storage position",
+      "actor": "Administrator",
+      "start": "Start: confirm the warehouse the bin belongs to.",
+      "end": "End: a saved bin in a named zone at that warehouse; the zone was created without leaving the form.",
+      "segments": [
+        "location_check",
+        "bin_zone_setup"
+      ]
+    },
+    {
+      "id": "stock_transfer",
+      "number": "3.2",
+      "title": "Stock transfer - warehouse to shop",
+      "actor": "Administrator, stock controller and store manager",
+      "start": "Start: confirm the sending warehouse holds the stock you will move.",
+      "end": "End: a Received transfer and the shop's stock row showing the units that arrived.",
+      "segments": [
+        "location_check",
+        "transfer_stock",
+        "transfer_approve",
+        "transfer_receive"
+      ]
+    },
+    {
       "id": "location_movement_chapter",
+      "number": "3.3",
       "title": "Location movement - re-slot stock between bins in one warehouse",
       "actor": "Warehouse administrator and warehouse staff",
       "start": "Start: the warehouse has stock received; two bins exist in one zone.",
@@ -700,7 +1273,96 @@
       ]
     },
     {
+      "id": "stock_correction",
+      "number": "3.4",
+      "title": "Stock correction - a stock adjustment",
+      "actor": "Stock controller",
+      "start": "Start: stock on the shelf no longer matches the books (damage, loss, a miscount).",
+      "end": "End: the adjustment is posted with its reason, and stock and its value match the shelf.",
+      "segments": [
+        "stock_adjustment"
+      ]
+    },
+    {
+      "id": "stock_hold",
+      "number": "3.5",
+      "title": "Stock hold - hold for a quality check and release it",
+      "actor": "Stock controller and store manager",
+      "start": "Start: stock must not be sold, picked or moved until it is checked.",
+      "end": "End: the hold kept the units out of use, and a second person released it.",
+      "segments": [
+        "hold_code_setup",
+        "hold_place",
+        "hold_release",
+        "hold_release_approve"
+      ]
+    },
+    {
+      "id": "stock_count",
+      "number": "3.6",
+      "title": "Stock count - a cycle count with a difference",
+      "actor": "Counter + stock controller + store manager",
+      "start": "Start: an item is due for counting; nobody has looked at the books.",
+      "end": "End: the difference is approved with its reason and posted; Stock on Hand shows what was counted.",
+      "segments": [
+        "count_reason_setup",
+        "cycle_count_enter",
+        "cycle_count_reconcile",
+        "cycle_count_approve"
+      ]
+    },
+    {
+      "id": "stock_valuation_chapter",
+      "number": "3.7",
+      "title": "Stock valuation - what the stock is worth",
+      "actor": "Account Head",
+      "start": "Start: the stock is on the books after receipts, sales and counts.",
+      "end": "End: the Inventory Valuation report shows each item's quantity, cost and value.",
+      "segments": [
+        "stock_valuation"
+      ]
+    },
+    {
+      "id": "inbound_appointment_chapter",
+      "number": "3.8",
+      "title": "Inbound appointment - book the vendor's truck onto a door",
+      "actor": "Warehouse owner",
+      "start": "Start: the vendor has sent an ASN for a truck that is coming.",
+      "end": "End: the truck is booked onto a dock door and a time, linked to its ASN.",
+      "segments": [
+        "asn_create",
+        "dock_door_setup",
+        "inbound_appointment"
+      ]
+    },
+    {
+      "id": "planning",
+      "number": "3.9",
+      "title": "Planning - keep each store between its minimum and maximum",
+      "actor": "Planner",
+      "start": "Start: a shop runs low on an item.",
+      "end": "End: planning proposes a transfer from the warehouse, and the approved proposal becomes a stock request.",
+      "segments": [
+        "planning_policy_setup",
+        "planning_run"
+      ]
+    },
+    {
+      "id": "pos_shift",
+      "number": "4.1",
+      "title": "Point of sale - one cashier shift",
+      "actor": "Cashier",
+      "start": "Start: the shop is a selling location with stock, and the cashier's account is assigned to it.",
+      "end": "End: a completed cash sale and a closed session whose counted cash matches the expected amount.",
+      "segments": [
+        "pos_open_till",
+        "pos_sale",
+        "pos_close_till"
+      ]
+    },
+    {
       "id": "offers_and_coupons",
+      "number": "4.2",
       "title": "Offers - a coupon discount on a group of products",
       "actor": "Merchandiser and cashier",
       "start": "Start: a promotion covers a chosen set of products and is redeemed with a coupon.",
@@ -714,25 +1376,144 @@
       ]
     },
     {
-      "id": "purchase_return_chapter",
-      "title": "Purchase return - send goods back against their GRN",
-      "actor": "Buyer, approver and receiver",
-      "start": "Start: goods arrived on a receipt against an approved PO, and some must go back.",
-      "end": "End: the returned units have left stock and a posted debit note records what the supplier owes.",
+      "id": "loyalty_points",
+      "number": "4.3",
+      "title": "Loyalty points - earn and redeem at the till",
+      "actor": "Cashier and store manager",
+      "start": "Start: a customer joins the loyalty programme with their mobile number.",
+      "end": "End: the bill earned points, the next bill used them, and Customer Points shows both lines.",
       "segments": [
-        "vendor_setup",
-        "item_name_setup",
-        "item_setup",
-        "location_check",
-        "po_create",
-        "po_submit",
-        "po_approval",
-        "grn_post",
-        "purchase_return"
+        "loyalty_member",
+        "pos_open_till",
+        "loyalty_earn",
+        "loyalty_redeem",
+        "loyalty_readback"
+      ]
+    },
+    {
+      "id": "refund",
+      "number": "4.4",
+      "title": "Refund - a customer return at the till",
+      "actor": "Cashier and store manager",
+      "start": "Start: a customer brings back an item with its bill.",
+      "end": "End: the goods are back and inspected, the refund is paid, and the return is closed.",
+      "segments": [
+        "pos_sale",
+        "pos_return_raise",
+        "return_refund"
+      ]
+    },
+    {
+      "id": "online_order",
+      "number": "5.1",
+      "title": "Online order - from phone order to paid invoice",
+      "actor": "Order desk, warehouse and accounts",
+      "start": "Start: the item has stock at a warehouse; a customer places an order by phone.",
+      "end": "End: the order is Shipped, its stock and cost are posted, and its invoice is posted and settled.",
+      "segments": [
+        "oms_manual_order",
+        "fulfillment_dispatch",
+        "sales_invoice_post"
+      ]
+    },
+    {
+      "id": "channel_intake",
+      "number": "5.2",
+      "title": "Channel order - arrives by itself, then Accept",
+      "actor": "OMS owner",
+      "start": "Start: an order arrives from the website, with its stock reserved.",
+      "end": "End: the order is accepted and Released to Pick, with its source and reference.",
+      "segments": [
+        "channel_order_accept"
+      ]
+    },
+    {
+      "id": "online_customer_return",
+      "number": "5.3",
+      "title": "Online customer return - from the shipped order to Returns",
+      "actor": "OMS owner",
+      "start": "Start: a customer sends back part of a shipped online order.",
+      "end": "End: the return is raised against the order and waits under Returns, where it is refunded as in chapter 4.4.",
+      "segments": [
+        "oms_manual_order",
+        "fulfillment_dispatch",
+        "oms_customer_return"
+      ]
+    },
+    {
+      "id": "customer_notifications",
+      "number": "5.4",
+      "title": "Customer notifications - what the customer is told, and when",
+      "actor": "OMS owner",
+      "start": "Start: customers should hear when their refund is done.",
+      "end": "End: an active SMS template for Refund Processed.",
+      "segments": [
+        "notification_template"
+      ]
+    },
+    {
+      "id": "journal_voucher",
+      "number": "6.1",
+      "title": "Journal voucher - a month-end accrual, raised and approved",
+      "actor": "Accountant and controller",
+      "start": "Start: a cost is owed this month but will be paid next month (October salaries).",
+      "end": "End: a balanced voucher, approved by a second person, posted to Salary Expense and Salary Payable.",
+      "segments": [
+        "jv_create",
+        "jv_approve"
+      ]
+    },
+    {
+      "id": "reports",
+      "number": "6.2",
+      "title": "Reports - the GST position and any report as a spreadsheet",
+      "actor": "Accounts",
+      "start": "Start: the month has posted sales and purchases and stock has moved.",
+      "end": "End: the GST payable for the period is read off one screen, and a catalog report is run and downloaded as CSV.",
+      "segments": [
+        "report_gst_summary",
+        "report_catalog_export"
+      ]
+    },
+    {
+      "id": "period_close_chapter",
+      "number": "6.3",
+      "title": "Period close - close last month",
+      "actor": "Accountant",
+      "start": "Start: a month has ended and its books are complete.",
+      "end": "End: every close task is signed with evidence and the month is Closed; postings dated in it are refused.",
+      "segments": [
+        "period_close"
+      ]
+    },
+    {
+      "id": "bank_reconciliation",
+      "number": "6.4",
+      "title": "Bank reconciliation - match the statement to the books",
+      "actor": "Accountant",
+      "start": "Start: the bank statement for the period is downloaded as CSV.",
+      "end": "End: lines the books already hold are matched; what is left open is what still needs booking.",
+      "segments": [
+        "supplier_invoice",
+        "bank_account_setup",
+        "bank_statement_import",
+        "bank_reconcile"
+      ]
+    },
+    {
+      "id": "access_review_chapter",
+      "number": "6.5",
+      "title": "Access review - confirm who still needs access",
+      "actor": "Security owner",
+      "start": "Start: an access review falls due.",
+      "end": "End: each user still needing access is confirmed, with who reviewed it and when.",
+      "segments": [
+        "access_review"
       ]
     },
     {
       "id": "hr_month",
+      "number": "7.1",
       "title": "HR - from a new employee to a posted payslip",
       "actor": "HR, manager and accounts",
       "start": "Start: a new store associate joins on 1 October.",
@@ -747,6 +1528,7 @@
     },
     {
       "id": "expense_claims",
+      "number": "7.2",
       "title": "Expense claim - from receipt to reimbursement",
       "actor": "Employee, store manager and finance",
       "start": "Start: an employee paid a business expense personally and has the receipt.",
@@ -760,6 +1542,7 @@
     },
     {
       "id": "fixed_assets",
+      "number": "7.3",
       "title": "Fixed assets - register, capitalise and move an asset",
       "actor": "HR and accounts",
       "start": "Start: the business bought equipment it will use for years; it has a person responsible for it.",
@@ -772,7 +1555,34 @@
       ]
     },
     {
+      "id": "asset_disposal",
+      "number": "7.4",
+      "title": "Asset disposal - sold, scrapped or written off",
+      "actor": "Account Head",
+      "start": "Start: a capitalised asset is leaving the business.",
+      "end": "End: the asset is Disposed, and its gain or loss is posted.",
+      "segments": [
+        "asset_register",
+        "asset_dispose"
+      ]
+    },
+    {
+      "id": "appraisal",
+      "number": "7.5",
+      "title": "Appraisal - from cycle to approved review",
+      "actor": "HR + appraiser + reviewer",
+      "start": "Start: a review period begins.",
+      "end": "End: the employee's appraisal is rated, submitted and approved by a reviewer.",
+      "segments": [
+        "employee_setup",
+        "appraisal_cycle_setup",
+        "appraisal_draft",
+        "appraisal_review"
+      ]
+    },
+    {
       "id": "manufacturing_run",
+      "number": "8.1",
       "title": "Manufacturing - from bill of materials to finished goods in stock",
       "actor": "Administrator, planner and production",
       "start": "Start: the raw material is in stock at the warehouse; the finished product is new.",
@@ -788,6 +1598,7 @@
     },
     {
       "id": "quality_check",
+      "number": "8.2",
       "title": "Quality - inspect a batch and sign off the result",
       "actor": "Planner, production, quality and store manager",
       "start": "Start: a batch has been produced and must be checked before it is sold.",
@@ -804,35 +1615,20 @@
       ]
     },
     {
-      "id": "pim_setup",
-      "title": "PIM - set up a family and complete a product, in order",
-      "actor": "Administrator and catalogue manager",
-      "start": "Start: the product exists as an Item; nothing describes it for selling yet.",
-      "end": "End: the product sits in a family with a required attribute filled in and its selling content submitted for approval.",
+      "id": "failed_inspection",
+      "number": "8.3",
+      "title": "Failed inspection - hold, rework or concession",
+      "actor": "Quality owner",
+      "start": "Start: goods received fail their quality check.",
+      "end": "End: the decision is recorded, the stock is held, and a non-conformance report is raised.",
       "segments": [
-        "fg_item_setup",
-        "pim_family_setup",
-        "pim_attribute_setup",
-        "pim_family_attribute",
-        "pim_item_family",
-        "pim_workbench"
-      ]
-    },
-    {
-      "id": "service",
-      "title": "Service - maintenance contract and a service ticket from call to closure",
-      "actor": "Service manager",
-      "start": "Start: the equipment being serviced is on the asset register (see the Fixed assets chapter), and a technician has a login.",
-      "end": "End: the ticket is resolved with its fix recorded and closed, and one visit is used on the customer's contract.",
-      "segments": [
-        "customer_setup",
-        "service_contract_setup",
-        "service_ticket_raise",
-        "service_ticket_resolve"
+        "hold_code_setup",
+        "inspection_fail_dispose"
       ]
     },
     {
       "id": "crm",
+      "number": "9.1",
       "title": "CRM - a birthday campaign and its return",
       "actor": "Marketing (head office)",
       "start": "Start: customers are on file and the CRM module is switched on.",
@@ -845,25 +1641,28 @@
       ]
     },
     {
-      "id": "reports",
-      "title": "Reports - the GST position and any report as a spreadsheet",
-      "actor": "Accounts",
-      "start": "Start: the month has posted sales and purchases and stock has moved.",
-      "end": "End: the GST payable for the period is read off one screen, and a catalog report is run and downloaded as CSV.",
+      "id": "service",
+      "number": "9.2",
+      "title": "Service - maintenance contract and a service ticket from call to closure",
+      "actor": "Service manager",
+      "start": "Start: the equipment being serviced is on the asset register (see the Fixed assets chapter), and a technician has a login.",
+      "end": "End: the ticket is resolved with its fix recorded and closed, and one visit is used on the customer's contract.",
       "segments": [
-        "report_gst_summary",
-        "report_catalog_export"
+        "customer_setup",
+        "service_contract_setup",
+        "service_ticket_raise",
+        "service_ticket_resolve"
       ]
     },
     {
-      "id": "stickers",
-      "title": "Stickers - barcode labels for goods received",
-      "actor": "Store keeper",
-      "start": "Start: goods have been received on an approved GRN.",
-      "end": "End: a label printer is on file, and one barcode label per accepted unit is printed from the GRN and logged against it.",
+      "id": "lapsed_customers",
+      "number": "9.3",
+      "title": "Lapsed customers - win them back",
+      "actor": "Marketing",
+      "start": "Start: some customers have not bought for months.",
+      "end": "End: an active campaign messages each lapsed customer once, and its return shows on Campaign ROI.",
       "segments": [
-        "printer_setup",
-        "sticker_print_grn"
+        "lapsed_campaign_setup"
       ]
     }
   ]

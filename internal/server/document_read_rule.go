@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"custom_erp/db"
-	"custom_erp/engines"
+	"wholeops_erp/db"
+	"wholeops_erp/engines"
 )
 
 // selfScopeWriteAllowed is the write half of self scope (Stage 73.D.7). A

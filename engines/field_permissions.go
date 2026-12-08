@@ -1,9 +1,9 @@
 package engines
 
 import (
-	"custom_erp/db"
 	"database/sql"
 	"fmt"
+	"wholeops_erp/db"
 )
 
 type FieldPermission struct {

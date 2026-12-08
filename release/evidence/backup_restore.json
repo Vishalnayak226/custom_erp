@@ -1,7 +1,7 @@
 {
   "kind": "backup_restore",
   "date": "2026-12-01",
-  "commit": "f2afdd97fc50b2ff719f16ee99b7707b759d682a",
+  "commit": "7aa41267bc222940c07c9d1ab0f6655a5a099a2e",
   "result": "pass",
   "by": "restore_drill.sh@ubuntu-s-1vcpu-512mb-10gb-blr1",
   "note": "custom_erp_20261201T020001Z.dump.enc restores cleanly, carries data and checks out",

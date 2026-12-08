@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"custom_erp/db"
+	"wholeops_erp/db"
 )
 
 type inspFix struct {
