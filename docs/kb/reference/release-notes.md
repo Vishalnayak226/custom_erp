@@ -19,9 +19,11 @@ applies_to: source registries; not release acceptance
 
 # Release notes
 
-Generated from `docs/project_ledger.md`'s own Stage sections - the newest **223** of **458** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+Generated from `docs/project_ledger.md`'s own Stage sections - the newest **224** of **459** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
 
 ## 2026-12-08
+
+**"Can we release & deploy" / "Fix all & do it" - release 0.40.0 (ac90ccd), seven runs of the Release click, five gate lessons** *(ask 489, erp-22; 489.1-489.7)*
 
 **"Fix the borad. The board should only tell what is open and what is ETA simple and clean and professional" / "What is the objective What is is pending to build" - `/board` shows open work only: objective, what is pending, ETA** *(ask 487, erp-c0; 487.1-487.2)*
 

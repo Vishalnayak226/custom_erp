@@ -7,7 +7,7 @@
 > **Generated 2026-09-10.** This page is produced from `docs/micro_checklist.md` open items, `docs/product/erp-build-checklist.md` JRN table, for this source revision.
 > It is not release or tenant assurance. Hand edits are lost on the next run - change the source instead.
 
-BLD-002: the 258 open checklist items reconciled into the business journeys they serve. Acceptance environment for every journey: Chromium at three viewports, en-IN, tenant tiers Small / Mid / Large (BLD-002 §9). Reference configurations: REF-RETAIL-IN (PIM, OMS, CRM) and REF-WAREHOUSE-IN (WMS, procurement, OMS); a journey in neither is deferred until a customer needs it, which is its exclusion rationale. Item IDs are kept as they are in the checklist.
+BLD-002: the 254 open checklist items reconciled into the business journeys they serve. Acceptance environment for every journey: Chromium at three viewports, en-IN, tenant tiers Small / Mid / Large (BLD-002 §9). Reference configurations: REF-RETAIL-IN (PIM, OMS, CRM) and REF-WAREHOUSE-IN (WMS, procurement, OMS); a journey in neither is deferred until a customer needs it, which is its exclusion rationale. Item IDs are kept as they are in the checklist.
 
 | Journey | Reference configuration | Owner | Open | Needs decision | Blocked |
 |---|---|---|---:|---:|---:|
@@ -36,9 +36,9 @@ BLD-002: the 258 open checklist items reconciled into the business journeys they
 | JRN-23 knowledge/implementation | REF-RETAIL-IN, REF-WAREHOUSE-IN | Documentation/implementation; Stage 39/47.15/48.7 | 5 | 0 | 5 |
 | Cross-journey acceptance and audits | - | - | 37 | 1 | 28 |
 | Engineering housekeeping | - | - | 1 | 0 | 1 |
-| Unmapped - place these stages | - | - | 156 | 15 | 35 |
+| Unmapped - place these stages | - | - | 152 | 15 | 35 |
 
-**Unmapped:** Stage 143 (2), Stage 146 (5), Stage 154 (2), Stage 162 (1), Stage 176 (1), Stage 177 (2), Stage 184 (1), Stage 185 (1), Stage 194 (1), Stage 203 (2), Stage 212 (1), Stage 213 (2), Stage 214 (1), Stage 234 (1), Stage 251 (1), Stage 254 (1), Stage 255 (1), Stage 258 (1), Stage 265 (1), Stage 267 (4), Stage 269 (1), Stage 275 (2), Stage 276 (1), Stage 286 (1), Stage 289 (1), Stage 290 (1), Stage 292 (4), Stage 295 (1), Stage 297 (1), Stage 310 (2), Stage 313 (1), Stage 315 (1), Stage 316 (4), Stage 320 (2), Stage 323 (1), Stage 328 (1), Stage 329 (2), Stage 332 (1), Stage 340 (1), Stage 348 (1), Stage 351 (3), Stage 352 (2), Stage 353 (3), Stage 359 (1), Stage 365 (1), Stage 370 (9), Stage 377 (3), Stage 384 (1), Stage 390 (1), Stage 398 (1), Stage 402 (4), Stage 403 (1), Stage 405 (2), Stage 407 (2), Stage 409 (2), Stage 411 (2), Stage 412 (2), Stage 415 (2), Stage 417 (1), Stage 431 (1), Stage 441 (2), Stage 442 (2), Stage 443 (1), Stage 444 (1), Stage 450 (1), Stage 452 (1), Stage 453 (1), Stage 468 (1), Stage 472 (2), Stage 474 (6), Stage 478 (1), Stage 479 (3), Stage 480 (5), Stage 484 (4), Stage 486 (11), Stage 488 (3), Stage 489 (5) - add each to `stageJourney` in `cmd/gendocs/journeys.go`.
+**Unmapped:** Stage 143 (2), Stage 146 (5), Stage 154 (2), Stage 162 (1), Stage 176 (1), Stage 177 (2), Stage 184 (1), Stage 185 (1), Stage 194 (1), Stage 203 (2), Stage 212 (1), Stage 213 (2), Stage 214 (1), Stage 234 (1), Stage 251 (1), Stage 254 (1), Stage 255 (1), Stage 258 (1), Stage 265 (1), Stage 267 (4), Stage 269 (1), Stage 275 (2), Stage 276 (1), Stage 286 (1), Stage 289 (1), Stage 290 (1), Stage 292 (4), Stage 295 (1), Stage 297 (1), Stage 310 (2), Stage 313 (1), Stage 315 (1), Stage 316 (4), Stage 320 (2), Stage 323 (1), Stage 328 (1), Stage 329 (2), Stage 332 (1), Stage 340 (1), Stage 348 (1), Stage 351 (3), Stage 352 (2), Stage 353 (3), Stage 359 (1), Stage 365 (1), Stage 370 (9), Stage 377 (3), Stage 384 (1), Stage 390 (1), Stage 398 (1), Stage 402 (4), Stage 403 (1), Stage 405 (2), Stage 407 (2), Stage 409 (2), Stage 411 (2), Stage 412 (2), Stage 415 (2), Stage 417 (1), Stage 431 (1), Stage 441 (2), Stage 442 (2), Stage 443 (1), Stage 444 (1), Stage 450 (1), Stage 452 (1), Stage 453 (1), Stage 468 (1), Stage 472 (2), Stage 474 (6), Stage 478 (1), Stage 479 (3), Stage 480 (5), Stage 484 (4), Stage 486 (11), Stage 488 (3), Stage 489 (1) - add each to `stageJourney` in `cmd/gendocs/journeys.go`.
 
 ## JRN-01 POS/store
 
@@ -301,11 +301,7 @@ BLD-002: the 258 open checklist items reconciled into the business journeys they
 - **351.9** An edit after the snapshot no longer stops the release
 - **365.7** GitHub run: split each browser budget profile across two jobs
 - **450.3** The release commit names a held ask as held
-- **489.1** Release and deploy what is green
-- **489.2** A waiting release goes ahead of queued checks
-- **489.3** Guard parts get 60 minutes, not 20
-- **489.4** A click keeps the laptop awake
-- **489.5** A file changed only in its imports is not a changed test
+- **489.7** After the deploy, minn works
 - **480.2** The server's key folder becomes `.config/wholeops_erp`, every key carried over unchanged
 - **480.3** The database `custom_erp` becomes `wholeops_erp`
 - **267.6** One evidence pack for what runs where *(blocked)*
