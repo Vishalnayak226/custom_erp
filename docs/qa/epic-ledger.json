@@ -4054,8 +4054,8 @@
     {
       "id": "release-0.41.0",
       "label": "release 0.41.0",
-      "recorded_at": "2026-12-10T03:51:33Z",
-      "commit": "dd9718127309ce1c3fb1921597cae3ee97e65b98",
+      "recorded_at": "2026-12-10T05:04:43Z",
+      "commit": "52cd46b25b86bfdb403ff000419c7d631e9c887c",
       "root": ".",
       "metrics": {
         "backup.seconds_to_verified_restore": {
@@ -4094,7 +4094,7 @@
           "note": "directory does not exist in this environment"
         },
         "budget.binary_stripped_bytes": {
-          "value": 44810400,
+          "value": 44806304,
           "unit": "bytes",
           "source": "release budget report",
           "status": "measured"
