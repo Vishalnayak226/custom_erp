@@ -44,6 +44,14 @@ Started as a static, client-side HTML dashboard. Brand/Style data lived in a moc
 > This file carries the project genesis/architecture sections plus SS 63 onward.
 > Append new Stage sections here as usual.
 
+## 631. "Once all the current dev done, post the release. Push the next after all done" / "deploy" - release 0.42.0 live on app and minn (2026-12-10, ask 501, erp-2b)
+
+- **Waited.** After 0.41.0 went live at 11:21, watched the board until each live ask was ready or verified: 502 (erp-84), 496's phases 6-12 and the `rows.Err()` sweep 496.14 (erp-fc), and 485's paid-photo work 481.1c (erp-14). Asks 483, 484 and 499/500 had no code waiting.
+- **Release click** 14:00. G0 waited 10 quiet minutes and then held only files no card claimed and that were still being written: the brain map, `brain.html` and four generated manifests. Every gate passed. G13 pushed candidate e91a960 at 14:45, and GitHub passed it and moved main at 15:01. G0d (from ask 497) had nothing to stop: main was even with origin/main.
+- **Deploy click.** `-Check` was clean. Run with `-Yes`, the permission check refused it ("Destructive or Unwanted Actions") until the owner said "deploy". At 20:46: backup sha256 OK, rollback copy `/opt/erp/rollback_20261210_204701`, and 2 migrations. 481.1c's `ai_photo_attempts` is a new, empty table. 502.1 replaces the audit trigger function, so fields named secret or password are recorded as *(hidden)*; it changes no data. By 20:50, app and minn answer 0.42.0 (e91a9606); disk is at 38% and both certificates have more than 30 days left.
+- **Still open.** 497.2 (the heal strip's late jump, then restore 472.6). The server still has no alert webhook (`OPS_ALERT_WEBHOOK_URL`); the Deploy click warns about it on every run.
+- Item ids: micro_checklist 501.1 and the ask 501 run header.
+
 ## 630. "Start building next 20 items" / "All approved" - ask 495's last three finds, the PO preview after F5, an add-on's New secret, and nine release checks verified (2026-12-10, ask 502, erp-84)
 
 - **Scope.** Of 286 open items, 17 could move here; the rest wait on the owner, minn, a printer or phone, provider credentials, a dedicated box or a live session's ask (496, 497/501, 499/500, 484, 485). "All approved" was taken as the recommended answer on each pending decision in this batch, which built 370.18's **New secret**. Dropped: 316.1/316.2 (a minn bulk-PO preview may write an import job, so it needs the owner's per-run OK).
