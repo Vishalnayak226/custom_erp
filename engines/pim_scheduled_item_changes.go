@@ -174,6 +174,9 @@ func ApplyDueItemChanges(tenantID, today string) (applied, failed int, err error
 			list = append(list, d)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return 0, 0, err
+	}
 	rows.Close()
 
 	for _, d := range list {

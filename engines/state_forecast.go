@@ -72,6 +72,9 @@ func forecastTable(tenantID, schema string, s StateStore) (StateForecast, bool, 
 			cols = append(cols, c)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return f, false, err
+	}
 	rows.Close()
 	if len(cols) == 0 {
 		return f, false, nil // the tenant does not have this table

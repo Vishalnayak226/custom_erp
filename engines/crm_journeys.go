@@ -164,6 +164,9 @@ func crmProcessEvents(schema string) {
 			evs = append(evs, e)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("crmProcessEvents: rows: %v", err)
+	}
 	rows.Close()
 	if len(evs) == 0 {
 		return
@@ -484,6 +487,9 @@ func GetCRMJourney(tenantID, id string) (*CRMJourney, error) {
 				j.StepCounts[s+1] = n
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 		rows.Close()
 	}
 	return &j, nil
@@ -505,6 +511,9 @@ func ListCRMJourneys(tenantID string) ([]CRMJourney, error) {
 		if rows.Scan(&id) == nil {
 			ids = append(ids, id)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	out := []CRMJourney{}
@@ -596,6 +605,9 @@ func crmEnabledJourneys(schema string) []crmLiveJourney {
 			out = append(out, j)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("crmEnabledJourneys: rows: %v", err)
+	}
 	rows.Close()
 	for i := range out {
 		out[i].def, _ = crmJourneyVersion(schema, out[i].id, out[i].version)
@@ -649,6 +661,9 @@ func crmJourneysOnEvent(schema string, e crmEvent) {
 			if rows.Scan(&l.id, &l.journey, &l.version, &l.cart, &l.state, &l.waitEvent, &l.step) == nil {
 				runs = append(runs, l)
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("crmJourneysOnEvent: rows: %v", err)
 		}
 		rows.Close()
 		for _, r := range runs {
@@ -775,6 +790,9 @@ func crmJourneyDailyTriggers(schema string) {
 				hits = append(hits, h)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("crmJourneyDailyTriggers: rows: %v", err)
+		}
 		rows.Close()
 		for _, h := range hits {
 			ref := t.Type + ":" + t.Date + ":" + stamp
@@ -801,6 +819,9 @@ func crmAdvanceJourneys(schema string) {
 		if rows.Scan(&id) == nil {
 			ids = append(ids, id)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("crmAdvanceJourneys: rows: %v", err)
 	}
 	rows.Close()
 	for _, id := range ids {

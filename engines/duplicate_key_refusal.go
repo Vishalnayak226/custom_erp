@@ -3,6 +3,7 @@ package engines
 import (
 	"errors"
 	"fmt"
+	"log"
 	"regexp"
 	"strings"
 	"wholeops_erp/db"
@@ -75,6 +76,9 @@ func DuplicateKeyRefusal(tenantID, doctype string, err error) *ValidationError {
 					if rows.Scan(&f, &l) == nil && l != "" {
 						labels[f] = l
 					}
+				}
+				if err := rows.Err(); err != nil {
+					log.Printf("DuplicateKeyRefusal: rows: %v", err)
 				}
 				rows.Close()
 			}

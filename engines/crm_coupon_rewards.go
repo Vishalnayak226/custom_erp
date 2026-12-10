@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 	"wholeops_erp/db"
@@ -368,6 +369,9 @@ func endBillCoupon(schema, bill string) {
 		if rows.Scan(&id) == nil {
 			ids = append(ids, id)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("endBillCoupon: rows: %v", err)
 	}
 	rows.Close()
 	for _, id := range ids {

@@ -266,6 +266,9 @@ func stockLedgerRows(tenantID, sku, locationCode, voucherType, start, end string
 			"uom": uom, "valuation_rate": valuation, "sale_rate": sale, "tax_rate": tax,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
 	if page == nil {
 		total = len(out)
 	}
@@ -306,6 +309,9 @@ func GetStaleApprovals(tenantID string, thresholdHours float64) ([]StaleApproval
 		if hours >= thresholdHours {
 			out = append(out, StaleApproval{Doctype: doctype, ID: id, SubmittedAt: updatedAt, HoursPending: roundTo2(hours)})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -401,6 +407,9 @@ func GetFailedSyncs(tenantID string) ([]FailedSync, error) {
 		}
 		out = append(out, f)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -440,6 +449,9 @@ func GetNegativeStockFlags(tenantID string) ([]NegativeStockFlag, error) {
 			continue
 		}
 		out = append(out, f)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -527,6 +539,9 @@ func GetReportPerformance(tenantID, start, end string) ([]ReportPerformance, err
 		p.AvgDurationMs = roundTo2(p.AvgDurationMs)
 		p.AvgRowCount = roundTo2(p.AvgRowCount)
 		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

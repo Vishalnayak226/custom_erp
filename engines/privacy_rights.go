@@ -288,6 +288,9 @@ func ListDataSubjectRequests(tenantID, subjectDoctype, subjectID string) ([]Data
 		}
 		out = append(out, r)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 

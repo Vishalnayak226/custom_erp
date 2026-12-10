@@ -2,6 +2,7 @@ package engines
 
 import (
 	"fmt"
+	"log"
 	"strings"
 	"wholeops_erp/db"
 )
@@ -114,6 +115,9 @@ func brandCanon(tenantID string) func(string) string {
 						alias[n] = key
 					}
 				}
+			}
+			if err := rows.Err(); err != nil {
+				log.Printf("brandCanon: rows: %v", err)
 			}
 			rows.Close()
 		}

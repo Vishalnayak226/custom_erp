@@ -182,6 +182,9 @@ func StoreAppTodayFor(tenantID string, stores []string, at time.Time) (*StoreApp
 		it.Qty, it.Amount = round2(it.Qty), round2(it.Amount)
 		out.TopItems = append(out.TopItems, it)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	rows, err = db.DB.Query(fmt.Sprintf(`
@@ -202,6 +205,9 @@ func StoreAppTodayFor(tenantID string, stores []string, at time.Time) (*StoreApp
 		}
 		s.Amount = round2(s.Amount)
 		out.Salesmen = append(out.Salesmen, s)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 

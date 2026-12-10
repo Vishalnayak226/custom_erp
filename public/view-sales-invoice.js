@@ -40,7 +40,7 @@ export async function renderSalesInvoiceEntry(container, onDone) {
   panel.style.padding = '20px';
   const field = (id, label, width, extra = '') => `<div class="form-group s-116966"><label class="form-label" for="${id}">${label}</label><input class="form-input" id="${id}" autocomplete="off" data-css="width:${width}px;" ${extra}></div>`;
   panel.innerHTML = `<div class="page-header s-249d01"><div class="page-title-section"><h1 class="page-title">New Sales Invoice</h1></div>
-      <div><button type="button" class="btn btn-ghost" data-si="back">Back to invoices</button></div></div>
+      <div><button type="button" class="btn btn-outline" data-si="like">Like last time</button> <button type="button" class="btn btn-ghost" data-si="back">Back to invoices</button></div></div>
     <div class="s-d9da29">
       ${field('si-customer', 'Customer', 220)}${field('si-gstin', 'Buyer GSTIN', 170, 'placeholder="for a registered buyer"')}
       ${field('si-store', 'Store', 150, `value="${esc(sessionStore())}"`)}
@@ -148,6 +148,24 @@ export async function renderSalesInvoiceEntry(container, onDone) {
   storeEl.addEventListener('blur', loadState);
   panel.querySelector('#si-gstin').addEventListener('change', () => { const g = v('#si-gstin'); if (g.length >= 2) panel.querySelector('#si-pos').value = g.slice(0, 2); draw(); });
   panel.querySelector('#si-pos').addEventListener('input', draw);
+  // 496.9: Like last time - this customer's latest invoice: its lines, then today's price-list rates;
+  // the store and place of supply only where still empty. Serial and batch numbers are never copied.
+  q('like').addEventListener('click', async () => {
+    const { likeLastTime, linesOf } = await import('./like-last-time.js' + Q);
+    const last = await likeLastTime({ doctype: 'SalesInvoice', field: 'customer', party: v('#si-customer'), partyLabel: 'customer', hasLines: S.lines.length > 0 });
+    if (!last) return;
+    const lines = [];
+    for (const l of linesOf(last.items)) {
+      const item = l.sku ? await lookupLinkDoc('Item', l.sku) : null;
+      lines.push({ sku: l.sku || '', name: l.item_name || (item && item.name) || '', hsn: l.hsn_code || '', qty: num(l.qty) || 1, rate: num(l.rate),
+        discount: num(l.discount), gst_rate: num(l.gst_rate), tracking: (item && item.tracking_mode) || '', free: !l.sku, income_account: l.income_account || '' });
+    }
+    S.lines = lines;
+    if (!v('#si-store') && last.location) { storeEl.value = last.location; await loadState(); }
+    if (!v('#si-pos') && last.place_of_supply) panel.querySelector('#si-pos').value = last.place_of_supply;
+    await Promise.all(S.lines.filter(l => l.sku).map(priceLine));
+    draw();
+  });
   const addInput = q('add');
   attachLinkTypeahead(addInput, 'Item', { noSetupHint: true, onPick: async (item) => {
     S.lines.push({ sku: item.code || item.id, name: item.name || '', hsn: item.hsn_code || '', qty: 1, rate: num(item.sale_price || item.price || item.mrp), discount: 0, gst_rate: num(item.gst_rate), tracking: item.tracking_mode || '' });
@@ -174,6 +192,9 @@ export async function renderSalesInvoiceEntry(container, onDone) {
     if (!S.lines.length || S.lines.some(l => num(l.qty) <= 0 || num(l.rate) <= 0)) { fail('Add the items, each with a quantity and a rate.'); return; }
     const g = v('#si-gstin');
     if (g && !/^[0-9]{2}[A-Z0-9]{13}$/i.test(g)) { fail('The buyer GSTIN is 15 characters, starting with the state code.'); return; }
+    // 496.6: a quantity or rate far from this customer's history asks first.
+    const { confirmUnusual } = await import('./unusual-check.js' + new URL(import.meta.url).search);
+    if (!await confirmUnusual('SalesInvoice', { customer: v('#si-customer'), items: S.lines.map(l => ({ sku: l.sku, qty: num(l.qty), rate: num(l.rate) })) })) return;
     btn.disabled = true;
     const res = await apiFetch('/api/v1/doc/SalesInvoice', { method: 'POST', body: JSON.stringify({
       customer: v('#si-customer'), customer_id: (S.customer && (S.customer.code || S.customer.id) && v('#si-customer') === (S.customer.code || S.customer.id) ? (S.customer.id || S.customer.code) : ''), payment_term: (S.customer && S.customer.payment_term) || '', customer_gstin: g.toUpperCase(), location: v('#si-store'), invoice_date: v('#si-date'), place_of_supply: v('#si-pos'),

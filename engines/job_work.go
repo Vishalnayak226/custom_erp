@@ -838,6 +838,9 @@ func JobWorkOverdue(tenantID string, notify func(event, id string, vars map[stri
 			flags = append(flags, flag{id, "statutory_flagged_on", "Job Work Statutory Return Due"})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	rows.Close()
 	for _, f := range fixes {
 		if err := mergeDocData(schema, "SubcontractOrder", f.id, map[string]interface{}{"statutory_due": f.due, "statutory_flagged_on": ""}); err != nil {

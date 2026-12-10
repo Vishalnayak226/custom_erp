@@ -655,6 +655,9 @@ func EnforceSaaSBilling() (int, error) {
 		}
 		list = append(list, d)
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	rows.Close()
 	moved := 0
 	for _, d := range list {
@@ -745,6 +748,9 @@ func ReconcileSaaSSubscriptions(ctx context.Context, withProvider bool) ([]SaaSD
 			return nil, err
 		}
 		tenants = append(tenants, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	var out []SaaSDrift

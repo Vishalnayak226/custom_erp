@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 
 	"wholeops_erp/db"
@@ -169,6 +170,9 @@ func handleMyPermissions(w http.ResponseWriter, r *http.Request) {
 		if canDelete {
 			deletable = append(deletable, d)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("handleMyPermissions: rows: %v", err)
 	}
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"role":         role,

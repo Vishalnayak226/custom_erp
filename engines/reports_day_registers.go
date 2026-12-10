@@ -127,6 +127,9 @@ func zReport(tenantID string, p map[string]string) ([]map[string]interface{}, er
 		_ = json.Unmarshal(raw, &t.data)
 		tills = append(tills, t)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	out := []map[string]interface{}{}
 	for _, t := range tills {

@@ -3,6 +3,7 @@ package engines
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"time"
@@ -647,6 +648,9 @@ func itemCodesForIDs(tenantID string, ids []string) []string {
 		if rows.Scan(&code) == nil && code != "" {
 			out = append(out, code)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("itemCodesForIDs: rows: %v", err)
 	}
 	return out
 }

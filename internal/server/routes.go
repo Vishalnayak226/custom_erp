@@ -563,6 +563,8 @@ func registerRoutes() {
 	http.HandleFunc("/api/v1/doc/{doctype}", apiMiddleware(handleGenericDoc))
 	http.HandleFunc("/api/v1/doc/{doctype}/{id}", apiMiddleware(handleGenericDoc))
 	http.HandleFunc("POST /api/v1/doc/{doctype}/{id}/reactivate", apiMiddleware(handleReactivateMasterDocument))
+	// 496.6: a value far from its own history, asked just before a save (a warning, never a refusal).
+	http.HandleFunc("POST /api/v1/unusual-values/check", apiMiddleware(handleDocUnusualCheck))
 	// Stage 139.3: which record type holds a document number (Ctrl+K, a scan).
 	http.HandleFunc("GET /api/v1/doc-find", apiMiddleware(handleDocFind))
 
@@ -890,8 +892,9 @@ func registerRoutes() {
 	http.HandleFunc("POST /api/v1/pos/loyalty/redemption/verify", apiMiddleware(moduleGate("crm_loyalty", handleVerifyPOSRedemption)))
 	http.HandleFunc("GET /api/v1/pos/loyalty/redemption/status", apiMiddleware(moduleGate("crm_loyalty", handlePOSRedemptionStatus)))
 	http.HandleFunc("GET /api/v1/pos/customer-context", apiMiddleware(handlePOSCustomerContext)) // Stage 73.3.2
+	http.HandleFunc("GET /api/v1/pos/bought-together", apiMiddleware(handlePOSBoughtTogether))   // 496.10
 	// Stage 73.2.7: till cash movements, handover, the drawer (handlers_pos_cash.go).
-	http.HandleFunc("POST /api/v1/pos/session/cash-movement", apiMiddleware(handlePOSCashMovement))
+	http.HandleFunc("POST /api/v1/pos/session/cash-movement", apiMiddleware(commandKeyed("pos.cash.movement", handlePOSCashMovement))) // 495.25
 	http.HandleFunc("POST /api/v1/pos/session/takeover", apiMiddleware(handlePOSSessionTakeover))
 	http.HandleFunc("GET /api/v1/pos/session/summary", apiMiddleware(handlePOSSessionSummary))
 	// Stage 73.2.5: hold and resume a bill (handlers_pos_held.go).
@@ -1438,6 +1441,7 @@ func registerRoutes() {
 	http.HandleFunc("GET /api/v1/pim/media/search", apiMiddleware(moduleGate("pim", handlePIMMediaSearch)))
 	http.HandleFunc("POST /api/v1/pim/assortment/bulk", apiMiddleware(moduleGate("pim", handleAssortmentBulk)))
 	http.HandleFunc("GET /api/v1/pim/markdown-calendar", apiMiddleware(moduleGate("pim", handleMarkdownCalendar)))
+	http.HandleFunc("POST /api/v1/pim/markdowns/aged-stock-drafts", apiMiddleware(moduleGate("pim", handleMarkdownAgedStockDrafts))) // 496.8
 	http.HandleFunc("GET /api/v1/pim/listing-drift", apiMiddleware(moduleGate("pim", handleListingDrift)))
 	// Channel Publishing (Stage 15.2; validation packs + diff preview Stage 26.4.7)
 	http.HandleFunc("POST /api/v1/pim/publish", apiMiddleware(moduleGate("pim", handlePIMPublish)))
@@ -1968,6 +1972,7 @@ func registerRoutes() {
 	http.HandleFunc("POST /api/v1/addons/{id}/revoke", apiMiddleware(handleAddonState("revoke")))
 	http.HandleFunc("POST /api/v1/addons/{id}/rollback", apiMiddleware(handleRollbackAddon))
 	http.HandleFunc("POST /api/v1/addons/{id}/handover", apiMiddleware(handleHandOverAddon))
+	http.HandleFunc("POST /api/v1/addons/{id}/secret", apiMiddleware(handleRenewAddonSecret)) // 370.18
 	http.HandleFunc("GET /api/v1/addons/{id}/export", apiMiddleware(handleExportAddon))
 	http.HandleFunc("GET /api/v1/addon-notes/{doctype}/{id}", apiMiddleware(handleListAddonNotes)) // 370.20
 	// Stage 38.8: the OpenAPI document, generated from the public route table

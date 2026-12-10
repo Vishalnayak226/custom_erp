@@ -27450,6 +27450,75 @@
       "number": "R5072"
     },
     {
+      "id": "store-sales-vs-usual",
+      "label": "Store sales vs the usual weekday",
+      "category": "Sales",
+      "module_key": "sales",
+      "columns": [
+        {
+          "key": "store",
+          "label": "Store",
+          "sensitive": false
+        },
+        {
+          "key": "day",
+          "label": "Day",
+          "sensitive": false
+        },
+        {
+          "key": "sales",
+          "label": "Sales",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "bills",
+          "label": "Bills",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "avg_bill",
+          "label": "Average bill",
+          "sensitive": false
+        },
+        {
+          "key": "usual",
+          "label": "Usual for the weekday",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "change_pct",
+          "label": "Change %",
+          "sensitive": false
+        },
+        {
+          "key": "check",
+          "label": "Check",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "date",
+          "label": "Day (blank: yesterday)",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "location",
+          "label": "Store",
+          "type": "text",
+          "required": false,
+          "multi": true
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R1037"
+    },
+    {
       "id": "print-template-coverage",
       "label": "Print template coverage",
       "category": "Admin",
@@ -52478,6 +52547,57 @@
       "has_drill_down": false,
       "has_control_totals": false,
       "number": "R5181"
+    },
+    {
+      "id": "needs-attention-today",
+      "label": "Needs attention today",
+      "category": "BI",
+      "module_key": "reports",
+      "columns": [
+        {
+          "key": "queue",
+          "label": "What",
+          "sensitive": false
+        },
+        {
+          "key": "store",
+          "label": "Store",
+          "sensitive": false
+        },
+        {
+          "key": "count",
+          "label": "How many",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "oldest",
+          "label": "Waiting since",
+          "sensitive": false
+        },
+        {
+          "key": "examples",
+          "label": "For example",
+          "sensitive": false
+        },
+        {
+          "key": "next_step",
+          "label": "Next step",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "location",
+          "label": "Store",
+          "type": "text",
+          "required": false,
+          "multi": true
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "number": "R9065"
     },
     {
       "id": "tds-form-140",

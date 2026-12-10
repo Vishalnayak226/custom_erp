@@ -158,6 +158,9 @@ func PartyPairSuggestions(tenantID string) ([]PairSuggestion, error) {
 			paired[c+"|"+v] = true
 		}
 	}
+	if err := prows.Err(); err != nil {
+		return nil, err
+	}
 	prows.Close()
 	out := []PairSuggestion{}
 	for _, c := range customers {

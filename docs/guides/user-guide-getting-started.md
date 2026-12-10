@@ -579,3 +579,15 @@ The bar closes by itself after 15 seconds, or with **×**.
 - **Saved views:** on a record list, type a search in the box above the table, then pick **Save this search as a view…** in the views drop-down beside it. Pick the view later to run the same search; **Delete this view** removes it. Views are yours and follow you to any computer. The drop-down also lists the searches saved for your role or for everyone. Administrators and Store Managers save one under **Save this search for** (pick **Everyone** or a role, then give it a name); they see every role's, with the role after its name, and only they can delete one.
 - **Ticked rows on a record list:** tick rows (or the box in the heading for the whole page; **Space** ticks the row you are on). A bar at the bottom right of the window shows how many are ticked (it floats there, so the list never moves), with **Export** (a CSV of the ticked rows), **Submit for approval** (where the list has that action) and **Delete**. Submit and Delete do up to 40 rows a run; anything that cannot be done is named in the message.
 - **Approvals:** on **My work → Approvals**, tick rows and click **Approve ticked** or **Reject ticked** (one reason for all, and a reason is required). The ticked rows go as one batch (340.1): each is checked again and decided exactly as if you had clicked its own button, and the message lists any not done - *changed* (edited after you opened the list: open it again), *decide alone*, or *already decided*. A retried click never decides anything twice. Some documents are never decided in a batch and have no tick box: manual journals, period reopens, write-offs, chart-of-accounts changes, credit releases, client removals, password resets and payment runs. Nor is one you raised, changed or sent for approval.
+
+
+### 3A.7 Save anyway? A value far from the usual (496.6)
+
+Just before a save, the ERP compares a few values with their own history. When one is far off, it asks **Save anyway?** and says why, for example *Line 1 (D00008): qty 500 - this vendor's last 10 POs for it had 20 to 60.* **OK** saves what you typed; **Cancel** takes you back to change it. It never stops a save.
+
+- **Purchase order, goods receipt, transfer, B2B sales invoice:** a line's quantity or rate outside all of its last 10 (this vendor's, customer's or receiving store's when there are at least three, else anyone's, in the last year) and more than three times the usual, or under a third of it.
+- **Vendor bill and expense claim:** the same vendor (or employee) and amount as another bill or claim within 7 days.
+- **Till:** a bill discount far above what you gave on your bills of the last 30 days (the store's bills while you have fewer than 20). Only while the till is online.
+- **Journal voucher:** an account you have not used in any of your journals, once you have made five.
+
+Your administrator can switch it off or change how far is far (admin guide B.3.0).

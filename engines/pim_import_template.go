@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"strings"
 	"wholeops_erp/db"
 )
@@ -262,6 +263,9 @@ func pimVariantParentPreflightKnown(tenantID string, docRows []map[string]interf
 				if rows.Scan(&id) == nil {
 					existing[id] = true
 				}
+			}
+			if err := rows.Err(); err != nil {
+				log.Printf("pimVariantParentPreflightKnown: rows: %v", err)
 			}
 			rows.Close()
 		}

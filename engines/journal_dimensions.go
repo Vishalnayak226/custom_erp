@@ -3,6 +3,7 @@ package engines
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
 	"wholeops_erp/db"
@@ -101,6 +102,9 @@ func loadJournalDimensionRules(schema string) []journalDimensionRule {
 		if rows.Scan(&r.kind, &r.from, &r.to, &r.dimension) == nil && r.from != "" {
 			out = append(out, r)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("loadJournalDimensionRules: rows: %v", err)
 	}
 	return out
 }

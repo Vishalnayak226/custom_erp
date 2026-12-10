@@ -106,6 +106,9 @@ func ReconcileBankStatement(tenantID, bankAccountID, userID string) (*BankReconc
 		drCr, _ := d["dr_cr"].(string)
 		lines = append(lines, bankStatementLineRow{ID: id, TxnDate: txnDate, Amount: amount, DrCr: drCr})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	// Load every not-yet-matched gl_posting on this account.
@@ -134,6 +137,9 @@ func ReconcileBankStatement(tenantID, bankAccountID, userID string) (*BankReconc
 		// statement's rupee amount in the same unit.
 		p.Debit, p.Credit = PaiseToRupees(debitPaise), PaiseToRupees(creditPaise)
 		postings = append(postings, p)
+	}
+	if err := postingRows.Err(); err != nil {
+		return nil, err
 	}
 	postingRows.Close()
 

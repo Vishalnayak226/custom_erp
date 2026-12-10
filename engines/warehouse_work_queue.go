@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -289,6 +290,9 @@ func closeWorkTasksForPutaway(tenantID, location, sku string, qty float64, userI
 		if rows.Scan(&o.id, &o.qty) == nil {
 			tasks = append(tasks, o)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("closeWorkTasksForPutaway: rows: %v", err)
 	}
 	rows.Close()
 	left := qty

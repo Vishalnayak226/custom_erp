@@ -322,6 +322,9 @@ func PreviewGSTR2B(tenantID, month string, raw []byte) (*GSTR2BImportResult, err
 			decided[h] = false
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	for _, l := range lines {
 		if _, ok := decided[l.hash()]; ok {
@@ -368,6 +371,9 @@ func ImportGSTR2B(tenantID, month string, raw []byte, userID string) (*GSTR2BImp
 		if rows.Scan(&b) == nil && json.Unmarshal(b, &m) == nil {
 			kept[strField(m, "line_hash")] = [2]string{strField(m, "decision"), strField(m, "decision_note")}
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	if _, err := tx.Exec(fmt.Sprintf(`UPDATE %s.documents SET deleted_at = CURRENT_TIMESTAMP WHERE doctype = $1 AND deleted_at IS NULL AND data->>'month' = $2`, schema), Gstr2bLineDoctype, month); err != nil {
@@ -435,6 +441,9 @@ func ReconcileGSTR2B(tenantID, month, userID string) (map[string]int, error) {
 			gstin: strField(m, "supplier_gstin"), name: strField(m, "supplier_name"), docType: strField(m, "doc_type"), number: strField(m, "doc_number"),
 			date: strField(m, "doc_date"), taxable: numFromInterface(m["taxable_value"]), igst: numFromInterface(m["igst"]), cgst: numFromInterface(m["cgst"]),
 			sgst: numFromInterface(m["sgst"]), cess: numFromInterface(m["cess"]), total: numFromInterface(m["total"])}})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 

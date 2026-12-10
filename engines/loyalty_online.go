@@ -92,6 +92,9 @@ func loyaltyOnlineOrderDelivered(tenantID, orderID string) error {
 		qty := int(numFromInterface(d["qty"]))
 		in.Lines = append(in.Lines, LoyaltyEarnLine{Sku: strField(d, "sku"), Qty: qty, Net: numFromInterface(d["unit_price"]) * float64(qty)})
 	}
+	if err := lines.Err(); err != nil {
+		return err
+	}
 	lines.Close()
 	plan, err := PlanLoyaltyEarn(tenantID, in)
 	if err != nil || plan.Total <= 0 {

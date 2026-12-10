@@ -68,3 +68,7 @@ Continues [Part 4: Finance, integrations and go-live](admin-guide-finance-integr
 - **Limits:** up to 1,000 rows and 8 MB a file. The same file with the same choices on the same day opens the first job.
 - **Audit:** starting a job logs `PURCHASE_JOB_STARTED` and making its transfer logs `PURCHASE_JOB_TRANSFER` (Settings → Audit Logs).
 - A new client starts with no jobs; a test-data reset clears them with the documents.
+
+#### B.3.13a-3 Like last time (496.9)
+
+A new PO, a B2B invoice and a bill with no PO have a **Like last time** button. It needs no setting: it reads the party's latest issued document through the person's own read right on that kind of document, and only fills the form; nothing is saved until the person saves.

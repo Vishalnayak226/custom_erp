@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"net/http"
 	"net/url"
@@ -491,6 +492,9 @@ func (run *swRun) index(doctype string) *swDocIndex {
 					idx.byText[v] = append(idx.byText[v], n)
 				}
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("index: rows: %v", err)
 		}
 	}
 	run.docs[doctype] = idx
@@ -1692,6 +1696,9 @@ func (run *swRun) grants() map[string]map[string]swGrant {
 			out[swNorm(role)][dt] = g
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("grants: rows: %v", err)
+	}
 	return out
 }
 
@@ -1708,6 +1715,9 @@ func (run *swRun) doctypeModules() map[string]string {
 		if rows.Scan(&name, &module) == nil {
 			out[name] = module
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("doctypeModules: rows: %v", err)
 	}
 	return out
 }

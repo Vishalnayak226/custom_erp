@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"sort"
 	"strings"
@@ -61,6 +62,9 @@ func loadReturnDispositionRules(q queryRower, schema string) returnRuleSet {
 		if rows.Scan(&raw) == nil && json.Unmarshal(raw, &d) == nil {
 			docs = append(docs, d)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("loadReturnDispositionRules: rows: %v", err)
 	}
 	rows.Close()
 	if len(docs) == 0 {
@@ -402,6 +406,9 @@ func draftPurchaseReturnTx(tx *sql.Tx, tenantID, schema, returnID string, rr map
 		if rows.Scan(&g) == nil {
 			grns = append(grns, g)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return "", "", "", err
 	}
 	rows.Close()
 	for _, g := range grns {

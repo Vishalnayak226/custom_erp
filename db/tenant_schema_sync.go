@@ -267,6 +267,9 @@ func SyncTenantSchemaTx(tx *sql.Tx, schema string) (TenantSchemaSyncReport, erro
 		}
 		addCols = append(addCols, c)
 	}
+	if err := cols.Err(); err != nil {
+		return rep, err
+	}
 	cols.Close()
 	for _, c := range addCols {
 		qt, qc := pq.QuoteIdentifier(c.table), pq.QuoteIdentifier(c.col)
@@ -363,6 +366,9 @@ func SyncTenantSchemaTx(tx *sql.Tx, schema string) (TenantSchemaSyncReport, erro
 			return rep, err
 		}
 		fcols = append(fcols, f)
+	}
+	if err := foreign.Err(); err != nil {
+		return rep, err
 	}
 	foreign.Close()
 	for _, f := range fcols {

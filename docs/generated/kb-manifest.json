@@ -2,7 +2,7 @@
   "schema_version": 1,
   "generator": "cmd/genkb",
   "generator_version": "stage48-v1",
-  "release": "0.41.0",
+  "release": "0.42.0",
   "scope": "repository registries; not deployed-release or tenant assurance",
   "schema": "source registries",
   "tenant": "none",
@@ -496,7 +496,7 @@
     },
     {
       "path": "internal/kb/content/articles/release-notes.html",
-      "sha256": "c747c5e11707e7cba895300482ae628df98cd2a8f82bae2066a763a16a6ff854",
+      "sha256": "0e6e72670c683d5eabbefb977ecbfab5d4366be1b73e79a97dbad6e89dec2915",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -532,7 +532,7 @@
     },
     {
       "path": "internal/kb/content/articles/report-catalog-5.html",
-      "sha256": "49fe61e0a8e0b2f48daef3d490dee825cf7cc42ec7ca8e518b69e42c57ba920e",
+      "sha256": "a9f3036b7335037368c09302b5626a8a5b147b9bf0a98c2eeba608d9d5e3649d",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -541,7 +541,7 @@
     },
     {
       "path": "internal/kb/content/articles/report-catalog.html",
-      "sha256": "fc168193f8488241aa51c52e4b21ca095488eba95cc8330a3fb77e5ebe8c5519",
+      "sha256": "ac986c8eed54bbd1d81af9a7d1896993b84cb6c482b756e3864a44d32edb7012",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -856,7 +856,7 @@
     },
     {
       "path": "internal/kb/content/index.json",
-      "sha256": "00c18fa2842d8369e638521f6d86082e4670f9a7ce3fcaa89ecb3ab73db7c022",
+      "sha256": "e14a24258a70a6d584922a1e4019e6bdd720991669430500e8e5562388266d12",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -865,7 +865,7 @@
     },
     {
       "path": "internal/kb/content/search.json",
-      "sha256": "f4467d451cec9eb76539a3c43112cb790a1ff6e6b281fb0debbd73650b05890c",
+      "sha256": "1a2b5a8cbb0082770ac8a76acccf301aee0ae04ce905e5ae39eb274ebb258734",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",

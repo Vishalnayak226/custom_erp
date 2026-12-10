@@ -158,7 +158,7 @@ var askTopicLabels = map[string]string{
 	"top": "Top sellers", "top_customers": "Top customers", "sales": "Sales", "margin": "Margin", "profit": "Profit",
 	"receivable": "Owed to us", "payable": "We owe", "returns": "Returns", "gst": "GST", "orders": "Orders",
 	"customers": "Customers", "industry": "Industry", "strategy": "Strategy", "search": "Reports", "help": "Help",
-	"tender": "Tender-wise sales",
+	"tender": "Tender-wise sales", "ai_report": "Report picked by AI",
 }
 
 // askFollowUps are the next questions offered under each kind of answer.
@@ -756,6 +756,12 @@ func AskQuestion(ctx context.Context, tenantID, role, userID, question string) (
 			}
 		}
 	}
+	// 496.12: still unread, the client's own AI key may pick a report (off
+	// unless the client switched it on).
+	var aiPick *askAIPick
+	if q.topic == "" {
+		aiPick = q.askAIPickReport(question)
+	}
 	if q.readAs != "" && !byModel {
 		a.Understood = append(a.Understood, AskChip{"Read as", q.readAs})
 	}
@@ -763,9 +769,13 @@ func AskQuestion(ctx context.Context, tenantID, role, userID, question string) (
 		a.Understood = append(a.Understood, AskChip{"Corrected", strings.Join(q.fixes, ", ")})
 	}
 	if q.topic == "" {
-		a.Hints = askHints(q.askParsed, today, q.stores, q.locs)
 		askRecordUnread(tenantID, question) // for Reports › Ask words (474.7)
-		q.topic = "search"
+		if aiPick != nil {
+			q.topic = "ai_report"
+		} else {
+			a.Hints = askHints(q.askParsed, today, q.stores, q.locs)
+			q.topic = "search"
+		}
 	}
 	a.Topic = q.topic
 	a.Understood = append(a.Understood, AskChip{"Topic", askTopicLabels[q.topic]})
@@ -817,6 +827,8 @@ func AskQuestion(ctx context.Context, tenantID, role, userID, question string) (
 		q.answerIndustry(a)
 	case "strategy":
 		q.answerStrategy(a)
+	case "ai_report":
+		q.answerAIPick(a, aiPick)
 	default:
 		q.answerSearch(a)
 	}

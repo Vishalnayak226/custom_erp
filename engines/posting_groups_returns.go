@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math/big"
 	"sort"
 	"strings"
@@ -137,6 +138,9 @@ func cartRevenueAccounts(tx *sql.Tx, schema, checkoutID string) map[string]int64
 		if rows.Scan(&a, &v) == nil {
 			out[a] = v
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("cartRevenueAccounts: rows: %v", err)
 	}
 	return out
 }

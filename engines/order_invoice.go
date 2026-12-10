@@ -101,6 +101,9 @@ func CreateSalesInvoiceFromOrder(tenantID, orderID, userID string) (string, erro
 				gstLines = append(gstLines, GSTLineInput{Sku: sku, Qty: int(billed), UnitRate: numFromInterface(line["unit_price"])})
 			}
 		}
+		if err := lineRows.Err(); err != nil {
+			return "", err
+		}
 		lineRows.Close()
 	}
 	total = round2(total - shortValue)

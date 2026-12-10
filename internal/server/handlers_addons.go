@@ -127,6 +127,17 @@ func handleHandOverAddon(w http.ResponseWriter, r *http.Request) {
 	apiAccessJSON(w, http.StatusOK, out)
 }
 
+// POST /api/v1/addons/{id}/secret - a new webhook signing secret, shown once (370.18).
+func handleRenewAddonSecret(w http.ResponseWriter, r *http.Request) {
+	tenantID, actor, _ := apiAccessActor(r)
+	secret, err := engines.RenewAddonWebhookSecret(tenantID, actor.UserID, r.PathValue("id"))
+	if err != nil {
+		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+		return
+	}
+	apiAccessJSON(w, http.StatusOK, map[string]string{"webhook_secret": secret})
+}
+
 // GET /api/v1/addons/{id}/export - the add-on's whole record, no secrets.
 func handleExportAddon(w http.ResponseWriter, r *http.Request) {
 	tenantID, _, _ := apiAccessActor(r)

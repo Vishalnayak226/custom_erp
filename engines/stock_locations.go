@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"regexp"
 	"sort"
 	"strings"
@@ -125,6 +126,9 @@ func atsPolicyFor(schema string) ATSPolicy {
 					p.DamagedSellable = sellable
 				}
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("atsPolicyFor: rows: %v", err)
 		}
 		rows.Close()
 	}
@@ -330,6 +334,9 @@ func storeStockLocations(schema, store string) ([]StockLocation, error) {
 		if rows.Scan(&c) == nil {
 			chosen[c] = true
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	kind := storeKind(schema, store)
@@ -636,6 +643,9 @@ func StockLocationBalances(tenantID, sku, store string) ([]LocationQty, error) {
 				custom[c] = n
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 		rows.Close()
 	}
 	out := []LocationQty{}
@@ -889,6 +899,9 @@ func stockItemNames(q queryer, schema string, skus []string) map[string]string {
 				out[code] = name
 			}
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("stockItemNames: rows: %v", err)
 	}
 	return out
 }

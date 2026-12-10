@@ -90,6 +90,9 @@ func RunProjectRevenue(tenantID, period string) ([]ProjectRevenueResult, error) 
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	out := []ProjectRevenueResult{}
 	for _, p := range projects {
@@ -134,6 +137,9 @@ func runProjectRevenueOne(tenantID, schema, project string, pd map[string]interf
 			if mrows.Scan(&raw) == nil && json.Unmarshal([]byte(raw), &m) == nil {
 				earned += RupeesToPaise(milestoneAmount(m, pd))
 			}
+		}
+		if err := mrows.Err(); err != nil {
+			return res, err
 		}
 		mrows.Close()
 	} else {

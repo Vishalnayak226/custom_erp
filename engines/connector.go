@@ -197,6 +197,9 @@ func buildChannelPayload(tenantID, itemCode, channelCode string, withImages bool
 			mappings = append(mappings, m)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	for _, m := range mappings {

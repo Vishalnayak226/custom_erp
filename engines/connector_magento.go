@@ -243,6 +243,9 @@ func pollMagentoChannels(schema string, since time.Time) {
 			channelCodes = append(channelCodes, code)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("pollMagentoChannels: rows: %v", err)
+	}
 	rows.Close()
 
 	tenantID, err := tenantIDForSchema(schema)

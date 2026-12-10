@@ -475,6 +475,9 @@ func runRangeByStoreReport(tenantID string, params map[string]string) ([]map[str
 			entries = append(entries, e)
 		}
 	}
+	if err := rs.Err(); err != nil {
+		return nil, err
+	}
 	rs.Close()
 	day := BusinessToday()
 	rows := []map[string]interface{}{}
@@ -502,6 +505,9 @@ func runRangeByStoreReport(tenantID string, params map[string]string) ([]map[str
 				return nil, err
 			}
 			rows = append(rows, map[string]interface{}{"store": e.target, "item": id, "name": name, "via": "Category " + e.category, "valid_from": e.from, "valid_to": e.to})
+		}
+		if err := ir.Err(); err != nil {
+			return nil, err
 		}
 		ir.Close()
 	}

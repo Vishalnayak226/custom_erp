@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"net/url"
@@ -2103,6 +2104,9 @@ func (b *bpRun) pool(d *bpDesign) []*bpPoolDesign {
 				if rows.Scan(&id, &attrs) == nil {
 					out = append(out, &bpPoolDesign{id: id, attrs: bpLower(bpPairs(attrs))})
 				}
+			}
+			if err := rows.Err(); err != nil {
+				log.Printf("pool: rows: %v", err)
 			}
 			rows.Close()
 		}

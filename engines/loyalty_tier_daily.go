@@ -63,6 +63,9 @@ func reevaluateLoyaltyTiersForSchema(schema string) int {
 			ids = append(ids, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("reevaluateLoyaltyTiersForSchema: rows: %v", err)
+	}
 	rows.Close()
 	changed := 0
 	for _, id := range ids {

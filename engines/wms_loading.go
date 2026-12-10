@@ -202,10 +202,16 @@ func CompleteLoadingTask(tenantID, loadingTaskID, userID string) error {
 	if err := EvaluatePreShipGate(tenantID, task); err != nil {
 		return err
 	}
-	if _, err := db.DB.Exec(fmt.Sprintf(
-		`UPDATE %s.documents SET data = data || jsonb_build_object('status', 'Loaded', 'loaded_by', $1::text), status = 'Loaded', updated_at = CURRENT_TIMESTAMP WHERE doctype = 'LoadingTask' AND id = $2`, schema),
-		userID, loadingTaskID); err != nil {
+	// 495.26: only a task still Loading moves, so of two clicks at once one
+	// completes it and the other is told, and the Load task is logged once.
+	res, err := db.DB.Exec(fmt.Sprintf(
+		`UPDATE %s.documents SET data = data || jsonb_build_object('status', 'Loaded', 'loaded_by', $1::text), status = 'Loaded', updated_at = CURRENT_TIMESTAMP WHERE doctype = 'LoadingTask' AND id = $2 AND status = 'Loading'`, schema),
+		userID, loadingTaskID)
+	if err != nil {
 		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("loading task %s is no longer Loading", loadingTaskID)
 	}
 	LogAuditEvent(tenantID, userID, "WMS_LOADING_COMPLETE", "SUCCESS", fmt.Sprintf("Loading task %s completed (%d cartons)", loadingTaskID, task.ScannedCartonCount))
 	LogCompletedWarehouseTask(tenantID, NewWarehouseTask{

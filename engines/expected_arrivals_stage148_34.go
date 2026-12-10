@@ -105,6 +105,9 @@ func ExpectedArrivals(tenantID, asOf string) ([]map[string]interface{}, error) {
 			docs = append(docs, doc{id, dt, d})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	names := map[string]string{}

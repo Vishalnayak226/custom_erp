@@ -139,6 +139,7 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/addons/{id}/revoke":                                  {LevelAdmin, "admin.api-credentials"},
 	"POST /api/v1/addons/{id}/rollback":                                {LevelAdmin, "admin.api-credentials"},
 	"POST /api/v1/addons/{id}/handover":                                {LevelAdmin, "admin.api-credentials"},
+	"POST /api/v1/addons/{id}/secret":                                  {LevelAdmin, "admin.api-credentials"}, // 370.18
 	"GET /api/v1/addons/{id}/export":                                   {LevelAdmin, "admin.api-credentials"},
 	"GET /api/v1/addon-notes/{doctype}/{id}":                           {LevelAuthenticated, "addons.notes"}, // 370.20: the record's own read rule applies
 	"DELETE /api/v1/admin/api-credentials/{id}":                        {LevelAdmin, "admin.api-credentials"},
@@ -280,6 +281,7 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/dashboards/custom/{id}/digest":                       {LevelAuthenticated, "reports.default"},
 	"GET /api/v1/dashboards/home":                                      {LevelAuthenticated, "reports.default"},
 	"GET /api/v1/doc/{doctype}/meta":                                   {LevelAuthenticated, "doc.default"},
+	"POST /api/v1/unusual-values/check":                                {LevelAuthenticated, "doc.default"}, // 496.6
 	"GET /api/v1/hsn/suggest":                                          {LevelAuthenticated, "doc.default"}, // Stage 66
 	"GET /api/v1/finance/fx-revaluation":                               {LevelAuthenticated, "finance.default"},
 	"GET /api/v1/finance/payment-proposal/{id}/payment-file":           {LevelAuthenticated, "finance.default"},
@@ -415,6 +417,7 @@ var routeCapabilities = map[string]RouteClassification{
 	"GET /api/v1/pim/product-groups/{id}/members":                      {LevelAuthenticated, "pim.default"},
 	"GET /api/v1/pim/listing-drift":                                    {LevelAuthenticated, "pim.default"},
 	"GET /api/v1/pim/markdown-calendar":                                {LevelAuthenticated, "pim.default"},
+	"POST /api/v1/pim/markdowns/aged-stock-drafts":                     {LevelAuthenticated, "pim.default"}, // 496.8
 	"GET /api/v1/pim/publish-log":                                      {LevelAuthenticated, "pim.default"},
 	"GET /api/v1/pim/publish-preview":                                  {LevelAuthenticated, "pim.default"},
 	"GET /api/v1/pim/publish/{jobID}":                                  {LevelAuthenticated, "pim.default"},
@@ -1068,6 +1071,7 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/pos/loyalty/redemption/verify":                    {LevelAuthenticated, "pos.default"},       // Stage 73.1.4
 	"GET /api/v1/pos/loyalty/redemption/status":                     {LevelAuthenticated, "pos.default"},       // Stage 73.1.4
 	"GET /api/v1/pos/customer-context":                              {LevelAuthenticated, "pos.default"},       // Stage 73.3.2
+	"GET /api/v1/pos/bought-together":                               {LevelAuthenticated, "pos.default"},       // 496.10
 	"POST /api/v1/pos/session/cash-movement":                        {LevelAuthenticated, "pos.default"},       // Stage 73.2.7
 	"POST /api/v1/pos/session/takeover":                             {LevelAuthenticated, "pos.default"},       // Stage 73.2.7
 	"GET /api/v1/pos/session/summary":                               {LevelAuthenticated, "pos.default"},       // Stage 73.2.7

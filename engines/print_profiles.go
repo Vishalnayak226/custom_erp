@@ -3,6 +3,7 @@ package engines
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"wholeops_erp/db"
 )
@@ -70,6 +71,9 @@ func ResolvePrintProfileFor(tenantID, txn, doctype, store, party, user string) *
 				CopyLabels: splitCopyLabels(strField(data, "copy_labels")), Paper: strField(data, "paper"),
 				TemplateID: strField(data, "template"), FooterText: strField(data, "footer_text"), ExtraPrints: strField(data, "extra_prints")}
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("ResolvePrintProfileFor: rows: %v", err)
 	}
 	return best
 }

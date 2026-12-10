@@ -1118,4 +1118,6 @@ var reportNumbers = map[string]string{
 	"meta-ads-performance":                                     "R6080",
 	"crm-lead-funnel":                                          "R6081",
 	"meta-campaign-sales":                                      "R6082",
+	"store-sales-vs-usual":                                     "R1037",
+	"needs-attention-today":                                    "R9065",
 }

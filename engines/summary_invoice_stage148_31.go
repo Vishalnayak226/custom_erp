@@ -3,6 +3,7 @@ package engines
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"sort"
 	"strings"
@@ -179,6 +180,9 @@ func wsLoadOrder(tenantID, schema, id string, data map[string]interface{}) *summ
 			o.lines = append(o.lines, SummaryChallanLine{Order: id, Sku: sku, Qty: billed, Instalment: strField(line, "instalments")})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("wsLoadOrder: rows: %v", err)
+	}
 	o.total = round2(numFromInterface(data["total_amount"]) - o.short + o.shipping)
 	o.interstate, o.basis = resolveOrderInterstate(tenantID, schema, id, o.location)
 	return o
@@ -219,6 +223,9 @@ func PreviewSummaryInvoices(tenantID, from, to, payerFilter string) (*SummaryPre
 		if json.Unmarshal(raw, &data) == nil && wholesaleSummaryPayer(tenantID, data) {
 			cands = append(cands, cand{id, data})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 

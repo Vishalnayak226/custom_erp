@@ -876,6 +876,9 @@ func VendorLinkAdminView(tenantID, poID string) (*VendorLinkAdmin, error) {
 		}
 		out.Proposals = append(out.Proposals, r)
 	}
+	if err := rs.Err(); err != nil {
+		return nil, err
+	}
 	rs.Close()
 	fs, err := db.DB.Query(fmt.Sprintf(`SELECT id, file_name, size_bytes, invoice_no, invoice_date, amount, status, created_at
 		FROM %s.vendor_po_files WHERE po_id = $1 ORDER BY id DESC LIMIT 50`, schema), poID)
@@ -895,6 +898,9 @@ func VendorLinkAdminView(tenantID, poID string) (*VendorLinkAdmin, error) {
 		}
 		f.At = vlFmtTime(at)
 		out.Files = append(out.Files, f)
+	}
+	if err := fs.Err(); err != nil {
+		return nil, err
 	}
 	fs.Close()
 	return out, nil

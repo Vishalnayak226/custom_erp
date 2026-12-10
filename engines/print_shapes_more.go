@@ -3,6 +3,7 @@ package engines
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"time"
@@ -148,6 +149,9 @@ func countSheetLines(tenantID, id string, _ map[string]interface{}) []map[string
 			out = append(out, map[string]interface{}{"bin": bin, "sku": sku, "item_name": printItemName(tenantID, sku), "counted": "", "counter": ""})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("countSheetLines: rows: %v", err)
+	}
 	return out
 }
 
@@ -284,6 +288,9 @@ func buildStatement(tenantID, txn, partyID string, d *PrintDocument) (string, er
 				es = append(es, entry{date: s.Date, doc: no, particulars: firstNonEmpty(s.Kind, "Receipt"), credit: s.Amount})
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return "", err
+		}
 		rows.Close()
 		// 140.12.7: the rest of the customer's account - advances (2640) and
 		// store credit (2650) taken, used and refunded, and till bills - so
@@ -316,6 +323,9 @@ func buildStatement(tenantID, txn, partyID string, d *PrintDocument) (string, er
 			}
 			es = append(es, e)
 		}
+		if err := sv.Err(); err != nil {
+			return "", err
+		}
 		sv.Close()
 		bills, err := db.DB.Query(fmt.Sprintf(`SELECT created_at, COALESCE(data->>'bill_number', id), COALESCE((data->>'amount_paid')::numeric, 0)
 			FROM %s.documents WHERE doctype = 'POSCart' AND status = 'Paid' AND deleted_at IS NULL AND data->>'customer_id' = $1 ORDER BY created_at`, schema), partyID)
@@ -331,6 +341,9 @@ func buildStatement(tenantID, txn, partyID string, d *PrintDocument) (string, er
 			}
 			day := at.Format("2006-01-02")
 			es = append(es, entry{date: day, doc: bill, particulars: "Till bill", debit: amount}, entry{date: day, doc: bill, particulars: "Paid at the till", credit: amount})
+		}
+		if err := bills.Err(); err != nil {
+			return "", err
 		}
 		bills.Close()
 	} else {
@@ -354,6 +367,9 @@ func buildStatement(tenantID, txn, partyID string, d *PrintDocument) (string, er
 			for _, s := range paid {
 				es = append(es, entry{date: s.Date, doc: no, particulars: firstNonEmpty(s.Kind, "Payment"), debit: s.Amount})
 			}
+		}
+		if err := rows.Err(); err != nil {
+			return "", err
 		}
 		rows.Close()
 	}

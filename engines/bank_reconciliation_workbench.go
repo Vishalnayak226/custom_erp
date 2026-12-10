@@ -367,6 +367,9 @@ func RuleMatchBankStatement(tenantID, bankAccountID string, rule BankMatchRule, 
 		l.date, _ = time.ParseInLocation("2006-01-02", fmt.Sprintf("%v", d["txn_date"]), time.Local)
 		lines = append(lines, l)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	type bookRow struct {
@@ -388,6 +391,9 @@ func RuleMatchBankStatement(tenantID, bankAccountID string, rule BankMatchRule, 
 			return nil, err
 		}
 		book = append(book, b)
+	}
+	if err := postRows.Err(); err != nil {
+		return nil, err
 	}
 	postRows.Close()
 
@@ -890,6 +896,9 @@ func GetBankReconciliationWorkbench(tenantID, bankAccountID, from, to string) (*
 		w.Counts[l.MatchStatus]++
 		w.Lines = append(w.Lines, l)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	// The book entries each matched line is paired with, for drill-back.
@@ -913,6 +922,9 @@ func GetBankReconciliationWorkbench(tenantID, bankAccountID, from, to string) (*
 			}
 			b.Debit, b.Credit = PaiseToRupees(debit), PaiseToRupees(credit)
 			byLine[lineID] = append(byLine[lineID], b)
+		}
+		if err := pr.Err(); err != nil {
+			return nil, err
 		}
 		pr.Close()
 		for i := range w.Lines {
@@ -950,6 +962,9 @@ func GetBankReconciliationWorkbench(tenantID, bankAccountID, from, to string) (*
 		}
 		s.NetPayout = PaiseToRupees(paise)
 		w.MarketplaceBatch = append(w.MarketplaceBatch, s)
+	}
+	if err := batchRows.Err(); err != nil {
+		return nil, err
 	}
 	batchRows.Close()
 	if w.MarketplaceBatch == nil {

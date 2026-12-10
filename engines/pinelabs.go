@@ -79,6 +79,9 @@ func GetPineLabsCredentials(tenantID string) ([]map[string]interface{}, error) {
 			creds = append(creds, row)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return creds, nil
 }
 
@@ -199,6 +202,9 @@ func ReconcilePineLabsTransactions(tenantID string) (map[string]interface{}, err
 		}
 		reconciled++
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	result := map[string]interface{}{
 		"reconciled": reconciled,
@@ -240,6 +246,9 @@ func ListPineLabsTransactions(tenantID string) ([]map[string]interface{}, error)
 				"created_at":     createdAt,
 			})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return txns, nil
 }

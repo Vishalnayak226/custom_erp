@@ -3,6 +3,7 @@ package engines
 import (
 	"errors"
 	"fmt"
+	"log"
 	"regexp"
 	"strings"
 	"time"
@@ -102,6 +103,9 @@ func apiCredentialPurposes(schema string) map[string]string {
 			out[id] = p
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("apiCredentialPurposes: rows: %v", err)
+	}
 	return out
 }
 
@@ -142,6 +146,9 @@ func SweepAgedAPICredentials(tenantID string) (int, error) {
 			return 0, err
 		}
 		all = append(all, c)
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
 	}
 	rows.Close()
 	revoked := 0

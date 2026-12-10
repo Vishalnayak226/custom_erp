@@ -2,6 +2,7 @@ package engines
 
 import (
 	"fmt"
+	"log"
 	"strings"
 
 	"wholeops_erp/db"
@@ -99,6 +100,9 @@ func cancelStaleReplenishTasks(tenantID, schema, locationCode string, want map[s
 		if rows.Scan(&id, &from, &to, &item) == nil && !want[from+"|"+to+"|"+item] {
 			stale = append(stale, id)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("cancelStaleReplenishTasks: rows: %v", err)
 	}
 	rows.Close()
 	for _, id := range stale {
@@ -205,6 +209,9 @@ func closeWorkTasksForMove(tenantID string, in BinMoveInput) {
 			tasks = append(tasks, o)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("closeWorkTasksForMove: rows: %v", err)
+	}
 	rows.Close()
 	left := float64(in.Qty)
 	for _, o := range tasks {
@@ -264,6 +271,9 @@ func completeWorkTasksForSource(tenantID, sourceType, sourceID, userID string) {
 		if rows.Scan(&id) == nil {
 			ids = append(ids, id)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("completeWorkTasksForSource: rows: %v", err)
 	}
 	rows.Close()
 	for _, id := range ids {

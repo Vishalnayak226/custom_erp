@@ -284,6 +284,9 @@ func GetPeriodCloseBoard(tenantID, periodID, role string) (*PeriodCloseBoard, er
 		}
 		byKey[t.Key] = t
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	b.AllSigned = true
 	for _, d := range periodCloseTaskList(schema, byKey) {
@@ -323,6 +326,9 @@ func GetPeriodCloseBoard(tenantID, periodID, role string) (*PeriodCloseBoard, er
 		}
 		b.Reopens = append(b.Reopens, s)
 	}
+	if err := reopenRows.Err(); err != nil {
+		return nil, err
+	}
 	reopenRows.Close()
 
 	logRows, err := db.DB.Query(fmt.Sprintf(`
@@ -338,6 +344,9 @@ func GetPeriodCloseBoard(tenantID, periodID, role string) (*PeriodCloseBoard, er
 			return nil, err
 		}
 		b.Log = append(b.Log, e)
+	}
+	if err := logRows.Err(); err != nil {
+		return nil, err
 	}
 	if b.Reopens == nil {
 		b.Reopens = []PeriodReopenSummary{}
@@ -559,6 +568,9 @@ func requireSignedCloseTasks(tx *sql.Tx, schema, periodID string, round int) err
 		}
 		open = append(open, title)
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	if len(open) > 0 {
 		return &ValidationError{Code: "FIN-0501", Message: fmt.Sprintf("cannot close: %d close task(s) not signed off - %s", len(open), strings.Join(open, ", "))}
 	}
@@ -705,6 +717,9 @@ func ApplyApprovedPeriodReopen(tenantID, requestID, approverUserID string) error
 			if closeTaskInArea(schema, p.key, area) {
 				priors = append(priors, p)
 			}
+		}
+		if err := taskRows.Err(); err != nil {
+			return err
 		}
 		taskRows.Close()
 		resetKeys := []string{}

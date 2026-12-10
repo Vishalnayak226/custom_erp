@@ -195,9 +195,11 @@ func callsAuditActor(fd *ast.FuncDecl) bool {
 // log (406.5) are the ones the Activity and Audit trail reports leave out as
 // bookkeeping: the migration's two lists and activityNoise stay one list.
 // ReportExportJob is the one difference: asking for an export is logged (the
-// Audit trail's "Exported"), its progress is not.
+// Audit trail's "Exported"), its progress is not. It reads the trigger's
+// newest definition (502.1 hides secret fields); a later migration that
+// replaces the function again moves this path to itself.
 func TestAuditLogTypesMatchTheTrigger(t *testing.T) {
-	raw, err := os.ReadFile("../db/migrations/migrations_stage406_2_audit_every_record_change.sql")
+	raw, err := os.ReadFile("../db/migrations/migrations_stage502_1_audit_hides_secrets.sql")
 	if err != nil {
 		t.Fatal(err)
 	}

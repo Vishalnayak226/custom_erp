@@ -217,6 +217,9 @@ func PreviewTallyOpening(tenantID, csvText, asOn string) (*TallyOpeningPreview, 
 			byName[strings.ToLower(strings.TrimSpace(name))] = code
 		}
 	}
+	if err := gr.Err(); err != nil {
+		return nil, err
+	}
 	gr.Close()
 
 	// Trial balance: aggregate by ERP account.

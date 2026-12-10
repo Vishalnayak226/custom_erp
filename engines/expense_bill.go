@@ -553,6 +553,9 @@ func reverseExpenseBill(tenantID, billID string) (handled bool, err error) {
 			l.debits[account] += credit
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return true, err
+	}
 	rows.Close()
 	for _, key := range keys {
 		l := byKey[key]

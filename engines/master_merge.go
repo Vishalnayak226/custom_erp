@@ -387,6 +387,9 @@ func UnmergeMasters(tenantID, mergeRecordID, actor string) (*MasterMergeResult, 
 		}
 		list = append(list, m)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	lineFields := map[string]bool{} // doctype.field of every JSONTable: its rows hold whole JSON values
 	lf, err := tx.Query(fmt.Sprintf(`SELECT doctype_name || '.' || fieldname FROM %s.doctype_fields WHERE fieldtype = 'JSONTable'`, schema))
@@ -400,6 +403,9 @@ func UnmergeMasters(tenantID, mergeRecordID, actor string) (*MasterMergeResult, 
 			return nil, err
 		}
 		lineFields[k] = true
+	}
+	if err := lf.Err(); err != nil {
+		return nil, err
 	}
 	lf.Close()
 	for _, m := range list {

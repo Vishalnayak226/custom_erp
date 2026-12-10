@@ -340,6 +340,7 @@ function clearPOSTillState() {
   if (tillBody) tillBody.classList.remove('hidden');
   const errorEl = document.getElementById('pos-scan-error');
   if (errorEl) errorEl.classList.add('hidden');
+  document.getElementById('pos-together')?.classList.add('hidden'); // 496.10
   const tendered = document.getElementById('pos-cash-tendered');
   if (tendered) tendered.value = '';
   const customerHidden = document.getElementById('pos-customer');
@@ -764,6 +765,11 @@ async function addResolvedItemToPOSCart(sku, name, scanned, designNo) {
   if (skuInput) { skuInput.value = ''; skuInput.focus(); }
   if (errorEl) errorEl.classList.add('hidden');
   renderPOSCartTable();
+  // 496.10: items often bought with this one, as chips under the scan box - asked after the line is on the bill.
+  if (!existing && posSuggestOn()) {
+    import('./pos-suggest-more.js' + new URL(import.meta.url).search)
+      .then(m => m.showBoughtTogether(sku, posLocation, () => posCart.map(l => l.sku), addResolvedItemToPOSCart)).catch(() => {});
+  }
 }
 
 // Stage 53.8: the +/- steppers. A counter is operated with one hand and often
@@ -1360,6 +1366,12 @@ async function submitPOSCheckoutInner() {
       packaging_overrides: Object.values(posPackagingOverrides).map(o => ({ sku: o.sku, group: o.group, component: o.component, reason: o.reason })),
       items: cartItems
     };
+    // 496.6: a bill discount far above this cashier's usual asks first. Online
+    // only: an offline sale is never held up by a question.
+    if (navigator.onLine && Number(checkoutPayload.discount_pct) > 0) {
+      const { confirmUnusual } = await import('./unusual-check.js' + new URL(import.meta.url).search);
+      if (!await confirmUnusual('POSCart', { location: checkoutPayload.location, manual_discount_pct: checkoutPayload.discount_pct })) return;
+    }
     let res;
     if (posGiftCardTenders.length || posExchange) {
       // Stage 72.8: a gift card sale is online only - it is never queued, so a
@@ -1668,6 +1680,7 @@ function freezePOSTill(sale) {
 // every sale would be exactly the busywork 53.9 removed.
 function startNewPOSSale() {
   posCompletedSale = null;
+  document.getElementById('pos-together')?.classList.add('hidden'); // 496.10
   const panel = document.getElementById('pos-completed-sale');
   if (panel) { panel.classList.add('hidden'); panel.innerHTML = ''; }
   const tillBody = document.getElementById('pos-till-body');

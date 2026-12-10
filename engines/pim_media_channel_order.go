@@ -122,6 +122,9 @@ func SetChannelImageOrder(tenantID, userID, item, channel string, ids []string) 
 		_ = json.Unmarshal(raw, &m)
 		all = append(all, row{id, m})
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	rows.Close()
 	position := map[string]int{}
 	for i, id := range ids {

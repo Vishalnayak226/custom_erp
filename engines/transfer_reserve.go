@@ -3,6 +3,7 @@ package engines
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"wholeops_erp/db"
 )
 
@@ -64,6 +65,9 @@ func releaseTransferReservationTx(tx *sql.Tx, schema, transferID string) error {
 			return err
 		}
 		gone = append(gone, h)
+	}
+	if err := rows.Err(); err != nil {
+		return err
 	}
 	rows.Close()
 	for _, h := range gone {
@@ -180,6 +184,9 @@ func cockpitStaleTransferHolds(tenantID, schema, locationCode string) []StaleTra
 		if rows.Scan(&h.TransferID, &h.Location, &h.Qty, &h.Days) == nil {
 			out = append(out, h)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("cockpitStaleTransferHolds: rows: %v", err)
 	}
 	return out
 }

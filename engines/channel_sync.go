@@ -550,6 +550,9 @@ func RunScheduledChannelSyncs(ctx context.Context, tenantID string) {
 			channels = append(channels, c)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("RunScheduledChannelSyncs: rows: %v", err)
+	}
 	rows.Close()
 	for _, channel := range channels {
 		cfg, cfgErr := LoadChannelRuntimeConfig(tenantID, channel)

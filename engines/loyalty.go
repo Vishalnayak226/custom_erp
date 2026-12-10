@@ -171,6 +171,9 @@ func GetLoyaltyLedger(tenantID, customerID string) ([]LoyaltyLedgerEntry, error)
 		}
 		results = append(results, e)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return results, nil
 }
 

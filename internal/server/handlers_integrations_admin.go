@@ -610,6 +610,9 @@ func handleListTenants(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, t)
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("handleListTenants: rows: %v", err)
+	}
 	_ = json.NewEncoder(w).Encode(out)
 }
 
@@ -658,6 +661,9 @@ func handleTenantUsage(w http.ResponseWriter, r *http.Request) {
 		}
 		refs = append(refs, t)
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("handleTenantUsage: rows: %v", err)
+	}
 	rows.Close()
 
 	inFlight := tenantConcurrency.snapshot()
@@ -682,6 +688,9 @@ func handleTenantUsage(w http.ResponseWriter, r *http.Request) {
 				if limitRows.Scan(&key, &val) == nil {
 					row.ConfiguredLimits[key] = val
 				}
+			}
+			if err := limitRows.Err(); err != nil {
+				log.Printf("handleTenantUsage: rows: %v", err)
 			}
 			limitRows.Close()
 		}

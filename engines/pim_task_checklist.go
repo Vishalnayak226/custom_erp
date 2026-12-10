@@ -176,6 +176,9 @@ func ListPIMChecklistTasks(tenantID, actor string) ([]PIMChecklist, error) {
 			ids = append(ids, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	out := make([]PIMChecklist, 0, len(ids))
 	for _, id := range ids {

@@ -140,20 +140,6 @@ func fetchAssetData(tenantID, assetID string) (data map[string]interface{}, stat
 	return data, status, nil
 }
 
-func saveAssetData(tenantID, assetID, newStatus string, data map[string]interface{}) error {
-	schema, err := db.GetTenantSchema(tenantID)
-	if err != nil {
-		return err
-	}
-	data["status"] = newStatus
-	marshaled, err := json.Marshal(data)
-	if err != nil {
-		return err
-	}
-	_, err = db.DB.Exec(fmt.Sprintf(`UPDATE %s.documents SET data = $1, status = $2, updated_at = CURRENT_TIMESTAMP WHERE doctype = 'Asset' AND id = $3`, schema), marshaled, newStatus, assetID)
-	return err
-}
-
 // CapitalizeAsset moves an asset from Draft to Capitalised: sets the
 // capitalisation date (today, if not already set - MB 16.1 explicitly notes
 // this may differ from the invoice date) and posts the acquisition GL
@@ -228,20 +214,41 @@ func CapitalizeAssetWithLife(tenantID, assetID string, usefulLifeYears float64) 
 
 // TransferAsset moves a Capitalised asset between locations/custodians and
 // logs it to the audit trail (MB 16.1's "Transfer" requirement).
+//
+// 495.27: the asset row is locked as disposal and depreciation lock it, and
+// only location and custodian change, so a transfer racing either one can
+// neither put a disposed asset back to Capitalised nor drop their figures.
 func TransferAsset(tenantID, assetID, newLocation, newCustodian, actorUsername string) error {
-	data, status, err := fetchAssetData(tenantID, assetID)
+	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
+		return err
+	}
+	tx, err := db.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var dataStr, status string
+	if err := tx.QueryRow(fmt.Sprintf(`SELECT data, status FROM %s.documents WHERE doctype = 'Asset' AND id = $1 FOR UPDATE`, schema), assetID).Scan(&dataStr, &status); err != nil {
 		return fmt.Errorf("asset not found: %v", err)
 	}
 	if status != "Capitalised" {
 		return &ValidationError{Code: "ASSET-0270", Message: fmt.Sprintf("only a Capitalised asset can be transferred (current status: %s)", status)}
 	}
+	var data map[string]interface{}
+	if err := json.Unmarshal([]byte(dataStr), &data); err != nil {
+		return err
+	}
 	oldLocation, _ := data["location"].(string)
 	oldCustodian, _ := data["custodian"].(string)
-	data["location"] = newLocation
-	data["custodian"] = newCustodian
-
-	if err := saveAssetData(tenantID, assetID, status, data); err != nil {
+	if err := SetAuditActorTx(tx, actorUsername); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(fmt.Sprintf(`UPDATE %s.documents SET data = data || jsonb_build_object('location', $1::text, 'custodian', $2::text), updated_at = CURRENT_TIMESTAMP WHERE doctype = 'Asset' AND id = $3`, schema),
+		newLocation, newCustodian, assetID); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
 		return err
 	}
 	LogAuditEvent(tenantID, actorUsername, "ASSET_TRANSFER", "SUCCESS",

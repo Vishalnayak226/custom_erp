@@ -112,6 +112,9 @@ func main() {
 			targets = append(targets, u)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("main: rows: %v", err)
+	}
 	rows.Close()
 
 	if len(targets) == 0 {

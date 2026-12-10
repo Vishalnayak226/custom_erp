@@ -150,6 +150,9 @@ func netEmployeeAdvancesTx(tx *sql.Tx, schema, employeeID string, duePaise int64
 			advs = append(advs, adv{id, d})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	rows.Close()
 	var cleared int64
 	for _, a := range advs {

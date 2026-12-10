@@ -217,6 +217,9 @@ func CalculateVendorRebates(tenantID, userID, from, to, vendorRef string) ([]Ven
 			terms[vid] = t
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	if termErr != nil && len(terms) == 0 {
 		return nil, termErr
@@ -283,6 +286,9 @@ func rebateVendorTotals(schema, from, to string) (taxable, notes map[string]int6
 			taxable[v] += RupeesToPaise(amt) - RupeesToPaise(gst)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
 	rows.Close()
 	rows, err = db.DB.Query(fmt.Sprintf(`SELECT COALESCE(NULLIF(data->>'vendor_id',''), data->>'vendor', ''), COALESCE(NULLIF(data->>'amount','')::numeric, 0)
 		FROM %s.documents WHERE doctype = 'DebitNote' AND status = 'Posted' AND deleted_at IS NULL AND COALESCE(data->>'basis','') <> 'vendor_rebate'
@@ -300,6 +306,9 @@ func rebateVendorTotals(schema, from, to string) (taxable, notes map[string]int6
 		if v := canon(ref); v != "" {
 			notes[v] += RupeesToPaise(amt)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
 	}
 	return taxable, notes, nil
 }

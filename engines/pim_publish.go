@@ -241,6 +241,9 @@ func mediaRuleExceptionMin(schema, itemCode, channelCode string) (int, bool) {
 			best, found = int(n), true
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("mediaRuleExceptionMin: rows: %v", err)
+	}
 	return best, found
 }
 
@@ -478,6 +481,9 @@ func processPublishQueue(schema string) {
 		if err := rows.Scan(&j.id, &j.itemCode, &j.channelCode, &j.hash); err == nil {
 			jobs = append(jobs, j)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("processPublishQueue: rows: %v", err)
 	}
 	rows.Close()
 

@@ -29,7 +29,7 @@ async function renderExpenseBillsView() {
       <thead><tr><th>Account</th><th>Note</th><th class="num">Amount</th><th class="num">GST %</th><th>GST credit</th><th>Cost centre</th><th>CWIP asset</th><th></th></tr></thead>
       <tbody id="eb-lines"></tbody>
     </table></div>
-    <div class="s-8a77e5"><button class="btn" id="eb-add">Add line</button></div>
+    <div class="s-8a77e5"><button class="btn" id="eb-add">Add line</button> <button class="btn btn-outline" id="eb-like">Like last time</button></div>
     <div id="eb-total" class="s-56f435"></div>
     <div id="eb-error" class="login-error hidden s-56f435"></div>
     <div class="s-56f435"><button class="btn btn-primary" id="eb-save">Save bill</button></div>`;
@@ -86,6 +86,24 @@ async function renderExpenseBillsView() {
   };
   addLine();
   form.querySelector('#eb-add').addEventListener('click', addLine);
+  // 496.9: Like last time - this vendor's latest bill with no PO: its lines (account, note, amount, GST, cost centre).
+  form.querySelector('#eb-like').addEventListener('click', async () => {
+    const { likeLastTime, linesOf } = await import('./like-last-time.js' + new URL(import.meta.url).search);
+    const last = await likeLastTime({ doctype: 'VendorInvoice', field: 'vendor_id', party: form.querySelector('#eb-vendor').value, partyLabel: 'vendor',
+      hasLines: lines().some(l => l.account || l.amount), keep: b => b.bill_kind === 'Expense' });
+    if (!last) return;
+    const old = linesOf(last.expense_lines);
+    if (!old.length) return;
+    body.innerHTML = '';
+    old.forEach(l => {
+      addLine();
+      const tr = body.lastElementChild;
+      const set = (k, val) => { const el = tr.querySelector(`[data-f="${k}"]`); if (el && val != null && val !== '') el.value = String(val); };
+      set('account', l.account); set('description', l.description); set('amount', (Number(l.net_paise) || 0) / 100);
+      set('gst_rate', l.gst_rate); set('itc', l.blocked ? 'Blocked' : ''); set('cost_center', l.cost_center);
+    });
+    total();
+  });
   form.querySelector('#eb-date').value = localISODate(new Date());
   if (typeof attachLinkTypeahead === 'function') {
     attachLinkTypeahead(form.querySelector('#eb-vendor'), 'Vendor');
@@ -98,6 +116,9 @@ async function renderExpenseBillsView() {
     err.classList.add('hidden');
     const payload = { vendor_id: form.querySelector('#eb-vendor').value.trim(), invoice_number: form.querySelector('#eb-number').value.trim(),
       invoice_date: form.querySelector('#eb-date').value, linked_po_id: form.querySelector('#eb-po').value.trim(), lines: lines() };
+    // 496.6: the same vendor and amount as another bill this week asks first.
+    const { confirmUnusual } = await import('./unusual-check.js' + new URL(import.meta.url).search);
+    if (!await confirmUnusual('VendorInvoice', payload)) return;
     const btn = save;
     btn.disabled = true;
     try {

@@ -710,6 +710,9 @@ func POOverdueLines(tenantID, asOf string) ([]map[string]interface{}, error) {
 			pos = append(pos, po{id, d})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	names := map[string]string{}

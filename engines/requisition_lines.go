@@ -241,6 +241,9 @@ func CombineRequisitionLines(tenantID, userID, vendor, storeFilter string) (*Com
 		}
 		ids = append(ids, id)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	tx, err := db.DB.Begin()

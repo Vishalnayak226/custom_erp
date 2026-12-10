@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math/big"
 	"sort"
 	"strings"
@@ -288,6 +289,9 @@ func ControlAccounts(q rowsQueryer, schema, base string) []string {
 		if rows.Scan(&a) == nil {
 			out = append(out, a)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("ControlAccounts: rows: %v", err)
 	}
 	return out
 }

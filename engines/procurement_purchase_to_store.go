@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"sort"
 	"strconv"
@@ -206,6 +207,9 @@ func purchaseJobNames(schema string, vendors, locations []string) map[string]str
 		if rows.Scan(&doctype, &id, &name) == nil {
 			out[doctype+":"+id] = name
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("purchaseJobNames: rows: %v", err)
 	}
 	return out
 }
@@ -602,6 +606,9 @@ func ListPurchaseJobs(tenantID string) ([]*PurchaseJob, error) {
 				pos[id] = s
 			}
 		}
+		if err := prow.Err(); err != nil {
+			return nil, err
+		}
 		prow.Close()
 	}
 	tos := map[string]string{}
@@ -612,6 +619,9 @@ func ListPurchaseJobs(tenantID string) ([]*PurchaseJob, error) {
 			if trow.Scan(&id, &status) == nil {
 				tos[strings.SplitN(id, "/", 2)[0]] = status // the latest wave
 			}
+		}
+		if err := trow.Err(); err != nil {
+			return nil, err
 		}
 		trow.Close()
 	}

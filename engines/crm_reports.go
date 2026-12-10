@@ -411,6 +411,9 @@ func GetCRMDashboard(tenantID string) (*CRMDashboard, error) {
 				d.MessagesMonth[s] = n
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 		rows.Close()
 	}
 	_ = db.DB.QueryRow(fmt.Sprintf(`SELECT COUNT(*) FROM %s.crm_campaign_runs WHERE status IN ('Running', 'Scheduled') AND test = FALSE`, schema)).Scan(&d.CampaignsLive)

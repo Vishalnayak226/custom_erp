@@ -3,6 +3,7 @@ package engines
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 	"wholeops_erp/db"
@@ -134,6 +135,9 @@ func ResolvePostingAccounts(tenantID, event string, ctx PostingContext, defaultD
 		if score > bestScore || (score == bestScore && from > bestFrom) {
 			best, bestScore, bestFrom, bestData = firstNonEmpty(strField(data, "code"), id), score, from, data
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("ResolvePostingAccounts: rows: %v", err)
 	}
 	if bestData != nil {
 		if a := strings.TrimSpace(strField(bestData, "debit_account")); a != "" {

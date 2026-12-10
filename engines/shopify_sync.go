@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"time"
@@ -259,6 +260,9 @@ func ShopifyChannels(tenantID string) []string {
 			out = append(out, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("ShopifyChannels: rows: %v", err)
+	}
 	return out
 }
 
@@ -486,6 +490,9 @@ func PublishToShopify(ctx context.Context, tenantID, channel string, codes []str
 				codes = append(codes, c)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return res, err
+		}
 		rows.Close()
 		if len(codes) > shopifyPublishBatch {
 			res.Left = len(codes) - shopifyPublishBatch
@@ -598,6 +605,9 @@ func publishShopifyOne(ctx context.Context, tenantID, schema, channel string, s 
 				in.ProductGID = firstNonEmpty(in.ProductGID, p)
 				linked[sku] = v
 			}
+		}
+		if err := rows.Err(); err != nil {
+			return 0, false, err
 		}
 		rows.Close()
 	}
@@ -1306,6 +1316,9 @@ func applyShopifyOrderChange(ctx context.Context, tenantID, schema, channel, ord
 			lineOf[sku] = id
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return action, err
+	}
 	rows.Close()
 	var changes []OrderLineChange
 	var described []string
@@ -1620,6 +1633,9 @@ func queueShopifyShipments(tenantID, schema, orderID string) {
 		}
 		queueShopifyStatus(tenantID, schema, orderID, "Shipped", carrier, tracking, items, "ship:"+taskID)
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("queueShopifyShipments: rows: %v", err)
+	}
 }
 
 // queueShopifyRTO marks a booking's order RTO in Shopify.
@@ -1831,6 +1847,9 @@ func GetShopifyOverview(tenantID, channel string) (ShopifyOverview, error) {
 			if rows.Scan(&r.Operation, &r.Status, &r.Processed, &r.Failed, &r.Error, &r.At) == nil {
 				ov.Runs = append(ov.Runs, r)
 			}
+		}
+		if err := rows.Err(); err != nil {
+			return ShopifyOverview{}, err
 		}
 		rows.Close()
 	}

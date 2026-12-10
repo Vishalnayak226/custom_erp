@@ -134,6 +134,9 @@ func catStockValuationControls(tenantID string, p map[string]string, rows []map[
 			locs = append(locs, loc)
 		}
 	}
+	if err := locRows.Err(); err != nil {
+		return nil, err
+	}
 	locRows.Close()
 	for _, loc := range locs {
 		for sku, n := range vendorHeldBySKU(tx, schema, loc) {

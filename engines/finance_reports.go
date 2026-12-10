@@ -85,6 +85,9 @@ func GetProfitAndLoss(tenantID, startDate, endDate string, filters ...FinancialR
 			"account_code": code, "account_name": name, "account_type": atype, "amount": amount,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	out = append(out, map[string]interface{}{
 		"account_code": "", "account_name": "Net Profit", "account_type": "Summary",
 		"amount": totalRevenue - totalExpense,
@@ -231,6 +234,9 @@ func GetCashFlowStatement(tenantID, startDate, endDate string) ([]map[string]int
 		f.in += in
 		f.out += out
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	var out []map[string]interface{}
 	netChange := 0.0
@@ -292,6 +298,9 @@ func GetCustomerLedgerReport(tenantID, customerFilter string) ([]map[string]inte
 			"total_amount": totalAmount, "status": status, "created_at": createdAt,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if out == nil {
 		out = []map[string]interface{}{}
 	}
@@ -340,6 +349,9 @@ func GetTaxLedgerReport(tenantID, startDate, endDate string) ([]map[string]inter
 			"document_id": docID, "debit": PaiseToRupees(debitPaise), "credit": PaiseToRupees(creditPaise), "created_at": createdAt,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if out == nil {
 		out = []map[string]interface{}{}
 	}
@@ -385,6 +397,9 @@ func GetStatutoryGLExport(tenantID, startDate, endDate string) ([]map[string]int
 			"debit": PaiseToRupees(debitPaise), "credit": PaiseToRupees(creditPaise), "created_at": createdAt,
 			"posted_by": glPostedByLabel(postedBy), "source_command": sourceCommand.String,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	if out == nil {
 		out = []map[string]interface{}{}
@@ -438,6 +453,9 @@ func financialStatementDrillDown(tenantID, accountCode, startDate, endDate strin
 			"debit": PaiseToRupees(debitPaise), "credit": PaiseToRupees(creditPaise), "created_at": createdAt,
 			"posted_by": glPostedByLabel(postedBy),
 		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	if out == nil {
 		out = []map[string]interface{}{}

@@ -54,6 +54,9 @@ func ProvisionSortSlots(tenantID, station string, numSlots int, userID string) (
 			existing = append(existing, n)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	rows.Close()
 	have := map[int]bool{}
 	for _, n := range existing {

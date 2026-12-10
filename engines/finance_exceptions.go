@@ -328,6 +328,9 @@ func RunAccountingExceptionScan(tenantID string) (*AccountingExceptionScan, erro
 			closed = append(closed, key)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	if res.Resolved, err = resolveExceptions(schema, tenantID, closed, "cleared"); err != nil {
 		return nil, err
@@ -361,6 +364,9 @@ func resolveAddedAccountExceptions(schema, tenantID string) (int, error) {
 			return 0, err
 		}
 		keys = append(keys, key)
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
 	}
 	rows.Close()
 	return resolveExceptions(schema, tenantID, keys, "account added")
@@ -671,6 +677,9 @@ func escalateOverdueExceptions(schema, tenantID string, errs *[]string) (int, er
 			return 0, err
 		}
 		due = append(due, id)
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
 	}
 	rows.Close()
 	n := 0

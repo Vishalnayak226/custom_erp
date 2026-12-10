@@ -82,6 +82,9 @@ func GetStorageBillingReport(tenantID, ownerID, start, end string) ([]StorageBil
 		}
 		rates = append(rates, r)
 	}
+	if err := rateRows.Err(); err != nil {
+		return nil, err
+	}
 	rateRows.Close()
 
 	out := []StorageBillingReportRow{}

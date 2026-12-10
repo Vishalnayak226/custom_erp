@@ -241,6 +241,9 @@ func GetSLABreaches(tenantID string, thresholdMinutes float64) ([]SLABreachRepor
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	return reports, nil
 }

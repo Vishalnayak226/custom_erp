@@ -359,6 +359,9 @@ func checkCustody(schema string) (bool, float64, string, error) {
 			pool[sku+"@"+loc] = n
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return false, 0, "", err
+	}
 	rows.Close()
 	open := map[string]int{}
 	r2, err := db.DB.Query(fmt.Sprintf(`SELECT data FROM %s.documents WHERE doctype = 'DeliveryChallan' AND deleted_at IS NULL AND status IN ('Dispatched', 'Partly Returned')`, schema))
@@ -379,6 +382,9 @@ func checkCustody(schema string) (bool, float64, string, error) {
 		for _, b := range bal {
 			open[b.SKU+"@"+strField(data, "location")] += b.Open()
 		}
+	}
+	if err := r2.Err(); err != nil {
+		return false, 0, "", err
 	}
 	r2.Close()
 	var off []string

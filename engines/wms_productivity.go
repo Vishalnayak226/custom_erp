@@ -116,6 +116,9 @@ func GetLaborProductivity(tenantID, start, end string) ([]LaborProductivity, err
 		}
 		out = append(out, p)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 

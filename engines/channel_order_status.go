@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strconv"
 	"time"
 
@@ -132,6 +133,9 @@ func queueChannelShipments(tenantID, schema, orderID string) {
 		if _, err := EnqueueJob(tenantID, channelShipmentJobType, payload, "channel:"+orderID+":ship:"+taskID); err != nil {
 			LogSystemError(tenantID, "", "WARN", "channel.shipment", fmt.Sprintf("order %s: shipment %s not queued: %v", orderID, taskID, err), "")
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("queueChannelShipments: rows: %v", err)
 	}
 }
 

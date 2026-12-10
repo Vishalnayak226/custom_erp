@@ -108,6 +108,9 @@ func GetRFMSegmentation(tenantID string) ([]RFMCustomerSegment, error) {
 		}
 		customers = append(customers, r)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if len(customers) == 0 {
 		return []RFMCustomerSegment{}, nil
 	}

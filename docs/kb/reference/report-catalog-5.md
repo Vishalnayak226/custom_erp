@@ -21,12 +21,12 @@ screens: [reports]
 # Report catalog (part 5)
 
 This page continues the [report catalog](report-catalog.md), which lists
-every category and explains how to run a report. It holds **98** reports, from
+every category and explains how to run a report. It holds **99** reports, from
 Sales to WMS.
 
 ## Contents
 
-- [Sales](#sales) - 16 reports
+- [Sales](#sales) - 17 reports
 - [Sales & POS](#sales-pos) - 22 reports
 - [Service](#service) - 1 reports
 - [Stock Transfer](#stock-transfer) - 9 reports
@@ -197,6 +197,19 @@ Sales to WMS.
 - **To** (`to`) - date, optional
 
 **Columns:** Date · Bill · Store · Cashier · Item · Qty · Sold at (ex GST) · Cost *(sensitive)* · Loss *(sensitive)* · Cleared by
+
+**Drill-down:** no.
+
+### R1037 Store sales vs the usual weekday
+
+**Report id:** `store-sales-vs-usual`
+
+**Parameters:**
+
+- **Day (blank: yesterday)** (`date`) - date, optional
+- **Store** (`location`) - text, optional
+
+**Columns:** Store · Day · Sales · Bills · Average bill · Usual for the weekday · Change % · Check
 
 **Drill-down:** no.
 

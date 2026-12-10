@@ -342,6 +342,9 @@ func loyaltyMovementReport(tenantID string, params map[string]string) ([]map[str
 		}
 		moves[kind] += pts
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	moves["redeemed"] -= moves["redeemed_back"] // points the till handed straight back
 	v := loyaltyPointValuePaise(tenantID)

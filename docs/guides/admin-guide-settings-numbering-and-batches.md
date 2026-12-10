@@ -130,7 +130,7 @@ A line override is checked against the price-override approval slab with a reaso
 
 An offline sale has already happened, so it is never stopped: it is recorded, and the manager who validates it on **POS → Offline Sales** sees it in the report. The till is told only which item is below cost, never the cost. **Reports → Sales → Sold below cost** lists every paid bill the check caught, with the booked cost and the loss. The cost and loss columns show to managers and finance only.
 
-**Suggest as you type at the till** (Settings > Point of Sale, `pos.suggestions`, on; item 346.14). On: the item box, the **Mobile** box and the bill boxes (Return tab, **More… → Exchange**) list up to 10 matches as the cashier types; a number nobody has shows **No matching Customer** with **+ Create** (382.1). Off: they search only on Enter; the customer **Name** box still lists names. A till picks up the change when it is reloaded or signed in again.
+**Suggest as you type at the till** (Settings > Point of Sale, `pos.suggestions`, on; item 346.14). On: the item box, the **Mobile** box and the bill boxes (Return tab, **More… → Exchange**) list up to 10 matches as the cashier types; a number nobody has shows **No matching Customer** with **+ Create** (382.1). Off: they search only on Enter; the customer **Name** box still lists names. On also shows **Often bought with it** under the scan box (up to three items found on the same paid bills as the item scanned, at least three bills in the last 90 days, counted once a day per store group: a store's cluster, else the store alone; 496.10) and, under **Customer details**, the items on the customer's recent bills and the category they buy most. A till picks up the change when it is reloaded or signed in again.
 
 
 **Issued vouchers at the till** (Stage 73.2.10). A **Voucher** (Loyalty → Coupons, or a bulk CSV of codes; screens call it a coupon) is a code you hand out: *Flat* or *Percentage*, with **Max Uses**, an **Expiry Date**, and optionally **Restricted to Customer**, **Valid From** and **Where it can be used** (*Any*, *POS* or *Online* — blank is Any). A cashier types it into the till's **Coupon code** box; a code no Offer claims is looked up as a voucher, applied after the offers (one voucher per bill), shared across the lines like an offer so it reaches the GST and any later return the same way, and used up only when the sale posts. The panel tells the cashier why a voucher was refused. Max Uses is enforced under a row lock, so the last use cannot be spent twice.
@@ -285,6 +285,10 @@ Points worth knowing:
 - **It never changes a price.** The worker only reads and notifies. Repricing stays a human decision — there is no code path in it that writes to a document or a setting.
 - **No template configured means no alert is sent, but the attempt is still logged.** Look in **Notification Log** for `Skipped-NoTemplate` rows if you expected an alert and got nothing — that is the usual cause.
 - **A SKU with no sales history is never alerted on.** The comparison needs a price of ours to compare against, and this system takes that from what you actually sold at (see the note in User Guide §8a). Items never sold appear in the report as "No price on file" and are skipped by the alert.
+
+#### Ask before saving a value far from the usual (496.6)
+
+**Configuration → Platform → Ask before saving a value far from its own history** (`platform.unusual_value_warnings`, on as shipped) and **Far from the usual means more than this many times it** (`platform.unusual_value_band`, default 3, from 1.5 to 100). Just before a purchase order, goods receipt, transfer, B2B sales invoice, vendor bill, expense claim, journal voucher or a till bill with a discount is saved, the screen asks `POST /api/v1/unusual-values/check` and shows any warning as **Save anyway?** (user guide §3A.7). It only warns: the save never calls it, so the API and imports are unchanged, and a check that fails or takes over 2.5 seconds lets the save go on. It answers a role that may read, create or change that kind of document, never an extension token. History is the last year of issued documents (the last 10 lines per item), bills and claims of the last 90 days dated within 7 days of each other, the cashier's paid bills of the last 30 days, and the user's own journals. Nothing is stored.
 
 #### Tax-exempt, nil-rated and zero-rated goods
 
@@ -577,6 +581,10 @@ Two things about CSV import that are worth knowing before you run a large load, 
 
 Off by default. **Warn** or **Block** makes a store (or channel) that has rows under *PIM -> Range* check new purchase orders for the store, transfers into it, sales there and channel orders against that range; Warn shows a message and records an *Outside assortment* item exception, Block refuses. Stores and channels with no rows are never checked, so turning it on changes nothing until range rows exist. Who may add rows: Super Admin and Store Manager can add one at a time from the Assortment list; adding a category to many stores at once (*PIM -> Range -> Add to Range*) is for administrators. Markdown plans (*PIM -> Markdowns*) need no setting: a Scheduled plan applies on its dates. Error codes PIM-9240 to PIM-9245 (range) and PIM-9250 (markdown plan) are in the error-codes guide.
 
+
+#### Draft markdowns from aged stock (Settings -> Inventory, 496.8)
+
+**Draft markdown plans from aged stock** (on as shipped) shows **From aged stock** on *PIM -> Markdowns* to anyone who may create a markdown plan. A press drafts one plan per store the person works at; warehouses are skipped. An item is aged when its last GRN into the store is older than **Aged means no GRN for** (90 days as shipped; the same age as the *Ageing inventory value* report), it has stock there, and it sold less than a tenth of that stock in the last 60 days. The draft takes **Markdown on a drafted plan** (20% off as shipped) for 30 days from tomorrow. Items a Draft or Scheduled plan already covers at that store are left out. Drafts change no price until someone schedules them. Turn the setting off and the button answers that it is switched off.
 
 ### People settings (HR)
 

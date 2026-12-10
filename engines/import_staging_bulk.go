@@ -1923,6 +1923,9 @@ func SweepImportStaging(tenantID string) (int64, error) {
 			ids = append(ids, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return n, err
+	}
 	rows.Close()
 	for _, id := range ids {
 		if err := enqueueImportPurge(tenantID, schema, id); err != nil {

@@ -124,6 +124,9 @@ func RaisePeriodCloseRequest(tenantID, periodID, actorUserID, actorName string) 
 		}
 		open = append(open, t)
 	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
 	rows.Close()
 	notPassed := []string{}
 	signed := 0
@@ -278,6 +281,9 @@ func ApplyApprovedPeriodClose(tenantID, requestID, approverUserID string) error 
 		}
 		keys = append(keys, k)
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	rows.Close()
 	evidence := fmt.Sprintf("Approved in %s by %s", requestID, approverName)
 	for _, k := range keys {
@@ -343,6 +349,9 @@ func runMonthClose(tenantID, schema string) {
 			if retry.Scan(&id) == nil {
 				ids = append(ids, id)
 			}
+		}
+		if err := retry.Err(); err != nil {
+			log.Printf("runMonthClose: rows: %v", err)
 		}
 		retry.Close()
 		for _, id := range ids {

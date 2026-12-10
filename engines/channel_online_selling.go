@@ -118,6 +118,9 @@ func onlineChannels(tenantID string) ([]OnlineChannel, error) {
 			ids = append(ids, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	out := make([]OnlineChannel, 0, len(ids))
 	for _, id := range ids {
@@ -316,6 +319,9 @@ func onlineCellsFor(tenantID string, channels []OnlineChannel, skus []string) ([
 			rows[at[id]].Name = name
 		}
 	}
+	if err := nameRows.Err(); err != nil {
+		return nil, err
+	}
 	nameRows.Close()
 
 	mRows, err := db.DB.Query(fmt.Sprintf(`SELECT sku, channel, channel_sku, COALESCE(location_code,''), stock_sync, last_sent_qty, last_sent_at, COALESCE(last_send_error,'') FROM %s.channel_product_mapping WHERE sku = ANY($1)`, schema), arr)
@@ -345,6 +351,9 @@ func onlineCellsFor(tenantID string, channels []OnlineChannel, skus []string) ([
 			c.SentAt = sent.Time.Format(time.RFC3339)
 		}
 		c.Error = redactAndBoundLogField(sendErr, 200)
+	}
+	if err := mRows.Err(); err != nil {
+		return nil, err
 	}
 	mRows.Close()
 
@@ -383,6 +392,9 @@ func onlineCellsFor(tenantID string, channels []OnlineChannel, skus []string) ([
 				}
 			}
 		}
+		if err := lRows.Err(); err != nil {
+			return nil, err
+		}
 		lRows.Close()
 	}
 
@@ -410,6 +422,9 @@ func onlineCellsFor(tenantID string, channels []OnlineChannel, skus []string) ([
 			if c.Price == 0 && price > 0 {
 				c.Price = price
 			}
+		}
+		if err := gRows.Err(); err != nil {
+			return nil, err
 		}
 		gRows.Close()
 	}
@@ -468,6 +483,9 @@ func SetOnlineStockSync(tenantID, channel string, skus []string, on bool, actor 
 			if rows.Scan(&ch, &sku) == nil {
 				changed[ch+"\x00"+sku] = true
 			}
+		}
+		if err := rows.Err(); err != nil {
+			return res, err
 		}
 		rows.Close()
 	}
@@ -638,6 +656,9 @@ func ApplyOnlineStockCSV(tenantID string, data []byte, dryRun bool, actor string
 			if rows.Scan(&ch, &sku, &on) == nil {
 				now[ch+"\x00"+sku] = on
 			}
+		}
+		if err := rows.Err(); err != nil {
+			return res, err
 		}
 		rows.Close()
 	}

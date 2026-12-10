@@ -431,6 +431,9 @@ async function createExpenseClaimInner() {
     if (cur && cur.ok) Object.assign(body, { ...(await cur.json()), ...body });
     url = `/api/v1/doc/ExpenseClaim/${encodeURIComponent(expenseEditingId)}`;
   }
+  // 496.6: the same amount claimed again this week asks first.
+  const { confirmUnusual } = await import('./unusual-check.js' + new URL(import.meta.url).search);
+  if (!await confirmUnusual('ExpenseClaim', body, expenseEditingId || '')) return;
   const res = await apiFetch(url, { method: 'POST', body: JSON.stringify(body) });
   if (!res) return;
   if (!res.ok) {

@@ -2,7 +2,7 @@
 // versioned manifest. Native ES module. List first; Install add-on is its own
 // page (paste or upload the manifest, Test install, Send for approval); an
 // add-on's own page holds its access, versions and requests, and the actions:
-// Hand over, Pause / Resume, Roll back, Export, Revoke. Another admin approves
+// Hand over, New secret, Pause / Resume, Roll back, Export, Revoke. Another admin approves
 // every install, upgrade and rollback in Approvals; nothing changes before.
 // Routes: /api/v1/addons/* (Admin, capability admin.api-credentials).
 const search = new URL(import.meta.url).search;
@@ -178,12 +178,13 @@ async function renderAddonsView(container) {
     const m = a.manifest || {};
     const inUse = a.status === 'Active' || a.status === 'Paused';
     const acts = [];
-    if (inUse && a.key_state === 'waiting_developer') acts.push('<button type="button" class="btn btn-primary" data-act="handover">Hand over</button>');
-    if (a.status === 'Active') acts.push('<button type="button" class="btn btn-outline" data-act="pause">Pause</button>');
-    if (a.status === 'Paused') acts.push('<button type="button" class="btn btn-primary" data-act="resume">Resume</button>');
-    if (inUse && a.rollback_to && !a.pending_request) acts.push(`<button type="button" class="btn btn-outline" data-act="rollback">Roll back to ${esc(a.rollback_to)}</button>`);
-    acts.push('<button type="button" class="btn btn-outline" data-act="export">Export</button>');
-    if (a.status !== 'Revoked') acts.push('<button type="button" class="btn btn-danger" data-act="revoke">Revoke</button>');
+    if (inUse && a.key_state === 'waiting_developer') acts.push('<button type="button" class="btn btn-primary" data-addon-act="handover">Hand over</button>');
+    if (inUse && a.webhook_id) acts.push('<button type="button" class="btn btn-outline" data-addon-act="secret">New secret</button>'); // 370.18
+    if (a.status === 'Active') acts.push('<button type="button" class="btn btn-outline" data-addon-act="pause">Pause</button>');
+    if (a.status === 'Paused') acts.push('<button type="button" class="btn btn-primary" data-addon-act="resume">Resume</button>');
+    if (inUse && a.rollback_to && !a.pending_request) acts.push(`<button type="button" class="btn btn-outline" data-addon-act="rollback">Roll back to ${esc(a.rollback_to)}</button>`);
+    acts.push('<button type="button" class="btn btn-outline" data-addon-act="export">Export</button>');
+    if (a.status !== 'Revoked') acts.push('<button type="button" class="btn btn-danger" data-addon-act="revoke">Revoke</button>');
     const placements = (m.placements || []).map(p => `${esc(p.doctype)}: ${esc(p.title)}`).join(', ');
     detail.innerHTML = `<p>${badge(a.status)} <span class="api-muted">${esc(a.publisher)} · ${esc(a.version || '—')} · Key: ${esc(KEY_STATE[a.key_state] || '—')}</span></p>
       ${a.pending_request ? `<p class="api-muted">Waiting in Approvals: ${esc(a.pending_request)}</p>` : ''}
@@ -203,8 +204,8 @@ async function renderAddonsView(container) {
       ${(a.requests || []).length ? `<div class="table-wrapper"><table><thead><tr><th>Request</th><th>Change</th><th>Status</th><th>Asked by</th><th>When</th></tr></thead><tbody>${a.requests.map(x => `<tr>
         <td class="api-mono">${esc(x.id)}</td><td>${esc(ACTION[x.action] || x.action)} ${esc(x.version)}</td><td>${esc(x.status)}</td><td>${esc(x.requested_by)}</td><td>${esc(when(x.created_at))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="api-muted">None.</p>'}`;
     detail.querySelector('.api-actions').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-act]');
-      if (btn) act(a, btn.dataset.act);
+      const btn = e.target.closest('[data-addon-act]');
+      if (btn) act(a, btn.dataset.addonAct);
     });
   }
 
@@ -219,19 +220,20 @@ async function renderAddonsView(container) {
     }
     if (what === 'revoke' && !(await showCustomConfirm(`Revoke ${a.name}? Its key and webhook stop for good.`))) return;
     if (what === 'pause' && !(await showCustomConfirm(`Pause ${a.name}? Its key and webhook stop until you resume it.`))) return;
+    if (what === 'secret' && !(await showCustomConfirm(`New webhook secret for ${a.name}? The old one stops at once.`))) return;
     const r = await send(path, 'POST');
     if (!r) return;
     if (!r.ok) { await showApiError(r, 'That did not work.'); return; }
-    if (what === 'handover') {
+    if (what === 'handover' || what === 'secret') {
       const h = await r.json();
       const box = detail.querySelector('#addon-handover');
-      box.innerHTML = `<p class="api-muted">One use. Valid until ${esc(when(h.expires_at))}.</p>
-        <div class="api-keybox"><span class="api-mono">${esc(h.developer_link)}</span><button type="button" class="btn btn-primary btn-sm" data-copy="${esc(h.developer_link)}">Copy</button></div>
-        ${h.webhook_secret ? `<p class="api-muted">Webhook signing secret</p><div class="api-keybox"><span class="api-mono">${esc(h.webhook_secret)}</span><button type="button" class="btn btn-outline btn-sm" data-copy="${esc(h.webhook_secret)}">Copy</button></div>` : ''}`;
-      box.addEventListener('click', async (e) => {
+      box.innerHTML = `${h.developer_link ? `<p class="api-muted">One use. Valid until ${esc(when(h.expires_at))}.</p>
+        <div class="api-keybox"><span class="api-mono">${esc(h.developer_link)}</span><button type="button" class="btn btn-primary btn-sm" data-copy="${esc(h.developer_link)}">Copy</button></div>` : ''}
+        ${h.webhook_secret ? `<p class="api-muted">Webhook signing secret${h.developer_link ? '' : ' · shown once'}</p><div class="api-keybox"><span class="api-mono">${esc(h.webhook_secret)}</span><button type="button" class="btn btn-outline btn-sm" data-copy="${esc(h.webhook_secret)}">Copy</button></div>` : ''}`;
+      box.onclick = async (e) => {
         const btn = e.target.closest('[data-copy]');
         if (btn) showToast(await copyText(btn.dataset.copy) ? 'Copied.' : 'Select and copy.');
-      });
+      };
       return;
     }
     showToast(what === 'rollback' ? 'Sent to Approvals.' : 'Done.');

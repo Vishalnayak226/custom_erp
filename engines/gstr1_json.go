@@ -299,6 +299,9 @@ func gstr1MonthDocs(c *gstr1Ctx, first, last time.Time) ([]gstr1Doc, []string, e
 		_ = json.Unmarshal(raw, &r.data)
 		rows = append(rows, r)
 	}
+	if err := q.Err(); err != nil {
+		return nil, nil, err
+	}
 	q.Close()
 
 	var docs []gstr1Doc

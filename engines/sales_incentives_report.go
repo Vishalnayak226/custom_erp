@@ -44,6 +44,9 @@ func init() {
 				}
 				out = append(out, map[string]interface{}{"salesman_id": sm, "accrued": PaiseToRupees(a), "clawed_back": PaiseToRupees(c), "paid": PaiseToRupees(p), "balance": PaiseToRupees(b)})
 			}
+			if err := rows.Err(); err != nil {
+				return nil, err
+			}
 			return out, nil
 		},
 	})

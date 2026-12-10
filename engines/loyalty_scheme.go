@@ -3,6 +3,7 @@ package engines
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"wholeops_erp/db"
 )
@@ -40,6 +41,9 @@ func loadLoyaltySchemes(schema string) []loyaltyScheme {
 		out = append(out, loyaltyScheme{ID: id, Code: strField(d, "code"), Name: strField(d, "name"),
 			ValidFrom: strField(d, "valid_from"), ValidTo: strField(d, "valid_to"),
 			Stores: strings.TrimSpace(strField(d, "stores")), RupeesPerPoint: int(numFromInterface(d["rupees_per_point"]))})
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("loadLoyaltySchemes: rows: %v", err)
 	}
 	return out
 }

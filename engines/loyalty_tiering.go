@@ -53,6 +53,9 @@ func GetLoyaltyTierRules(tenantID string) ([]LoyaltyTierRule, error) {
 		}
 		rules = append(rules, r)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return rules, nil
 }
 
@@ -506,6 +509,9 @@ func sweepLoyaltyExpiryForSchema(schema string) {
 		if err := rows.Scan(&r.customerID, &r.expiredEarned, &r.alreadyExpired, &r.currentBalance); err == nil {
 			due = append(due, r)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("sweepLoyaltyExpiryForSchema: rows: %v", err)
 	}
 	rows.Close()
 

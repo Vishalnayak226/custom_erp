@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"strings"
 	"time"
@@ -713,6 +714,9 @@ func settlePaymentRunsFromStatement(tenantID, schema, bankAccountID, glAccount, 
 			}
 		}
 	}
+	if err := runRows.Err(); err != nil {
+		log.Printf("settlePaymentRunsFromStatement: rows: %v", err)
+	}
 	runRows.Close()
 	if len(waiting) == 0 && len(paid) == 0 {
 		return 0
@@ -741,6 +745,9 @@ func settlePaymentRunsFromStatement(tenantID, schema, bankAccountID, glAccount, 
 			continue
 		}
 		stmts = append(stmts, stmt{id, d})
+	}
+	if err := lineRows.Err(); err != nil {
+		log.Printf("settlePaymentRunsFromStatement: rows: %v", err)
 	}
 	lineRows.Close()
 

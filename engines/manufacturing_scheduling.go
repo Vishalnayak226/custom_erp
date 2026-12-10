@@ -64,6 +64,9 @@ func fetchOpenRoutedProductionOrders(tenantID string) ([]openProductionOrder, er
 		}
 		out = append(out, o)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	// Orders with no due_date sort after ones that have it, oldest-created
 	// first within each group - "NULLS LAST" above only applies to a real
 	// SQL NULL, and an empty string isn't one, so re-sort in Go instead of

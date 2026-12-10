@@ -100,6 +100,9 @@ func PreviewImageDriveCopy(tenantID string) (ImageDriveCopyPreview, error) {
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return p, err
+	}
 	rows.Close()
 	if err := db.DB.QueryRow(fmt.Sprintf(`SELECT COUNT(*) FROM %s.documents WHERE doctype = 'ProductMedia' AND status = 'Active' AND data->>'storage' = 'drive'`, schema)).Scan(&p.OnDrive); err != nil {
 		return p, err
@@ -194,6 +197,9 @@ func copyPhotosToImageDrive(ctx context.Context, tenantID string, progress func(
 			return res, err
 		}
 		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return res, err
 	}
 	rows.Close()
 	for i, id := range ids {

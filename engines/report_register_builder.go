@@ -143,6 +143,9 @@ func runDocumentRegister(tenantID string, s RegisterSpec, storeField string, p m
 		}
 		recs = append(recs, r)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	if read == registerRowCap {
 		return nil, reportReadStopped(registerRowCap) // 157.4b
@@ -191,6 +194,9 @@ func runDocumentRegister(tenantID string, s RegisterSpec, storeField string, p m
 				lookups[lk][id] = val
 			}
 		}
+		if err := lrows.Err(); err != nil {
+			return nil, err
+		}
 		lrows.Close()
 	}
 	images := map[string]string{}
@@ -205,6 +211,9 @@ func runDocumentRegister(tenantID string, s RegisterSpec, storeField string, p m
 				if irows.Scan(&sku, &id) == nil {
 					images[sku] = id
 				}
+			}
+			if err := irows.Err(); err != nil {
+				return nil, err
 			}
 			irows.Close()
 		}

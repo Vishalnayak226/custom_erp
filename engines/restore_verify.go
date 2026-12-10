@@ -62,6 +62,9 @@ func VerifyRestoredDatabase() ([]RestoreCheck, error) {
 		}
 		clients = append(clients, c)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read clients: %w", err)
+	}
 	rows.Close()
 
 	for _, c := range clients {

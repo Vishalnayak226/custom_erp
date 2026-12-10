@@ -272,6 +272,9 @@ func GetBundleAvailability(tenantID, bundleSKU string) ([]BundleAvailability, er
 				locationSet[location] = true
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 		rows.Close()
 	}
 	out := []BundleAvailability{}

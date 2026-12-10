@@ -135,6 +135,9 @@ func GetPayrollExport(tenantID, from, to string) ([]PayrollExportEntry, error) {
 			e.LateDays++
 		}
 	}
+	if err := attRows.Err(); err != nil {
+		return nil, err
+	}
 
 	leaveRows, err := db.DB.Query(fmt.Sprintf(`
 		SELECT data->>'employee_id', COALESCE((data->>'days')::numeric, 0)::float8,
@@ -156,6 +159,9 @@ func GetPayrollExport(tenantID, from, to string) ([]PayrollExportEntry, error) {
 		if strings.EqualFold(strings.TrimSpace(leaveType), "Unpaid") {
 			getEntry(empID).UnpaidLeaveDays += leaveDaysInside(days, lf, lt, from, to)
 		}
+	}
+	if err := leaveRows.Err(); err != nil {
+		return nil, err
 	}
 
 	results := make([]PayrollExportEntry, 0, len(byEmployee))

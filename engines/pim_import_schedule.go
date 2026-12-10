@@ -218,6 +218,9 @@ func ResolvePIMImportScheduleByHookToken(tenantID, rawToken string) (scheduleID,
 			return id, tmpl, nil
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return "", "", err
+	}
 	return "", "", fmt.Errorf("no active API Hook schedule matches this token")
 }
 
@@ -279,6 +282,9 @@ func processPIMImportSchedules(schema string) {
 		if nextRun := pimString(data["next_run_date"]); nextRun != "" && nextRun <= today {
 			candidates = append(candidates, due{id: id, data: data})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("processPIMImportSchedules: rows: %v", err)
 	}
 	rows.Close()
 	if len(candidates) == 0 {

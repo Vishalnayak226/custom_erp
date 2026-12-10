@@ -158,6 +158,9 @@ func runCampaignsForSchema(schema string) {
 			campaigns = append(campaigns, r)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("runCampaignsForSchema: rows: %v", err)
+	}
 	rows.Close()
 
 	for _, c := range campaigns {
@@ -259,6 +262,9 @@ func GetCampaignROIReport(tenantID string) ([]CampaignROIRow, error) {
 		if err := rows.Scan(&c.id, &c.name, &c.cost, &c.createdAt); err == nil {
 			campaigns = append(campaigns, c)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 

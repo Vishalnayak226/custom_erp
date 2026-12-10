@@ -42,6 +42,9 @@ func loyaltyNoPointsGroupItems(tenantID string) (map[string]bool, error) {
 		}
 		groups = append(groups, id)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	set := map[string]bool{}
 	for _, g := range groups {

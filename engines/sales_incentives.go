@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"sort"
 	"strings"
@@ -223,6 +224,9 @@ func loadIncentiveRules(schema string) []incRule {
 			out = append(out, r)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("loadIncentiveRules: rows: %v", err)
+	}
 	return out
 }
 
@@ -423,6 +427,9 @@ func clawbackSaleIncentivesTx(tx *sql.Tx, tenantID, schema, sourceID, ref string
 			return err
 		}
 		accs = append(accs, a)
+	}
+	if err := rows.Err(); err != nil {
+		return err
 	}
 	rows.Close()
 	if len(accs) == 0 {
@@ -659,6 +666,9 @@ func employeeSalesmen(schema, employeeID string) []string {
 			out = append(out, s)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("employeeSalesmen: rows: %v", err)
+	}
 	return out
 }
 
@@ -701,6 +711,9 @@ func payoutIncentivesTx(tx *sql.Tx, schema, employeeID, payslipID, periodTo stri
 		var v int64
 		_ = rows.Scan(&v)
 		sum += v
+	}
+	if err := rows.Err(); err != nil {
+		return err
 	}
 	if sum != expected {
 		return &ValidationError{Code: incentivePayoutCode, Message: "The incentive changed since this payslip was made - run payroll for the employee again."}
@@ -748,6 +761,9 @@ func IncentiveStatementForUser(tenantID, username string) (*IncentiveStatement, 
 			mine = append(mine, s)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	st := &IncentiveStatement{Entries: []IncentiveEarning{}}
 	if len(mine) == 0 {
@@ -772,6 +788,9 @@ func IncentiveStatementForUser(tenantID, username string) (*IncentiveStatement, 
 			e.Amount = PaiseToRupees(p)
 			st.Entries = append(st.Entries, e)
 		}
+	}
+	if err := er.Err(); err != nil {
+		return nil, err
 	}
 	return st, nil
 }

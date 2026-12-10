@@ -20,7 +20,7 @@ screens: [reports]
 
 # Report catalog
 
-**492** reports across **28** categories, all reachable from
+**494** reports across **28** categories, all reachable from
 **Sales & Marketplace » Reports**.
 
 Pick one from the catalog list on that screen, fill in any parameter marked
@@ -45,7 +45,7 @@ open the right page.
 - [Accounting](#accounting) - 26 reports
 - [Admin](#admin) - 9 reports
 - [Assets](#assets) - 1 reports
-- [BI](#bi) - 1 reports
+- [BI](#bi) - 2 reports
 - [CRM](#crm) - 39 reports
 - [E-commerce & Integration](#e-commerce-integration) - 12 reports
 - [Exceptions](#exceptions) - 6 reports
@@ -65,7 +65,7 @@ open the right page.
 - [Procurement](report-catalog-4.md#procurement) - 29 reports
 - [Procurement & GRN](report-catalog-4.md#procurement-grn) - 27 reports
 - [Quality](report-catalog-4.md#quality) - 4 reports
-- [Sales](report-catalog-5.md#sales) - 16 reports
+- [Sales](report-catalog-5.md#sales) - 17 reports
 - [Sales & POS](report-catalog-5.md#sales-pos) - 22 reports
 - [Service](report-catalog-5.md#service) - 1 reports
 - [Stock Transfer](report-catalog-5.md#stock-transfer) - 9 reports
@@ -549,6 +549,18 @@ open the right page.
 **Drill-down:** no.
 
 ## BI
+
+### R9065 Needs attention today
+
+**Report id:** `needs-attention-today`
+
+**Parameters:**
+
+- **Store** (`location`) - text, optional
+
+**Columns:** What · Store · How many · Waiting since · For example · Next step
+
+**Drill-down:** no.
 
 ### R9032 Report Performance
 

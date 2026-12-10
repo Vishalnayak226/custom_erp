@@ -128,6 +128,9 @@ func eraseCustomerAttachments(schema, customerID string) (int, error) {
 		}
 		files = append(files, f)
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	rows.Close()
 	for _, f := range files {
 		if checkAttachmentKey(f.key) == nil {

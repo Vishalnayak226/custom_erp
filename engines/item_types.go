@@ -3,6 +3,7 @@ package engines
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"sync"
 	"time"
@@ -152,6 +153,9 @@ func cachedItemTypes(tenantID string) map[string]ItemTypeRules {
 			continue
 		}
 		rules[strings.ToLower(id)] = itemTypeRulesFromRecord(id, data)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("cachedItemTypes: rows: %v", err)
 	}
 	itemTypeCacheMu.Lock()
 	itemTypeCache[tenantID] = itemTypeCacheEntry{rules: rules, loadedAt: time.Now()}

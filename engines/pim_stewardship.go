@@ -515,6 +515,9 @@ func StewardshipOverview(tenantID string) ([]StewardshipRow, error) {
 			}
 		}
 	}
+	if err := er.Err(); err != nil {
+		return nil, err
+	}
 	er.Close()
 	ae, err := db.DB.Query(fmt.Sprintf(`SELECT data->>'attribute', data->>'apply_error' FROM %s.documents WHERE doctype = $1 AND deleted_at IS NULL AND data->>'apply_error' IS NOT NULL`, schema), StewardshipChangeDoctype)
 	if err != nil {
@@ -527,6 +530,9 @@ func StewardshipOverview(tenantID string) ([]StewardshipRow, error) {
 				out[i].ApplyError = why
 			}
 		}
+	}
+	if err := ae.Err(); err != nil {
+		return nil, err
 	}
 	ae.Close()
 	pr, err := db.DB.Query(fmt.Sprintf(`SELECT data->>'attribute', id FROM %s.documents WHERE doctype = $1 AND deleted_at IS NULL AND status = 'Pending Approval'`, schema), StewardshipChangeDoctype)
@@ -604,6 +610,9 @@ func StewardshipDetail(tenantID, attribute string) (*StewardDetail, error) {
 		}
 		d.Consumers = append(d.Consumers, StewardConsumer{Kind: "Channel feed", Name: ch, Detail: detail, Items: d.ItemsWithValue})
 	}
+	if err := fm.Err(); err != nil {
+		return nil, err
+	}
 	fm.Close()
 
 	// Export templates whose columns carry one of those feed fields.
@@ -630,6 +639,9 @@ func StewardshipDetail(tenantID, attribute string) (*StewardDetail, error) {
 				}
 			}
 		}
+		if err := tr.Err(); err != nil {
+			return nil, err
+		}
 		tr.Close()
 	}
 
@@ -652,6 +664,9 @@ func StewardshipDetail(tenantID, attribute string) (*StewardDetail, error) {
 		}
 		d.Consumers = append(d.Consumers, StewardConsumer{Kind: "Family", Name: fam, Detail: detail, Items: n})
 	}
+	if err := fr.Err(); err != nil {
+		return nil, err
+	}
 	fr.Close()
 
 	// Stickers: label layouts that print the attribute.
@@ -663,6 +678,9 @@ func StewardshipDetail(tenantID, attribute string) (*StewardDetail, error) {
 			if sr.Scan(&id) == nil {
 				d.Consumers = append(d.Consumers, StewardConsumer{Kind: "Sticker", Name: id, Detail: "label layout", Items: d.ItemsWithValue})
 			}
+		}
+		if err := sr.Err(); err != nil {
+			return nil, err
 		}
 		sr.Close()
 	}
@@ -711,6 +729,9 @@ func StewardshipLookups(tenantID string) (*StewardLookups, error) {
 		if ur.Scan(&id, &name) == nil {
 			out.Users = append(out.Users, map[string]string{"id": id, "name": name})
 		}
+	}
+	if err := ur.Err(); err != nil {
+		return nil, err
 	}
 	ur.Close()
 	cr, err := db.DB.Query(fmt.Sprintf(`SELECT id FROM %s.documents WHERE doctype = 'Channel' AND deleted_at IS NULL ORDER BY id`, schema))

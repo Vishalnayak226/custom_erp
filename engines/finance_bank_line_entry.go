@@ -602,6 +602,9 @@ func SuggestBankLineEntries(tenantID, bankAccountID, actorUserID, actorRole stri
 		}
 		todo = append(todo, cand{id, acc})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	for _, c := range todo {
 		if _, err := RaiseBankLineEntry(tenantID, c.id, c.account, actorUserID, actorRole); err != nil {

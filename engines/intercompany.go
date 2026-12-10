@@ -358,6 +358,9 @@ func GetEntityTrialBalance(tenantID, startDate, endDate string) ([]map[string]in
 			"total_debit": PaiseToRupees(debitPaise), "total_credit": PaiseToRupees(creditPaise),
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if out == nil {
 		out = []map[string]interface{}{}
 	}
@@ -401,6 +404,9 @@ func postedIntercompanyPairTotals(schema, asOfDate string) ([]intercompanyPairTo
 		key := [2]string{pimString(data["from_entity"]), pimString(data["to_entity"])}
 		amount, _ := parityNumber(data["amount"])
 		totals[key] += amount
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	out := make([]intercompanyPairTotal, 0, len(totals))
 	for key, amount := range totals {
@@ -554,6 +560,9 @@ func ComputeIntercompanyEliminations(tenantID, asOfDate string) ([]IntercompanyE
 		var amount float64
 		fmt.Sscanf(amountStr, "%f", &amount)
 		plTotals[accountPairKey{fromAccount, toAccount}] += amount
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 

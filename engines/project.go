@@ -89,6 +89,9 @@ func GetProjectPL(tenantID, startDate, endDate string) ([]map[string]interface{}
 			"project": project, "account_type": accountType, "amount": amount,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	for _, project := range sortedStringKeys(totals) {
 		out = append(out, map[string]interface{}{
 			"project": project, "account_type": "Net Profit", "amount": totals[project],

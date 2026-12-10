@@ -477,6 +477,9 @@ func billPickupParcels(tenantID, schema, orderID, ps, by string) error {
 		}
 		ids = append(ids, id)
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	rows.Close()
 	for _, id := range ids {
 		p, err := loadShippingPackage(schema, id)

@@ -210,6 +210,9 @@ func PurchaseOrderReconciliation(tenantID, poID string) (*POReconciliation, erro
 				out.PaidAmount += inv.Amount
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 		rows.Close()
 		for i := range out.GRNs {
 			for _, inv := range out.Invoices {

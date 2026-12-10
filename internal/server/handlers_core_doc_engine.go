@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -820,6 +821,9 @@ func handleGenericDocInner(w http.ResponseWriter, r *http.Request) {
 				}
 
 				docs = append(docs, dataMap)
+			}
+			if err := rows.Err(); err != nil {
+				log.Printf("handleGenericDocInner: rows: %v", err)
 			}
 			// 49.11.1: a page of a sensitive doctype this role can read in
 			// full is a security event; a user's own records are not.
@@ -2279,6 +2283,9 @@ func handleAuditLogs(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		logs = append(logs, l)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("handleAuditLogs: rows: %v", err)
 	}
 
 	_ = json.NewEncoder(w).Encode(logs)

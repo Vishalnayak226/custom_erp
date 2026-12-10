@@ -2,6 +2,7 @@ package engines
 
 import (
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"time"
@@ -96,6 +97,8 @@ type TaskInboxScope struct {
 	// Channels (404.1): channel parts whose latest sync run failed, for the
 	// account's administrators.
 	Channels bool
+	// Today (496.7): the "needs me today" queues the role may read.
+	Today TodayScope
 }
 
 // TaskInbox is the whole inbox plus per-source counts and any source that
@@ -179,6 +182,7 @@ func ListTaskInbox(tenantID string, scope TaskInboxScope) (*TaskInbox, error) {
 			inbox.Items = append(inbox.Items, TaskInboxItem{
 				Source: "Approval", Title: doctype + " " + code, Reason: reason,
 				DocType: doctype, DocID: id, View: "approvals", WaitingSince: waiting,
+				Overdue: approvalRowOverdue(doc), // 496.7: past the escalation hours (2 days as shipped)
 			})
 			inbox.Counts["approvals"]++
 		}
@@ -319,6 +323,23 @@ func ListTaskInbox(tenantID string, scope TaskInboxScope) (*TaskInbox, error) {
 		}
 	}
 
+	// 496.7: what needs the viewer today - one row per queue, their stores only.
+	if scope.Today.any() {
+		if access, err := UserStoreAccess(tenantID, scope.UserID); err != nil {
+			inbox.Errors["today"] = err.Error()
+		} else if items, errs, err := TodayInboxItems(tenantID, scope.Today, access); err != nil {
+			inbox.Errors["today"] = err.Error()
+		} else {
+			for k, v := range errs {
+				inbox.Errors[k] = v
+			}
+			inbox.Items = append(inbox.Items, items...)
+			for _, it := range items {
+				inbox.Counts["today"] += it.Count
+			}
+		}
+	}
+
 	for i := range inbox.Items {
 		if inbox.Items[i].NextStep == "" {
 			inbox.Items[i].NextStep = inboxNextStep(inbox.Items[i])
@@ -358,6 +379,9 @@ func (inbox *TaskInbox) addImportWork(schema, username, userID string) {
 			})
 			inbox.Counts["pim"]++
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("addImportWork: rows: %v", err)
+		}
 		rows.Close()
 	}
 	rows, err = db.DB.Query(fmt.Sprintf(`
@@ -383,5 +407,8 @@ func (inbox *TaskInbox) addImportWork(schema, username, userID string) {
 			View: "import-job", WaitingSince: at,
 		})
 		inbox.Counts["pim"]++
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("addImportWork: rows: %v", err)
 	}
 }

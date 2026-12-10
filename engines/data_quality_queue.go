@@ -71,6 +71,9 @@ func findDataQualityProblems(schema string) ([]DataQualityFinding, error) {
 				out = append(out, DataQualityFinding{d.doctype, id, d.code, d.problem})
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 		rows.Close()
 	}
 	rows, err := db.DB.Query(fmt.Sprintf(`SELECT id FROM %s.documents WHERE doctype = 'Item' AND deleted_at IS NULL
@@ -83,6 +86,9 @@ func findDataQualityProblems(schema string) ([]DataQualityFinding, error) {
 		if rows.Scan(&id) == nil {
 			out = append(out, DataQualityFinding{"Item", id, "missing_hsn", "No HSN code"})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	for _, dt := range []string{"Vendor", "Customer"} {
@@ -102,6 +108,9 @@ func findDataQualityProblems(schema string) ([]DataQualityFinding, error) {
 			if pan != "" && !panPattern.MatchString(pan) {
 				out = append(out, DataQualityFinding{dt, id, "bad_pan", "PAN is not valid"})
 			}
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
 		}
 		rows.Close()
 	}
@@ -159,6 +168,9 @@ func ScanDataQuality(tenantID, actor string) (DataQualityScanResult, error) {
 		if rows.Scan(&id) == nil && !seen[id] {
 			gone = append(gone, id)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return res, err
 	}
 	rows.Close()
 	for _, id := range gone {

@@ -388,6 +388,9 @@ func discoverEInvoiceDocuments(tenantID, schema string) {
 				ids = append(ids, id)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("discoverEInvoiceDocuments: rows: %v", err)
+		}
 		rows.Close()
 		for _, id := range ids {
 			if _, err := RegisterEInvoiceDocument(tenantID, doctype, id, "system"); err != nil {
@@ -427,6 +430,9 @@ func claimDueIRPDocuments(schema string) []int64 {
 		if rows.Scan(&c.id, &c.state) == nil {
 			claims = append(claims, c)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("claimDueIRPDocuments: rows: %v", err)
 	}
 	rows.Close()
 	var ids []int64

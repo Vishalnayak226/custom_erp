@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"math/big"
 	"sort"
@@ -1198,6 +1199,9 @@ func pieceItemCode(tenantID, code string) string {
 		if rows.Scan(&sku) == nil {
 			items = append(items, sku)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("pieceItemCode: rows: %v", err)
 	}
 	if len(items) != 1 {
 		return ""

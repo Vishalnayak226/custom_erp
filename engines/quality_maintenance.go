@@ -146,6 +146,9 @@ func QuarantineBatch(tenantID, sku, batchNo, userID string) (binsAffected int, e
 		}
 		holdings = append(holdings, h)
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	rows.Close()
 
 	for _, h := range holdings {
@@ -460,6 +463,9 @@ func runMaintenanceSchedulingForSchema(schema string) {
 		if err := rows.Scan(&r.id, &r.data); err == nil {
 			schedules = append(schedules, r)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("runMaintenanceSchedulingForSchema: rows: %v", err)
 	}
 	rows.Close()
 

@@ -205,6 +205,9 @@ func ProjectBudgetVsActual(tenantID, project string) ([]map[string]interface{}, 
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	actual := map[string]float64{}
 	ar, err := db.DB.Query(fmt.Sprintf(`
@@ -225,6 +228,9 @@ func ProjectBudgetVsActual(tenantID, project string) ([]map[string]interface{}, 
 		if ar.Scan(&t, &v) == nil {
 			actual[t] = v / 100 // gl_postings hold paise
 		}
+	}
+	if err := ar.Err(); err != nil {
+		return nil, err
 	}
 	ar.Close()
 	out := []map[string]interface{}{}

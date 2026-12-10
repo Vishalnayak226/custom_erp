@@ -65,6 +65,9 @@ func coveringFulfillmentNodeExcept(tenantID string, items []map[string]interface
 			locations = append(locations, loc)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
 	rows.Close()
 
 	bestLocation := ""

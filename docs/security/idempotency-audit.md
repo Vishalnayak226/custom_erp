@@ -50,7 +50,7 @@ loyalty and voucher redemption - through `commandKeyed` in routes.go
 `idempotency_key` body field. The findings left are commands that move an
 existing record on, guarded by that record's status.
 
-Routes audited: **780**; keyed: **44**; findings (money / stock without a key): **164**.
+Routes audited: **783**; keyed: **45**; findings (money / stock without a key): **163**.
 
 ## Findings
 
@@ -147,7 +147,6 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/pos/payment/confirm` | `handlePOSPaymentConfirm` | money |
 | `POST /api/v1/pos/payment/void` | `handlePOSPaymentVoid` | money |
 | `POST /api/v1/pos/price-override` | `handlePOSPriceOverride` | money |
-| `POST /api/v1/pos/session/cash-movement` | `handlePOSCashMovement` | money |
 | `POST /api/v1/pos/session/close` | `handlePOSSessionClose` | money |
 | `POST /api/v1/procurement/contract/{id}/close` | `handleClosePurchaseContract` | money |
 | `POST /api/v1/procurement/purchase-order/{id}/line/{n}/close-rest` | `handlePOLineCloseRest` | money |
@@ -318,6 +317,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/addons/{id}/resume` | `handleAddonState` | no | - | document |
 | `POST /api/v1/addons/{id}/revoke` | `handleAddonState` | no | - | document |
 | `POST /api/v1/addons/{id}/rollback` | `handleRollbackAddon` | no | - | document |
+| `POST /api/v1/addons/{id}/secret` | `handleRenewAddonSecret` | no | - | document |
 | `POST /api/v1/admin/ai-access/clients` | `handleIssueAIAccessClient` | no | - | document |
 | `POST /api/v1/admin/ai-photos` | `handleSaveAIPhotos` | no | - | document |
 | `POST /api/v1/admin/ai-photos/test` | `handleTestAIPhotos` | n.a. (a question, not a command) | - | document |
@@ -711,6 +711,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/pim/import/hook` | `handlePIMImportHook` | no | - | document |
 | `POST /api/v1/pim/import/{doctype}/preview` | `handlePIMImportPreview` | n.a. (a question, not a command) | - | document |
 | `POST /api/v1/pim/items/merge` | `handlePIMItemMerge` | no | - | document |
+| `POST /api/v1/pim/markdowns/aged-stock-drafts` | `handleMarkdownAgedStockDrafts` | no | - | document |
 | `POST /api/v1/pim/market-harvest/reparse` | `handlePIMMarketHarvestReparse` | no | - | document |
 | `POST /api/v1/pim/market-harvest/runs` | `handlePIMMarketHarvestRun` | no | - | document |
 | `POST /api/v1/pim/media-order` | `handlePIMMediaOrder` | no | - | document |
@@ -771,7 +772,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/pos/payment/void` | `handlePOSPaymentVoid` | no | - | money |
 | `POST /api/v1/pos/price-override` | `handlePOSPriceOverride` | no | - | money |
 | `POST /api/v1/pos/quote` | `handlePOSQuote` | n.a. (a question, not a command) | - | document |
-| `POST /api/v1/pos/session/cash-movement` | `handlePOSCashMovement` | no | - | money |
+| `POST /api/v1/pos/session/cash-movement` | `handlePOSCashMovement` | yes (command key `pos.cash.movement`) | 7 days (command claim) | money |
 | `POST /api/v1/pos/session/close` | `handlePOSSessionClose` | no | - | money |
 | `POST /api/v1/pos/session/open` | `handlePOSSessionOpen` | no | - | document |
 | `POST /api/v1/pos/session/takeover` | `handlePOSSessionTakeover` | no | - | document |
@@ -927,6 +928,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/transfer/submit` | `handleSubmitTransferOrder` | no | - | stock |
 | `POST /api/v1/unicommerce/credentials` | `handleUnicommerceCredentials` | no | - | document |
 | `POST /api/v1/unicommerce/order` | `handleUnicommerceOrder` | no | - | document |
+| `POST /api/v1/unusual-values/check` | `handleDocUnusualCheck` | n.a. (a question, not a command) | - | document |
 | `POST /api/v1/uploads` | `handleUploadStart` | no | - | document |
 | `POST /api/v1/wms/batch/consume` | `handleBatchConsume` | no | - | stock |
 | `POST /api/v1/wms/batch/expiry-sweep` | `handleBatchExpirySweep` | no | - | document |

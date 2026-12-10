@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"strings"
 	"wholeops_erp/db"
 
@@ -240,6 +241,9 @@ func planListingLinks(tenantID, channel string) ([]listingLinkPlan, error) {
 			codes = append(codes, p.Barcode)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	if len(plans) == 0 {
 		return plans, nil
@@ -264,6 +268,9 @@ func planListingLinks(tenantID, channel string) ([]listingLinkPlan, error) {
 			byCode[code] = append(byCode[code], id)
 		}
 	}
+	if err := ir.Err(); err != nil {
+		return nil, err
+	}
 	ir.Close()
 	// What is already tied to a listing or a mapping on this channel.
 	linked := map[string]string{}
@@ -275,6 +282,9 @@ func planListingLinks(tenantID, channel string) ([]listingLinkPlan, error) {
 		var s, cs string
 		_ = lr.Scan(&s, &cs)
 		linked[s] = cs
+	}
+	if err := lr.Err(); err != nil {
+		return nil, err
 	}
 	lr.Close()
 	type mapped struct{ chSKU, ext string }
@@ -288,6 +298,9 @@ func planListingLinks(tenantID, channel string) ([]listingLinkPlan, error) {
 		var m mapped
 		_ = mr.Scan(&s, &m.chSKU, &m.ext)
 		maps[s] = m
+	}
+	if err := mr.Err(); err != nil {
+		return nil, err
 	}
 	mr.Close()
 	shop := isShopifyChannel(tenantID, channel)
@@ -487,6 +500,9 @@ func listingStockOff(tenantID, channel string) map[string]bool {
 			if rows.Scan(&s) == nil {
 				out[s] = true
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("listingStockOff: rows: %v", err)
 		}
 		rows.Close()
 	}

@@ -406,7 +406,7 @@ const loadedViewModules = new Map();
 const viewModuleLoadAttempts = new Map();
 // 53.17: VIEW_MODULE_VERSION busts lazy view modules' cache after a deploy (the release bumps it
 // with index.html's app.js?v=); viewModuleCacheBust is set by Reset so it re-fetches them too.
-const VIEW_MODULE_VERSION = '116';
+const VIEW_MODULE_VERSION = '117';
 let viewModuleCacheBust = '';
 function loadViewModule(src) {
   if (loadedViewModules.has(src)) return loadedViewModules.get(src);
@@ -6890,10 +6890,16 @@ function syncDocumentTitle() {
   document.title = label ? `${label} | Wholeops` : 'Wholeops';
 }
 
+// 488.4: a screen's first fill (New PO's preview) that a redraw in place
+// waits for too, under 488.2's cap.
+const viewSwapWaits = [];
+window.holdViewSwap = p => { viewSwapWaits.push(p); };
+
 // keep (Stage 150: a store switch, Refresh): the screen stays, unclickable,
 // until the new one swaps in at the same scroll - no blank, no Loading.
 async function renderView(view, keep) {
   const myToken = ++viewRenderToken;
+  viewSwapWaits.length = 0;
   keep = keep || bootSnap; bootSnap = false;
   beginViewReads(view);
   // Stage 47.6.2: the RF shell hides the sidebar and the top bar while a task
@@ -6931,7 +6937,7 @@ async function renderView(view, keep) {
     // name was; capped, and what is still out arrives on the screen as before.
     if (keep && myToken === viewRenderToken) {
       const favs = loadViewModule('./shortcuts.js').then(m => m.shortcutFavsReady);
-      await Promise.race([Promise.all([sweepLinkNames(scratch), favs]).catch(() => {}), new Promise(r => setTimeout(r, 1000))]);
+      await Promise.race([Promise.all([sweepLinkNames(scratch), favs, ...viewSwapWaits.splice(0)]).catch(() => {}), new Promise(r => setTimeout(r, 1000))]);
     }
   } finally {
     // finally, not after the await: a renderer that throws must not leave a

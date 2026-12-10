@@ -252,7 +252,11 @@
         "internal/server/handlers_core_doc_engine.go",
         "internal/server/handlers_core_list_search.go",
         "internal/server/handlers_doc_find.go",
-        "internal/server/handlers_field_formats.go"
+        "internal/server/handlers_field_formats.go",
+        "engines/doc_unusual_values.go",
+        "internal/server/handlers_doc_unusual.go",
+        "public/unusual-check.js",
+        "public/like-last-time.js"
       ]
     },
     {
@@ -397,7 +401,8 @@
         "public/approval-drawer.js",
         "engines/task_inbox.go",
         "engines/task_inbox_batch.go",
-        "internal/server/handlers_task_inbox.go"
+        "internal/server/handlers_task_inbox.go",
+        "engines/task_inbox_today.go"
       ]
     },
     {
@@ -849,7 +854,11 @@
         "engines/pos_suggestions.go",
         "engines/pos_upi_qr.go",
         "engines/pos_lost_sales.go",
-        "internal/server/pos_lost_sales.go"
+        "internal/server/pos_lost_sales.go",
+        "engines/pos_bought_together.go",
+        "engines/pos_store_day_vs_usual.go",
+        "internal/server/handlers_pos_bought_together.go",
+        "public/pos-suggest-more.js"
       ]
     },
     {
@@ -892,7 +901,8 @@
         "internal/server/handlers_pim_market_harvest.go",
         "public/view-market-harvest.css",
         "internal/server/handlers_pim_ai_photos.go",
-        "public/view-pim-ai-photos.css"
+        "public/view-pim-ai-photos.css",
+        "internal/server/handlers_pim_markdown_aged.go"
       ]
     },
     {

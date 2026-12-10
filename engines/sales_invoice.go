@@ -381,6 +381,9 @@ func CancelSalesInvoice(tenantID, invoiceID, userID, reason string) error {
 				debits[account] = -net
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
 		rows.Close()
 		if len(debits) > 0 {
 			if err := PostDoubleEntryTx(tx, tenantID, schema, "SalesInvoice", invoiceID, debits, credits, "", fmt.Sprintf("SalesInvoice:%s:CANCEL", invoiceID)); err != nil {

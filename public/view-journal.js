@@ -268,6 +268,10 @@ async function saveJournalVoucher() {
   const dr = lines.reduce((s, l) => s + jvPaise(l.debit), 0) / 100, cr = lines.reduce((s, l) => s + jvPaise(l.credit), 0) / 100;
   if (dr !== cr || dr === 0) return fail(`Debits (${jvMoney(dr)}) must equal credits (${jvMoney(cr)}).`);
 
+  // 496.6: an account you have never used in a journal asks first.
+  const { confirmUnusual } = await import('./unusual-check.js' + new URL(import.meta.url).search);
+  if (!await confirmUnusual('JournalVoucher', { lines })) return;
+
   const res = await apiFetch('/api/v1/finance/journal-voucher', {
     method: 'POST', commandKey: 'jv.create', // 49.4.7a: a re-send after no answer posts once
     body: JSON.stringify({

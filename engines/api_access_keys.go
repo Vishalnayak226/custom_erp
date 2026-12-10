@@ -1049,6 +1049,9 @@ func ListAPIKeys(tenantID, actorID string, all bool, statusFilter string) ([]API
 			parsed = append(parsed, j)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	ownerIDs := []string{}
 	for _, j := range parsed {
@@ -1070,6 +1073,9 @@ func ListAPIKeys(tenantID, actorID string, all bool, statusFilter string) ([]API
 			if crow.Scan(&id, &n, &e) == nil {
 				calls[id], errs[id] = n, e
 			}
+		}
+		if err := crow.Err(); err != nil {
+			return nil, err
 		}
 		crow.Close()
 	}

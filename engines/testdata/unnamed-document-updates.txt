@@ -20,7 +20,6 @@ engines/approval_reminders.go RunApprovalReminders 1
 engines/asset_adjustment.go AdjustAsset 1
 engines/asset_depreciation.go DisposeAssetWithProceeds 1
 engines/assets.go CapitalizeAssetWithLife 1
-engines/assets.go saveAssetData 1
 engines/b2b_pricing.go ApplyPriceListEndings 1
 engines/b2b_pricing.go flagOpenLinesForPriceChange 2
 engines/bank_reconciliation_workbench.go patchBankLine 1

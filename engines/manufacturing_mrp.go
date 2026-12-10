@@ -541,6 +541,9 @@ func qcGateStatus(tenantID, orderID string) (passed bool, failed bool, err error
 			return false, true, nil
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return false, false, err
+	}
 	return false, false, nil
 }
 
@@ -587,6 +590,9 @@ func GetMRPSuggestions(tenantID, locationCode string, leadTimeDays, safetyStock 
 		if err := rows.Scan(&item); err == nil && item != "" {
 			parentItems = append(parentItems, item)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 
@@ -720,6 +726,9 @@ func runProductionCostVarianceReport(tenantID string, params map[string]string) 
 			"standard_cost_total": standardTotal, "actual_cost": actual,
 			"variance": variance, "variance_percent": variancePct, "flag": flag,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

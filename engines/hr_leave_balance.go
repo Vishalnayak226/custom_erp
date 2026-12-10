@@ -83,6 +83,9 @@ func GetLeaveBalance(tenantID, employeeID, year string, session SessionScope) ([
 			line(t).Pending += days
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	for t := range leaveAnnualEntitlement {
 		line(t)
 	}

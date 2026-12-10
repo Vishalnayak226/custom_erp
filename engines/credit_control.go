@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 	"wholeops_erp/db"
@@ -102,6 +103,9 @@ func ResolveCustomerLink(tenantID, name string) string {
 		if rows.Scan(&id) == nil {
 			ids = append(ids, id)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("ResolveCustomerLink: rows: %v", err)
 	}
 	if len(ids) != 1 {
 		return ""

@@ -301,6 +301,10 @@ async function createTransferOrderInner() {
     return;
   }
 
+  // 496.6: a quantity far from this store's usual transfers asks first.
+  const { confirmUnusual } = await import('./unusual-check.js' + new URL(import.meta.url).search);
+  if (!await confirmUnusual('TransferOrder', { from_warehouse: fromWarehouse, to_warehouse: toWarehouse, items: transferLineItems })) return;
+
   const res = await apiFetch('/api/v1/doc/TransferOrder', {
     method: 'POST',
     body: JSON.stringify({

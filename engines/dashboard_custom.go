@@ -443,7 +443,7 @@ var countRows = DatasetMeasure{Agg: "count"}
 
 // ReadyMadeDashboards are the shipped ones: All sales, Store sales, Online
 // sales and B2B sales (dashboard_sales.go, 298.2), then Stock, Buying,
-// Customers and Money. Each opens as it is and copies into an editable one
+// Customers, Money and Owner's day (496.11). Each opens as it is and copies into an editable one
 // of your own; an admin may narrow who sees each (readyMadeVisibleTo).
 func ReadyMadeDashboards() []CustomDashboard {
 	mk := func(key, name string, f DashboardFilters, widgets ...DashboardWidget) CustomDashboard {
@@ -494,7 +494,20 @@ func ReadyMadeDashboards() []CustomDashboard {
 			dsW("Expenses by category", "donut", 6, 1, 6, 2, DatasetQuery{Dataset: "expenses", GroupBy: []string{"category"}, Measures: []DatasetMeasure{dsSum("amount")}, Limit: 8}),
 			dsW("Accounts", "table", 0, 3, 12, 2, DatasetQuery{Dataset: "ledger", GroupBy: []string{"account"}, Measures: []DatasetMeasure{dsSum("debit"), dsSum("credit"), dsSum("net")}, Limit: 30}),
 		),
+		// 496.11: the owner's morning - each store's sales yesterday against the
+		// usual weekday, and what needs someone today. Copy it, then Email it
+		// Daily: the email draws both reports (dashboard_digest_reports.go).
+		mk("owners-day", "Owner's day", DashboardFilters{Range: "today"},
+			rpW("Store sales vs the usual weekday", 0, 0, 12, 2, "store-sales-vs-usual"),
+			rpW("Needs attention today", 0, 2, 12, 2, "needs-attention-today"),
+		),
 	}...)
+}
+
+// rpW is a ready-made widget that shows a registered report as a table.
+func rpW(title string, x, y, w, h int, reportID string) DashboardWidget {
+	return DashboardWidget{ID: strings.ToLower(strings.ReplaceAll(title, " ", "-")), Title: title, Kind: "table", Source: "report", ReportID: reportID,
+		ReportParams: map[string]string{}, X: x, Y: y, W: w, H: h}
 }
 
 // SettingDashboardRefresh is how often an open dashboard reloads (D5).

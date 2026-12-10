@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"sort"
 	"strings"
 	"unicode"
@@ -338,6 +339,9 @@ func importPriorPicks(tenantID, doctype string) map[string]importPriorPick {
 				out[p.Header] = importPriorPick{field: p.Field, reader: p.Reader, batch: id}
 			}
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("importPriorPicks: rows: %v", err)
 	}
 	return out
 }

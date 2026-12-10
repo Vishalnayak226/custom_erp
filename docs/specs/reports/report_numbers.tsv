@@ -532,3 +532,5 @@ R5181	gift-card-breakage	Gift Card Breakage	Finance
 R6080	meta-ads-performance	Meta Ads Performance	CRM
 R6081	crm-lead-funnel	Lead to Customer Funnel	CRM
 R6082	meta-campaign-sales	Meta Campaigns to Sales	CRM
+R1037	store-sales-vs-usual	Store sales vs the usual weekday	Sales & POS
+R9065	needs-attention-today	Needs attention today	MIS & Management

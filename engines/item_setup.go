@@ -433,6 +433,9 @@ func ApplyItemNameOrder(tenantID, from, to, by string) (ItemNameOrderChange, err
 			h.code, h.name = code.String, name.String
 			hits = append(hits, h)
 		}
+		if err := rs.Err(); err != nil {
+			return nil, err
+		}
 		rs.Close()
 		var refs []string
 		for _, h := range hits {

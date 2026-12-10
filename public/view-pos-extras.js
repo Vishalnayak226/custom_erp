@@ -492,11 +492,12 @@ export async function checkPOSLoyaltyBalance() {
       <div><strong>${cfgEsc(c.name || customerId)}</strong>${c.phone ? ` &middot; ${cfgEsc(c.phone)}` : ''}</div>
       <div>Points: <strong>${c.balance}</strong> (worth ${money(c.points_value)})${c.expiring_soon ? `, ${c.expiring_soon} expire in 30 days` : ''}${c.pending ? `, ${c.pending} pending` : ''}${c.balance < 0 ? ' - negative after a return; new purchases pay it back' : ''}</div>
       <div>Tier: <strong>${cfgEsc(c.tier || 'none yet')}</strong>${c.benefits ? ` - ${cfgEsc(c.benefits)}` : ''}</div>
+      ${c.favourite_category ? `<div>Buys most: <strong>${cfgEsc(c.favourite_category)}</strong></div>` : ''}
       <div>Offers: ${c.consent_sms || c.consent_whatsapp ? `agreed by ${[c.consent_sms ? 'SMS' : '', c.consent_whatsapp ? 'WhatsApp' : ''].filter(Boolean).join(' and ')}` : 'not agreed - no SMS or WhatsApp offers are sent'}</div>
       <div>${c.next_tier ? `${money(c.to_next_tier)} more to ${cfgEsc(c.next_tier)}` : 'At the top tier'} (spend counted: ${money(c.spend)})${c.below_tier_since ? ` &middot; below this tier since ${cfgEsc(c.below_tier_since)}` : ''}</div>
     </div>`
     + section('Coupons they can use now', (c.vouchers || []).map(v => `<strong>${cfgEsc(v.code)}</strong> - ${cfgEsc(v.offer)}${v.expires ? `, until ${cfgEsc(v.expires)}` : ''}${v.uses_left ? `, ${v.uses_left} use(s) left` : ''}`), 'None issued to this customer.')
-    + section('Recent bills', (c.recent_bills || []).map(b => `${cfgEsc(b.date)} &middot; ${copyableCell(b.cart_number, b.cart_number)} &middot; ${money(b.amount)} (${b.lines} line${b.lines === 1 ? '' : 's'})`), 'No bills yet.')
+    + section('Recent bills', (c.recent_bills || []).map(b => `${cfgEsc(b.date)} &middot; ${copyableCell(b.cart_number, b.cart_number)} &middot; ${money(b.amount)} (${b.lines} line${b.lines === 1 ? '' : 's'})${(b.items || []).length ? ` &middot; ${cfgEsc(b.items.join(', '))}${b.more_items ? ` +${b.more_items}` : ''}` : ''}`), 'No bills yet.')
     + section('Recent returns', (c.recent_returns || []).map(r => `${cfgEsc(r.date)} &middot; ${copyableCell(r.id, r.id)} against ${copyableCell(r.bill, r.bill)} &middot; ${cfgEsc(r.status)}${r.refund ? ` &middot; ${money(r.refund)}` : ''}`), 'No returns.');
   await posFormDialog('Customer', '', html, () => true);
 }
@@ -725,7 +726,8 @@ async function openPOSCashMovement() {
       reference: extra.querySelector('[data-cm="ref"]').value.trim()
     }));
   if (!picked) return;
-  const res = await apiFetch('/api/v1/pos/session/cash-movement', { method: 'POST', body: JSON.stringify({ session_id: sessionId, ...picked }) });
+  // 495.25: a double tap or a resend after no answer books the movement once.
+  const res = await apiFetch('/api/v1/pos/session/cash-movement', { method: 'POST', commandKey: 'pos.cash.movement', body: JSON.stringify({ session_id: sessionId, ...picked }) });
   if (!res || !res.ok) { await showApiError(res, 'The cash movement was not recorded.'); return; }
   const data = await res.json();
   await showCustomAlert(`${picked.movement_type} of ${picked.amount.toFixed(2)} recorded.${data.position ? '\n\n' + posCashBreakdown(data.position) : ''}`, 'Cash in / out');

@@ -2,6 +2,7 @@ package engines
 
 import (
 	"fmt"
+	"log"
 	"wholeops_erp/db"
 )
 
@@ -137,6 +138,9 @@ func cockpitOpenTasks(schema, locationCode string) []CockpitTaskTypeSummary {
 			out = append(out, s)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("cockpitOpenTasks: rows: %v", err)
+	}
 	return out
 }
 
@@ -164,6 +168,9 @@ func cockpitExceptionQueue(schema, locationCode string) []CockpitExceptionItem {
 			out = append(out, e)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("cockpitExceptionQueue: rows: %v", err)
+	}
 	return out
 }
 
@@ -185,6 +192,9 @@ func cockpitWaveStatus(schema, locationCode string) []CockpitWaveSummary {
 			out = append(out, w)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("cockpitWaveStatus: rows: %v", err)
+	}
 	return out
 }
 
@@ -205,6 +215,9 @@ func cockpitInboundDueToday(schema, locationCode string) []CockpitInboundItem {
 		if rows.Scan(&a.ASNNumber, &a.Vendor, &a.ExpectedDate, &a.Status) == nil {
 			out = append(out, a)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("cockpitInboundDueToday: rows: %v", err)
 	}
 	return out
 }
@@ -232,6 +245,9 @@ func cockpitBinUtilization(schema, locationCode string) []CockpitBinUtilization 
 			}
 			out = append(out, u)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("cockpitBinUtilization: rows: %v", err)
 	}
 	return out
 }

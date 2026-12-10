@@ -65,6 +65,9 @@ func SweepImportFileRetention(tenantID string) (ImportFileSweepResult, error) {
 			folders = append(folders, strings.TrimSpace(p))
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
 	rows.Close()
 	for _, folder := range folders {
 		out.Files += sweepImportDropFolder(folder, cutoff)

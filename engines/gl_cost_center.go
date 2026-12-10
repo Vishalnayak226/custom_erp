@@ -3,6 +3,7 @@ package engines
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"time"
 	"wholeops_erp/db"
 )
@@ -123,6 +124,9 @@ func GetCostCenterPL(tenantID, startDate, endDate string) ([]map[string]interfac
 			"cost_center": costCenter, "account_type": accountType, "amount": amount,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	for _, costCenter := range sortedStringKeys(totals) {
 		out = append(out, map[string]interface{}{
 			"cost_center": costCenter, "account_type": "Net Profit", "amount": totals[costCenter],
@@ -148,6 +152,9 @@ func attachMasterNames(schema, doctype, codeKey, nameKey string, rows []map[stri
 			if nameRows.Scan(&id, &name) == nil {
 				names[id] = name
 			}
+		}
+		if err := nameRows.Err(); err != nil {
+			log.Printf("attachMasterNames: rows: %v", err)
 		}
 		nameRows.Close()
 	}
@@ -200,6 +207,9 @@ func GetDepartmentPL(tenantID, startDate, endDate string) ([]map[string]interfac
 		out = append(out, map[string]interface{}{
 			"department": department, "account_type": accountType, "amount": amount,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	for _, department := range sortedStringKeys(totals) {
 		out = append(out, map[string]interface{}{
@@ -254,6 +264,9 @@ func dimensionPLDrillDown(tenantID, dimensionColumn, dimensionValue, startDate, 
 			"document_type": docType, "document_id": docID,
 			"debit": PaiseToRupees(debitPaise), "credit": PaiseToRupees(creditPaise), "created_at": createdAt,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	if out == nil {
 		out = []map[string]interface{}{}

@@ -3,6 +3,7 @@ package engines
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 	"wholeops_erp/db"
@@ -152,6 +153,9 @@ func openSCARCounts(schema string) map[string]int {
 		if rows.Scan(&v, &n) == nil {
 			out[v] = n
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("openSCARCounts: rows: %v", err)
 	}
 	return out
 }

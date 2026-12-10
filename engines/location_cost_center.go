@@ -124,6 +124,9 @@ func BackfillLocationCostCentersAllTenants() (map[string]int, error) {
 		}
 		tenants = append(tenants, t)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	out := map[string]int{}
 	for _, t := range tenants {

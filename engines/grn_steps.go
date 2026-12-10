@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"sort"
 	"strconv"
@@ -1470,6 +1471,9 @@ func grnPreviousPrice(q queryRower, schema, sku, excludeGRN string) (grnPrevPric
 			return grnPrevPrice{Price: round2(price), GRN: firstNonEmpty(strField(data, "code"), id), Vendor: strField(data, "vendor"), Date: at.Format("2006-01-02")}, true
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("grnPreviousPrice: rows: %v", err)
+	}
 	return p, false
 }
 
@@ -1918,6 +1922,9 @@ func readGRNChanges(schema, grnID string) []GRNLineChange {
 			out = append(out, c)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("readGRNChanges: rows: %v", err)
+	}
 	return out
 }
 
@@ -2066,6 +2073,9 @@ func OpenPOsForVendor(tenantID, vendor string) ([]OpenPOSummary, error) {
 			return nil, err
 		}
 		pos = append(pos, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	for _, p := range pos {

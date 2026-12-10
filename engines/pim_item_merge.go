@@ -163,6 +163,9 @@ func PreviewItemMerge(tenantID, keepRef, dupRef string) (*ItemMergePreview, erro
 				p.OpenDocs = append(p.OpenDocs, fmt.Sprintf("%s (%s)", label, status))
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 		rows.Close()
 	}
 	if len(p.OpenDocs) > 0 {
@@ -197,6 +200,9 @@ func PreviewItemMerge(tenantID, keepRef, dupRef string) (*ItemMergePreview, erro
 			p.StockMoves = append(p.StockMoves, ItemMergeStock{Location: loc, Qty: onHand})
 			p.MoveQty[loc] = onHand
 		}
+	}
+	if err := srows.Err(); err != nil {
+		return nil, err
 	}
 	srows.Close()
 	for _, t := range []string{"bin_stock", "bin_stock_batch", "bin_stock_lpn", "bin_stock_owner", "bin_allocation", "inventory_reservation", "memo_stock_lots"} {

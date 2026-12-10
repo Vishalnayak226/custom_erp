@@ -156,6 +156,9 @@ func GetMasterCodeSeries(tenantID, doctype string) (MasterCodeSeries, error) {
 				used[id] = true
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return MasterCodeSeries{}, err
+		}
 		rows.Close()
 	}
 	out.Next = candidates[0]

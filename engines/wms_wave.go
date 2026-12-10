@@ -378,6 +378,9 @@ func processWaveTemplateAutoRun(schema string) {
 		}
 		candidates = append(candidates, due{id: id, runAt: runAt})
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("processWaveTemplateAutoRun: rows: %v", err)
+	}
 	rows.Close()
 
 	tenantID, err := tenantIDForSchema(schema)

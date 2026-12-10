@@ -122,6 +122,9 @@ func releaseShortPickHolds(tenantID, sku, location string) {
 			ids = append(ids, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("releaseShortPickHolds: rows: %v", err)
+	}
 	rows.Close()
 	for _, id := range ids {
 		if err := ReleaseHold(tenantID, id); err != nil {

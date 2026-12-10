@@ -101,6 +101,9 @@ func processScheduledReports(ctx context.Context, schema string) {
 		}
 		due = append(due, dueSchedule{id: id, data: data})
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("processScheduledReports: rows: %v", err)
+	}
 	rows.Close()
 
 	for _, s := range due {

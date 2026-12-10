@@ -131,6 +131,9 @@ func GetDocTypeMeta(tenantID string, doctype string) ([]FieldMeta, error) {
 		}
 		fields = append(fields, f)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return fields, nil
 }
 
@@ -396,6 +399,9 @@ func GetDocTypes(tenantID string) ([]map[string]interface{}, error) {
 			"module_key":     moduleKey,
 			"has_lines":      hasLines,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return list, nil
 }

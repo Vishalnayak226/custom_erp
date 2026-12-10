@@ -144,6 +144,9 @@ func dispatchWebhooksForEvent(schema, eventID, eventName string, payload map[str
 			subs = append(subs, s)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("dispatchWebhooksForEvent: rows: %v", err)
+	}
 	rows.Close()
 
 	for _, s := range subs {

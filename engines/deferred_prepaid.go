@@ -176,6 +176,9 @@ func loadDueAmortizationSchedules(schema, doctype, linkedIDField string) ([]amor
 			out = append(out, s)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -380,6 +383,9 @@ func runRecurringBillingForSchema(schema string) {
 		if err := rows.Scan(&r.id, &r.data); err == nil {
 			contracts = append(contracts, r)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("runRecurringBillingForSchema: rows: %v", err)
 	}
 	rows.Close()
 
@@ -638,6 +644,9 @@ func listAmortizationSchedules(tenantID, doctype, linkedIDField string) ([]map[s
 			"recognized_months": recognizedMonths, "term_months": termMonths,
 			"recognized_amount": recognizedAmount, "remaining_amount": total - recognizedAmount, "status": status,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	if out == nil {
 		out = []map[string]interface{}{}

@@ -499,6 +499,9 @@ func activeLoanDeductionForEmployee(tenantID, employeeID string) (float64, error
 		}
 		total += monthly
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	return total, nil
 }
 
@@ -530,6 +533,9 @@ func applyLoanDeduction(tx *sql.Tx, schema, employeeID string) error {
 			continue
 		}
 		loans = append(loans, loanRow{id: id, data: d})
+	}
+	if err := rows.Err(); err != nil {
+		return err
 	}
 	rows.Close()
 

@@ -7,7 +7,7 @@
 > **Generated 2026-09-10.** This page is produced from `engines`' report registry (`report_definitions.go`), for this source revision.
 > It is not release or tenant assurance. Hand edits are lost on the next run - change the source instead.
 
-Every report reachable from **Sales & Marketplace -> Reports**. There are **492**
+Every report reachable from **Sales & Marketplace -> Reports**. There are **494**
 across **28** categories.
 
 Pick one from the catalog list on that screen, fill in any parameter marked
@@ -24,7 +24,7 @@ table has the same shape whoever runs it.
 - [Accounting](#accounting) - 26 reports
 - [Admin](#admin) - 9 reports
 - [Assets](#assets) - 1 reports
-- [BI](#bi) - 1 reports
+- [BI](#bi) - 2 reports
 - [CRM](#crm) - 39 reports
 - [E-commerce & Integration](#e-commerce--integration) - 12 reports
 - [Exceptions](#exceptions) - 6 reports
@@ -44,7 +44,7 @@ table has the same shape whoever runs it.
 - [Procurement](#procurement) - 29 reports
 - [Procurement & GRN](#procurement--grn) - 27 reports
 - [Quality](#quality) - 4 reports
-- [Sales](#sales) - 16 reports
+- [Sales](#sales) - 17 reports
 - [Sales & POS](#sales--pos) - 22 reports
 - [Service](#service) - 1 reports
 - [Stock Transfer](#stock-transfer) - 9 reports
@@ -533,6 +533,18 @@ table has the same shape whoever runs it.
 
 
 ## BI
+
+### Needs attention today
+
+**Report id:** `needs-attention-today`
+
+**Parameters:**
+
+- **Store** (`location`) - text, optional
+
+**Columns:** What · Store · How many · Waiting since · For example · Next step
+
+**Drill-down:** no.
 
 ### Report Performance
 
@@ -5344,6 +5356,19 @@ table has the same shape whoever runs it.
 - **To** (`to`) - date, optional
 
 **Columns:** Date · Bill · Store · Cashier · Item · Qty · Sold at (ex GST) · Cost *(sensitive)* · Loss *(sensitive)* · Cleared by
+
+**Drill-down:** no.
+
+### Store sales vs the usual weekday
+
+**Report id:** `store-sales-vs-usual`
+
+**Parameters:**
+
+- **Day (blank: yesterday)** (`date`) - date, optional
+- **Store** (`location`) - text, optional
+
+**Columns:** Store · Day · Sales · Bills · Average bill · Usual for the weekday · Change % · Check
 
 **Drill-down:** no.
 

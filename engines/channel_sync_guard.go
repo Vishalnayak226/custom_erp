@@ -12,6 +12,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -521,6 +522,9 @@ func channelStockNotSent(schema, channel string) (int, []string) {
 		if rows.Scan(&s) == nil {
 			out = append(out, s)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("channelStockNotSent: rows: %v", err)
 	}
 	return n, out
 }

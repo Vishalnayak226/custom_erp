@@ -21,6 +21,7 @@ package engines
 
 import (
 	"fmt"
+	"log"
 	"math"
 	"sort"
 	"strings"
@@ -304,6 +305,9 @@ func itemNames(schema string, skus []string) map[string]string {
 				out[code] = name
 			}
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("itemNames: rows: %v", err)
 	}
 	return out
 }

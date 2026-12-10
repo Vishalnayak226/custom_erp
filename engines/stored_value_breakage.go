@@ -113,6 +113,9 @@ func SweepGiftCardBreakage(tenantID string) (int, error) {
 		}
 		ids = append(ids, id)
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	rows.Close()
 	moved := 0
 	var firstErr error

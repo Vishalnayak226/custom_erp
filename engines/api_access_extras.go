@@ -292,6 +292,16 @@ func CreateKeyWebhook(tenantID, credentialID, actor, rawURL string, events []str
 	return createKeyWebhook(tenantID, credentialID, actor, rawURL, events)
 }
 
+// newWebhookSecret is a key webhook's signing secret (also an add-on's new
+// one, 370.18).
+func newWebhookSecret() (string, error) {
+	b := make([]byte, 24)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return "whsec_" + hex.EncodeToString(b), nil
+}
+
 func createKeyWebhook(tenantID, credentialID, actor, rawURL string, events []string) (*KeyWebhook, error) {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
@@ -319,11 +329,10 @@ func createKeyWebhook(tenantID, credentialID, actor, rawURL string, events []str
 	if count >= 10 {
 		return nil, apiBad("Url", "a key can have up to 10 webhooks; remove one first")
 	}
-	b := make([]byte, 24)
-	if _, err := rand.Read(b); err != nil {
+	secret, err := newWebhookSecret()
+	if err != nil {
 		return nil, err
 	}
-	secret := "whsec_" + hex.EncodeToString(b)
 	id := NewDocID("WHSUB")
 	data, _ := json.Marshal(map[string]interface{}{
 		"url": rawURL, "secret": secret, "event_pattern": "*", "events": events,

@@ -23,6 +23,7 @@ package engines
 
 import (
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"time"
@@ -238,6 +239,9 @@ func planningReadiness(tenantID, schema, entity string) (*ReadinessReport, error
 				if frows.Scan(&store, &last, &stale) == nil && stale {
 					add(ReadinessFeedStale, store, "", "last stock feed "+last.In(BusinessLocation()).Format("02 Jan 15:04"))
 				}
+			}
+			if err := frows.Err(); err != nil {
+				return nil, err
 			}
 			frows.Close()
 		}
@@ -464,6 +468,9 @@ func plannedFiguresAt(tenantID, schema, location string) map[string]plannedFigur
 		if rows.Scan(&sku, &f.ReorderAt, &f.Target, &f.Rate, &f.LeadDays, &f.Safety) == nil {
 			out[sku] = f
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("plannedFiguresAt: rows: %v", err)
 	}
 	return out
 }

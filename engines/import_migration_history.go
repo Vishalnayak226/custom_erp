@@ -40,6 +40,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"path"
 	"sort"
@@ -776,6 +777,9 @@ func newHistoryResolver(tenantID string, ch HistoryChoices) (*historyResolver, e
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	// The opening (340.10) already named an account for each ledger it carried.
 	var plan string
@@ -1326,6 +1330,9 @@ func historyAccounts(tenantID string) []map[string]string {
 			out = append(out, map[string]string{"code": code, "name": name})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("historyAccounts: rows: %v", err)
+	}
 	return out
 }
 
@@ -1816,6 +1823,9 @@ func historyTieOut(tenantID string, h *historyRun, finishBy string) (*HistoryTie
 			erp[code] = bal
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	codes := map[string]bool{}
 	for c := range source {
@@ -1870,6 +1880,9 @@ func historyTieOut(tenantID string, h *historyRun, finishBy string) (*HistoryTie
 		if rows.Scan(&sku, &q) == nil {
 			have[sku] = q
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	skus := map[string]bool{}
@@ -2110,6 +2123,9 @@ func carryHistoryBills(tenantID, schema string, h *historyRun, r *historyResolve
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
 	rows.Close()
 	tx, err := db.DB.Begin()
 	if err != nil {
@@ -2217,6 +2233,9 @@ func lockHistoryPeriods(tenantID, schema string, h *historyRun, userID string) (
 		if rows.Scan(&p.id, &p.name, &p.end, &p.round) == nil {
 			ps = append(ps, p)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	var locked []string

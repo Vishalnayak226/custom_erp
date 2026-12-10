@@ -222,6 +222,9 @@ func ListAccountingPeriods(tenantID string) ([]AccountingPeriod, error) {
 		}
 		periods = append(periods, p)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return periods, nil
 }
 

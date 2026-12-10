@@ -416,6 +416,9 @@ func SendSupplierASN(tenantID, userID string, v *SupplierVendor, in SupplierASNI
 			onNotices[strField(ln, "sku")] += numFromInterface(ln["qty"])
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	var expected []map[string]interface{}
 	for _, sku := range order {

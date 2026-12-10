@@ -405,6 +405,9 @@ func printTemplateCoverage(tenantID string, _ map[string]string) ([]map[string]i
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	r2, err := db.DB.Query(fmt.Sprintf(`SELECT COALESCE(txn, ''), COUNT(*) FROM %s.print_job_log WHERE doctype IS NOT NULL AND printed_at > NOW() - INTERVAL '30 days' GROUP BY 1`, schema))
 	if err == nil {
@@ -414,6 +417,9 @@ func printTemplateCoverage(tenantID string, _ map[string]string) ([]map[string]i
 			if r2.Scan(&t, &n) == nil {
 				prints[t] = n
 			}
+		}
+		if err := r2.Err(); err != nil {
+			return nil, err
 		}
 		r2.Close()
 	}

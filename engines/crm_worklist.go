@@ -365,6 +365,9 @@ func ListCRMSlots(tenantID, store, day string) ([]CRMSlot, error) {
 			booked[k] = n
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	now := time.Now().In(loc)
 	for m := o; m+cfg.SlotMinutes <= c; m += cfg.SlotMinutes {

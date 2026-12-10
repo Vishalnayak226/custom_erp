@@ -212,6 +212,9 @@ func gstr1Amendments(c *gstr1Ctx, gstin string, month time.Time) (*gstr1AmendSet
 		_ = json.Unmarshal(dataRaw, &cd.data)
 		cands = append(cands, cd)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
 	rows.Close()
 
 	touched := map[gstr1Bucket]bool{}
@@ -355,6 +358,9 @@ func (a *gstr1AmendSet) restateB2CS(c *gstr1Ctx, gstin string, touched map[gstr1
 				addTo(after, b, r)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
 		rows.Close()
 		var buckets []gstr1Bucket
 		for b := range touched {
@@ -448,6 +454,9 @@ func takeGSTR1Snapshot(tenantID, month string) (*gstr1Snapshot, error) {
 		if rows.Scan(&g) == nil {
 			gstins[g] = true
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	for _, g := range gstr1SortedKeys(gstins) {

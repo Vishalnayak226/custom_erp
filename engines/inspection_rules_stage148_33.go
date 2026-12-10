@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"strconv"
 	"strings"
@@ -124,6 +125,9 @@ func loadInspectionRules(schema string, kinds ...string) []inspectionRule {
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("loadInspectionRules: rows: %v", err)
+	}
 	return out
 }
 
@@ -170,6 +174,9 @@ func vendorCompletedLots(schema, vendor string, limit int) []lotHistory {
 		if rows.Scan(&h.Qty, &h.Failed) == nil {
 			out = append(out, h)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("vendorCompletedLots: rows: %v", err)
 	}
 	return out
 }

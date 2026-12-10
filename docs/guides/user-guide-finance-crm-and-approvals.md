@@ -87,6 +87,8 @@ Two more checks hold the close (140.12): **No till open or awaiting approval** -
 3. The screen says how the tax splits: **CGST + SGST** when the place of supply is the store's own state, **IGST** across states (the store's state comes from its legal entity - a store with none splits CGST + SGST and says so).
 **A line with no item (148.22).** Type a description in **Add a line by description** and press Enter. Give it a rate and GST %. In **Income account** type the revenue account it should credit; blank credits Sales (4100) as before. The account must be a Revenue account in the chart, or the post is refused. A return of a coded line goes back through the same account.
 
+**Like last time (496.9).** At the top of a new invoice, once the customer is chosen: this customer's latest invoice (not a draft or cancelled) fills the lines. Rates come from the customer's price list where it has one, else last time's; the store and place of supply fill only if empty. Serial and batch numbers are not copied: pick them again.
+
 4. **Save as draft**, then **Post** it from the list: the receivable, the revenue and the output GST are booked. **Print** prints it as a tax invoice with the buyer's GSTIN and place of supply.
 
 ### 9B.3a-1 Custom jewellery order (Stage 148.36, module Custom orders)
@@ -507,6 +509,7 @@ If your role can approve things (e.g. a manager approving a purchase order), you
 - **Exceptions** (370.9): e-invoices and e-way bills that failed or got no answer, overdue challan goods and job work, reconciliation checks not tied, and work that stopped part-way at one of your stores or that you started: a bill cancel that stopped after its return, a checkout or other command that started and never answered, or one that failed and was not done since. Each names its original reference (the bill, the document or the key you used). Owners and admins (every store) also see background jobs and partner events that ran out of retries;
 - **CRM** and **Data quality** work, if your role covers them.
 - **Channels** (404.1), for administrators: a Shopify or marketplace sync whose latest run failed, one row per channel and part (orders, stock, prices, payouts), with how many runs in a row failed and the last error. Fix the cause and run it again; the next good run removes the row.
+- **Today** (496.7): what needs you today, one row per kind with how many and the oldest few: GRNs received over a day ago and not posted, put-away waiting, a top seller out at your store while another store has it, POs past their expected date, tills not closed last night, stock below zero and, if you see every store, bank lines still unmatched a day after their date. Each row counts only your stores and opens the screen that clears it. **Approvals** waiting past the escalation time (2 days as shipped) are marked overdue and come first.
 
 Each row's **Next step** (370.6) says what to do once you open it: *Approve or reject*, the order-desk queue's own next action, *Fix the rows and resume* for an import, *Fix the cause and retry* for a failed transaction, *Check it happened, then retry or close* for one with no answer. Point at **Waiting since** for how long it has waited. Home shows the first five rows that are not approvals, under the approvals.
 

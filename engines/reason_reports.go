@@ -75,6 +75,9 @@ func rejectionsByReasonReport(tenantID string, params map[string]string) ([]map[
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	if read == 20000 {
 		return nil, reportReadStopped(read) // 157.4b: this folds, so a cut read is a wrong total
@@ -108,6 +111,9 @@ func rejectionsByReasonReport(tenantID string, params map[string]string) ([]map[
 			qty += numFromInterface(l["qty"])
 		}
 		add(key{"Returned to vendor", strField(data, "reason_code"), strField(data, "reason"), vendor}, firstNonEmpty(strField(data, "code"), id), qty)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	if read == 20000 {

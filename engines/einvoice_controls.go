@@ -3,6 +3,7 @@ package engines
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"reflect"
 	"regexp"
 	"strings"
@@ -275,6 +276,9 @@ func irpCheckAlerts(schema string) {
 			recs = append(recs, r)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("irpCheckAlerts: rows: %v", err)
+	}
 	rows.Close()
 	for _, r := range recs {
 		switch {
@@ -499,6 +503,9 @@ func irpRowsAsMaps(q string, args ...interface{}) []map[string]interface{} {
 			}
 		}
 		out = append(out, m)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("irpRowsAsMaps: rows: %v", err)
 	}
 	return out
 }

@@ -122,6 +122,9 @@ func RebalanceSuggestions(tenantID, location string, leadTimeDays, safetyStock i
 			claimed[from+"|"+sku] = q
 		}
 	}
+	if err := crows.Err(); err != nil {
+		return nil, err
+	}
 	crows.Close()
 	velocity, err := SalesVelocityAllLocations(tenantID, 30)
 	if err != nil {

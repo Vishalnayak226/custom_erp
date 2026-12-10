@@ -573,6 +573,9 @@ func ImportChannelOrderFile(tenantID, channel string, data []byte, apply bool) (
 			in[id] = true
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return res, err
+	}
 	rows.Close()
 	known, err := channelFileKnownSKUs(tenantID, channel, builds)
 	if err != nil {
@@ -937,6 +940,9 @@ func ChannelDispatchSheet(tenantID, channel, from, to string) (ChannelSheet, err
 			return ChannelSheet{}, err
 		}
 		pkgs = append(pkgs, k)
+	}
+	if err := rs.Err(); err != nil {
+		return ChannelSheet{}, err
 	}
 	rs.Close()
 	var keys, headers []string

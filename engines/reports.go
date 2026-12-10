@@ -383,6 +383,9 @@ func GetPOCommitmentsReport(tenantID string) ([]PayablesAgeingBucket, error) {
 		buckets[key].Count++
 		buckets[key].Amount += amount
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	results := make([]PayablesAgeingBucket, 0, len(order))
 	for _, key := range order {
@@ -459,6 +462,9 @@ func GetReceivablesAgeingReport(tenantID string) ([]PayablesAgeingBucket, error)
 		}
 		buckets[key].Count++
 		buckets[key].Amount += amount
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	results := make([]PayablesAgeingBucket, 0, len(order))

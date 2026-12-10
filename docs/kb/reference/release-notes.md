@@ -19,7 +19,15 @@ applies_to: source registries; not release acceptance
 
 # Release notes
 
-Generated from `docs/project_ledger.md`'s own Stage sections - the newest **226** of **466** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+Generated from `docs/project_ledger.md`'s own Stage sections - the newest **229** of **469** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+
+## 2026-12-10
+
+**"Start building next 20 items" / "All approved" - ask 495's last three finds, the PO preview after F5, an add-on's New secret, and nine release checks verified** *(ask 502, erp-84)*
+
+**"All recommended approved" / "Is it done? If not All approbved" - the smarter ERP, phases 1-6** *(ask 496, erp-fc; 496.6-496.12)*
+
+**"done?" / "If not continue" - a paid AI photo is never lost or paid for twice** *(ask 485 continued, erp-14; roadmap 481.1c)*
 
 ## 2026-12-09
 

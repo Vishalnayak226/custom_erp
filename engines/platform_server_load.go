@@ -2,6 +2,7 @@ package engines
 
 import (
 	"fmt"
+	"log"
 	"time"
 	"wholeops_erp/db"
 )
@@ -137,6 +138,9 @@ func clientLoads() []ClientLoad {
 			if rows.Scan(&s, &n) == nil {
 				names[s] = n
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("clientLoads: rows: %v", err)
 		}
 		rows.Close()
 	}

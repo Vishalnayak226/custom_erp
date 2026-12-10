@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"time"
@@ -322,6 +323,9 @@ func aiOrderVisible(schema, orderID string, orderData map[string]interface{}, ac
 			return true
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("aiOrderVisible: rows: %v", err)
+	}
 	return false
 }
 
@@ -350,6 +354,9 @@ func aiOrderPartsAtStores(schema, orderID string, access StoreAccess, lines []Pu
 			keptLines = append(keptLines, l)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("aiOrderPartsAtStores: rows: %v", err)
+	}
 	keptShipments := []PublicOrderShipment{}
 	if total == len(keptLines) {
 		return keptLines, shipments
@@ -366,6 +373,9 @@ func aiOrderPartsAtStores(schema, orderID string, access StoreAccess, lines []Pu
 		if srows.Scan(&track, &loc) == nil && access.Allows(loc) {
 			ok[track] = true
 		}
+	}
+	if err := srows.Err(); err != nil {
+		log.Printf("aiOrderPartsAtStores: rows: %v", err)
 	}
 	for _, s := range shipments {
 		if ok[s.TrackingNumber] {

@@ -112,6 +112,9 @@ func EncryptStoredValueCards(schema string) (int, error) {
 		}
 		todo = append(todo, p)
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	rows.Close()
 	sealed := 0
 	for _, p := range todo {

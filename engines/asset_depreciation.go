@@ -384,6 +384,9 @@ func RunAssetDepreciation(ctx context.Context, tenantID string) (*AssetDepreciat
 		}
 		assets = append(assets, a)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	now := time.Now()
@@ -517,6 +520,9 @@ func assetDisposalLines(schema, receivedInto string, debits, credits map[string]
 			if rows.Scan(&code, &name) == nil {
 				names[code] = name
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("assetDisposalLines: rows: %v", err)
 		}
 		rows.Close()
 	}

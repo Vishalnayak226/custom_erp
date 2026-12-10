@@ -78,6 +78,9 @@ func GetCleverTapCredentials(tenantID string) ([]map[string]interface{}, error) 
 			creds = append(creds, row)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return creds, nil
 }
 
@@ -169,6 +172,9 @@ func ListCleverTapEventLogs(tenantID string) ([]map[string]interface{}, error) {
 			})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return logs, nil
 }
 
@@ -226,6 +232,9 @@ func processCleverTapOutbox(schema string) {
 		if err := rows.Scan(&ev.ID, &ev.EventName, &ev.Payload, &ev.Attempts); err == nil {
 			events = append(events, ev)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("processCleverTapOutbox: rows: %v", err)
 	}
 	rows.Close()
 

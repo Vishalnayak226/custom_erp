@@ -94,7 +94,7 @@ async function renderMarkdown(container) {
   let month = null;
   const body = plans.map(p => {
     const head = p.month !== month && p.state !== 'Draft' ? (month = p.month, `<tr class="pd-gap"><td colspan="7"><strong>${esc(p.month)}</strong></td></tr>`) : '';
-    const act = !canWrite ? '' : (p.state === 'Draft' ? `<button type="button" class="btn btn-outline btn-sm" data-md-set="${esc(p.id)}:Scheduled">Schedule</button> ` : '') +
+    const act = !canWrite ? '' : (p.state === 'Draft' ? `<button type="button" class="btn btn-outline btn-sm" data-md-edit="${esc(p.id)}">Edit</button> <button type="button" class="btn btn-outline btn-sm" data-md-set="${esc(p.id)}:Scheduled">Schedule</button> ` : '') +
       (['Draft', 'Scheduled', 'Running'].includes(p.state) ? `<button type="button" class="btn btn-outline btn-sm" data-md-set="${esc(p.id)}:Cancelled">Cancel</button>` : '');
     return `${head}<tr><td>${esc(p.name)}</td><td>${esc(p.start_date)} to ${esc(p.end_date)}</td><td>${esc(p.state)}</td><td>${esc(p.scope)}</td>
       <td>${esc(p.discount)}</td><td>${esc(p.stores)}</td><td>${act}</td></tr>`;
@@ -113,15 +113,18 @@ async function renderMarkdown(container) {
     <div><button type="button" class="btn btn-primary" id="md-save">Schedule</button>
     <button type="button" class="btn btn-outline" id="md-draft">Save draft</button></div></div>`);
   container.appendChild(txnPagedSection({ id: 'pim-markdown', title: 'Markdowns', page: 'New plan', count: plans.length,
-    newLabel: canWrite ? 'New Plan' : '', form, list, heading: 'h2' }));
+    newLabel: canWrite ? 'New Plan' : '', form, list, heading: 'h2',
+    extra: canWrite ? '<button type="button" class="btn btn-outline" id="md-aged">From aged stock</button> ' : '' }));
   txnRestorePane('pim-markdown');
 
+  let editDoc = null; // 496.8: the Draft being edited, with the fields the form does not show
   const save = async (status, btn) => {
     btn.disabled = true;
     const body = { name: val(form, '#md-name'), category: val(form, '#md-cat'), items: val(form, '#md-items'),
       percent_off: val(form, '#md-pct'), fixed_price: val(form, '#md-fixed'), start_date: val(form, '#md-start'), end_date: val(form, '#md-end'),
       stores: [...form.querySelector('#md-stores').selectedOptions].map(o => o.value).join(', '), status };
-    const res = await apiFetch('/api/v1/doc/MarkdownPlan', { method: 'POST', body: JSON.stringify(body) });
+    const url = editDoc ? `/api/v1/doc/MarkdownPlan/${encodeURIComponent(editDoc.id)}` : '/api/v1/doc/MarkdownPlan';
+    const res = await apiFetch(url, { method: 'POST', body: JSON.stringify(editDoc ? { ...editDoc, ...body } : body) });
     btn.disabled = false;
     if (!res) return;
     if (!res.ok) { await showApiError(res, 'The plan was not saved.'); return; }
@@ -140,6 +143,42 @@ async function renderMarkdown(container) {
     if (res && !res.ok) await showApiError(res, 'The plan was not changed.');
     await rerender('markdown')();
   }));
+  // 496.8: a Draft opens in the plan form to be changed; + New Plan starts empty.
+  const pageTitle = container.querySelector('#pim-markdown .txn-page-only .txn-title');
+  const fill = (doc) => {
+    editDoc = doc;
+    const d = doc || {};
+    const set = (sel, v) => { form.querySelector(sel).value = v == null ? '' : String(v); };
+    set('#md-name', d.name); set('#md-cat', d.category); set('#md-items', d.items); set('#md-pct', d.percent_off);
+    set('#md-fixed', d.fixed_price); set('#md-start', d.start_date); set('#md-end', d.end_date);
+    const chosen = String(d.stores || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+    [...form.querySelector('#md-stores').options].forEach(o => { o.selected = chosen.includes(o.value.toLowerCase()); });
+    if (pageTitle) pageTitle.textContent = doc ? 'Edit plan' : 'New plan';
+  };
+  container.querySelector('#pim-markdown .page-section-actions .btn-primary')?.addEventListener('click', () => fill(null));
+  list.querySelectorAll('[data-md-edit]').forEach(b => b.addEventListener('click', async (e) => {
+    const id = e.currentTarget.dataset.mdEdit;
+    const cur = await apiFetch(`/api/v1/doc/MarkdownPlan/${encodeURIComponent(id)}`);
+    if (!cur) return;
+    if (!cur.ok) { await showApiError(cur, 'The plan was not loaded.'); return; }
+    fill({ ...(await cur.json()), id });
+    window.txnShowPane('pim-markdown:new');
+  }));
+  // 496.8: one Draft plan per store from its aged, weak-selling stock.
+  container.querySelector('#md-aged')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    const res = await apiFetch('/api/v1/pim/markdowns/aged-stock-drafts', { method: 'POST' });
+    btn.disabled = false;
+    if (!res) return;
+    if (!res.ok) { await showApiError(res, 'No plans were drafted.'); return; }
+    const out = await res.json();
+    const drafts = out.drafts || [];
+    await showCustomAlert(drafts.length
+      ? drafts.map(d => `${d.store}: ${d.items} item${d.items === 1 ? '' : 's'}${d.left_out ? ` (${d.left_out} more left out)` : ''}`).join('\n')
+      : `No aged stock to mark down (no GRN for ${out.days} days and weak sales).`, drafts.length ? 'Draft plans' : 'From aged stock');
+    if (drafts.length) await rerender('markdown')();
+  });
 }
 
 // ---- Listing drift ---------------------------------------------------------

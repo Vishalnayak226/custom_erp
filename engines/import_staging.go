@@ -1037,6 +1037,9 @@ func sweepImportBatches(tenantID, schema string, cutoff time.Time) (int64, error
 			list = append(list, p)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	rows.Close()
 	var n int64
 	for _, p := range list {

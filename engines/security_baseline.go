@@ -468,6 +468,9 @@ func seededCredentialFindings() []BaselineFinding {
 				}
 			}
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("seededCredentialFindings: rows: %v", err)
+		}
 		rows.Close()
 	}
 	if len(names) == 0 {

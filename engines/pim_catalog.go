@@ -128,6 +128,9 @@ func resolvePIMCatalogIDByShareToken(tenantID, rawToken string) (catalogID strin
 			return id, nil
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
 	return "", fmt.Errorf("no active catalog matches this share link")
 }
 

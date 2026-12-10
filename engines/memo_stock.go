@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"sort"
 	"strings"
@@ -181,6 +182,9 @@ func memoOpenBySKU(q queryRower, schema string, stores ...string) map[string]flo
 		if rows.Scan(&sku, &n) == nil && n > 0 {
 			out[sku] = n
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("memoOpenBySKU: rows: %v", err)
 	}
 	return out
 }
@@ -380,6 +384,9 @@ func settleMemoStockTx(tx *sql.Tx, tenantID, schema, docType, docID, userID stri
 			}
 			lots = append(lots, lot)
 		}
+		if err := rows.Err(); err != nil {
+			return 0, err
+		}
 		rows.Close()
 		var takenQty float64
 		var takenPaise int64
@@ -506,6 +513,9 @@ func memoReturnTx(tx *sql.Tx, schema, grnID string, lines []PurchaseReturnLine) 
 				return true, err
 			}
 			lots = append(lots, o)
+		}
+		if err := rows.Err(); err != nil {
+			return true, err
 		}
 		rows.Close()
 		left := l.Qty

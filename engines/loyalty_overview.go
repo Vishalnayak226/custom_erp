@@ -60,6 +60,9 @@ func ListVoucherOverview(tenantID, role string) ([]VoucherOverview, error) {
 			given[strings.ToUpper(strings.TrimPrefix(id, "VOUCHER:"))] = round2(amount)
 		}
 	}
+	if err := gRows.Err(); err != nil {
+		return nil, err
+	}
 	gRows.Close()
 
 	rows, err := db.DB.Query(fmt.Sprintf(`SELECT v.id, v.data, COALESCE(c.data->>'name', '') FROM %s.documents v
@@ -160,6 +163,9 @@ func ListCampaignOverview(tenantID string) ([]CampaignOverview, error) {
 		if rows.Scan(&d.id, &d.status, &d.data) == nil {
 			docs = append(docs, d)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 

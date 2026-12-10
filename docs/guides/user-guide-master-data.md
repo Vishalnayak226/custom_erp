@@ -277,6 +277,8 @@ A markdown lowers the selling price of some items, or a category, between two da
 1. Open **PIM -> Markdowns**. Plans are listed by month, running ones first, with their state: Draft, Scheduled, Running, Ended or Cancelled.
 2. **New Plan**: give it a name, items (SKUs separated by commas) or a category, either a **Percent off** or a **Fixed price**, the **Start** and **End** dates and, if it is for some stores only, the **Stores** (leave blank for all stores).
 3. **Schedule** makes it live from its start date; **Save draft** keeps it aside. In the list, **Schedule** moves a draft forward and **Cancel** stops a plan at once.
+4. **Edit** on a draft opens it in the same form: change anything, then **Save draft** or **Schedule**.
+5. **From aged stock** (496.8) drafts one plan per store you work at, for its aged stock that is not selling. An item counts when its last GRN into the store is older than 90 days, it still has stock there, and it sold less than a tenth of that stock in the last 60 days. The draft takes 20% off for 30 days from tomorrow and lists the items with the most stock first (up to 300 a store). An item a draft or scheduled plan already covers at that store is left out, so pressing it again only adds what is new. Nothing changes on the shelf until you **Edit** the draft and **Schedule** it. Your administrator sets the days and the percent.
 
 The till, the store app, online orders and the channel price all use the marked-down price. Dates are your own local day. If two plans cover the same item on the same day, the lower price wins. A plan that would not lower the price changes nothing.
 

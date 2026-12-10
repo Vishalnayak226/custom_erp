@@ -124,6 +124,9 @@ func GetSlottingSuggestions(tenantID, locationCode string) ([]SlottingSuggestion
 			reserveBinsInOrder = append(reserveBinsInOrder, binCode)
 		}
 	}
+	if err := binRows.Err(); err != nil {
+		return nil, err
+	}
 	binRows.Close()
 
 	suggestions := []SlottingSuggestion{}
@@ -145,6 +148,9 @@ func GetSlottingSuggestions(tenantID, locationCode string) ([]SlottingSuggestion
 			}
 			s.BinType = binTypeByCode[s.BinCode].BinType
 			stocks = append(stocks, s)
+		}
+		if err := stockRows.Err(); err != nil {
+			return nil, err
 		}
 		stockRows.Close()
 

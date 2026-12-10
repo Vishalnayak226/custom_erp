@@ -184,6 +184,9 @@ func ReencryptChannelCredentials(tenantID string) (migrated int, err error) {
 		}
 		all = append(all, r)
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	rows.Close()
 
 	for _, r := range all {

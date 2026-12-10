@@ -79,20 +79,32 @@ func CustomDashboardDigestContent(tenantID string, cd CustomDashboard, v Dataset
 	for _, w := range cd.Widgets {
 		fmt.Fprintf(&page, `<h3 style="margin:18px 0 6px;font-size:15px;">%s</h3>`, html.EscapeString(w.Title))
 		csvAll.WriteString("## " + w.Title + "\n")
-		if w.Source != "dataset" || w.Query == nil {
-			page.WriteString(`<p style="color:#6b7280;">Open the dashboard to see this report.</p>`)
+		var res DatasetResult
+		var csvText string
+		var err error
+		switch {
+		case w.Source == "report" && w.ReportID != "":
+			res, csvText, err = digestReportResult(tenantID, w, v) // 496.11: run as the viewer
+		case w.Source == "dataset" && w.Query != nil:
+			if res, err = RunDatasetQuery(tenantID, v, ApplyDashboardFilters(*w.Query, cd.Filters, w.OwnFilters, now)); err == nil {
+				csvText = datasetResultCSV(res)
+			}
+		default:
+			page.WriteString(`<p style="color:#6b7280;">Open the dashboard to see this widget.</p>`)
 			continue
 		}
-		res, err := RunDatasetQuery(tenantID, v, ApplyDashboardFilters(*w.Query, cd.Filters, w.OwnFilters, now))
 		if err != nil {
 			fmt.Fprintf(&page, `<p style="color:#b91c1c;">Not shown: %s</p>`, html.EscapeString(err.Error()))
 			csvAll.WriteString("(failed: " + err.Error() + ")\n\n")
 			continue
 		}
 		total += len(res.Rows)
-		csvAll.WriteString(datasetResultCSV(res))
+		csvAll.WriteString(csvText)
 		csvAll.WriteString("\n")
 		page.WriteString(digestWidgetHTML(w, res))
+		if w.Source == "report" && res.Truncated {
+			page.WriteString(`<p style="color:#6b7280;font-size:12px;">The first rows only; the CSV attached has them all.</p>`)
+		}
 	}
 	page.WriteString(`<p style="margin-top:20px;color:#9ca3af;font-size:12px;">The figures as of this email, for the stores you may see. The CSV attached holds every widget's rows.</p></div>`)
 	return page.String(), csvAll.String(), total
@@ -130,11 +142,18 @@ func digestWidgetHTML(w DashboardWidget, res DatasetResult) string {
 			groups = append(groups, c)
 		}
 	}
-	if len(measures) == 0 {
+	report := w.Source == "report" // 496.11: a report widget is always its table
+	if report && len(res.Rows) == 0 {
+		return `<p style="color:#6b7280;">No data.</p>`
+	}
+	if len(measures) == 0 && !report {
 		return ""
 	}
-	m := measures[0]
-	if len(groups) == 0 || w.Kind == "number" {
+	var m DatasetColumn
+	if len(measures) > 0 {
+		m = measures[0]
+	}
+	if !report && (len(groups) == 0 || w.Kind == "number") {
 		if len(res.Rows) == 0 {
 			return `<p style="color:#6b7280;">No data.</p>`
 		}
@@ -162,7 +181,7 @@ func digestWidgetHTML(w DashboardWidget, res DatasetResult) string {
 		}
 		return b.String()
 	}
-	if len(groups) > 1 || w.Kind == "table" || w.Kind == "pivot" {
+	if report || len(groups) > 1 || w.Kind == "table" || w.Kind == "pivot" {
 		b.WriteString(`<table style="border-collapse:collapse;font-size:13px;">`)
 		b.WriteString("<tr>")
 		for _, c := range res.Columns {

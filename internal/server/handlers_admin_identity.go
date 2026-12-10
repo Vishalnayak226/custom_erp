@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"regexp"
 	"sort"
@@ -157,6 +158,9 @@ func handleListUsers(w http.ResponseWriter, r *http.Request) {
 			"last_sign_in_ip": lastSignInIP,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("handleListUsers: rows: %v", err)
+	}
 	_ = json.NewEncoder(w).Encode(users)
 }
 
@@ -212,12 +216,18 @@ func tenantRoleNames(schema string) ([]string, error) {
 		}
 		add(name)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if regRows, regErr := db.DB.Query(fmt.Sprintf(`SELECT name FROM %s.roles`, schema)); regErr == nil {
 		for regRows.Next() {
 			var name string
 			if regRows.Scan(&name) == nil {
 				add(name)
 			}
+		}
+		if err := regRows.Err(); err != nil {
+			return nil, err
 		}
 		regRows.Close()
 	}
@@ -676,6 +686,9 @@ func handleRolePermissions(w http.ResponseWriter, r *http.Request) {
 				"role": roleName, "doctype_name": doctypeName,
 				"allow_read": allowRead, "allow_create": allowCreate, "allow_update": allowUpdate, "allow_delete": allowDelete,
 			})
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("handleRolePermissions: rows: %v", err)
 		}
 		_ = json.NewEncoder(w).Encode(grants)
 

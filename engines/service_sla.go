@@ -135,6 +135,9 @@ func RunServiceSLA(tenantID, schema string, now time.Time) (stamped, escalated i
 			ids = append(ids, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return 0, 0, err
+	}
 	rows.Close()
 	target := strings.TrimSpace(GetSettingStringForSchema(schema, SettingServiceSLAEscalateTo))
 	for _, id := range ids {

@@ -198,6 +198,9 @@ func GetSecurityPosture(tenantID string) (*SecurityPosture, error) {
 		}
 		p.Detections = append(p.Detections, d)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	if oldest, err := oldestUnsealedAuditRow(schema); err == nil && oldest != nil {
@@ -221,6 +224,9 @@ func GetSecurityPosture(tenantID string) (*SecurityPosture, error) {
 				p.AdminsWithout2FA = append(p.AdminsWithout2FA, name)
 			}
 		}
+		if err := admins.Err(); err != nil {
+			return nil, err
+		}
 		admins.Close()
 	}
 
@@ -240,6 +246,9 @@ func GetSecurityPosture(tenantID string) (*SecurityPosture, error) {
 				}
 				p.Credentials = append(p.Credentials, c)
 			}
+		}
+		if err := creds.Err(); err != nil {
+			return nil, err
 		}
 		creds.Close()
 	}

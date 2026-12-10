@@ -338,6 +338,9 @@ func getOrderAgingReport(tenantID string, params map[string]string) ([]map[strin
 		buckets[key].Count++
 		buckets[key].Amount += amount
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	results := make([]PayablesAgeingBucket, 0, len(order))
 	for _, k := range order {
 		results = append(results, *buckets[k])
@@ -502,6 +505,9 @@ func getReturnAgingReport(tenantID string, params map[string]string) ([]map[stri
 		}
 		buckets[ageBucketKey(int(now.Sub(createdAt).Hours()/24))].Count++
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	results := make([]PayablesAgeingBucket, 0, len(order))
 	for _, k := range order {
 		results = append(results, *buckets[k])
@@ -621,6 +627,9 @@ func getCourierPerformanceReport(tenantID string, params map[string]string) ([]m
 		case "RTO":
 			s.rto++
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	var results []map[string]interface{}

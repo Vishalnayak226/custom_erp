@@ -2,6 +2,7 @@ package engines
 
 import (
 	"fmt"
+	"log"
 	"os"
 	"sort"
 	"strings"
@@ -162,6 +163,9 @@ func SystemHealthFindings(now time.Time) []HealthFinding {
 					Next:   "Roll back to the last good release, then fix and release again", Runbook: runbookRollback})
 			}
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("SystemHealthFindings: rows: %v", err)
+		}
 		rows.Close()
 	}
 
@@ -188,6 +192,9 @@ func clientHealthFindings() []HealthFinding {
 			if rows.Scan(&s, &id, &n) == nil {
 				names[s], tenantOf[s] = n, id
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("clientHealthFindings: rows: %v", err)
 		}
 		rows.Close()
 	}

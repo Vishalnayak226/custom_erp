@@ -35,6 +35,9 @@ func GetLabels(tenantID string) (map[string]string, error) {
 		}
 		labels[orig] = custom
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	return labels, tx.Commit()
 }

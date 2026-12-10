@@ -33,6 +33,9 @@ func BackfillReturnStockLedgerAllTenants() (map[string]int, error) {
 		}
 		tenants = append(tenants, t)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	out := map[string]int{}
 	for _, t := range tenants {
@@ -84,6 +87,9 @@ func BackfillReturnStockLedger(tenantID string) (int, error) {
 			continue
 		}
 		todo = append(todo, pending{id: id, location: d.ReturnLocation, at: at, items: d.Items})
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
 	}
 	rows.Close()
 

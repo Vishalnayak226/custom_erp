@@ -398,6 +398,9 @@ func ListCRMSegments(tenantID string) ([]CRMSegment, error) {
 			ids = append(ids, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	out := []CRMSegment{}
 	for _, id := range ids {
@@ -477,6 +480,9 @@ func CountCRMSegment(tenantID, role string, def CRMSegmentGroup, channel string)
 			counts[s] = n
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	for _, s := range CRMLifecycleStates {
 		out.Lifecycle = append(out.Lifecycle, CRMLifecycleCount{State: s, Count: counts[s]})
@@ -491,6 +497,9 @@ func CountCRMSegment(tenantID, role string, def CRMSegmentGroup, channel string)
 		if rows.Scan(&id) == nil {
 			ids = append(ids, id)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	masked := !RoleSeesContacts(tenantID, role)

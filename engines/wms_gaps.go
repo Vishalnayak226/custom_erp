@@ -195,6 +195,9 @@ func AssignWaveToSortSlots(tenantID, station, waveID, user string) ([]SortSlotIn
 			tasks = append(tasks, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	if len(tasks) == 0 {
 		return nil, &ValidationError{Code: "WMS-1311", Message: fmt.Sprintf("wave %s has no open orders to sort", waveID)}
@@ -283,6 +286,9 @@ func MatchCrossDockPlansOnReceipt(tenantID, receiptID, poID, asnID string, skus 
 		if rows.Scan(&p.id, &raw) == nil && json.Unmarshal([]byte(raw), &p.data) == nil {
 			plans = append(plans, p)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	var out []CrossDockPlanMatch

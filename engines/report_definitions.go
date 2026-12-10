@@ -329,6 +329,9 @@ func ageingBucketDrillDown(tenantID, doctype, status, amountField, bucketLabel s
 		}
 		results = append(results, row)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if results == nil {
 		results = []map[string]interface{}{}
 	}
@@ -373,6 +376,9 @@ func getGRNRegisterReport(tenantID string, params map[string]string) ([]map[stri
 			"id": id, "po_id": poID, "item_lines": itemLines, "status": status, "created_at": createdAt,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return results, nil
 }
 
@@ -411,6 +417,9 @@ func getGLAccountBook(tenantID, accountCode string) ([]map[string]interface{}, e
 			"document_type": docType, "document_id": docID, "source_line_id": sourceLine, "debit": PaiseToRupees(debitPaise), "credit": PaiseToRupees(creditPaise),
 			"balance": PaiseToRupees(balancePaise), "created_at": createdAt,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	if results == nil {
 		results = []map[string]interface{}{}
@@ -472,6 +481,9 @@ func getLoyaltySummaryReport(tenantID string, params map[string]string) ([]map[s
 			"balance": totalEarned - totalBurned, "transaction_count": txnCount,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if results == nil {
 		results = []map[string]interface{}{}
 	}
@@ -506,6 +518,9 @@ func getProductionOrderStatusReport(tenantID string, params map[string]string) (
 		results = append(results, map[string]interface{}{
 			"id": id, "bom_id": bomID, "item": item, "qty": qty, "status": status, "created_at": createdAt,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	if results == nil {
 		results = []map[string]interface{}{}
@@ -544,6 +559,9 @@ func gstReturnDrillDown(tenantID, startDate, endDate string) ([]map[string]inter
 			"account_code": accountCode, "document_type": docType, "document_id": docID,
 			"debit": debit, "credit": credit, "created_at": createdAt,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	if results == nil {
 		results = []map[string]interface{}{}

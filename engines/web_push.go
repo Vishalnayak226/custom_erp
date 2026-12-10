@@ -568,6 +568,9 @@ func runWebPushAlerts(schema string) error {
 		}
 		subs = append(subs, s)
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	rows.Close()
 	if len(subs) == 0 {
 		return nil

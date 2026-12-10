@@ -215,6 +215,9 @@ func pairBankTransfers(tenantID, schema string, banks []bankRef, res *BankAutoPo
 			ins = append(ins, l)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("pairBankTransfers: rows: %v", err)
+	}
 	rows.Close()
 	fits := func(o, i tl) bool {
 		days := int(i.day.Sub(o.day).Hours() / 24)
@@ -380,6 +383,9 @@ func postBankLinesByRule(tenantID, schema string, b bankRef, res *BankAutoPostRe
 			continue
 		}
 		list = append(list, todo{id, r})
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("postBankLinesByRule: rows: %v", err)
 	}
 	rows.Close()
 	for _, t := range list {

@@ -3,6 +3,7 @@ package engines
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 
@@ -128,6 +129,9 @@ func customCloseTaskRules(schema string) map[string]closeTaskRule {
 		if rows.Scan(&r.key, &r.title, &r.hint, &r.area, &r.account, &r.status) == nil {
 			out[r.key] = r
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("customCloseTaskRules: rows: %v", err)
 	}
 	return out
 }
@@ -259,6 +263,9 @@ func latestPeriodCloseSnapshot(schema, periodID string) *PeriodCloseSnapshot {
 			rounds = append(rounds, r)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("latestPeriodCloseSnapshot: rows: %v", err)
+	}
 	rows.Close()
 	if len(rounds) == 0 {
 		return nil
@@ -283,6 +290,9 @@ func latestPeriodCloseSnapshot(schema, periodID string) *PeriodCloseSnapshot {
 				out[r.Account] = r
 				order = append(order, r.Account)
 			}
+		}
+		if err := rs.Err(); err != nil {
+			log.Printf("latestPeriodCloseSnapshot.func: rows: %v", err)
 		}
 		return out, order, taken
 	}

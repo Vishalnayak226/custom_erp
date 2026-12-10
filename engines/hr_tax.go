@@ -3,6 +3,7 @@ package engines
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"time"
@@ -140,6 +141,9 @@ func loadTaxTables(tenantID, regime, finYear string) ([]TaxSlabRow, TaxRegimePar
 				RebateMax: numFromInterface(d["rebate_max"]), Cess: numFromInterface(d["cess_percent"]), MarginalRelief: strField(d, "marginal_relief") == "Yes"}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, params, err
+	}
 	if len(slabs) == 0 || !haveRule {
 		return nil, params, &ValidationError{Code: "HRPAYR-1740", Message: fmt.Sprintf("no tax slabs and regime rule are set up for the %s regime, FY %s", regime, finYear)}
 	}
@@ -210,6 +214,9 @@ func priorPayslipTotals(tenantID, employeeID, finYear string, startYear int, per
 		gross += numFromInterface(d["gross_pay"])
 		pt += numFromInterface(d["pt_deduction"])
 		tds += numFromInterface(d["tds_deduction"])
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("priorPayslipTotals: rows: %v", err)
 	}
 	return
 }

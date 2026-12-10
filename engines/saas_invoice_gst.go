@@ -229,6 +229,9 @@ func IssuePendingSaaSInvoices() (int, error) {
 		}
 		ids = append(ids, id)
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	rows.Close()
 	done := 0
 	for _, id := range ids {

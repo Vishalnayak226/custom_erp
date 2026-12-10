@@ -353,6 +353,9 @@ func ListCRMTemplates(tenantID, channel string) ([]CRMTemplate, error) {
 			ids = append(ids, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	out := []CRMTemplate{}
 	for _, id := range ids {
@@ -381,6 +384,9 @@ func ListCRMTemplateVersions(tenantID, id string) ([]CRMTemplateVersion, error) 
 		if err := rows.Scan(&v); err == nil {
 			versions = append(versions, v)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	out := []CRMTemplateVersion{}

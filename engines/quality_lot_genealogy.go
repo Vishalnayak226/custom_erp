@@ -204,6 +204,9 @@ func (t *lotTracer) links(col string, sku, batchNo string) []map[string]interfac
 			out = append(out, m)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("links: rows: %v", err)
+	}
 	return out
 }
 

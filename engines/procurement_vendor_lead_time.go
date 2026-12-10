@@ -13,6 +13,7 @@ package engines
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"sort"
 	"strings"
@@ -237,6 +238,9 @@ func itemCategories(schema string, skus []string) map[string]string {
 				out[code] = cat
 			}
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("itemCategories: rows: %v", err)
 	}
 	return out
 }

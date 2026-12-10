@@ -127,6 +127,8 @@ What to know:
 - If your administrator ticked **Make on first upload**, adding the first photo to a design or item makes its photos by itself.
 - **PIM Home** shows **AI photos waiting** and the **AI balance**. When the balance runs out the run stops (code PIM-9406); ask your administrator to recharge.
 - While AI photos are switched off, **AI Drafts** still lists the photos already made, so they can be approved or rejected.
+- **A photo that was paid for but not saved is never lost.** If saving fails, the photo is listed under **Not made**. Click **Make** again for the same design or item and kind: the waiting photo is saved, with no second charge.
+- **Outcome unknown.** A photo whose making was cut off, for example by a server restart, is listed as *Outcome unknown - check the portal's usage*. It may already have been charged, so it is not made again by itself. When you click **Make** for it, the page asks first, because making it again may charge again. Ask your administrator if you are not sure (481.1c).
 
 **Who can.** Anyone who can edit designs or items. Setting AI photos up is for administrators.
 

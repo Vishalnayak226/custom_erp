@@ -95,6 +95,9 @@ func DispatchNotification(tenantID, event, orderID string, extra map[string]stri
 			templates = append(templates, t)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("DispatchNotification: rows: %v", err)
+	}
 	rows.Close()
 
 	if len(templates) == 0 {

@@ -147,6 +147,9 @@ func ListCRMSurveys(tenantID string) ([]CRMSurvey, error) {
 			ids = append(ids, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	out := []CRMSurvey{}
 	for _, id := range ids {

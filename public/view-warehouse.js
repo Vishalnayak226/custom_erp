@@ -1267,6 +1267,10 @@ async function postRFReceipt() {
     status: 'Approved'
   };
 
+  // 496.6: a received qty far from this item's history asks first.
+  const { confirmUnusual } = await import('./unusual-check.js' + new URL(import.meta.url).search);
+  if (!await confirmUnusual('GRN', payload)) return;
+
   const res = await apiFetch('/api/v1/doc/GRN', { method: 'POST', body: JSON.stringify(payload) });
   if (!res) return;
   if (!res.ok) {

@@ -252,6 +252,9 @@ func VerifyAuditLogChain(tenantID string) (intact bool, brokenAt *AuditChainBrea
 		// "the previous row's checksum" when that next row was inserted.
 		prevChecksum = storedChecksum
 	}
+	if err := rows.Err(); err != nil {
+		return false, nil, err
+	}
 	return true, nil, nil
 }
 

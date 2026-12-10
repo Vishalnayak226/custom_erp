@@ -80,6 +80,9 @@ func GetUnicommerceCredentials(tenantID string) ([]map[string]interface{}, error
 			creds = append(creds, row)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return creds, nil
 }
 
@@ -154,6 +157,9 @@ func ListUnicommerceOrders(tenantID string) ([]map[string]interface{}, error) {
 			})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return orders, nil
 }
 
@@ -185,6 +191,9 @@ func ListUnicommerceInventorySyncs(tenantID string) ([]map[string]interface{}, e
 				"last_synced_at": lastSyncedAt,
 			})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return syncs, nil
 }
@@ -263,6 +272,9 @@ func processUnicommerceOutbox(schema string) {
 		if err := rows.Scan(&ev.ID, &ev.EventName, &ev.Payload, &ev.Attempts); err == nil {
 			events = append(events, ev)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("processUnicommerceOutbox: rows: %v", err)
 	}
 	rows.Close()
 

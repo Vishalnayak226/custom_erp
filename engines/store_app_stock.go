@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"sort"
 	"strconv"
 	"strings"
@@ -92,6 +93,9 @@ func storeAppItemInfos(schema string, skus []string) map[string]storeAppItemInfo
 		key := firstNonEmpty(code, id)
 		out[key] = info
 		out[id] = info
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("storeAppItemInfos: rows: %v", err)
 	}
 	return out
 }

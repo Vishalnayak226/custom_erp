@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"time"
@@ -110,6 +111,9 @@ func dsPOsOf(schema, orderID string) []*dsPO {
 		if rows.Scan(&p.id, &p.status, &raw) == nil && json.Unmarshal(raw, &p.data) == nil {
 			out = append(out, &p)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("dsPOsOf: rows: %v", err)
 	}
 	return out
 }

@@ -385,6 +385,9 @@ func grniReport(tenantID string, p map[string]string) ([]map[string]interface{},
 				hold = hold || status == "MismatchHold"
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 		rows.Close()
 		if len(ids) > 0 {
 			_ = db.DB.QueryRow(fmt.Sprintf(`SELECT COALESCE(SUM(debit - credit), 0) FROM %s.gl_postings WHERE account_code IN %s AND document_type = 'VendorInvoice' AND document_id = ANY($1)`, schema, controlAccountsIn(schema, AccountAPSuspense)),

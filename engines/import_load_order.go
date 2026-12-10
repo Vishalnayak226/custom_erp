@@ -58,6 +58,9 @@ func ImportLoadOrder(tenantID, doctype string) ([]LoadOrderStep, error) {
 			known[n] = true
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	sort.SliceStable(fields, func(i, j int) bool { return fields[i].DisplayOrder < fields[j].DisplayOrder })

@@ -108,6 +108,9 @@ func ApplyDueTaxChanges(schema string) (int, error) {
 			list = append(list, d)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	rows.Close()
 	applied := 0
 	for _, d := range list {

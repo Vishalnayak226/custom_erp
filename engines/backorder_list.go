@@ -60,6 +60,9 @@ func ListBackorders(tenantID, location string) ([]BackorderRow, error) {
 			out = append(out, r)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	inbound := map[string]reorderInbound{}
 	for i := range out {

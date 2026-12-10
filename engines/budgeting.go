@@ -91,6 +91,9 @@ func GetBudgetVarianceReport(tenantID, periodStart, periodEnd string) ([]map[str
 		}
 		budgetRows = append(budgetRows, r)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	out := make([]map[string]interface{}, 0, len(budgetRows))
@@ -241,6 +244,9 @@ func runDunningForSchema(tenantID, schema string) (notified int, err error) {
 		}
 		invoices = append(invoices, inv)
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	rows.Close()
 
 	today := time.Now()
@@ -363,6 +369,9 @@ func GetDunningQueue(tenantID string) ([]map[string]interface{}, error) {
 			"tier": dunningTierFor(daysOverdue, reminderDays, escalationDays), "last_notified_tier": lastTier,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if out == nil {
 		out = []map[string]interface{}{}
 	}
@@ -409,6 +418,9 @@ func openInvoiceDueTotalsByDate(schema, doctype, amountField, openStatuses, asOf
 			return nil, err
 		}
 		totals[dueDate] += amount
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return totals, nil
 }

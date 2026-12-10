@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math"
 	"strings"
 	"time"
@@ -366,6 +367,9 @@ func crmCampaignTick(schema string) {
 			due = append(due, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("crmCampaignTick: rows: %v", err)
+	}
 	rows.Close()
 	for _, id := range due {
 		if err := crmStartRun(schema, id); err != nil {
@@ -435,6 +439,9 @@ func crmStartRun(schema, runID string) error {
 			if rows.Scan(&id) == nil {
 				members = append(members, id)
 			}
+		}
+		if err := rows.Err(); err != nil {
+			return err
 		}
 		rows.Close()
 		for _, cust := range members {
@@ -681,6 +688,9 @@ func ListCRMCampaigns(tenantID string) ([]CRMCampaign, error) {
 			ids = append(ids, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	out := []CRMCampaign{}
 	for _, id := range ids {
@@ -872,6 +882,9 @@ func GetCRMCampaignResults(tenantID, runID string) (*CRMCampaignResults, error) 
 			actual += act.Float64
 			actualRows += withCost
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	if r.Channel != CRMChannelEmail && (delivered > 0 || r.Accepted == 0) {

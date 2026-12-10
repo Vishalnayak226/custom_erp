@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"sort"
 	"wholeops_erp/db"
@@ -514,6 +515,9 @@ func grnRejectedHeldBySKU(q queryRower, schema string, stores ...string) map[str
 		if rows.Scan(&sku, &n) == nil && n > 0 {
 			out[sku] = n
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("grnRejectedHeldBySKU: rows: %v", err)
 	}
 	return out
 }

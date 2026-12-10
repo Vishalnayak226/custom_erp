@@ -238,6 +238,9 @@ func salesInvoiceForOrderItems(tenantID, id string, items []ReturnItemInput) str
 			bills = append(bills, b)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("salesInvoiceForOrderItems: rows: %v", err)
+	}
 	rows.Close()
 	if len(bills) < 2 {
 		return first

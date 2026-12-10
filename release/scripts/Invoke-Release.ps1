@@ -397,6 +397,13 @@ if ($ship.Count -eq 0 -and $ahead -eq 0) {
     $state.status = 'nothing'; $state.commit = $startHead; Save-Report; exit 0
 }
 Note "$($ship.Count) file(s) to ship, $ahead unpushed commit(s)"
+# 497.1 (0.41.0, 2026-12-10): the first candidate failed GitHub's phone-2G budget, and a
+# rerun from the tree for its fix would also have shipped the 77 files sessions changed
+# after that candidate's snapshot. A main ahead of origin/main is a candidate GitHub has
+# not promoted: ship only the fix, with -SameSnapshot -Refresh or -HoldExtra.
+if ($ahead -gt 0 -and -not $DryRun -and -not $SameSnapshot -and -not $HoldExtra.Count) {
+    Stop-Release "main is $ahead commit(s) ahead of origin/main: a candidate GitHub has not promoted (failed or still running). A release from the tree now would also ship what sessions changed after that candidate's snapshot. Ship only the fix: -SameSnapshot -Refresh <paths> while $wt holds the snapshot, else -HoldExtra <a file listing every other changed path>."
+}
 
 # ----------------------------------------------------------------- G1 snapshot
 # A clean worktree at HEAD plus the shipped files: the release is built and
@@ -482,6 +489,15 @@ foreach ($m in @('docs/generated/guides-manifest.json', 'docs/generated/kb-manif
 }
 Note "worktree $wt"
 if ($snapshotStop) { Clear-Freeze; $snapshotStop = $false; Note 'session edits free again' }
+# 351.7: count the handover again on the snapshot, the copy G7's doclint reads. The quiet
+# wait can last minutes: on 2026-12-08 at 01:41 an entry written during it took the page
+# past 150 lines after G0 had counted it, and G7 stopped the click instead.
+$snapHandover = Join-Path $wt 'docs/ai_handover.md'
+if (Test-Path -LiteralPath $snapHandover) {
+    $hLines = [IO.File]::ReadAllText($snapHandover).Split("`n").Count - 1
+    $hWhy = "docs/ai_handover.md has $hLines lines in the snapshot, over its 150-line budget (doclint handover-budget): move released §6 entries, word for word, to the top of the list in the newest dated file under docs/archive/handovers/, and point their links to the archive at the archive itself"
+    if ($hLines -gt 150) { if ($DryRun) { $script:dryStops.Add("G0 $hWhy"); Note "dry run goes on: $hWhy" } else { Stop-Release $hWhy } }
+}
 
 # ------------------------------------------------------------- G2 line endings
 # git apply / some editors write CRLF under core.autocrlf=true; the doc

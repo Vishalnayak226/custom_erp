@@ -2,6 +2,7 @@ package engines
 
 import (
 	"fmt"
+	"log"
 	"strings"
 
 	"wholeops_erp/db"
@@ -26,6 +27,9 @@ func routeReturnLocation(schema, pincode, orderID string) (loc, cause string) {
 				if rows.Scan(&c) == nil {
 					codes = append(codes, c)
 				}
+			}
+			if err := rows.Err(); err != nil {
+				log.Printf("routeReturnLocation: rows: %v", err)
 			}
 			rows.Close()
 			if best, _ := nearestLocationByPincode(schema, pin, codes); best != "" {

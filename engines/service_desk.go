@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"time"
@@ -103,6 +104,9 @@ func serviceStatusHistories(schema string, ids []string, since time.Time) map[st
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("serviceStatusHistories: rows: %v", err)
+	}
 	return out
 }
 
@@ -165,6 +169,9 @@ func ServiceDesk(tenantID, userID string, mine bool) ([]map[string]interface{}, 
 		}
 		_ = json.Unmarshal(raw, &t.data)
 		tickets = append(tickets, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 

@@ -92,6 +92,9 @@ func certificateHosts() []string {
 					seen[strings.ToLower(slug)+"."+base] = true
 				}
 			}
+			if err := rows.Err(); err != nil {
+				log.Printf("certificateHosts: rows: %v", err)
+			}
 			rows.Close()
 		}
 	}

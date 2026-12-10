@@ -3,6 +3,7 @@ package engines
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"wholeops_erp/db"
 )
 
@@ -33,6 +34,9 @@ func loadReorderInbound(tenantID, schema, location string) reorderInbound {
 			if rows.Scan(&id) == nil {
 				pos = append(pos, id)
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("loadReorderInbound: rows: %v", err)
 		}
 		rows.Close()
 		for _, id := range pos {
@@ -71,6 +75,9 @@ func loadReorderInbound(tenantID, schema, location string) reorderInbound {
 				}
 			}
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("loadReorderInbound: rows: %v", err)
+		}
 		rows.Close()
 	}
 
@@ -84,6 +91,9 @@ func loadReorderInbound(tenantID, schema, location string) reorderInbound {
 			if rows.Scan(&sku, &q) == nil && sku != "" {
 				in.backOrders[sku] = q
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("loadReorderInbound: rows: %v", err)
 		}
 		rows.Close()
 	}

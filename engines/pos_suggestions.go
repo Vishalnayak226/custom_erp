@@ -11,5 +11,5 @@ const SettingPOSSuggest = "pos.suggestions"
 func init() {
 	RegisterSetting(SettingDefinition{Key: SettingPOSSuggest, Module: "Point of Sale", Label: "Suggest as you type at the till",
 		Type: SettingTypeBool, Default: "true",
-		Description: "On: the item, mobile and bill boxes in sale, return and exchange list up to 10 matches as the cashier types. Off: they search only on Enter. The customer name box always lists names."})
+		Description: "On: the item, mobile and bill boxes in sale, return and exchange list up to 10 matches as the cashier types. Off: they search only on Enter. The customer name box always lists names. On also shows up to three items often bought with the one scanned, and a known customer's favourite category and bill items (496.10)."})
 }

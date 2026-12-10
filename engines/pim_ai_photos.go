@@ -768,11 +768,14 @@ func aiPhotoAverageCost(tenantID string) float64 {
 		return 0
 	}
 	var avg sql.NullFloat64
-	_ = db.DB.QueryRow(fmt.Sprintf(`SELECT AVG(cost) FROM (
-		SELECT (data->>'ai_cost_usd')::float8 AS cost FROM %s.documents
+	// 481.1c: photos paid for and never saved count too.
+	_ = db.DB.QueryRow(fmt.Sprintf(`SELECT AVG(cost) FROM (SELECT cost FROM (
+		SELECT (data->>'ai_cost_usd')::float8 AS cost, created_at FROM %[1]s.documents
 		WHERE doctype = 'ProductMedia' AND data->>'ai_generated' = 'Yes' AND COALESCE(data->>'ai_cost_usd', '') <> ''
 			AND (data->>'ai_cost_usd')::float8 > 0 AND COALESCE(data->>'ai_maker', '') = ''
-		ORDER BY created_at DESC LIMIT 50) recent`, schema)).Scan(&avg)
+		UNION ALL
+		SELECT cost_usd, created_at FROM %[1]s.ai_photo_attempts WHERE %[2]s AND cost_usd > 0 AND maker = ''
+		) c ORDER BY created_at DESC LIMIT 50) recent`, schema, aiAttemptUnsavedSQL)).Scan(&avg)
 	return avg.Float64
 }
 
@@ -788,6 +791,8 @@ type AIPhotoUsage struct {
 	TokensOut int64   `json:"tokens_out"`
 	Tokens    int64   `json:"tokens"`
 	CostUSD   float64 `json:"cost_usd"`
+	Unsaved   int     `json:"unsaved"` // paid, no draft (481.1c): in the tokens and cost
+	Unknown   int     `json:"unknown"` // cut off; may have been paid (481.1c)
 }
 
 // AIPhotoUsageFor is a month's usage (the IST month, "2006-01"; blank is this month).
@@ -808,6 +813,18 @@ func AIPhotoUsageFor(tenantID, month string) (AIPhotoUsage, error) {
 		FROM %s.documents WHERE doctype = 'ProductMedia' AND data->>'ai_generated' = 'Yes' AND data->>'ai_month' = $1`, schema), month).
 		Scan(&u.Images, &u.Drafts, &u.Rejected, &u.TokensIn, &u.TokensOut, &u.Tokens, &u.CostUSD)
 	u.Approved = u.Images - u.Drafts - u.Rejected
+	if err != nil {
+		return u, err
+	}
+	// 481.1c: a photo paid for and never saved still cost money.
+	var in, out, all int64
+	var cost float64
+	err = db.DB.QueryRow(fmt.Sprintf(`SELECT COUNT(*) FILTER (WHERE %[2]s), COUNT(*) FILTER (WHERE %[3]s OR status = 'Retried'),
+			COALESCE(SUM(tokens_in) FILTER (WHERE %[2]s), 0), COALESCE(SUM(tokens_out) FILTER (WHERE %[2]s), 0),
+			COALESCE(SUM(tokens) FILTER (WHERE %[2]s), 0), COALESCE(SUM(cost_usd) FILTER (WHERE %[2]s), 0)
+		FROM %[1]s.ai_photo_attempts WHERE month = $1`, schema, aiAttemptUnsavedSQL, aiAttemptUnknownSQL), month).
+		Scan(&u.Unsaved, &u.Unknown, &in, &out, &all, &cost)
+	u.TokensIn, u.TokensOut, u.Tokens, u.CostUSD = u.TokensIn+in, u.TokensOut+out, u.Tokens+all, u.CostUSD+cost
 	return u, err
 }
 
@@ -820,6 +837,7 @@ type AIPhotoStatus struct {
 	Instructions []AIPhotoInstruction `json:"instructions,omitempty"`
 	Balance      *AIPhotoBalance      `json:"balance,omitempty"`
 	Usage        *AIPhotoUsage        `json:"usage,omitempty"`
+	Unknown      []AIPhotoUnknown     `json:"unknown,omitempty"` // 481.1c: Make warns before these
 	Waiting      int                  `json:"waiting"`
 	LastRun      *AIPhotoRunView      `json:"last_run,omitempty"`
 	RechargeURL  string               `json:"recharge_url,omitempty"`
@@ -859,6 +877,9 @@ func GetAIPhotoStatus(ctx context.Context, tenantID string, withBalance bool) (A
 		return st, err
 	}
 	if err := db.DB.QueryRow(fmt.Sprintf(`SELECT COUNT(*) FROM %s.documents WHERE doctype = 'ProductMedia' AND status = 'Draft' AND data->>'ai_generated' = 'Yes'`, schema)).Scan(&st.Waiting); err != nil {
+		return st, err
+	}
+	if st.Unknown, err = aiPhotoUnknowns(schema); err != nil {
 		return st, err
 	}
 	if st.LastRun, err = lastAIPhotoRun(schema); err != nil {
@@ -1000,40 +1021,73 @@ func aiPhotoFetch(ctx context.Context, tenantID, link string) ([]byte, error) {
 }
 
 // generateAIPhoto makes one photo for an owner with one instruction and
-// saves it as a Draft on the drive. A failed call saves nothing.
+// saves it as a Draft on the drive. A refused call saves nothing. The call
+// is written down first (481.1c): a photo that was paid and could not be
+// saved waits for the next Make, which saves it without calling again.
 func generateAIPhoto(ctx context.Context, tenantID, userID, jobID string, s *AIPhotoSettings, drive *s3Client, owner AIPhotoRunOwner, in AIPhotoInstruction, sourceMediaID string) (*ProductMediaAsset, error) {
 	ref, refType, sourceID, err := aiPhotoSource(tenantID, owner.Code, sourceMediaID)
 	if err != nil {
 		return nil, err
 	}
-	var img openRouterImage
+	if in.Folder == "" { // before the portal is paid, not after
+		return nil, aiPhotoInvalid("Instructions", fmt.Sprintf("instruction %q has no bucket folder - set it under PIM › AI photos", in.Name))
+	}
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return nil, err
+	}
 	model := firstNonEmpty(in.Model, s.Model)
 	if in.Maker == aiPhotoMakerCutout {
 		model = cutoutModel
-		img, err = cutoutPhoto(ctx, tenantID, s, ref, refType)
-	} else {
-		prompt := in.Prompt
-		if s.Rule != "" {
-			prompt += "\n\n" + s.Rule
-		}
-		img, err = openRouterGenerate(ctx, tenantID, s, model, prompt, ref, refType)
 	}
+	att, err := beginAIPhotoAttempt(schema, jobID, userID, owner, in, sourceID, model)
 	if err != nil {
-		LogAuditEvent(tenantID, userID, "AI_PHOTO", "FAILED", fmt.Sprintf("%s %s with %s: %v", owner.Code, in.Key, model, err))
 		return nil, err
 	}
-	img.Bytes = aiPhotoCompact(img.Bytes) // a high-quality JPEG, not the portal's large PNG (478.2)
+	var img openRouterImage
+	month := SaaSUsagePeriod(time.Now())
+	if att.resume != nil {
+		img, model, month = *att.resume, firstNonEmpty(att.model, model), firstNonEmpty(att.month, month)
+	} else {
+		if in.Maker == aiPhotoMakerCutout {
+			img, err = cutoutPhoto(ctx, tenantID, s, ref, refType)
+		} else {
+			prompt := in.Prompt
+			if s.Rule != "" {
+				prompt += "\n\n" + s.Rule
+			}
+			img, err = openRouterGenerate(ctx, tenantID, s, model, prompt, ref, refType)
+		}
+		if err != nil {
+			att.callFailed(ctx.Err() != nil, img, err)
+			LogAuditEvent(tenantID, userID, "AI_PHOTO", "FAILED", fmt.Sprintf("%s %s with %s: %v", owner.Code, in.Key, model, err))
+			return nil, err
+		}
+		img.Bytes = aiPhotoCompact(img.Bytes) // a high-quality JPEG, not the portal's large PNG (478.2)
+		if err := att.paid(img); err != nil {
+			return nil, err
+		}
+	}
 	fileType := http.DetectContentType(img.Bytes[:min(len(img.Bytes), 512)])
 	ext := mimeExtension(fileType)
 	if _, err := validateMediaFile("ai"+ext, img.Bytes); err != nil {
+		att.unsaved(true, err)
 		LogAuditEvent(tenantID, userID, "AI_PHOTO", "FAILED", fmt.Sprintf("%s %s with %s: the photo was refused: %v", owner.Code, in.Key, model, err))
 		return nil, &ValidationError{Code: "PIM-9407", Message: "the AI portal's photo is not a usable image: " + err.Error()}
 	}
 	fileType = allowedMediaExtensions[ext]
-
-	if in.Folder == "" {
-		return nil, aiPhotoInvalid("Instructions", fmt.Sprintf("instruction %q has no bucket folder - set it under PIM › AI photos", in.Name))
+	asset, err := saveAIPhotoDraft(tenantID, userID, jobID, schema, s, drive, owner, in, sourceID, model, month, fileType, ext, img, att)
+	if err != nil {
+		att.unsaved(false, err) // paid: the photo waits for the next Make
+		LogAuditEvent(tenantID, userID, "AI_PHOTO", "FAILED", fmt.Sprintf("%s %s with %s: paid, not saved: %v", owner.Code, in.Key, model, err))
+		return nil, err
 	}
+	return asset, nil
+}
+
+// saveAIPhotoDraft puts a made photo on the drive and writes its Draft,
+// marking its attempt saved in the same transaction.
+func saveAIPhotoDraft(tenantID, userID, jobID, schema string, s *AIPhotoSettings, drive *s3Client, owner AIPhotoRunOwner, in AIPhotoInstruction, sourceID, model, month, fileType, ext string, img openRouterImage, att *aiPhotoAttempt) (*ProductMediaAsset, error) {
 	ownBucket := ""
 	if b := drive.inBucket(s.Bucket); b != drive {
 		ownBucket, drive = s.Bucket, b
@@ -1064,7 +1118,7 @@ func generateAIPhoto(ctx context.Context, tenantID, userID, jobID string, s *AIP
 		"storage": "drive", "object_key": key, "drive_bucket": drive.bucket(),
 		"ai_generated": "Yes", "ai_instruction": in.Key, "ai_instruction_name": in.Name, "ai_model": model,
 		"ai_source_media": sourceID, "ai_job": jobID, "ai_made_by": userID, "ai_made_at": time.Now().UTC().Format(time.RFC3339),
-		"ai_month":     SaaSUsagePeriod(time.Now()),
+		"ai_month":     month,
 		"ai_tokens_in": img.TokensIn, "ai_tokens_out": img.TokensOut, "ai_tokens": img.Tokens,
 	}
 	if img.HasCost {
@@ -1080,12 +1134,19 @@ func generateAIPhoto(ctx context.Context, tenantID, userID, jobID string, s *AIP
 	if err != nil {
 		return nil, err
 	}
-	schema, err := db.GetTenantSchema(tenantID)
+	tx, err := db.DB.Begin()
 	if err != nil {
 		return nil, err
 	}
-	if _, err := db.DB.Exec(fmt.Sprintf(`INSERT INTO %s.documents (id, doctype, data, status, created_by)
+	defer tx.Rollback()
+	if _, err := tx.Exec(fmt.Sprintf(`INSERT INTO %s.documents (id, doctype, data, status, created_by)
 		VALUES ($1, 'ProductMedia', $2, 'Draft', $3) ON CONFLICT (id) DO NOTHING`, schema), mediaID, raw, userID); err != nil {
+		return nil, err
+	}
+	if err := att.savedTx(tx, mediaID); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	LogAuditEvent(tenantID, userID, "AI_PHOTO", "MADE", fmt.Sprintf("%s %s with %s, %d tokens, cost %.4f USD", owner.Code, in.Key, model, img.Tokens, img.CostUSD))

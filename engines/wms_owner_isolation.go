@@ -779,6 +779,9 @@ func OwnerStockExceptions(tenantID string) ([]OwnerStockException, error) {
 		e.Detail = fmt.Sprintf("owners are credited with %d but the bin holds %d - correct the slices", e.OwnerQty, e.BinQty)
 		out = append(out, e)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	rows, err = db.DB.Query(fmt.Sprintf(`
@@ -802,6 +805,9 @@ func OwnerStockExceptions(tenantID string) ([]OwnerStockException, error) {
 		e.Kind = "Another owner's stock in an owned bin"
 		e.Detail = fmt.Sprintf("bin belongs to %s but holds %d for %s", binOwner, e.OwnerQty, sliceOwner)
 		out = append(out, e)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 
@@ -832,6 +838,9 @@ func OwnerStockExceptions(tenantID string) ([]OwnerStockException, error) {
 			return nil, err
 		}
 		tasks = append(tasks, tk)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	ownersByLoc := map[string][]string{}

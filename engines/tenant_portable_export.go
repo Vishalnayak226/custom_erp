@@ -345,6 +345,9 @@ func ExportTenantPortable(tenantID, dir, actor string, allowPendingQueue bool) (
 				m.Sequences = append(m.Sequences, s)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 		rows.Close()
 	}
 

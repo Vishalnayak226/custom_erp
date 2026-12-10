@@ -233,6 +233,9 @@ func SweepExpiredSandboxTenants() (int, error) {
 			due = append(due, e)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	rows.Close()
 	n := 0
 	for _, e := range due {

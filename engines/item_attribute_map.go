@@ -399,6 +399,9 @@ func CreateAttributeListFromField(tenantID, userID, by, field string) (ItemField
 		}
 		add(v)
 	}
+	if err := rows.Err(); err != nil {
+		return ItemFieldRule{}, err
+	}
 	rows.Close()
 	label := strings.TrimSpace(strings.SplitN(rule.Label, "/", 2)[0])
 	code := strings.ToUpper(strings.Trim(attributeCodeRE.ReplaceAllString(label, "_"), "_"))

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"sort"
 	"strings"
@@ -914,6 +915,9 @@ func approvedPriceOverrides(tenantID, cartNumber string) map[string]resolvedOver
 		// corrected second override supersedes the first without needing a
 		// delete on an evidence document.
 		out[sku] = resolvedOverride{id: id, price: price}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("approvedPriceOverrides: rows: %v", err)
 	}
 	return out
 }

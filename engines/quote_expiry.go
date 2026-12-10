@@ -66,6 +66,9 @@ func RunQuoteExpirySweep(tenantID, schema string) (expired, reminded int, err er
 			list = append(list, d)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return expired, 0, err
+	}
 	rows.Close()
 	for _, d := range list {
 		var owner, customer, status string

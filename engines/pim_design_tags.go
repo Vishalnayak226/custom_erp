@@ -132,6 +132,9 @@ func BulkTagItems(tenantID, user, role string, req ItemTagRequest) (*ItemTagResu
 				set[v] = true
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 		rows.Close()
 	}
 	if len(set) == 0 {

@@ -3,6 +3,7 @@ package engines
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"wholeops_erp/db"
 )
@@ -20,6 +21,9 @@ type TillCustomerBill struct {
 	Date       string  `json:"date"`
 	Amount     float64 `json:"amount"`
 	Lines      int     `json:"lines"`
+	// 496.10: the first item names on the bill, and how many more it had.
+	Items     []string `json:"items,omitempty"`
+	MoreItems int      `json:"more_items,omitempty"`
 }
 
 // TillCustomerReturn is one recent return.
@@ -59,6 +63,8 @@ type TillCustomerContext struct {
 	RecentBills   []TillCustomerBill    `json:"recent_bills"`
 	RecentReturns []TillCustomerReturn  `json:"recent_returns"`
 	Vouchers      []TillCustomerVoucher `json:"vouchers"`
+	// 496.10: the category bought most in the last year (till suggestions on).
+	FavouriteCategory string `json:"favourite_category,omitempty"`
 }
 
 func maskPhone(p string) string {
@@ -126,7 +132,17 @@ func TillCustomerContextFor(tenantID, customerID string) (*TillCustomerContext, 
 			out.RecentBills = append(out.RecentBills, b)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
+	// 496.10: what the customer buys, while the till's suggestions are on.
+	// A hint only - a failed read never stands between the cashier and the sale.
+	if GetSettingBool(tenantID, SettingPOSSuggest) {
+		if err := tillCustomerTaste(schema, out); err != nil {
+			log.Printf("[496.10] till customer taste for %s: %v", customerID, err)
+		}
+	}
 
 	rows, err = db.DB.Query(fmt.Sprintf(`SELECT r.id, COALESCE(r.data->>'original_order_id', ''), to_char(r.created_at, 'YYYY-MM-DD'), r.status,
 		COALESCE((r.data->>'total_refund_eligible')::numeric, 0)
@@ -140,6 +156,9 @@ func TillCustomerContextFor(tenantID, customerID string) (*TillCustomerContext, 
 		if err := rows.Scan(&rr.ID, &rr.Bill, &rr.Date, &rr.Status, &rr.Refund); err == nil {
 			out.RecentReturns = append(out.RecentReturns, rr)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 
@@ -171,6 +190,9 @@ func TillCustomerContextFor(tenantID, customerID string) (*TillCustomerContext, 
 		if v.ValidFrom == "" || v.ValidFrom <= today {
 			out.Vouchers = append(out.Vouchers, tv)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	return out, nil

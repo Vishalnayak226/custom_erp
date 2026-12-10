@@ -328,6 +328,9 @@ func sweepResumableUploads(schema string, now time.Time) (int64, error) {
 			ids = append(ids, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	rows.Close()
 	var n int64
 	for _, id := range ids {

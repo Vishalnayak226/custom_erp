@@ -197,6 +197,9 @@ func CopyTenantMaskedIntoSandbox(sourceTenantID, sandboxTenantID, actor string) 
 			}
 			batch = append(batch, d)
 		}
+		if err := rows.Err(); err != nil {
+			return res, err
+		}
 		rows.Close()
 		if len(batch) == 0 {
 			break

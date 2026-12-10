@@ -238,6 +238,9 @@ func processDashboardDigests(ctx context.Context, schema string) {
 		}
 		due = append(due, dueDigest{id: id, data: data})
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("processDashboardDigests: rows: %v", err)
+	}
 	rows.Close()
 
 	for _, d := range due {

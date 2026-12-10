@@ -37,6 +37,9 @@ func GetVendorQuotesForRFQ(tenantID, rfqID string) ([]map[string]interface{}, er
 		data["id"] = id
 		results = append(results, data)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return results, nil
 }
 
@@ -98,6 +101,9 @@ func SelectWinningQuote(tenantID, rfqID, quoteID string) error {
 			return fmt.Errorf("vendor quote %s has corrupt stored data: %v", id, err)
 		}
 		others = append(others, otherQuote{id: id, data: data})
+	}
+	if err := rows.Err(); err != nil {
+		return err
 	}
 	rows.Close()
 

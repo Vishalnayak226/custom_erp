@@ -235,6 +235,9 @@ func loadPutawayCandidates(tenantID, schema, locationCode, sku string, qty int, 
 				zoneSeq[code] = seq
 			}
 		}
+		if err := zoneRows.Err(); err != nil {
+			return nil, err
+		}
 		zoneRows.Close()
 	}
 

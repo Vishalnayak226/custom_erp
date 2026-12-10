@@ -178,6 +178,9 @@ func processOutbox(schema string) {
 			events = append(events, ev)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("processOutbox: rows: %v", err)
+	}
 	rows.Close()
 
 	for _, ev := range events {
@@ -319,6 +322,9 @@ func GetIntegrationLogs(tenantID string) ([]map[string]interface{}, error) {
 				"created_at": createdAt,
 			})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return logs, nil
 }

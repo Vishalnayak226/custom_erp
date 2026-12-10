@@ -3,6 +3,7 @@ package engines
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"os"
 	"strings"
 	"time"
@@ -165,6 +166,9 @@ func GetControlPanel() (ControlPanel, error) {
 				out.Deployments = append(out.Deployments, d)
 			}
 		}
+		if err := dRows.Err(); err != nil {
+			return ControlPanel{}, err
+		}
 		dRows.Close()
 	}
 	var b ControlPanelBackup
@@ -212,6 +216,9 @@ func fillClientBackups(clients []ControlPanelClient, wholeDB *time.Time, now tim
 				own[schema] = at
 			}
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("fillClientBackups: rows: %v", err)
+		}
 		rows.Close()
 	}
 	for i := range clients {
@@ -252,6 +259,9 @@ func fillControlPanelClient(c *ControlPanelClient) {
 					c.ModulesDisabled = append(c.ModulesDisabled, key)
 				}
 			}
+		}
+		if err := mRows.Err(); err != nil {
+			log.Printf("fillControlPanelClient: rows: %v", err)
 		}
 		mRows.Close()
 	}

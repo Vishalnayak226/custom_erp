@@ -3,6 +3,7 @@ package engines
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"strconv"
 	"strings"
@@ -599,6 +600,9 @@ func flagOpenLinesForPriceChange(tenantID, versionID string) {
 			customers = append(customers, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("flagOpenLinesForPriceChange: rows: %v", err)
+	}
 	rows.Close()
 	if len(customers) == 0 {
 		return
@@ -628,6 +632,9 @@ func flagOpenLinesForPriceChange(tenantID, versionID string) {
 		if qrows.Scan(&q.id, &q.data) == nil {
 			quotes = append(quotes, q)
 		}
+	}
+	if err := qrows.Err(); err != nil {
+		log.Printf("flagOpenLinesForPriceChange: rows: %v", err)
 	}
 	qrows.Close()
 	for _, q := range quotes {

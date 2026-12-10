@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"strings"
 
@@ -85,6 +86,9 @@ func handleDeploymentStatus(w http.ResponseWriter, r *http.Request) {
 			latestByEnv[d.Environment] = d
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("handleDeploymentStatus: rows: %v", err)
+	}
 
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"latest_by_environment": latestByEnv,
@@ -163,6 +167,9 @@ func handleBackupStatus(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		history = append(history, o)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("handleBackupStatus: rows: %v", err)
 	}
 
 	// DR-0213 (restore drill overdue, Warning/non-blocking) and DR-0214 (RPO

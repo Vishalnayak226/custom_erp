@@ -972,6 +972,57 @@ func HandOverAddon(tenantID, actorID, addonID string) (*AddonHandover, error) {
 	return out, nil
 }
 
+// RenewAddonWebhookSecret (370.18, approved 2026-12-10) gives an add-on's
+// webhook a new signing secret and returns it once. The old one stops at
+// once: every send reads the secret at send time (134.2), so the developer
+// verifies with the new one from the next delivery. The secret is never logged.
+func RenewAddonWebhookSecret(tenantID, actorID, addonID string) (string, error) {
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return "", err
+	}
+	tx, err := db.DB.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	// The audit row names who renewed it; 502.1's trigger shows the secret's
+	// old and new values as "(hidden)".
+	if err := SetAuditActorTx(tx, actorID); err != nil {
+		return "", err
+	}
+	state, err := loadAddonState(tx, schema, addonID, true)
+	if err != nil {
+		return "", err
+	}
+	if !state.exists {
+		return "", addonErr("GLOBAL-0004", "add-on not found")
+	}
+	if !state.installed() {
+		return "", addonErr(APIKeyAddonConflict, "the add-on is "+state.status+": no secret to renew")
+	}
+	if state.webhookID == "" {
+		return "", addonErr(APIKeyAddonConflict, "the add-on has no webhook: its manifest lists no events")
+	}
+	secret, err := newWebhookSecret()
+	if err != nil {
+		return "", err
+	}
+	res, err := tx.Exec(fmt.Sprintf(`UPDATE %s.documents SET data = data || jsonb_build_object('secret', $2::text), updated_at = CURRENT_TIMESTAMP
+		WHERE id = $1 AND doctype = 'WebhookSubscription' AND deleted_at IS NULL`, schema), state.webhookID, secret)
+	if err != nil {
+		return "", err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return "", addonErr(APIKeyAddonConflict, "the add-on's webhook was removed")
+	}
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	LogAuditEvent(tenantID, actorID, "ADDON", "SECRET_RENEWED", "webhook secret for add-on "+addonID+" renewed")
+	return secret, nil
+}
+
 // refuseAddonKeyChange keeps an add-on's key out of API access's edits: its
 // modules, webhooks and secret change only through an approved request here.
 func refuseAddonKeyChange(tenantID, credentialID string) error {

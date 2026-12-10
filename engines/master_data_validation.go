@@ -954,6 +954,9 @@ func validateAppointmentMasterRules(tenantID, docID string, payload map[string]i
 			overlapping++
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	if overlapping+1 > capacity {
 		return &ValidationError{Code: "GLOBAL-0002", SubFor: "Appointment Time", Message: fmt.Sprintf(
 			"dock door %q already has %d appointment(s) overlapping %s-%s on %s (capacity %d)",

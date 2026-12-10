@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"regexp"
 	"sort"
@@ -601,6 +602,9 @@ func salesInvoiceLines(tenantID, schema string, data map[string]interface{}) []e
 			if sku := strField(line, "sku"); sku != "" && billed > 0 {
 				out = append(out, einvoiceLineSource{SKU: sku, Qty: billed, Gross: RupeesToPaise(numFromInterface(line["unit_price"]) * billed)})
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("salesInvoiceLines: rows: %v", err)
 		}
 		rows.Close()
 	}

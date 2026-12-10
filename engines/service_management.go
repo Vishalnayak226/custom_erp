@@ -358,6 +358,9 @@ func GetServiceSLABreaches(tenantID string) ([]map[string]interface{}, error) {
 			"respond_by_date": respondBy, "resolve_by_date": resolveBy,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if out == nil {
 		out = []map[string]interface{}{}
 	}

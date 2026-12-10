@@ -204,6 +204,9 @@ func GetAssetLifecycle(tenantID, assetID string) (*AssetLifecycle, error) {
 			"account_code": account, "debit": PaiseToRupees(debit), "credit": PaiseToRupees(credit), "posted_by": by,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	tr, err := db.DB.Query(fmt.Sprintf(`
@@ -215,6 +218,9 @@ func GetAssetLifecycle(tenantID, assetID string) (*AssetLifecycle, error) {
 			if tr.Scan(&at, &by, &details) == nil {
 				lc.Transfers = append(lc.Transfers, map[string]interface{}{"at": at, "by": by, "detail": details})
 			}
+		}
+		if err := tr.Err(); err != nil {
+			return nil, err
 		}
 		tr.Close()
 	}

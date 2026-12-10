@@ -2,6 +2,7 @@ package engines
 
 import (
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"wholeops_erp/db"
@@ -44,6 +45,9 @@ func TenantRoleNames(tenantID string) []string {
 			if rows.Scan(&n) == nil {
 				add(n)
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("TenantRoleNames: rows: %v", err)
 		}
 		rows.Close()
 	}

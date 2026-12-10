@@ -470,6 +470,9 @@ func recodeTargets(q queryer, schema string) ([]recodeTarget, error) {
 		}
 		skip[t] = true
 	}
+	if err := keep.Err(); err != nil {
+		return nil, err
+	}
 	keep.Close()
 
 	cols, err := q.Query(`

@@ -219,6 +219,9 @@ func GetCustomerLifetimeValue(tenantID string, churnDays int) ([]CustomerLifetim
 		c.ChurnFlag = last.Before(cutoff)
 		out = append(out, c)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -276,6 +279,9 @@ func GetCohortRetention(tenantID string) ([]CohortRow, error) {
 		}
 		c.MonthOffset = int(monthOffset)
 		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

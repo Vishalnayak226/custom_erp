@@ -3,6 +3,7 @@ package engines
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"reflect"
 	"sort"
@@ -126,6 +127,9 @@ func loadVendorAgreementRows(tenantID, vendor string) []vendorAgreementRow {
 		if rs.Scan(&id, &from, &to, &items) == nil {
 			out = append(out, parseAgreementRows(id, from, to, items)...)
 		}
+	}
+	if err := rs.Err(); err != nil {
+		log.Printf("loadVendorAgreementRows: rows: %v", err)
 	}
 	return out
 }
@@ -520,6 +524,9 @@ func stampCommitments(tenantID string, payload map[string]interface{}, vendor st
 				}
 			}
 		}
+		if err := rs.Err(); err != nil {
+			log.Printf("stampCommitments: rows: %v", err)
+		}
 	}
 	for _, l := range lines {
 		id, _ := l["rule_id"].(string)
@@ -658,6 +665,9 @@ func RunVendorAgreementExpiryAlerts(tenantID, schema string) error {
 		if rs.Scan(&d.id, &d.vendor, &d.to) == nil {
 			list = append(list, d)
 		}
+	}
+	if err := rs.Err(); err != nil {
+		return err
 	}
 	rs.Close()
 	for _, d := range list {

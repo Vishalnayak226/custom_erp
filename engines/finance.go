@@ -516,6 +516,9 @@ func GetTrialBalance(tenantID, asOfDate string, filters ...FinancialReportFilter
 			Parent: b.Parent, Blocked: b.Blocked, NoManual: b.NoManual,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	totalDebits := PaiseToRupees(totalDebitsPaise)
 	totalCredits := PaiseToRupees(totalCreditsPaise)

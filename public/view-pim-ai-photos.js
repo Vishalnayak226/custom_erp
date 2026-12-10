@@ -101,7 +101,11 @@ function pickedInstructions(root) {
   return [...root.querySelectorAll('[data-ai-ins]:checked')].map(el => el.dataset.aiIns);
 }
 
-async function startRun(owners, instructions) {
+async function startRun(owners, instructions, unknown) {
+  // 481.1c: a photo whose call was cut off may already be paid; making it again may pay again.
+  const again = (unknown || []).filter(u => owners.some(o => o.code === u.code) && instructions.includes(u.instruction));
+  if (again.length && !await showCustomConfirm(`${again.map(u => `${u.code} · ${u.instruction}`).join(', ')}: outcome unknown, it may already be paid. Make again? It may pay again.`, 'Make again')) return '';
+  again.forEach(u => unknown.splice(unknown.indexOf(u), 1)); // asked once
   const out = await postJSON(`${API}/runs`, { owners, instructions }, 'The photos could not be started.', { commandKey: 'pim.ai_photos.run' });
   if (!out) return '';
   if (out.job_id) trackTask(`job:${out.job_id}`, 'AI photos'); // 297.3: the Tasks bar
@@ -136,6 +140,8 @@ function usageHtml(u) {
   if (!u) return '';
   const cells = [['Photos', u.images], ['Approved', u.approved], ['Rejected', u.rejected], ['Waiting', u.drafts],
     ['Tokens', Number(u.tokens || 0).toLocaleString()], ['Cost', usd(u.cost_usd)]];
+  if (u.unsaved) cells.splice(4, 0, ['Not saved', u.unsaved]); // 481.1c: paid, waits for the next Make
+  if (u.unknown) cells.splice(4, 0, ['Unknown', u.unknown]);
   return `<div class="ai-usage">${cells.map(([k, n]) => `<div><span class="text-muted">${k}</span><b>${esc(n)}</b></div>`).join('')}</div>`;
 }
 
@@ -394,7 +400,7 @@ export async function renderAIDrafts(container) {
       if (!codes.length || !kinds.length) { showToast(codes.length ? 'Tick a kind of photo.' : 'Enter a code.', { variant: 'warning' }); return; }
       const doctype = panel.querySelector('#ai-make-kind').value;
       el.disabled = true;
-      const jobID = await startRun(codes.map(code => ({ doctype, code })), kinds);
+      const jobID = await startRun(codes.map(code => ({ doctype, code })), kinds, status.unknown);
       el.disabled = false;
       if (jobID) { panel.querySelector('.ai-make').hidden = true; panel.querySelector('#ai-make-codes').value = ''; follow(jobID); }
     } else if (el.dataset.aiBulk) {
@@ -446,7 +452,7 @@ export async function attachAIPhotos(section, doctype, code, onApproved) {
       const kinds = pickedInstructions(box);
       if (!kinds.length) { showToast('Tick a kind of photo.', { variant: 'warning' }); return; }
       el.disabled = true;
-      const jobID = await startRun([{ doctype, code }], kinds);
+      const jobID = await startRun([{ doctype, code }], kinds, status.unknown);
       el.disabled = false;
       whenRunEnds(jobID, box, paint);
     } else if (el.dataset.aiView) {

@@ -2,6 +2,7 @@ package engines
 
 import (
 	"fmt"
+	"log"
 	"wholeops_erp/db"
 )
 
@@ -218,6 +219,9 @@ func setupStepOwners(tenantID, schema string) func(SetupPathStep) []string {
 				}
 				creates[role][doctype] = true
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("setupStepOwners: rows: %v", err)
 		}
 		rows.Close()
 	}

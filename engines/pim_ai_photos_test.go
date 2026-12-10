@@ -116,6 +116,7 @@ func wantAIPhotoCode(t *testing.T, what string, err error, code string) {
 
 func clearAIPhotos(schema string) {
 	_, _ = db.DB.Exec("DELETE FROM "+schema+".channel_credentials WHERE channel_code = $1", aiPhotoCredentialCode)
+	_, _ = db.DB.Exec("DELETE FROM " + schema + ".ai_photo_attempts WHERE item LIKE 'AIP4%'") // 481.1c
 	aiPhotoCache.Delete("default")
 	aiPhotoBalanceCache.Delete("default")
 }

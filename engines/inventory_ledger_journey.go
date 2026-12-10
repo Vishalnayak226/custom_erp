@@ -2,6 +2,7 @@ package engines
 
 import (
 	"fmt"
+	"log"
 
 	"github.com/lib/pq"
 	"wholeops_erp/db"
@@ -80,6 +81,9 @@ func addLedgerProductFacts(schema string, rows []map[string]interface{}) {
 			families = append(families, f.family)
 		}
 	}
+	if err := q.Err(); err != nil {
+		log.Printf("addLedgerProductFacts: rows: %v", err)
+	}
 	q.Close()
 	// A design is shown by its code, whether the item names it by code or id.
 	design := map[string]string{}
@@ -91,6 +95,9 @@ func addLedgerProductFacts(schema string, rows []map[string]interface{}) {
 				if fq.Scan(&id, &code) == nil {
 					design[id], design[code] = code, code
 				}
+			}
+			if err := fq.Err(); err != nil {
+				log.Printf("addLedgerProductFacts: rows: %v", err)
 			}
 			fq.Close()
 		}

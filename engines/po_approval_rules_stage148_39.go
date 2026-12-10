@@ -3,6 +3,7 @@ package engines
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"time"
@@ -252,6 +253,9 @@ func rolesCoveredToday(tenantID, actorUserID string) map[string]bool {
 		if rows.Scan(&role) == nil {
 			out[role] = true
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("rolesCoveredToday: rows: %v", err)
 	}
 	return out
 }

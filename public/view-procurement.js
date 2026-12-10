@@ -895,6 +895,7 @@ function renderPOComposer(panel) {
       <div class="form-group">
         <label class="form-label" for="po-vendor">Vendor</label>
         <input type="text" id="po-vendor" class="form-input" autocomplete="off" placeholder="Click to choose, or type to search">
+        ${editing ? '' : '<button type="button" class="btn btn-sm btn-outline" id="po-like-last">Like last time</button>'}
       </div>
       <div class="form-group">
         <label class="form-label" for="po-location">Billing address</label>
@@ -1015,6 +1016,13 @@ function renderPOComposer(panel) {
   // too, or a vendor typed by hand never reaches the preview and the supply
   // type silently stays underived.
   vendorEl.addEventListener('blur', () => { if (vendorEl.value.trim() !== d.vendor) { d.vendor = vendorEl.value.trim(); schedulePOPreview(); renderPOVendorTaxIdAsk(); } freezeVendor(); });
+  // 496.9: Like last time - this vendor's latest PO as a new draft (the Copy load: lines, store, terms).
+  document.getElementById('po-like-last')?.addEventListener('click', async () => {
+    const { likeLastTime } = await import('./like-last-time.js' + new URL(import.meta.url).search);
+    const last = await likeLastTime({ doctype: 'PurchaseOrder', field: 'vendor', party: vendorEl.value.trim() || d.vendor, partyLabel: 'vendor',
+      hasLines: (d.lines || []).some(l => l.sku) });
+    if (last) await window.copyPurchaseOrder(last.id);
+  });
 
   attachPORetroBox(d);
   attachPOLineItc();
@@ -1129,7 +1137,12 @@ function renderPOComposer(panel) {
   // Coming back to this page (from History, or from Edit store) re-reads the
   // stores, so a corrected address shows without retyping anything.
   // A new PO previews at once too, to learn the GST mode it starts on.
-  if (!d.id || d.vendor || d.location || d.target_warehouse || d.lines.length) schedulePOPreview();
+  // 488.4: the first preview runs at once and F5's copy waits for it, so the
+  // GST treatment and place of supply are on the page from its first frame.
+  if (!d.id || d.vendor || d.location || d.target_warehouse || d.lines.length) {
+    clearTimeout(poPreviewTimer);
+    globalThis.holdViewSwap?.(runPOPreview());
+  }
 }
 
 // renderPOAddresses fills the line under Billing / Shipping address with the
@@ -2766,6 +2779,10 @@ async function savePurchaseOrderInner() {
     // is deliberately not sent.
     payload.status = 'Draft';
   }
+
+  // 496.6: a quantity or rate far from this vendor's history asks first.
+  const { confirmUnusual } = await import('./unusual-check.js' + new URL(import.meta.url).search);
+  if (!await confirmUnusual('PurchaseOrder', payload, d.id)) return;
 
   const url = d.id ? `/api/v1/doc/PurchaseOrder/${encodeURIComponent(d.id)}` : '/api/v1/doc/PurchaseOrder';
   const res = await apiFetch(url, { method: 'POST', body: JSON.stringify(payload) });
@@ -4487,6 +4504,10 @@ async function createGRNInner() {
     errorEl.classList.remove('hidden');
     return;
   }
+
+  // 496.6: a received qty or invoice rate far from this item's history asks first.
+  const { confirmUnusual } = await import('./unusual-check.js' + new URL(import.meta.url).search);
+  if (!await confirmUnusual('GRN', { vendor: beforePOReason ? document.getElementById('grn-vendor').value.trim() : '', received_items: grnLineItems })) return;
 
   const res = await apiFetch('/api/v1/doc/GRN', {
     method: 'POST',

@@ -121,6 +121,9 @@ func processPIMExportSchedules(schema string) {
 		}
 		candidates = append(candidates, due{id: id, data: data})
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("processPIMExportSchedules: rows: %v", err)
+	}
 	rows.Close()
 	if len(candidates) == 0 {
 		return

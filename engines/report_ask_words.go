@@ -141,6 +141,9 @@ func SaveAskWord(tenantID, role, userID, word, meaning string) (*AskWord, error)
 					}
 				}
 			}
+			if err := rows.Err(); err != nil {
+				return nil, err
+			}
 			rows.Close()
 			for _, q := range done {
 				db.DB.Exec(fmt.Sprintf(`DELETE FROM %s.ask_unread WHERE question = $1`, schema), q)

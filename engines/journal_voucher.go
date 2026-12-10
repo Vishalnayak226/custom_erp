@@ -640,6 +640,9 @@ func runRecurringJournalsForSchema(schema string) {
 			templates = append(templates, r)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("runRecurringJournalsForSchema: rows: %v", err)
+	}
 	rows.Close()
 
 	today := BusinessToday()

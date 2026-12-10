@@ -128,6 +128,9 @@ func VendorScorecards(tenantID, vendor, from, to string) ([]VendorScorecard, err
 		}
 		pos[p.id] = p
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	if len(pos) == 0 {
 		return []VendorScorecard{}, nil
@@ -158,6 +161,9 @@ func VendorScorecards(tenantID, vendor, from, to string) ([]VendorScorecard, err
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	type bill struct {
@@ -183,6 +189,9 @@ func VendorScorecards(tenantID, vendor, from, to string) ([]VendorScorecard, err
 		if po := strField(data, "po_id"); pos[po] != nil {
 			bills = append(bills, bill{po: po, status: strField(data, "status"), lines: vendorBillLines(data)})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 

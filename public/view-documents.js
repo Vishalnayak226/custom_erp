@@ -2449,6 +2449,11 @@ async function handleDynamicFormSubmitInner(form) {
   // was actually live and reachable (edit-load/delete's own copies of this
   // bug were found alongside it, same root cause).
   const endpoint = isEdit ? `/api/v1/doc/${currentDoctype}/${encodeURIComponent(editingDocID)}` : `/api/v1/doc/${currentDoctype}`;
+  // 496.6: a value far from its own history asks first (the documents that have a check).
+  if (['PurchaseOrder', 'GRN', 'TransferOrder', 'SalesInvoice', 'VendorInvoice', 'ExpenseClaim', 'JournalVoucher'].includes(currentDoctype)) {
+    const { confirmUnusual } = await import('./unusual-check.js' + new URL(import.meta.url).search);
+    if (!await confirmUnusual(currentDoctype, payload, isEdit ? editingDocID : '')) return;
+  }
   let res = await apiFetch(endpoint, {
     method: 'POST',
     body: JSON.stringify(payload)

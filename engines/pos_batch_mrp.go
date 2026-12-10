@@ -3,6 +3,7 @@ package engines
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"math"
 	"strings"
 	"wholeops_erp/db"
@@ -89,6 +90,9 @@ func batchMRPsOfSKU(schema, sku string) []batchMRP {
 			out = append(out, b)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("batchMRPsOfSKU: rows: %v", err)
+	}
 	return out
 }
 
@@ -136,6 +140,9 @@ func mrpForReceiptBarcode(tenantID, code, sku string) float64 {
 		if rows.Scan(&m) == nil && m > 0 {
 			mrps = append(mrps, m)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("mrpForReceiptBarcode: rows: %v", err)
 	}
 	if len(mrps) == 1 {
 		return mrps[0]

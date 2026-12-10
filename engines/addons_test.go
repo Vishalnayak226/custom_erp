@@ -11,7 +11,8 @@ import (
 
 // 370.18: an add-on goes in only after a second admin approves it, its key
 // is changed only through the add-on, pause and resume stop and restart the
-// key and its webhook, an upgrade and a rollback move the key between
+// key and its webhook, New secret replaces the webhook's signing secret (only
+// while it has a webhook), an upgrade and a rollback move the key between
 // versions, a request overtaken by a revoke changes nothing, and the export
 // carries the whole trail without a secret.
 func TestAddonInstallApproveUpgradeRollbackRevoke(t *testing.T) {
@@ -179,6 +180,25 @@ func TestAddonInstallApproveUpgradeRollbackRevoke(t *testing.T) {
 		t.Fatalf("resumed add-on's webhook is %q", s)
 	}
 
+	// 370.18 New secret: the webhook signs with a new secret from now on.
+	secret, err := RenewAddonWebhookSecret("default", maker, addonID)
+	if err != nil || !strings.HasPrefix(secret, "whsec_") || secret == ho.WebhookSecret {
+		t.Fatalf("new secret: %q %v", secret, err)
+	}
+	var stored string
+	db.DB.QueryRow(`SELECT COALESCE(data->>'secret', '') FROM tenant_default.documents WHERE id = $1`, firstHook).Scan(&stored)
+	if stored != secret {
+		t.Fatal("the webhook still signs with the old secret")
+	}
+	// 502.1: the renewal's audit row names the change and who made it, never the secrets.
+	var leaks, named int
+	db.DB.QueryRow(`SELECT count(*) FILTER (WHERE details LIKE '%' || $2 || '%' OR details LIKE '%' || $3 || '%'),
+		count(*) FILTER (WHERE user_id = $4 AND details LIKE '%(hidden)%')
+		FROM tenant_default.audit_logs WHERE entity_id = $1`, firstHook, secret, ho.WebhookSecret, maker).Scan(&leaks, &named)
+	if leaks != 0 || named != 1 {
+		t.Fatalf("audit rows for the renewed webhook: %d hold a secret, %d name the renewer with it hidden", leaks, named)
+	}
+
 	// Upgrade: wider access, the webhook dropped; the key follows on approval only.
 	up := manifest("1.1.0", map[string]string{modA: "write", modB: "read"}, nil)
 	if c, err := CheckAddon("default", makerActor, up); err != nil || !c.OK || c.Action != AddonActionUpgrade || !c.Wider || c.InstalledVersion != "1.0.0" {
@@ -201,6 +221,9 @@ func TestAddonInstallApproveUpgradeRollbackRevoke(t *testing.T) {
 	}
 	if s := webhookStatus(firstHook); s != "Disabled" {
 		t.Fatalf("dropped webhook is %q", s)
+	}
+	if _, err := RenewAddonWebhookSecret("default", maker, addonID); err == nil {
+		t.Fatal("a new secret was made for an add-on with no webhook")
 	}
 
 	// Rollback: a rejection changes nothing; an approval goes back to 1.0.0.

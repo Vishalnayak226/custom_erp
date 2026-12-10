@@ -954,6 +954,9 @@ func crmCheckAlerts(schema string) {
 				crmAlertOnce(schema, "budget:"+id, "warning", fmt.Sprintf("campaign run %s spent %.2f against a budget of %.2f (the provider charged more than estimated)", id, spent, budget))
 			}
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("crmCheckAlerts: rows: %v", err)
+		}
 		rows.Close()
 	}
 	var stuck int

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 	"wholeops_erp/db"
@@ -225,6 +226,9 @@ func reprintRequestsFor(schema, txn, docID, userName string) (approved, pending 
 		if status == "Pending Approval" && pending == "" {
 			pending = id
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("reprintRequestsFor: rows: %v", err)
 	}
 	return approved, pending
 }

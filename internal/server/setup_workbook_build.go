@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"time"
@@ -478,6 +479,9 @@ func (run *swRun) rolesSheet(filled bool) engines.XLSXSheet {
 				if rows.Scan(&n, &d) == nil {
 					descs[n] = d
 				}
+			}
+			if err := rows.Err(); err != nil {
+				log.Printf("rolesSheet: rows: %v", err)
 			}
 			rows.Close()
 		}

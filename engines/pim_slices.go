@@ -97,6 +97,9 @@ func BrandVocabularyCheck(tenantID string) ([]map[string]interface{}, error) {
 			master[strings.ToLower(strings.TrimSpace(name))] = canon
 		}
 	}
+	if err := mrows.Err(); err != nil {
+		return nil, err
+	}
 	mrows.Close()
 	rows, err := db.DB.Query(fmt.Sprintf(`SELECT BTRIM(data->>'brand'), COUNT(*) FROM %s.documents
 		WHERE doctype='Item' AND deleted_at IS NULL AND BTRIM(COALESCE(data->>'brand','')) <> '' GROUP BY 1 ORDER BY 1 LIMIT 2000`, schema))

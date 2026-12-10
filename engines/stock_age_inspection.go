@@ -170,6 +170,9 @@ func RunStockAgeInspections(tenantID string) (int, error) {
 					skus = append(skus, s)
 				}
 			}
+			if err := rows.Err(); err != nil {
+				return filed, err
+			}
 			rows.Close()
 		}
 		if len(skus) == 0 {
@@ -185,6 +188,9 @@ func RunStockAgeInspections(tenantID string) (int, error) {
 			if rows.Scan(&s, &l) == nil {
 				held[s+"\x00"+l] = true
 			}
+		}
+		if err := rows.Err(); err != nil {
+			return filed, err
 		}
 		rows.Close()
 		rows, err = db.DB.Query(fmt.Sprintf(`SELECT data->>'item_id', data->>'warehouse_id', max(created_at) FROM %s.documents
@@ -210,6 +216,9 @@ func RunStockAgeInspections(tenantID string) (int, error) {
 			if age := int(todayT.Sub(lt).Hours() / 24); age > oldest[l] {
 				oldest[l], source[l] = age, src
 			}
+		}
+		if err := rows.Err(); err != nil {
+			return filed, err
 		}
 		rows.Close()
 		for loc, age := range oldest {
@@ -546,6 +555,9 @@ func datedReceiptDays(schema string, skus []string) map[string]string {
 		if rows.Scan(&s, &l, &d) == nil && d != "" {
 			out[s+"\x00"+l] = d
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("datedReceiptDays: rows: %v", err)
 	}
 	return out
 }

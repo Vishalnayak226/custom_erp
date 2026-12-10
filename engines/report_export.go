@@ -198,6 +198,9 @@ func processReportExportJobs(ctx context.Context, schema string) {
 		}
 		jobs = append(jobs, pendingJob{id: id, data: data})
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("processReportExportJobs: rows: %v", err)
+	}
 	rows.Close()
 
 	for _, job := range jobs {

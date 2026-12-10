@@ -143,6 +143,9 @@ func RecordPostSaleEdit(tenantID, doctype, docID, priorStatus string, priorData,
 				labels[f] = l
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
 		rows.Close()
 	}
 	for i := range changes {

@@ -310,6 +310,9 @@ func recordShopifyBulkPrices(tenantID, channel, jobID string, done []ShopifyVari
 			}
 			parts = append(parts, fmt.Sprintf("%s %.2f (MRP %.2f)", sku, price, cmp))
 		}
+		if err := res.Err(); err != nil {
+			return sent, err
+		}
 		res.Close()
 		if len(parts) == 0 {
 			continue

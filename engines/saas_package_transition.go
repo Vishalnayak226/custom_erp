@@ -182,6 +182,9 @@ func ImpactOfPackages(tenantID string, packageKeys []string) (*PackageImpact, er
 			}
 			imp.OpenWork = append(imp.OpenWork, w)
 		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 	}
 	return imp, nil
 }

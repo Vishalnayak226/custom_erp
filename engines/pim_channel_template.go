@@ -888,6 +888,9 @@ func ChannelTemplateCoverage(tenantID, templateID string) (*TemplateCoverage, er
 		}
 		ids = append(ids, id)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	cov := &TemplateCoverage{TemplateID: t.ID, Columns: []TemplateCoverageColumn{}}
 	if len(ids) > templateCoverageCap {

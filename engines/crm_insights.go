@@ -76,6 +76,9 @@ func crmLoadYear(tenantID string, now time.Time) (*crmYear, error) {
 			y.categoryOf[sku], y.nameOf[sku] = cat, name
 		}
 	}
+	if err := items.Err(); err != nil {
+		return nil, err
+	}
 	items.Close()
 	rows, err := db.DB.Query(fmt.Sprintf(`SELECT b.data->>'customer_id', COALESCE(c.data->>'name', b.data->>'customer_id'), b.created_at,
 		COALESCE((b.data->>'amount_paid')::numeric, 0), COALESCE(b.data->'items', '[]'::jsonb)

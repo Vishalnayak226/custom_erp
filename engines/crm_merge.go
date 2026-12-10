@@ -65,6 +65,9 @@ func ListCRMDuplicates(tenantID, role string) ([]CRMDuplicatePair, error) {
 		}
 		pairs = append(pairs, p)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	out := []CRMDuplicatePair{}
 	masked := !RoleSeesContacts(tenantID, role)

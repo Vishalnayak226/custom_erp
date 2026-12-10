@@ -179,6 +179,9 @@ func replenishmentSuggestions(tenantID, locationCode string, defaultLeadTimeDays
 			})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if suggestions == nil {
 		suggestions = []ReplenishmentSuggestion{}
 	}
@@ -243,6 +246,9 @@ func GetPeggedDemand(tenantID, sku, locationCode string) (demand []PeggedDemandL
 		}
 		demand = append(demand, PeggedDemandLine{OrderID: orderID, LineID: lineID, Qty: qty, LineStatus: status})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
 	rows.Close()
 	if demand == nil {
 		demand = []PeggedDemandLine{}
@@ -277,6 +283,9 @@ func GetPeggedDemand(tenantID, sku, locationCode string) (demand []PeggedDemandL
 				supply = append(supply, PeggedSupplyLine{SourceType: "PurchaseOrder", SourceID: poID, Qty: float64(l.Qty + l.FreeQty)})
 			}
 		}
+	}
+	if err := poRows.Err(); err != nil {
+		return demand, supply, err
 	}
 	if supply == nil {
 		supply = []PeggedSupplyLine{}

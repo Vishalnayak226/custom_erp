@@ -237,6 +237,9 @@ func SaaSTenantCosts(period string) ([]SaaSStatement, error) {
 		}
 		ids = append(ids, id)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	out := []SaaSStatement{}
 	for _, id := range ids {
@@ -296,6 +299,9 @@ func SnapshotSaaSUsageAll() (int, error) {
 			return 0, err
 		}
 		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
 	}
 	rows.Close()
 	today := saasNow().In(istZone)

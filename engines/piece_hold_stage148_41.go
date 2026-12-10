@@ -259,6 +259,9 @@ func ExpirePieceHolds(tenantID, user string) (int, error) {
 		}
 		due = append(due, e)
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	rows.Close()
 	done := 0
 	for _, e := range due {

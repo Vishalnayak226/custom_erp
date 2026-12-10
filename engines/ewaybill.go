@@ -737,6 +737,9 @@ func RefreshEWBQueue(tenantID string) error {
 			todo = append(todo, [2]string{dt, id})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	rows.Close()
 	for _, t := range todo {
 		_, _ = EnsureEWBRecord(tenantID, t[0], t[1])
@@ -767,6 +770,9 @@ func ReconcileEWBs(tenantID string) error {
 		if r, err := scanEWB(rows); err == nil {
 			recs = append(recs, r)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
 	}
 	rows.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"sync"
 	"time"
@@ -407,6 +408,9 @@ func crmReleaseReferrals(schema string) {
 		if rows.Scan(&d.id, &d.referrer, &d.bill, &d.points) == nil {
 			list = append(list, d)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("crmReleaseReferrals: rows: %v", err)
 	}
 	rows.Close()
 	for _, d := range list {

@@ -45,6 +45,16 @@ func handleTaskInbox(w http.ResponseWriter, r *http.Request) {
 	// 404.1: a failed channel sync, for the administrators who fix it (the
 	// Shopify page's settings and buttons need full access too).
 	scope.Channels = engines.HasFullAccess(role)
+	// 496.7: the "needs me today" queues, each for whoever may read the
+	// documents its row opens.
+	scope.Today.GRN, _ = checkPermission(tenantID, role, "GRN", "read")
+	if engines.RequireModules(tenantID, "wms") == nil {
+		scope.Today.Putaway, _ = checkPermission(tenantID, role, "ASN", "read")
+	}
+	scope.Today.Planning, _ = checkPermission(tenantID, role, "SupplyProposal", "read")
+	scope.Today.PO, _ = checkPermission(tenantID, role, "PurchaseOrder", "read")
+	scope.Today.Bank, _ = checkPermission(tenantID, role, "BankStatementLine", "read")
+	scope.Today.Till, _ = checkPermission(tenantID, role, "POSSession", "read")
 	inbox, err := engines.ListTaskInbox(tenantID, scope)
 	if err != nil {
 		writeEngineError(w, r, err, http.StatusInternalServerError)

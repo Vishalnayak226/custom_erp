@@ -189,6 +189,9 @@ func releaseLineQtyTx(tx *sql.Tx, schema, sku, loc string, qty int, lineID strin
 		}
 		held = append(held, r)
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	rows.Close()
 	remaining := qty
 	for _, r := range held {
@@ -567,6 +570,9 @@ func CreateReplacementOrder(tenantID, originalOrderID, kind string, lines []Repl
 			return "", false, err
 		}
 		alreadySent[lineID] += qty
+	}
+	if err := rows.Err(); err != nil {
+		return "", false, err
 	}
 	rows.Close()
 

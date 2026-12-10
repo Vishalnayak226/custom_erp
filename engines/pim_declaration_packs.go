@@ -400,6 +400,9 @@ func ListDeclarationGaps(tenantID, category string) ([]DeclarationGapRow, error)
 			items = append(items, itemRow{id, d})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	for _, it := range items {
 		gaps, err := itemDeclarationGaps(schema, it.id, it.data, "", active, tree)

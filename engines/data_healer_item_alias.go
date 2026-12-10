@@ -81,6 +81,9 @@ func loadAliasLookups(q healQuerier, schema string) (*aliasLookups, error) {
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	for c, d := range byCode {
 		if _, isID := l.itemNames[c]; !isID {

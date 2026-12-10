@@ -82,6 +82,9 @@ func loadInboxApprovalFacts(schema, userID string, pending []map[string]interfac
 		}
 		b.facts[inboxFactKey(doctype, id)] = f
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	rrows, err := db.DB.Query(fmt.Sprintf(`

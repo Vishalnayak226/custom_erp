@@ -81,6 +81,12 @@ func TestStage1003CustomDashboards(t *testing.T) {
 	now := time.Now()
 	for _, rm := range ReadyMadeDashboards() {
 		for _, w := range rm.Widgets {
+			if w.Source == "report" { // 496.11: a registered report, run as the viewer
+				if _, _, _, err := RunReport(tenantID, w.ReportID, "Admin", "admin", w.ReportParams); err != nil {
+					t.Errorf("%s / %s: %v", rm.Name, w.Title, err)
+				}
+				continue
+			}
 			q := ApplyDashboardFilters(*w.Query, rm.Filters, w.OwnFilters, now)
 			if _, err := RunDatasetQuery(tenantID, DatasetViewer{Role: "Admin", UserID: "admin"}, q); err != nil {
 				t.Errorf("%s / %s: %v", rm.Name, w.Title, err)

@@ -350,6 +350,9 @@ func buildTreatmentPlans(tenantID string, ch TreatmentChange) (*TreatmentPreview
 				plans = append(plans, p)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return nil, nil, nil, err
+		}
 		rows.Close()
 	default:
 		return nil, nil, nil, &ValidationError{Code: "MASTER-0894", Message: "Choose an item or an item type to correct."}
@@ -453,6 +456,9 @@ func treatmentOpenDocuments(schema string, plans []*treatmentPlan) []string {
 			if rows.Scan(&dt, &id, &st) == nil {
 				out = append(out, fmt.Sprintf("%s %s (%s) - %s", dt, id, firstNonEmpty(st, "open"), p.code))
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("treatmentOpenDocuments: rows: %v", err)
 		}
 		rows.Close()
 	}

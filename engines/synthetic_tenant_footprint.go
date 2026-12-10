@@ -113,6 +113,9 @@ func (m *synthMeter) footprint(schema string) ([]SynthFootprint, error) {
 			e.bytes += b
 			liveBytes += b
 		}
+		if err := rows.Err(); err != nil {
+			return nil, fmt.Errorf("%s: %w", t, err)
+		}
 		rows.Close()
 		var size int64
 		if err := db.DB.QueryRow(`SELECT pg_total_relation_size($1::regclass)`, schema+"."+t).Scan(&size); err != nil {

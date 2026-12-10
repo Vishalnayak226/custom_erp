@@ -478,6 +478,9 @@ func claimJobs(schema string, limit int) ([]Job, error) {
 		claimed = append(claimed, j)
 		ids = append(ids, j.ID)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	if len(ids) > 0 {

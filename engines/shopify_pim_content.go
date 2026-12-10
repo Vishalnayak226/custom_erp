@@ -145,6 +145,9 @@ func loadShopifyPIMContent(tenantID, schema, channel, design string, skus []stri
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return pc, err
+	}
 	rows.Close()
 	if len(defs) == 0 {
 		return pc, nil
@@ -173,6 +176,9 @@ func loadShopifyPIMContent(tenantID, schema, channel, design string, skus []stri
 			}
 			values[item][d.key] = append(values[item][d.key], c)
 		}
+	}
+	if err := vrows.Err(); err != nil {
+		return pc, err
 	}
 	vrows.Close()
 	// the same priority ResolveAttributeValue uses: locale match, then channel match

@@ -204,6 +204,9 @@ func DesignValueGrid(tenantID, group string, attributes []string) ([]DesignValue
 				designs = append(designs, d)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 	}
 	if len(designs) > maxDesignGridRows {
 		designs = designs[:maxDesignGridRows]

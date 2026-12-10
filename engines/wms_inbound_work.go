@@ -3,6 +3,7 @@ package engines
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"time"
@@ -175,43 +176,12 @@ func InboundWork(tenantID, location string) (InboundWorkList, error) {
 		return out.ASNs[i].ExpectedDate < out.ASNs[j].ExpectedDate
 	})
 
-	// Putaway: only where the location keeps bins at all. 140.12.19: units
-	// already picked out of a bin for an order not yet shipped are still on
-	// hand but are not waiting to be put away, so they count with the binned.
-	rows, err := db.DB.Query(fmt.Sprintf(`
-		WITH binned AS (
-			SELECT sku, location_code, SUM(qty) AS q FROM %s.bin_stock GROUP BY 1, 2
-		), picked AS (
-			SELECT ba.sku, ba.location_code, SUM(ba.picked_qty) AS q FROM %s.bin_allocation ba
-			  JOIN %s.documents t ON t.id = ba.task_id AND t.doctype = 'FulfillmentTask'
-			 WHERE ba.picked_qty > 0 AND t.status NOT IN ('Dispatched', 'Rejected') AND t.deleted_at IS NULL
-			 GROUP BY 1, 2
-		), binlocs AS (
-			SELECT DISTINCT data->>'location' AS loc FROM %s.documents
-			 WHERE doctype = 'Bin' AND status = 'Active' AND deleted_at IS NULL
-		)
-		SELECT ia.sku, ia.location_code, ia.on_hand, COALESCE(b.q, 0) + COALESCE(p.q, 0)
-		  FROM %s.inventory_availability ia
-		  JOIN binlocs bl ON bl.loc = ia.location_code
-		  LEFT JOIN binned b ON b.sku = ia.sku AND b.location_code = ia.location_code
-		  LEFT JOIN picked p ON p.sku = ia.sku AND p.location_code = ia.location_code
-		 WHERE ia.on_hand > COALESCE(b.q, 0) + COALESCE(p.q, 0) AND ($1 = '' OR ia.location_code = $1)
-		 ORDER BY ia.location_code, ia.sku`, schema, schema, schema, schema, schema), location)
+	// Putaway: only where the location keeps bins at all (putawayWaitingLines).
+	putaway, err := putawayWaitingLines(schema, location)
 	if err != nil {
 		return out, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var p PutawayWaiting
-		if err := rows.Scan(&p.Sku, &p.Location, &p.OnHand, &p.Binned); err != nil {
-			return out, err
-		}
-		p.Waiting = p.OnHand - p.Binned
-		out.Putaway = append(out.Putaway, p)
-	}
-	if err := rows.Err(); err != nil {
-		return out, err
-	}
+	out.Putaway = append(out.Putaway, putaway...)
 	for i := range out.Putaway {
 		if it, err := ResolveItemBySKU(tenantID, out.Putaway[i].Sku); err == nil {
 			out.Putaway[i].Name = strField(it.Data, "name")
@@ -403,6 +373,9 @@ func MarkASNReceivedIfComplete(tenantID, grnID string) {
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("MarkASNReceivedIfComplete: rows: %v", err)
+	}
 	rows.Close()
 	for _, l := range jsonRows(asn["expected_items"]) {
 		if received[strField(l, "sku")]+1e-9 < numFromInterface(l["qty"]) {
@@ -432,4 +405,45 @@ func closeASNWithAppointment(schema, asnID, grnID string) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// putawayWaitingLines lists the stock on hand not yet in a bin, at the
+// locations that keep bins (location "" for all of them). 140.12.19: units
+// already picked out of a bin for an order not yet shipped are still on
+// hand but are not waiting to be put away, so they count with the binned.
+// The inbound screen and the task inbox's Today queue (496.7) both read it.
+func putawayWaitingLines(schema, location string) ([]PutawayWaiting, error) {
+	rows, err := db.DB.Query(fmt.Sprintf(`
+		WITH binned AS (
+			SELECT sku, location_code, SUM(qty) AS q FROM %s.bin_stock GROUP BY 1, 2
+		), picked AS (
+			SELECT ba.sku, ba.location_code, SUM(ba.picked_qty) AS q FROM %s.bin_allocation ba
+			  JOIN %s.documents t ON t.id = ba.task_id AND t.doctype = 'FulfillmentTask'
+			 WHERE ba.picked_qty > 0 AND t.status NOT IN ('Dispatched', 'Rejected') AND t.deleted_at IS NULL
+			 GROUP BY 1, 2
+		), binlocs AS (
+			SELECT DISTINCT data->>'location' AS loc FROM %s.documents
+			 WHERE doctype = 'Bin' AND status = 'Active' AND deleted_at IS NULL
+		)
+		SELECT ia.sku, ia.location_code, ia.on_hand, COALESCE(b.q, 0) + COALESCE(p.q, 0)
+		  FROM %s.inventory_availability ia
+		  JOIN binlocs bl ON bl.loc = ia.location_code
+		  LEFT JOIN binned b ON b.sku = ia.sku AND b.location_code = ia.location_code
+		  LEFT JOIN picked p ON p.sku = ia.sku AND p.location_code = ia.location_code
+		 WHERE ia.on_hand > COALESCE(b.q, 0) + COALESCE(p.q, 0) AND ($1 = '' OR ia.location_code = $1)
+		 ORDER BY ia.location_code, ia.sku`, schema, schema, schema, schema, schema), location)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []PutawayWaiting
+	for rows.Next() {
+		var p PutawayWaiting
+		if err := rows.Scan(&p.Sku, &p.Location, &p.OnHand, &p.Binned); err != nil {
+			return nil, err
+		}
+		p.Waiting = p.OnHand - p.Binned
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }

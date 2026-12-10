@@ -246,6 +246,9 @@ func demoteExistingMainImage(tenantID, itemCode string) error {
 		}
 		toUpdate = append(toUpdate, pending{id, data})
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	rows.Close()
 
 	for _, u := range toUpdate {

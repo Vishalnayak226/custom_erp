@@ -410,6 +410,9 @@ func RunLeasePostings(tenantID, schema string, now time.Time) (posted int, err e
 			ids = append(ids, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	rows.Close()
 	for _, id := range ids {
 		for {

@@ -56,6 +56,9 @@ func MatchAcquirerSettlements(tenantID, actor string) (*AcquirerMatchResult, err
 			list = append(list, p)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	out := &AcquirerMatchResult{Exceptions: []map[string]interface{}{}, BillExceptions: []map[string]interface{}{}}
 	var payments []acquirerRow

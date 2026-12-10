@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"regexp"
 	"sort"
@@ -304,6 +305,9 @@ func (l *catLookups) load() bool {
 						l.data[doctype][id] = m
 					}
 				}
+			}
+			if err := rows.Err(); err != nil {
+				log.Printf("load: rows: %v", err)
 			}
 			rows.Close()
 		}

@@ -61,6 +61,9 @@ func releaseBankParts(tx *sql.Tx, schema, lineID string) error {
 		}
 		ids = append(ids, id)
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	rows.Close()
 	for _, id := range ids {
 		if _, err := tx.Exec(fmt.Sprintf(`UPDATE %s.gl_postings SET matched_statement_line_id = NULL WHERE posting_id = $1 AND matched_statement_line_id IS NOT NULL`, schema), id); err != nil {

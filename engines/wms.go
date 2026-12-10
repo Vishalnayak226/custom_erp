@@ -641,6 +641,9 @@ func ReconcileCycleCountDetailed(tenantID, countSession, actorUserID, actorRole 
 		}
 		toProcess = append(toProcess, lineToProcess{id: id, data: data})
 	}
+	if err := rows.Err(); err != nil {
+		return res, err
+	}
 	rows.Close()
 
 	for _, line := range toProcess {
