@@ -9,11 +9,11 @@ audience: [maintainers, documentation-maintainer]
 applies_to: source documentation; scoped release acceptance required
 authority: transition-copy
 confidentiality: internal
-last_verified: 2026-09-09
-review_by: 2026-10-09
+last_verified: 2026-12-09
+review_by: 2027-03-09
 supersedes: none
 superseded_by: none
-verification_scope: metadata and lifecycle classification; domain acceptance pending
+verification_scope: menu paths, setting and screen names, file references and links checked against the source on 2026-12-09 (ask 497, item 491.4); domain acceptance pending
 ---
 
 # User Guide: Finance, service, CRM, people and approvals
@@ -299,7 +299,7 @@ If you log a visit afterwards, type the **Checked in** and **Checked out** times
 1. **Customers**: type a name, code or phone. If your role does not show full phone numbers, type the **whole** number to find someone. Open a customer to see one page with:
    - the lifecycle, RFM group and tier;
    - bills, spend net of returns, average bill, last bill, points (and any *pending*), and open tickets and tasks;
-   - **Profile**: phone, email, birthday, anniversary, gender, sizes, preferred store and salesman, tags, city, referral code. A field filled by an import shows where it came from when you hover over it;
+   - **Profile**: phone, email, birthday, anniversary, gender, sizes, preferred store and salesman, tags, city, **First came from**, referral code. A field filled by an import shows where it came from when you hover over it. **First came from** (486.11) is kept once, when the customer is made: *Meta Ads* and the campaign (a Meta lead form), *Web shop* and its tags (their first web-shop order), *Store* and the store (added at the till's **+ New Customer**), or *Lead* and its source (a converted lead). Customers made earlier, and those added here or by import, show none;
    - **Consent**: for SMS, WhatsApp and email, whether they agreed to **Offers** and to **Service messages**, and the reason when they cannot be reached;
    - **Notes**, **Wish list** and the **Timeline**: bills, returns, online orders, invoices, points, vouchers, every message with its journey or campaign and each status it reached (sent, delivered, read, failed, with times), the customer's replies, each journey step, tickets, notes, consent changes, feedback, appointments, tasks and journeys, newest first. **Show** filters it; **Show older** loads more.
 2. **Edit profile** changes the profile fields. **Send a message**, **+ Task** and **+ Appointment** start those for this customer. **Give a referral code** makes their refer-a-friend code.
@@ -321,6 +321,7 @@ If you log a visit afterwards, type the **Checked in** and **Checked out** times
 
 **Segments → + New segment.** Give it a **Name**, then build the rules: **All of these** or **Any of these**, **NOT (exclude these)** to turn a group around, **+ Rule** and **+ Group** for nested groups. The rules can use profile fields, spend, visits, last purchase, category or brand bought, store, tier, birthday month, consent, and bought / did-not-buy in the last N days. Days are counted in your business's time zone.
 
+- **First came from** and **First came from Meta campaign** (486.11) pick customers by where they first came from (choose *None* for those with none) or by the Meta campaign name or ID.
 - **Who is in it now** counts as you type. Choose **For a message by** a channel to see how many of them can be reached on it (the count loses those without consent or a contact).
 - **Why is a customer in it?** Pick a customer and **Check** to see each rule ticked or crossed.
 - **Save** keeps a numbered version. Editing saves a new version, and a campaign remembers the version and the exact list of customers it used.
@@ -349,7 +350,9 @@ Every message goes through the same checks before it leaves: consent, contact li
 
 ### 9D.6 Journeys — messages that send themselves
 
-**Journeys → Add the ready-made journeys** adds: *Welcome*, *Thank you for the first bill*, *Birthday*, *Anniversary*, *Points about to expire*, *Win back (not seen for 90 days)*, *Product arrived* and *Cart left on the web shop*. Each comes switched **Off**.
+**Journeys → Add the ready-made journeys** adds: *Welcome*, *Thank you for the first bill*, *Birthday*, *Anniversary*, *Points about to expire*, *Win back (not seen for 90 days)*, *Product arrived*, *Cart left on the web shop* and *Meta lead follow-up*. Each comes switched **Off**. Already added them before? Click it again: only the missing ones are added.
+
+**Meta lead follow-up** (486.5) starts on **A lead comes from an ad (Meta lead form)**: a WhatsApp goes at once (only to a lead who ticked the form's consent box), and if they do not reply within 2 hours, **Their lead's owner** gets a call task. It ends when the lead is converted (**A lead is converted**). To follow one campaign only, type its name or ID in **Meta campaign** under **Starts when**; blank means every campaign.
 
 1. Open a journey to see **Starts when** (an event such as a first bill, or a date such as the birthday with **Days before**), **Leave the journey early when** (for example *they buy*), **Do not start again for (days)**, and the steps: **Send a message** (channel, template, offers or service, optional voucher %), **Wait**, **Wait for something to happen**, **Check (yes / no)** with a step for each answer, **Create a task for staff**, **Give points** (a number of points for the birthday or anniversary, once a year per customer, never twice; blocked members get none) or **End**.
 2. A WhatsApp step needs an approved WhatsApp template (*not ready* in the list until then). **SMS if WhatsApp fails** (optional) picks an SMS template: when the WhatsApp message fails, for example because the number is not on WhatsApp, the step sends that SMS once. Check and Test cover it too, and the timeline marks it *instead of WhatsApp*.
@@ -401,13 +404,30 @@ Replies to your WhatsApp number arrive in **Inbox**, one thread per number, link
 
 ### 9D.13 CRM reports and dashboard
 
-**Reports → CRM** adds: CRM Customer Summary, Consent Audit, Segment Members, Campaign Summary, Message Detail, Journey Performance, Credited Sales, RFM and Lifecycle, Coupon Use, Service SLA, Clienteling, Feedback, Message Cost and Sales Pipeline. Each says which time zone and date it counts by. The Dashboards screen can chart CRM messages, consent, feedback and pipeline.
+**Reports → CRM** adds: CRM Customer Summary, Consent Audit, Segment Members, Campaign Summary, Message Detail, Journey Performance, Credited Sales, RFM and Lifecycle, Coupon Use, Service SLA, Clienteling, Feedback, Message Cost, Sales Pipeline, Meta Ads Performance, Lead to Customer Funnel and Meta Campaigns to Sales (§9D.15). Each says which time zone and date it counts by. The Dashboards screen can chart CRM messages, consent, feedback and pipeline.
 
 **Customer numbers and readiness (140.12).** **Customers** is a tile on the main dashboard (**Customer pulse**, R6075: active customers, new this month, repeat rate, average bill, lapsed high spenders). **Customer affinity and next best offer** (R6076) gives each customer's favourite category, its share of their spend and the category's best seller they have not bought yet. **Suggested segments** (R6077) lists segments worth building, how many customers are in each today and the rule to build it with. **CRM -> Ready to send** checks each channel: an active sender with nothing missing, a ready template (Meta-approved for WhatsApp, with its DLT template ID for SMS) and the test allowlist. On a sender, **Fill from** fills MSG91, Gupshup or Twilio into the SMS gateway's parameter names (check them against the provider's own documentation), and **Test connection** asks the provider - WhatsApp looks up the phone number, email logs in, SMS sends one message to a number on the test list.
 
 ### 9D.14 Campaigns made before this version
 
 Birthday and Lapsed Customer campaigns set up earlier (**Setup → Campaign**, with a Trigger Type) keep working as before and show as *Older trigger campaign* under Campaigns. **Reports → CRM → Campaign ROI** still reports them. The ready-made **Birthday** and **Win back** journeys replace them: when you switch a journey on, set the matching older campaign to **Inactive** so nobody gets both.
+
+### 9D.15 Meta Ads — what your ads cost and bring
+
+**CRM → Meta Ads** lists the connected Meta ad accounts with their status, token, last pull, days held, and spend and leads in the last 30 days. An administrator connects them ([ADMIN_GUIDE B.3.21a](admin-guide-meta-ads.md#b321a-meta-ads--ad-results-and-lead-forms-ask-486)).
+
+**Report** opens **Meta Ads Performance** (R6080). It shows spend, impressions, clicks, CTR, cost per click and per 1,000, leads, cost per lead, and the purchases and ROAS Meta counted.
+
+- **Show by**: Campaign, Ad set, Ad, Day, or Day and ad. Reach appears only under Day and ad, because the same people are not added up across days.
+- **Campaign name has** filters by campaign.
+
+Days are the ad account's days in Meta. The last few days can change at the next night's pull. Purchases and ROAS are Meta's own count, not your bills in the ERP.
+
+**Leads from Meta lead forms** (486.4) arrive in **CRM → Leads** with the source **Meta Ads**, the campaign under it; point at the campaign to see the ad set, ad and form. The form's other answers are in the lead's notes. A lead who is already a customer is linked to them and shows on their timeline. A new person with a phone is also added as a customer at once (486.5), first came from *Meta Ads* and the campaign, so a journey can reach them; a consent box they ticked on the form is recorded then. Convert it like any lead: it makes the deal for the same customer.
+
+**Lead to Customer Funnel** (R6081, 486.6; also the **Leads to customers (90 days)** tile on CRM home) takes the leads made in the days chosen, by **Source** or by **Meta campaign**, through each step: **Contacted** (a message reached them, a task on them was done, or the lead moved past New), **Customers** (converted, or they bought), **First bill** and **Repeat bill** (bills and web orders after the lead). Each step's % is of the step before; the days are averages between steps. Spend is Meta's.
+
+**Meta Campaigns to Sales** (R6082, 486.8) puts each campaign's spend beside what the ERP saw: leads, leads converted, customers who first came from it, those who bought, their bills and web orders, ERP sales, cost per buying customer, and **ROAS (ERP)** (ERP sales / spend) beside **ROAS (Meta)**. A customer's sales count from when they first came for the days in **Configuration → CRM → Days a Meta campaign gets credit for a customer's sales** (default 90). Spend is in the ad account's currency.
 
 ## 9E. People — HR, leave, payroll and expense claims
 

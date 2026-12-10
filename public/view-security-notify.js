@@ -43,7 +43,7 @@ export async function renderExport(host) {
   box.innerHTML = `<h3 class="s-249d01">Event export</h3>
     <div class="s-aad644">
       <label class="s-3ea979">Address (https)<input class="form-input" data-ex="url" value="${esc(s.url)}" maxlength="500"></label>
-      <label class="s-7378da">Signing secret<input class="form-input" data-ex="secret" type="password" autocomplete="new-password" placeholder="${s.has_secret ? 'Saved' : '16 characters or more'}"></label>
+      <label class="s-7378da">Signing secret<input class="form-input secret-input" data-ex="secret" type="text" autocomplete="off" spellcheck="false" placeholder="${s.has_secret ? 'Saved' : '16 characters or more'}"></label>
       <label class="s-c303f5"><input type="checkbox" data-ex="on" ${s.enabled ? 'checked' : ''}> On</label>
       <button class="btn btn-primary" data-ex="save">Save</button>
       <button class="btn btn-outline" data-ex="test">Test send</button>

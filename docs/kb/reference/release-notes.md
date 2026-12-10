@@ -19,11 +19,31 @@ applies_to: source registries; not release acceptance
 
 # Release notes
 
-Generated from `docs/project_ledger.md`'s own Stage sections - the newest **224** of **459** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+Generated from `docs/project_ledger.md`'s own Stage sections - the newest **226** of **466** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+
+## 2026-12-09
+
+**"Test all a functioanlity and pages 3 times. & I need rock solid erp. No bugs. Take time and rebuild it where required" / "All recommended approved" / "eod ypou have o finishe" - three Guide passes over every screen and role, ten defects fixed, a plan for a smarter ERP** *(ask 496, erp-54; 496.1-496.5, 496.13, 496.15-496.22; 496.14 waits on the owner; 496.6-496.12 next)*
+
+**"build next 20 open item to build" / "untouched now by other session" - money, stock and payroll commands raced and fixed, public API replay across a key rotation, one web order followed end to end** *(ask 495, erp-e7; 495.1-495.24, 495.28; 495.25-495.27 open)*
+
+**"Once I refresh in any tab it should stay in advnce or return or any other txn screen as well" / "fix for aall screen" - a reload (F5, or the app's own for a new build) opens every screen on the tab it was on** *(public + user guide; ask 493, erp-2b; 493.1-493.3)*
+
+**"Once i reload why admin is coming in search?" / "fix the bug" / "youc can try by guide" - the browser's saved login no longer lands in the header search or in key and secret boxes** *(ask 494, erp-b3; 494.1, 494.2, taking over 492.2 and 492.4)*
+
+**"Is the image generation is buit?" / "Why it is half cut looking page & once i saved config it got frozen page" / "train guide it ok" - AI Photos page padded and laid out, Save no longer freezes it, Guide trained to set it up** *(ask 492, erp-c3 then erp-6e; 492.1, 492.3; 492.2 and 492.4 went to 494.2)*
 
 ## 2026-12-08
 
+**"Fix the erp all bugs" / "read minns log and see also" - minn's and app's logs read; CSP reports from sandboxed frames kept; the store app and the till stop asking for what the company does not have** *(ask 490, erp-b1; 490.1, 484.4)*
+
 **"Can we release & deploy" / "Fix all & do it" - release 0.40.0 (ac90ccd), seven runs of the Release click, five gate lessons** *(ask 489, erp-22; 489.1-489.7)*
+
+## 2026-12-07
+
+**"Need to integrate with meta & pull report & understand custmomer data and campaign and understand all journey in crm & report" - Meta ad accounts connected and their results pulled every night, round 1** *(engines + server + screens + guides, ask 486, erp-e9)*
+
+## 2026-12-08
 
 **"Fix the borad. The board should only tell what is open and what is ETA simple and clean and professional" / "What is the objective What is is pending to build" - `/board` shows open work only: objective, what is pending, ETA** *(ask 487, erp-c0; 487.1-487.2)*
 
@@ -524,26 +544,4 @@ Detail is in the tracker: 174.1 in *OPS › Release pipeline & gates* and the as
 **"Start building next 20 item. Include from prev which was left in half way" - eight decisions built as recommended (a read-only mode, an encrypted evidence pack, buyer e-mails dropped after delivery, no takeover of an unrecorded command claim, the store cut on two old reports and the payroll export), the loyalty spend served by an index, PO and transfer-in line upload, security friction measured, a privacy-requests screen, and two more replayed commands in the E8 journey** *(code + tests + guides, session erp-2b, ask 173; NOT COMMITTED)*
 
 Detail is in the tracker: the ask 173 run header in the Asks log, and each item named below in its sub-module.
-
-## 2026-11-13
-
-**"Start buildng all this. Carfully build I am building parallely other things" - every open FIN, TAX, HR, MFG, ASQ, RPT and PRT item: line-level ledger rows, bank part-matching and files, leases, CWIP, impairment and revaluation, maintenance cost and meters, production confirmations, scrap and WIP costing, lot genealogy, AQL sampling and supplier SCARs, positions, recruitment, exits, disciplinary cases, certificates, calibration, slab TDS / LWF / ECR / 24Q, benefits, salary revisions, a manager's team view, people analytics, holiday calendars, expense limits, staff advances, timesheets, milestones, project revenue, service SLAs, GSTR-1 / 2B files, export under LUT, retention policies, staff and vendor erasure, a masked sandbox copy, a data-quality queue and import load order** *(code + tests + guides, session erp-e9 / erp-d7, ask 170; NOT COMMITTED)*
-
-Detail is in the tracker: the ask 170 run header in the Asks log and 170.1-170.43 in their sub-modules (FIN, TAX, HR, MFG, Assets, Quality, Data).
-
-**"Use in optimal way where laptop is not getted heated up" / "this first priciple for building in the project" - building without overloading the machine becomes the constitution's first principle** *(docs + local settings only, session erp-71; NOT COMMITTED)*
-
-Detail is in the tracker: the ask 172 run header in the Asks log and 172.1 in *OPS › Repository & developer tooling*.
-
-**"Once all built mark done and keep in archive list" / "Clean up all temp file for the project" - the first archive pass, a disk clean-up, and both as rules after every task** *(docs + local machine only, session erp-0b; NOT COMMITTED)*
-
-Detail is in the tracker: the ask 171 run header in the Asks log, 171.1-171.2 in *DOC › Engineering docs & trackers*, 171.3-171.5 in *OPS › Repository & developer tooling*.
-
-**"Complete all this 3" - every open PIM, PROC and INV item: contracts and service POs, supplier onboarding and a supplier portal, product lifecycle, range, markdowns, merge, dated changes, listing drift, category attribute rules, the four procurement decisions, a Myntra price harvester, a photo copy into the image drive, and nine walk-throughs** *(code + guides, session erp-0b; NOT COMMITTED)*
-
-Detail is in the tracker: the ask 168 run header in the Asks log, and each item in *PIM*, *PROC* and *INV*.
-
-**"build all print modules open items" - bin labels through sticker templates, Sales Order as a sticker source, GRN quantity headings that no longer break, and the print items that only needed a live check walked on a scratch server** *(code + tests + guides, ask 167; NOT COMMITTED)*
-
-What changes for existing clients: the Bin list and the Bin Generator have **Print labels**, which opens a dialog (template, copies, Print to the sticker printer, **A4 sheet** for the old print window) with a built-in *Bin label 50 × 25*; **Sales Order** is in the sticker screen's Module list; the built-in GRN print's quantity headings are 10 wide (the table total is still 114). No migration, no new route.
 

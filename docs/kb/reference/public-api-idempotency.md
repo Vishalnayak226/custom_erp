@@ -5,7 +5,7 @@ order: 41
 summary: Why every mutating call needs an Idempotency-Key, and exactly what the server does with it.
 audience: integrator
 public: true
-last_verified: 2026-12-03
+last_verified: 2026-12-09
 doc_id: DOC-B6C3A9EEF5
 type: procedure
 status: draft
@@ -61,11 +61,20 @@ Content-Type: application/json
 | First request with this key | Runs normally |
 | Identical retry, first attempt finished | Replays the stored response, with `Idempotency-Replayed: true` |
 | Identical retry, first attempt still running | `409` with `Retry-After` - wait and retry |
+| Identical retry sent with a **rotated** key | Same as with the old key: the stored response, or `409` while it runs |
+| Identical retry, the server stopped while the first attempt ran | `409`, outcome unknown - look the record up, then send it with a **new** key |
 | Same key, **different** request body | `409` - this is a client bug, not a retry |
 | First attempt returned `5xx` | The key is released; your retry is a genuine second attempt |
 
-That last row matters: a server error is never cached. If the server failed, you
-are entitled to try again and get a real answer.
+A server error is never cached. If the server failed, you are entitled to try
+again and get a real answer.
+
+A key belongs to your integration, not to one API key: after you rotate an API
+key, a retry with the new one still finds the first attempt. If the server
+stopped while your first attempt was running (no request runs longer than a
+minute), the server cannot know whether it took effect, so it never runs it
+again by itself: check whether the record exists, then retry with a new key if
+it does not.
 
 > [!NOTE]
 > Keys expire after the tenant's configured retention window (24 hours by

@@ -22,6 +22,8 @@ const (
 	CRMEventCartAbandoned   = "cart_abandoned"
 	CRMEventCartPurchased   = "cart_purchased"
 	CRMEventMessageReply    = "message_reply"
+	CRMEventLeadFromAd      = "lead_from_ad"   // 486.5: a Meta lead form fill
+	CRMEventLeadConverted   = "lead_converted" // 486.5: a lead is converted (the Meta journey's goal)
 )
 
 // CRMEventTypes are the events a journey may start on or wait for, with the
@@ -36,6 +38,8 @@ var CRMEventTypes = []struct{ Key, Label string }{
 	{CRMEventCartAbandoned, "A web-shop cart is left (Shopify, Stage 99)"},
 	{CRMEventCartPurchased, "A web-shop cart is bought (Shopify, Stage 99)"},
 	{CRMEventMessageReply, "The customer replies to a message"},
+	{CRMEventLeadFromAd, "A lead comes from an ad (Meta lead form)"},
+	{CRMEventLeadConverted, "A lead is converted"},
 }
 
 func crmKnownEvent(t string) bool {

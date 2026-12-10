@@ -124,6 +124,27 @@ func GenerateOMSBillForPackage(tenantID, packageID, userID string, opts PackInvo
 	if err := db.SetSearchPath(tx, schema); err != nil {
 		return "", "", err
 	}
+	// 495.21: two Invoice clicks at once both passed the checks above, read
+	// without a lock. Lock the package and look again before a bill number is
+	// taken: the second click returns the first one's bill.
+	var lockedStatus, lockedData string
+	if err := tx.QueryRow(fmt.Sprintf(`SELECT status, data FROM %s.documents WHERE doctype = 'ShippingPackage' AND id = $1 AND deleted_at IS NULL FOR UPDATE`, schema),
+		packageID).Scan(&lockedStatus, &lockedData); err != nil {
+		return "", "", err
+	}
+	var locked map[string]interface{}
+	_ = json.Unmarshal([]byte(lockedData), &locked)
+	if id := strField(locked, "oms_bill_id"); id != "" {
+		tx.Rollback()
+		number, _ := omsBillField(schema, id, "bill_number")
+		return id, number, nil
+	}
+	if id := strField(locked, "sales_invoice_id"); id != "" {
+		return id, "", nil
+	}
+	if err := shippingPackageMutableStatus(lockedStatus); err != nil {
+		return "", "", err
+	}
 	if onTillSeries {
 		store := DocumentStoreCode(tenantID, p.LocationCode)
 		if store == "" {

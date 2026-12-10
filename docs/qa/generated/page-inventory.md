@@ -11,13 +11,13 @@ Stage 135.5. Each front-end file, the screens the shell routes to it, and each A
 
 | Count | |
 |---|---|
-| Front-end files with screens or API calls | 158 |
+| Front-end files with screens or API calls | 159 |
 | Screens in the shell registry | 91 |
-| File-to-route actions | 1449 |
-| Registered `/api` routes | 1249 |
-| Routes no front-end file calls | 246 |
+| File-to-route actions | 1451 |
+| Registered `/api` routes | 1254 |
+| Routes no front-end file calls | 250 |
 | Calls matching no route | 5 |
-| Routes no test reaches | 149 |
+| Routes no test reaches | 148 |
 
 ## Screens and front-end files
 
@@ -51,10 +51,10 @@ Owners: Shared contract across M01–M30. Live inspection: not recorded.
 | GET | `/api/v1/data-quality` | `handleListDataQuality` |  | signed-in: master.data-quality | every signed-in role | `ListDataQualityIssues` | `engines/data_quality_queue_test.go` |
 | GET | `/api/v1/doc-find` | `handleDocFind` |  | signed-in: doc.default | every signed-in role | - | `internal/server/doc_find_test.go` +1 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/grn-steps` | `handleGRNStepsInbox` | procurement | signed-in: procurement.default | every signed-in role | `GRNStepAllowed`, `ListGRNInbox` +1 | `engines/grn_inbox_stage148_49_test.go` +10 |
-| GET | `/api/v1/heals` | `handleListHeals` |  | signed-in: master.data-healer | every signed-in role | `ListHeals`, `IsSuperAdmin` | `internal/server/handlers_data_healer_test.go` +8 |
+| GET | `/api/v1/heals` | `handleListHeals` |  | signed-in: master.data-healer | every signed-in role | `ListHeals`, `IsSuperAdmin` | `internal/server/handlers_data_healer_test.go` +9 |
 | GET | `/api/v1/health` | `handleHealth` |  | public: health.default | anyone | - | `internal/server/pool_exhaustion_49105_test.go` |
 | GET | `/api/v1/images` | `handleListOwnerImages` |  | signed-in: images.default | every signed-in role | `ImageOwnerDoctype`, `ItemImagesOrDesign` +1 | `engines/image_drive_test.go` +1 |
 | POST | `/api/v1/images` | `handleUploadOwnerImage` |  | signed-in: images.default | every signed-in role | `ImageOwnerDoctype`, `SaveOwnerImage` | `engines/pim_ai_photo_cutout_test.go` +1 |
@@ -65,7 +65,7 @@ Owners: Shared contract across M01–M30. Live inspection: not recorded.
 | GET | `/api/v1/jobs` | `handleListJobs` |  | signed-in: jobs.view | Super Admin, Admin, Administrator, Auditor | `ListJobs` | `internal/server/tenant_harness_test.go` +2 |
 | ANY | `/api/v1/labels` | `handleLabels` |  | signed-in: labels.default | every signed-in role | `GetLabels`, `SaveLabel` +3 | `internal/server/screen_burst_test.go` +2 |
 | GET | `/api/v1/localization` | `handleGetLocalization` |  | signed-in: localization.default | every signed-in role | `GetLocalizationInfo` | `internal/server/date_order_test.go` +1 |
-| POST | `/api/v1/login` | `handleLogin` |  | public: login.default | anyone | `IsSandboxExpired`, `TenantIsOperational` +14 | `internal/server/auth_test.go` +35 |
+| POST | `/api/v1/login` | `handleLogin` |  | public: login.default | anyone | `IsSandboxExpired`, `TenantIsOperational` +14 | `internal/server/auth_test.go` +36 |
 | POST | `/api/v1/logs/browser-error` | `handleBrowserError` |  | signed-in: system.default | every signed-in role | `LogSystemError` | `internal/server/handlers_browser_errors_test.go` +1 |
 | POST | `/api/v1/me/change-password` | `handleChangePassword` |  | signed-in: me.default | every signed-in role | `ValidatePasswordStrength`, `InvalidateLiveUserState` +4 | `internal/server/security_read_only_test.go` +15 |
 | GET | `/api/v1/me/modules` | `handleMyModules` |  | signed-in: me.default | every signed-in role | `ListModuleEntitlements`, `ResolveSoleProductPackage` +1 | `internal/server/screen_burst_test.go` +4 |
@@ -82,7 +82,7 @@ Owners: Shared contract across M01–M30. Live inspection: not recorded.
 | GET | `/api/v1/ready` | `handleReadiness` |  | public: health.default | anyone | - | **none** |
 | GET | `/api/v1/reason-codes` | `handleListReasonCodes` |  | signed-in: doc.default | every signed-in role | `ListReasonCodes`, `ReasonCodesRequired` +1 | `engines/import_migration_test.go` +11 |
 | GET | `/api/v1/reports/run/{id}` | `handleRunReport` | reports | signed-in: reports.default | every signed-in role | `WithReportPage`, `RunReportWithControlTotals` +5 | `internal/server/module_manifest_test.go` +16 |
-| POST | `/api/v1/reserve` | `handleCreateReservation` |  | signed-in: reserve.default | every signed-in role | `CreateReservation` | `engines/engines_test.go` +9 |
+| POST | `/api/v1/reserve` | `handleCreateReservation` |  | signed-in: reserve.default | every signed-in role | `CreateReservation` | `engines/engines_test.go` +10 |
 | POST | `/api/v1/returns` | `handleCreateReturnRequest` | oms | signed-in: oms.default | every signed-in role | `RoleHasCapability`, `ValidateReturnReason` +2 | `internal/server/returns_test.go` +7 |
 | ANY | `/api/v1/sequence` | `handleSequence` |  | signed-in: sequence.default | every signed-in role | `GenerateSequence` | `engines/document_numbering_test.go` +6 |
 | GET | `/api/v1/setup/status` | `handleSetupStatus` |  | signed-in: setup.default | every signed-in role | `GetSetupStatus` | `internal/server/screen_burst_test.go` |
@@ -127,7 +127,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 
 ### `public/f/f.js`
 
@@ -163,7 +163,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/admin/roles` | `handleListRoles` |  | admin: admin.roles | Super Admin, Admin | - | `internal/server/setup_operator_test.go` +1 |
 | POST | `/api/v1/admin/roles` | `handleCreateRole` |  | admin: admin.roles | Super Admin, Admin | `RoleTemplateFor`, `ApplyRoleTemplateMigration` | `internal/server/setup_operator_test.go` +6 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 
 ### `public/p/p.js`
 
@@ -228,7 +228,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
 
 ### `public/print-routing.js`
 
@@ -246,8 +246,8 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/print/catalog` | `handlePrintCatalog` |  | signed-in: doc.default | every signed-in role | `GetPrintCatalog` | **none** |
 | GET | `/api/v1/print/document/{txn}/{id}` | `handlePrintDocument` |  | signed-in: doc.default | every signed-in role | `PrintTxnDoctype`, `PrintRecordData` +5 | `internal/server/location_scope_test.go` +4 |
 | POST | `/api/v1/print/templates/{id}/versions/{version}` | `handlePrintTemplateVersionAction` |  | signed-in: doc.default | every signed-in role | `DecidePrintTemplateVersion`, `RestorePrintTemplateVersion` | `engines/gst_inclusive_grn_test.go` |
@@ -279,8 +279,8 @@ Owners: not in the plan's table. Live inspection: not recorded.
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc-find` | `handleDocFind` |  | signed-in: doc.default | every signed-in role | - | `internal/server/doc_find_test.go` +1 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/inbox` | `handleTaskInbox` |  | signed-in: approval.default | every signed-in role | `RequireModules`, `ListTaskInbox` | `internal/server/mfa_tiers_test.go` +12 |
 | GET | `/api/v1/reports/catalog` | `handleReportCatalog` | reports | signed-in: reports.default | every signed-in role | `ListModuleEntitlements`, `ListReportDefinitions` +2 | `internal/server/module_manifest_test.go` +11 |
 
@@ -291,8 +291,8 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 
 ### `public/sticker-studio.js`
 
@@ -301,8 +301,8 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 
 ### `public/store/store-crm.js`
 
@@ -310,8 +310,8 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/crm/customers/{id}/{part}` | `handleCRMCustomer` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `GetCRMCustomerPage`, `GetCRMTimeline` +7 | `engines/crm_consent_age_test.go` +3 |
-| ANY | `/api/v1/crm/customers/{id}` | `handleCRMCustomer` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `GetCRMCustomerPage`, `GetCRMTimeline` +7 | `engines/crm_consent_age_test.go` +3 |
+| ANY | `/api/v1/crm/customers/{id}/{part}` | `handleCRMCustomer` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `GetCRMCustomerPage`, `GetCRMTimeline` +7 | `engines/crm_consent_age_test.go` +5 |
+| ANY | `/api/v1/crm/customers/{id}` | `handleCRMCustomer` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `GetCRMCustomerPage`, `GetCRMTimeline` +7 | `engines/crm_consent_age_test.go` +5 |
 | GET | `/api/v1/crm/customers` | `handleCRMCustomers` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `SearchCRMCustomers` | `engines/crm_test.go` |
 | ANY | `/api/v1/crm/holds` | `handleCRMHolds` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMHolds`, `RequestCRMHold` +2 | **none** |
 | ANY | `/api/v1/crm/messages` | `handleCRMMessages` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMSends`, `RoleSeesContacts` +2 | `engines/crm_test.go` |
@@ -354,7 +354,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/grn-steps/{id}/verify` | `handleGRNStepsVerify` | procurement | signed-in: procurement.default | every signed-in role | `GRNStepAllowed`, `VerifyGRNStep` | `internal/server/grn_steps_store_scope_test.go` +8 |
 | GET | `/api/v1/store-app/counts` | `handleStoreAppCounts` | wms | signed-in: wms.default | every signed-in role | `StoreAppCountSessions`, `StoreAppSubmitCount` | `engines/store_app_phone_pin_test.go` |
 | POST | `/api/v1/store-app/counts` | `handleStoreAppCounts` | wms | signed-in: wms.default | every signed-in role | `StoreAppCountSessions`, `StoreAppSubmitCount` | `engines/store_app_phone_pin_test.go` |
@@ -401,10 +401,11 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | POST | `/api/v1/auth/logout` | `handleLogout` |  | signed-in: auth.default | every signed-in role | `ParseToken`, `EndUserSession` +1 | `internal/server/auth_logout_test.go` +8 |
 | POST | `/api/v1/auth/mfa/verify` | `handleMFAVerify` |  | signed-in: auth.default | every signed-in role | `GetUserMFAStatus`, `VerifyTOTPCode` +8 | `internal/server/login_abuse_test.go` +13 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
 | GET | `/api/v1/inbox` | `handleTaskInbox` |  | signed-in: approval.default | every signed-in role | `RequireModules`, `ListTaskInbox` | `internal/server/mfa_tiers_test.go` +12 |
 | GET | `/api/v1/items/describe` | `handleDescribeItems` |  | signed-in: availability.default | every signed-in role | `DescribeItems`, `HiddenFieldsForRole` | `internal/server/handlers_item_search_test.go` +1 |
-| POST | `/api/v1/login` | `handleLogin` |  | public: login.default | anyone | `IsSandboxExpired`, `TenantIsOperational` +14 | `internal/server/auth_test.go` +35 |
+| POST | `/api/v1/login` | `handleLogin` |  | public: login.default | anyone | `IsSandboxExpired`, `TenantIsOperational` +14 | `internal/server/auth_test.go` +36 |
+| GET | `/api/v1/me/modules` | `handleMyModules` |  | signed-in: me.default | every signed-in role | `ListModuleEntitlements`, `ResolveSoleProductPackage` +1 | `internal/server/screen_burst_test.go` +4 |
 | GET | `/api/v1/me/stores` | `handleMyStores` |  | signed-in: me.default | every signed-in role | `ResolveLiveUserState`, `StoresFor` | `internal/server/screen_burst_test.go` +6 |
 | POST | `/api/v1/me/working-store` | `handleSwitchWorkingStore` |  | signed-in: me.default | every signed-in role | `SwitchWorkingStore`, `ResolveLiveUserState` +2 | `internal/server/sign_in_test.go` +13 |
 | GET | `/api/v1/me` | `handleGetProfile` |  | signed-in: me.default | every signed-in role | `CompanyDisplayName`, `GetSettingBool` | `internal/server/admin_password_reset_test.go` +13 |
@@ -462,7 +463,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/stock-locations/txn-header` | `handleStockTxnHeader` |  | signed-in: inventory.default | every signed-in role | `UserStoreAccess`, `ValidateUserMayWorkAt` +1 | `engines/stock_from_to_test.go` +1 |
 
 ### `public/view-addons.js`
@@ -494,16 +495,16 @@ Owners: M01, M30. Live inspection: not recorded.
 | GET | `/api/v1/admin/roles` | `handleListRoles` |  | admin: admin.roles | Super Admin, Admin | - | `internal/server/setup_operator_test.go` +1 |
 | POST | `/api/v1/admin/roles` | `handleCreateRole` |  | admin: admin.roles | Super Admin, Admin | `RoleTemplateFor`, `ApplyRoleTemplateMigration` | `internal/server/setup_operator_test.go` +6 |
 | GET | `/api/v1/admin/settings` | `handleGetSettings` |  | admin: admin.settings | Super Admin, Admin, Setup Operator | `RoleHasCapability`, `ListSettingsWithValues` +1 | `internal/server/security_read_only_test.go` +5 |
-| PUT | `/api/v1/admin/settings` | `handleUpdateSettings` |  | admin: admin.settings | Super Admin, Admin, Setup Operator | `RoleHasCapability`, `SettingIsAdminOnly` +2 | `internal/server/security_read_only_test.go` +149 |
+| PUT | `/api/v1/admin/settings` | `handleUpdateSettings` |  | admin: admin.settings | Super Admin, Admin, Setup Operator | `RoleHasCapability`, `SettingIsAdminOnly` +2 | `internal/server/security_read_only_test.go` +150 |
 | GET | `/api/v1/admin/tenant-usage` | `handleTenantUsage` |  | admin: admin.tenant-usage | Super Admin | `GetSettingInt`, `NotSupportUserSQL` | `internal/server/platform_lockdown_test.go` +7 |
 | POST | `/api/v1/admin/tenant/module-entitlement` | `handleSetModuleEntitlement` |  | admin: admin.tenant | Super Admin | `SetModuleEntitlement` | `internal/server/platform_lockdown_test.go` +12 |
 | GET | `/api/v1/admin/tenant/module-entitlements` | `handleGetModuleEntitlements` |  | admin: admin.tenant | Super Admin | `IsSuperAdmin`, `ListModuleEntitlements` | `internal/server/platform_lockdown_test.go` +4 |
 | POST | `/api/v1/admin/tenant/package/impact` | `handlePackageImpact` |  | admin: admin.tenant | Super Admin | `ImpactOfPackages` | `engines/saas_subscription_test.go` |
 | POST | `/api/v1/admin/tenant/package` | `handleSetTenantPackage` |  | admin: admin.tenant | Super Admin | `TransitionTenantPackages`, `ListModuleEntitlements` | `internal/server/package_selection_test.go` +5 |
-| POST | `/api/v1/admin/tenant/provision` | `handleProvisionTenant` |  | admin: admin.tenant | Super Admin | `ProvisionTenantSchema`, `ApplyPackageSelection` +1 | `internal/server/platform_lockdown_test.go` +180 |
+| POST | `/api/v1/admin/tenant/provision` | `handleProvisionTenant` |  | admin: admin.tenant | Super Admin | `ProvisionTenantSchema`, `ApplyPackageSelection` +1 | `internal/server/platform_lockdown_test.go` +181 |
 | GET | `/api/v1/admin/tenants` | `handleListTenants` |  | admin: admin.tenants | Super Admin | - | `internal/server/platform_lockdown_test.go` |
 | ANY | `/api/v1/approval/rules` | `handleApprovalRules` |  | signed-in: approval.default | every signed-in role | `GetApprovalRules`, `UpsertApprovalRule` +1 | `engines/asset_cwip_test.go` +6 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/integration/logs` | `handleGetIntegrationLogs` |  | signed-in: integration.default | every signed-in role | `GetIntegrationLogs` | `engines/engines_test.go` |
 | POST | `/api/v1/integration/retry` | `handleRetryIntegrationEvent` |  | signed-in: integration.default | every signed-in role | `RetryIntegrationEvent` | `engines/engines_test.go` |
 | POST | `/api/v1/integrations/credentials/disconnect` | `handleConnectorDisconnect` |  | admin: admin.integrations | Super Admin, Admin | `DisconnectConnectorCredentialContext` | `engines/connector_disconnect_test.go` |
@@ -603,7 +604,7 @@ Owners: M28. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 
 ### `public/view-ask-words.js`
 
@@ -635,11 +636,11 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | POST | `/api/v1/assets/leases/run` | `handleLeaseRunDue` | assets | signed-in: assets.manage | Super Admin, Admin, Administrator, Store Supervisor, Accountant | `RunLeasePostingsForTenant` | **none** |
 | POST | `/api/v1/assets/leases/{id}/activate` | `handleLeaseActivate` | assets | signed-in: assets.manage | Super Admin, Admin, Administrator, Store Supervisor, Accountant | `ActivateLease` | `engines/asset_lease_test.go` |
 | GET | `/api/v1/assets/{id}/cwip` | `handleAssetCWIPTotal` | assets | signed-in: assets.manage | Super Admin, Admin, Administrator, Store Supervisor, Accountant | `CWIPCollectedPaise`, `PaiseToRupees` | `engines/asset_cwip_test.go` +7 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 
 ### `public/view-assets.js`
 
-Screens: Fixed Assets (`#/view/assets`; help: Register and manage fixed assets, verified 2026-09-09).  
+Screens: Fixed Assets (`#/view/assets`; help: Register and manage fixed assets, verified 2026-12-09).  
 Owners: M21–M24. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
@@ -651,7 +652,7 @@ Owners: M21–M24. Live inspection: not recorded.
 | POST | `/api/v1/assets/transfer` | `handleTransferAsset` | assets | signed-in: assets.manage | Super Admin, Admin, Administrator, Store Supervisor, Accountant | `TransferAsset` | **none** |
 | GET | `/api/v1/assets/{id}/disposal-preview` | `handleAssetDisposalPreview` | assets | signed-in: assets.manage | Super Admin, Admin, Administrator, Store Supervisor, Accountant | `PreviewAssetDisposal` | `engines/asset_adjustment_test.go` +1 |
 | GET | `/api/v1/assets/{id}/lifecycle` | `handleAssetLifecycle` | assets | signed-in: assets.manage | Super Admin, Admin, Administrator, Store Supervisor, Accountant | `GetAssetLifecycle` | `engines/asset_adjustment_test.go` +2 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 
 ### `public/view-attribute-library.js`
 
@@ -668,7 +669,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| POST | `/api/v1/orders/{id}/margin-release` | `handleMarginRelease` | oms | signed-in: oms.default | every signed-in role | `ReleaseMarginHold`, `GetOrderStatus` | `engines/b2b_pricing_test.go` +4 |
+| POST | `/api/v1/orders/{id}/margin-release` | `handleMarginRelease` | oms | signed-in: oms.default | every signed-in role | `ReleaseMarginHold`, `GetOrderStatus` | `engines/b2b_pricing_test.go` +5 |
 | POST | `/api/v1/pricing/endings/apply` | `handlePriceEndingsApply` |  | signed-in: pos.default | every signed-in role | `ApplyPriceListEndings` | `engines/b2b_pricing_test.go` |
 | POST | `/api/v1/pricing/endings/preview` | `handlePriceEndingsPreview` |  | signed-in: pos.default | every signed-in role | `PreviewPriceListEndings` | `engines/b2b_pricing_test.go` |
 | GET | `/api/v1/pricing/flags` | `handlePricingFlags` | oms | signed-in: oms.default | every signed-in role | `ListFlaggedPriceLines` | **none** |
@@ -680,7 +681,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/finance/bank-statement/import` | `handleBankStatementImport` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `PreviewBankStatement`, `ImportBankStatement` | `engines/bank_part_match_test.go` |
 | POST | `/api/v1/finance/payment-proposal/{id}/bank-response` | `handlePaymentBankResponse` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `ImportPaymentBankResponse` | `engines/bank_part_match_test.go` +1 |
 
@@ -691,7 +692,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/wms/bin-generator` | `handleBinGenerator` | wms | signed-in: wms.default | every signed-in role | `GenerateBins` | `internal/server/bin_generator_test.go` +1 |
 
 ### `public/view-branding.js`
@@ -712,7 +713,7 @@ Owners: M03, M04. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/procurement/bulk-upload/apply` | `handleBulkPurchaseApply` | procurement | signed-in: procurement.default | every signed-in role | `ClientDateOrder`, `CreateWorkbookRun` +2 | `internal/server/bulk_purchase_test.go` |
 | POST | `/api/v1/procurement/bulk-upload/preview` | `handleBulkPurchasePreview` | procurement | signed-in: procurement.default | every signed-in role | `ClientDateOrder` | `internal/server/bulk_purchase_test.go` |
 | GET | `/api/v1/procurement/bulk-upload/runs/{id}/errors` | `handleBulkPurchaseRunErrors` | procurement | signed-in: procurement.default | every signed-in role | `GetWorkbookRun`, `GetWorkbookRunFile` +6 | `engines/channel_file_test.go` +13 |
@@ -796,6 +797,14 @@ Owners: M01, M30. Live inspection: not recorded.
 | GET | `/api/v1/platform/tenants/{tenant}/tables` | `handlePlatformTables` |  | admin: platform.console | Super Admin | `PlatformTenants`, `PlatformTables` | **none** |
 | POST | `/api/v1/platform/tenants/{tenant}/trial` | `handleControlPanelTenantTrial` |  | admin: platform.console | Super Admin | `SetTenantTrial` | `internal/server/control_panel_pause_resume_test.go` +2 |
 
+### `public/view-crm-meta.js`
+
+Owners: not in the plan's table. Live inspection: not recorded.
+
+| Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
+|---|---|---|---|---|---|---|---|
+| ANY | `/api/v1/crm/hooks/meta-leads` | `handleCRMHookMetaLeads` | crm_loyalty | public: crm_loyalty.default | anyone | `VerifyMetaLeadsSubscription`, `HandleMetaLeadsWebhook` | `engines/crm_meta_leads_test.go` |
+
 ### `public/view-crm.js`
 
 Screens: CRM (`#/view/crm`; help: CRM & Loyalty, verified 2026-11-15).  
@@ -810,8 +819,8 @@ Owners: M19, M24. Live inspection: not recorded.
 | GET | `/api/v1/crm/dashboard` | `handleCRMDashboard` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `GetCRMDashboard` | `engines/crm_consent_age_test.go` |
 | GET | `/api/v1/crm/duplicates` | `handleCRMDuplicates` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMDuplicates` | **none** |
 | ANY | `/api/v1/crm/holds` | `handleCRMHolds` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMHolds`, `RequestCRMHold` +2 | **none** |
-| ANY | `/api/v1/crm/journeys` | `handleCRMJourneys` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMJourneys`, `InstallCRMReadyJourneys` +7 | `engines/crm_test.go` +1 |
-| ANY | `/api/v1/crm/leads` | `handleCRMLeads` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMLeads`, `SetCRMLeadStatus` +3 | `engines/b2b_pricing_test.go` +3 |
+| ANY | `/api/v1/crm/journeys` | `handleCRMJourneys` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMJourneys`, `InstallCRMReadyJourneys` +7 | `engines/crm_meta_lead_journey_test.go` +2 |
+| ANY | `/api/v1/crm/leads` | `handleCRMLeads` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMLeads`, `SetCRMLeadStatus` +3 | `engines/b2b_pricing_test.go` +6 |
 | ANY | `/api/v1/crm/lifecycle` | `handleCRMLifecycle` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `GetCRMLifecycleCounts`, `SaveCRMLifecycleThresholds` | `engines/print_log_business_day_test.go` |
 | ANY | `/api/v1/crm/lists` | `handleCRMLists` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMStaticLists`, `UploadCRMStaticList` | **none** |
 | ANY | `/api/v1/crm/loyalty-tier-rules` | `handleLoyaltyTierRules` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `GetLoyaltyTierRules`, `SaveLoyaltyTierRuleRenamed` +1 | `engines/loyalty_admin_test.go` +2 |
@@ -821,7 +830,7 @@ Owners: M19, M24. Live inspection: not recorded.
 | ANY | `/api/v1/crm/opportunities` | `handleCRMOpportunities` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMOpportunities`, `ListCRMPipelineStages` +8 | `engines/b2b_pricing_test.go` +2 |
 | GET | `/api/v1/crm/readiness` | `handleCRMReadiness` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `CRMChannelReadiness` | `engines/guide_enhancement_channel_pack_test.go` |
 | ANY | `/api/v1/crm/referrals` | `handleCRMReferrals` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMReferrals`, `RecordCRMReferral` +1 | `engines/crm_coupon_rewards_test.go` +1 |
-| ANY | `/api/v1/crm/segments` | `handleCRMSegments` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMSegments`, `CountCRMSegment` +4 | `engines/crm_consent_age_test.go` +3 |
+| ANY | `/api/v1/crm/segments` | `handleCRMSegments` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMSegments`, `CountCRMSegment` +4 | `engines/crm_consent_age_test.go` +4 |
 | GET | `/api/v1/crm/sender-presets` | `handleCRMSenderPresets` | crm_loyalty | admin: crm_loyalty.default | Super Admin, Admin | `CRMSenderPresets` | `engines/guide_enhancement_channel_pack_test.go` |
 | ANY | `/api/v1/crm/senders` | `handleCRMSenders` | crm_loyalty | admin: crm_loyalty.default | Super Admin, Admin | `ListCRMSenders`, `SaveCRMSender` | `engines/crm_test.go` +1 |
 | ANY | `/api/v1/crm/surveys` | `handleCRMSurveys` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMSurveys`, `GetCRMFeedbackSummary` +1 | `engines/crm_test.go` |
@@ -829,7 +838,7 @@ Owners: M19, M24. Live inspection: not recorded.
 | ANY | `/api/v1/crm/templates` | `handleCRMTemplates` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMTemplates`, `ListCRMTemplateVersions` +4 | `engines/crm_test.go` |
 | ANY | `/api/v1/crm/tickets` | `handleCRMTickets` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMTickets`, `CreateCRMTicket` +3 | **none** |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
 
 ### `public/view-custom-orders.js`
 
@@ -850,7 +859,7 @@ Owners: M25, M26. Live inspection: not recorded.
 | GET | `/api/v1/admin/roles` | `handleListRoles` |  | admin: admin.roles | Super Admin, Admin | - | `internal/server/setup_operator_test.go` +1 |
 | POST | `/api/v1/admin/roles` | `handleCreateRole` |  | admin: admin.roles | Super Admin, Admin | `RoleTemplateFor`, `ApplyRoleTemplateMigration` | `internal/server/setup_operator_test.go` +6 |
 | GET | `/api/v1/admin/settings` | `handleGetSettings` |  | admin: admin.settings | Super Admin, Admin, Setup Operator | `RoleHasCapability`, `ListSettingsWithValues` +1 | `internal/server/security_read_only_test.go` +5 |
-| PUT | `/api/v1/admin/settings` | `handleUpdateSettings` |  | admin: admin.settings | Super Admin, Admin, Setup Operator | `RoleHasCapability`, `SettingIsAdminOnly` +2 | `internal/server/security_read_only_test.go` +149 |
+| PUT | `/api/v1/admin/settings` | `handleUpdateSettings` |  | admin: admin.settings | Super Admin, Admin, Setup Operator | `RoleHasCapability`, `SettingIsAdminOnly` +2 | `internal/server/security_read_only_test.go` +150 |
 | POST | `/api/v1/dashboards/custom/{id}/copy` | `handleCopyCustomDashboard` | reports | signed-in: reports.default | every signed-in role | `CopyCustomDashboard` | `engines/dashboard_custom_test.go` |
 | POST | `/api/v1/dashboards/custom/{id}/digest` | `handleScheduleDashboardDigest` | reports | signed-in: reports.default | every signed-in role | `ScheduleCustomDashboardDigest` | **none** |
 | DELETE | `/api/v1/dashboards/custom/{id}` | `handleCustomDashboard` | reports | signed-in: reports.default | every signed-in role | `DeleteCustomDashboard`, `GetCustomDashboardFor` | `engines/dashboard_custom_test.go` +1 |
@@ -861,7 +870,7 @@ Owners: M25, M26. Live inspection: not recorded.
 | POST | `/api/v1/dashboards/export` | `handleDashboardExport` | reports | signed-in: reports.default | every signed-in role | `DashboardDatasetByKey`, `RunDatasetQuery` +2 | `engines/acquirer_upi_statements_test.go` +51 |
 | GET | `/api/v1/dashboards/home` | `handleHomeDashboard` | reports | signed-in: reports.default | every signed-in role | `HomeDashboardFor` | `engines/dashboard_custom_test.go` |
 | POST | `/api/v1/dashboards/query` | `handleDashboardQuery` | reports | signed-in: reports.default | every signed-in role | `RunDatasetQuery` | `internal/server/security_read_only_test.go` +5 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/grn-steps` | `handleGRNStepsInbox` | procurement | signed-in: procurement.default | every signed-in role | `GRNStepAllowed`, `ListGRNInbox` +1 | `engines/grn_inbox_stage148_49_test.go` +10 |
 | GET | `/api/v1/me/stores` | `handleMyStores` |  | signed-in: me.default | every signed-in role | `ResolveLiveUserState`, `StoresFor` | `internal/server/screen_burst_test.go` +6 |
 | GET | `/api/v1/reports/run/{id}` | `handleRunReport` | reports | signed-in: reports.default | every signed-in role | `WithReportPage`, `RunReportWithControlTotals` +5 | `internal/server/module_manifest_test.go` +16 |
@@ -887,9 +896,9 @@ Owners: not in the plan's table. Live inspection: not recorded.
 |---|---|---|---|---|---|---|---|
 | POST | `/api/v1/heals/past-names/apply` | `handlePastRenameApply` |  | admin: master.data-healer | Super Admin, Admin | `PastRenameApply` | `internal/server/handlers_data_healer_test.go` +1 |
 | POST | `/api/v1/heals/past-names/preview` | `handlePastRenamePreview` |  | admin: master.data-healer | Super Admin, Admin | `PastRenamePreviewFor` | `internal/server/handlers_data_healer_test.go` +1 |
-| GET | `/api/v1/heals/{id}/records` | `handleHealRecords` |  | signed-in: master.data-healer | every signed-in role | `HealRecords` | `internal/server/handlers_data_healer_test.go` +7 |
-| POST | `/api/v1/heals/{id}/run` | `handleRunHeal` |  | signed-in: master.data-healer | every signed-in role | `RunHeal` | `internal/server/handlers_data_healer_test.go` +7 |
-| GET | `/api/v1/heals` | `handleListHeals` |  | signed-in: master.data-healer | every signed-in role | `ListHeals`, `IsSuperAdmin` | `internal/server/handlers_data_healer_test.go` +8 |
+| GET | `/api/v1/heals/{id}/records` | `handleHealRecords` |  | signed-in: master.data-healer | every signed-in role | `HealRecords` | `internal/server/handlers_data_healer_test.go` +8 |
+| POST | `/api/v1/heals/{id}/run` | `handleRunHeal` |  | signed-in: master.data-healer | every signed-in role | `RunHeal` | `internal/server/handlers_data_healer_test.go` +8 |
+| GET | `/api/v1/heals` | `handleListHeals` |  | signed-in: master.data-healer | every signed-in role | `ListHeals`, `IsSuperAdmin` | `internal/server/handlers_data_healer_test.go` +9 |
 
 ### `public/view-data-quality.js`
 
@@ -911,8 +920,8 @@ Owners: Shared contract across M01–M30. Live inspection: not recorded.
 | POST | `/api/v1/approval/bulk-decide` | `handleBulkDecideApproval` |  | signed-in: approval.default | every signed-in role | `BulkDecideApproval` | `engines/approval_self_decision_test.go` +2 |
 | POST | `/api/v1/approval/submit` | `handleSubmitApproval` |  | signed-in: approval.default | every signed-in role | `SupplierCodeForUser`, `LoadAttachmentParents` +2 | `internal/server/dast_workflow_abuse_test.go` +39 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/expenses/advance/pay` | `handlePayEmployeeAdvance` | expenses | signed-in: expenses.manage | Super Admin, Admin, Administrator, Store Supervisor, Accounts Payable, Accountant, HR Manager | `PayEmployeeAdvance` | `engines/expense_project_service_test.go` |
 | POST | `/api/v1/loyalty/coupons/export` | `handleCouponExport` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `RoleSeesVoucherCodes` | **none** |
 | GET | `/api/v1/meta/doctypes` | `handleGetDocTypes` |  | signed-in: meta.default | every signed-in role | `GetDocTypes`, `ListModuleEntitlements` | `internal/server/admin_password_reset_test.go` +13 |
@@ -931,9 +940,9 @@ Owners: Shared contract across M01–M30. Live inspection: not recorded.
 | POST | `/api/v1/procurement/convert-requisition` | `handleConvertRequisition` | procurement | signed-in: procurement.default | every signed-in role | `ConvertRequisitionToOrder` | `internal/server/procurement_handler_gates_test.go` +2 |
 | POST | `/api/v1/projects/milestone/complete` | `handleCompleteProjectMilestone` | finance | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `CompleteProjectMilestone` | `engines/expense_project_service_test.go` |
 | POST | `/api/v1/projects/revenue/run` | `handleRunProjectRevenue` | finance | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `RunProjectRevenue` | `engines/expense_project_service_test.go` |
-| POST | `/api/v1/service/ticket/{id}/assign` | `handleAssignServiceTicket` | service | signed-in: service.default | every signed-in role | `AssignServiceTicket` | `engines/service_desk_test.go` +1 |
+| POST | `/api/v1/service/ticket/{id}/assign` | `handleAssignServiceTicket` | service | signed-in: service.default | every signed-in role | `AssignServiceTicket` | `engines/service_desk_history_test.go` +2 |
 | POST | `/api/v1/service/ticket/{id}/cancel` | `handleCancelServiceTicket` | service | signed-in: service.default | every signed-in role | `CancelServiceTicket` | `engines/service_management_test.go` |
-| POST | `/api/v1/service/ticket/{id}/close` | `handleCloseServiceTicket` | service | signed-in: service.default | every signed-in role | `CloseServiceTicket` | `engines/service_management_test.go` |
+| POST | `/api/v1/service/ticket/{id}/close` | `handleCloseServiceTicket` | service | signed-in: service.default | every signed-in role | `CloseServiceTicket` | `engines/service_management_test.go` +1 |
 | POST | `/api/v1/service/ticket/{id}/resolve` | `handleResolveServiceTicket` | service | signed-in: service.default | every signed-in role | `ResolveServiceTicket` | `engines/service_management_test.go` |
 | POST | `/api/v1/service/ticket/{id}/start` | `handleStartServiceTicket` | service | signed-in: service.default | every signed-in role | `StartServiceTicket` | `engines/service_management_test.go` |
 
@@ -974,7 +983,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 ### `public/view-expenses.js`
 
-Screens: Expenses (`#/view/expenses`; help: Submit and settle an expense claim, verified 2026-09-09).  
+Screens: Expenses (`#/view/expenses`; help: Submit and settle an expense claim, verified 2026-12-09).  
 Owners: M21–M24. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
@@ -987,8 +996,8 @@ Owners: M21–M24. Live inspection: not recorded.
 | POST | `/api/v1/attachments/{doctype}/{id}` | `handleAddAttachment` |  | signed-in: attachments.default | every signed-in role | `LoadAttachmentParents`, `AddAttachment` | `internal/server/attachments_test.go` +3 |
 | GET | `/api/v1/attachments/{doctype}` | `handleAttachmentCounts` |  | signed-in: attachments.default | every signed-in role | `ModuleForDoctype`, `RequireModules` +3 | `internal/server/attachments_test.go` +12 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/expenses/pay` | `handlePayExpenseClaim` | expenses | signed-in: expenses.manage | Super Admin, Admin, Administrator, Store Supervisor, Accounts Payable, Accountant, HR Manager | `PayExpenseClaim` | `engines/expense_project_service_test.go` +4 |
 | POST | `/api/v1/expenses/verify` | `handleVerifyExpenseClaim` | expenses | signed-in: expenses.manage | Super Admin, Admin, Administrator, Store Supervisor, Accounts Payable, Accountant, HR Manager | `VerifyExpenseClaim` | **none** |
 | GET | `/api/v1/hr/my-employee` | `handleMyEmployeeRecord` |  | signed-in: hr.default | every signed-in role | `GetMyEmployeeRecord` | `engines/hr_ui_step7_test.go` |
@@ -1000,7 +1009,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | POST | `/api/v1/approval/submit` | `handleSubmitApproval` |  | signed-in: approval.default | every signed-in role | `SupplierCodeForUser`, `LoadAttachmentParents` +2 | `internal/server/dast_workflow_abuse_test.go` +39 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 
 ### `public/view-finance.js`
 
@@ -1011,8 +1020,8 @@ Owners: M17, M18. Live inspection: not recorded.
 |---|---|---|---|---|---|---|---|
 | POST | `/api/v1/approval/submit` | `handleSubmitApproval` |  | signed-in: approval.default | every signed-in role | `SupplierCodeForUser`, `LoadAttachmentParents` +2 | `internal/server/dast_workflow_abuse_test.go` +39 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/finance/acquirer-settlements/match` | `handleMatchAcquirerSettlements` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `MatchAcquirerSettlements` | `engines/acquirer_upi_statements_test.go` +2 |
 | GET | `/api/v1/finance/auditor-pack` | `handleAuditorPack` |  | signed-in: finance.statements | Super Admin, Admin, Administrator, Store Supervisor, Accounts Payable, Accounts Receivable, Accountant, Auditor | `BuildAuditorPack` | `engines/finance_schedule3_test.go` |
 | POST | `/api/v1/finance/bank-reconcile` | `handleBankReconcile` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `ReconcileBankStatement` | `engines/bank_part_match_test.go` +1 |
@@ -1021,7 +1030,7 @@ Owners: M17, M18. Live inspection: not recorded.
 | POST | `/api/v1/finance/bank-reconciliation/rule-match` | `handleBankRuleMatch` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `RuleMatchBankStatement` | `engines/period_close_bank_test.go` |
 | GET | `/api/v1/finance/bank-reconciliation/workbench` | `handleBankReconWorkbench` |  | signed-in: finance.default | every signed-in role | `GetBankReconciliationWorkbench` | `engines/period_close_bank_test.go` |
 | POST | `/api/v1/finance/credit-note/{id}/post` | `handlePostCreditNote` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `PostCreditNote` | `engines/atomicity_commands_test.go` +8 |
-| POST | `/api/v1/finance/debit-note/{id}/post` | `handlePostDebitNote` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `PostDebitNote` | **none** |
+| POST | `/api/v1/finance/debit-note/{id}/post` | `handlePostDebitNote` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `PostDebitNote` | `engines/finance_payables_once_test.go` |
 | GET | `/api/v1/finance/payment-proposal/{id}/payment-file` | `handleGeneratePaymentFile` |  | signed-in: finance.default | every signed-in role | `GeneratePaymentFile` | `engines/hr_ui_step7_test.go` +2 |
 | POST | `/api/v1/finance/payment-proposal` | `handlePaymentProposal` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `CreatePaymentProposal` | `engines/approval_send_back_test.go` +2 |
 | POST | `/api/v1/finance/period-close/{request}/apply` | `handlePeriodCloseApply` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `CanManagePeriodClose`, `ApplyApprovedPeriodClose` | `engines/finance_month_close_test.go` |
@@ -1038,7 +1047,7 @@ Owners: M17, M18. Live inspection: not recorded.
 | POST | `/api/v1/finance/periods` | `handleAccountingPeriods` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `ListAccountingPeriods`, `CanManagePeriodClose` +1 | `engines/accounting_periods_test.go` +10 |
 | POST | `/api/v1/finance/sales-invoice/{id}/cancel` | `handleCancelSalesInvoice` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `CancelSalesInvoice` | `engines/atomicity_ledger_test.go` +7 |
 | POST | `/api/v1/finance/sales-invoice/{id}/payment-link` | `handleSalesInvoicePaymentLink` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `CreateInvoicePaymentLink` | `engines/finance_payment_links_test.go` |
-| POST | `/api/v1/finance/sales-invoice/{id}/post` | `handlePostSalesInvoice` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `PostSalesInvoice` | `engines/budgeting_test.go` +22 |
+| POST | `/api/v1/finance/sales-invoice/{id}/post` | `handlePostSalesInvoice` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `PostSalesInvoice` | `engines/budgeting_test.go` +23 |
 | POST | `/api/v1/finance/sales-invoice/{id}/settle` | `handleSettleSalesInvoice` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `PreviewInvoiceSettlement`, `SettleSalesInvoiceAmount` | `engines/finance_customer_write_off_test.go` +5 |
 | POST | `/api/v1/finance/sales-invoice/{id}/write-off` | `handleSalesInvoiceWriteOff` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `RaiseCustomerWriteOff` | `engines/finance_customer_write_off_test.go` |
 | GET | `/api/v1/finance/set-off/suggestions` | `handleSetOffSuggestions` |  | signed-in: finance.default | every signed-in role | `CanManagePeriodClose`, `SetOffEnabled` +1 | `engines/setoff_test.go` |
@@ -1048,7 +1057,7 @@ Owners: M17, M18. Live inspection: not recorded.
 | POST | `/api/v1/procurement/expense-bills` | `handleCreateExpenseBill` | procurement | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `LocationOutOfScope`, `LocationOutOfScopeMessage` +1 | `internal/server/expense_bill_test.go` +4 |
 | POST | `/api/v1/procurement/vendor-invoice/match` | `handleMatchVendorInvoice` | procurement | signed-in: procurement.default | every signed-in role | `RoleHasCapability`, `MatchVendorInvoiceAs` | `internal/server/procurement_handler_gates_test.go` +5 |
 | POST | `/api/v1/procurement/vendor-invoice/pay-with-tds` | `handlePayVendorInvoiceWithTDS` | procurement | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `PayVendorInvoiceWithTDS` | `engines/expense_bill_test.go` +6 |
-| POST | `/api/v1/procurement/vendor-invoice/pay` | `handlePayVendorInvoice` | procurement | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `PreviewInvoiceSettlement`, `PayVendorInvoiceAmount` +1 | `engines/atomicity_commands_test.go` +16 |
+| POST | `/api/v1/procurement/vendor-invoice/pay` | `handlePayVendorInvoice` | procurement | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `PreviewInvoiceSettlement`, `PayVendorInvoiceAmount` +1 | `engines/atomicity_commands_test.go` +17 |
 
 ### `public/view-gate-entry.js`
 
@@ -1059,7 +1068,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/attachments/{doctype}/{id}` | `handleListAttachments` |  | signed-in: attachments.default | every signed-in role | `LoadAttachmentParents`, `ListAttachments` +1 | `internal/server/attachments_test.go` +5 |
 | POST | `/api/v1/attachments/{doctype}/{id}` | `handleAddAttachment` |  | signed-in: attachments.default | every signed-in role | `LoadAttachmentParents`, `AddAttachment` | `internal/server/attachments_test.go` +3 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 
 ### `public/view-golive.js`
 
@@ -1114,7 +1123,7 @@ Owners: Shared contract across M01–M30. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/help/article/{slug}` | `handleHelpArticle` |  | signed-in: help.default | every signed-in role | - | **none** |
 | GET | `/api/v1/help/img/{name}` | `handleHelpSnapshot` |  | signed-in: help.default | every signed-in role | - | **none** |
 | GET | `/api/v1/help/index` | `handleHelpIndex` |  | signed-in: help.default | every signed-in role | - | **none** |
@@ -1135,7 +1144,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/hr/appraisal-cycles/{id}/rating-spread` | `handleAppraisalRatingSpread` | hr | signed-in: hr.default | every signed-in role | `AppraisalRatingSpread` | `engines/hr_tax_benefits_test.go` |
 | POST | `/api/v1/hr/appraisals/{id}/calibrate` | `handleCalibrateAppraisal` | hr | signed-in: hr.default | every signed-in role | `CalibrateAppraisal` | `engines/hr_tax_benefits_test.go` |
 | GET | `/api/v1/hr/form-24q` | `handleForm24Q` | hr | signed-in: hr.payroll | Super Admin, Admin, Administrator, HR Manager | `Form24QCSV`, `SalaryTDSFormName` | `engines/hr_tax_benefits_test.go` +1 |
@@ -1166,8 +1175,8 @@ Owners: M21–M24. Live inspection: not recorded.
 | ANY | `/api/v1/approval/rules` | `handleApprovalRules` |  | signed-in: approval.default | every signed-in role | `GetApprovalRules`, `UpsertApprovalRule` +1 | `engines/asset_cwip_test.go` +6 |
 | POST | `/api/v1/approval/submit` | `handleSubmitApproval` |  | signed-in: approval.default | every signed-in role | `SupplierCodeForUser`, `LoadAttachmentParents` +2 | `internal/server/dast_workflow_abuse_test.go` +39 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/hr/disburse-loan` | `handleDisburseEmployeeLoan` | hr | signed-in: hr.payroll | Super Admin, Admin, Administrator, HR Manager | `DisburseEmployeeLoan` | `engines/posting_locks_payslip_test.go` |
 | GET | `/api/v1/hr/grievance-access` | `handleGrievanceAccess` | hr | signed-in: hr.default | every signed-in role | `GetGrievanceAccess` | `engines/hr_journeys_test.go` |
 | GET | `/api/v1/hr/leave-balance` | `handleLeaveBalance` | hr | signed-in: hr.default | every signed-in role | `GetLeaveBalance` | `engines/package_reference_journeys_test.go` +1 |
@@ -1235,7 +1244,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | GET | `/api/v1/data-quality` | `handleListDataQuality` |  | signed-in: master.data-quality | every signed-in role | `ListDataQualityIssues` | `engines/data_quality_queue_test.go` |
 | GET | `/api/v1/doc-find` | `handleDocFind` |  | signed-in: doc.default | every signed-in role | - | `internal/server/doc_find_test.go` +1 |
 | GET | `/api/v1/grn-steps` | `handleGRNStepsInbox` | procurement | signed-in: procurement.default | every signed-in role | `GRNStepAllowed`, `ListGRNInbox` +1 | `engines/grn_inbox_stage148_49_test.go` +10 |
-| GET | `/api/v1/heals` | `handleListHeals` |  | signed-in: master.data-healer | every signed-in role | `ListHeals`, `IsSuperAdmin` | `internal/server/handlers_data_healer_test.go` +8 |
+| GET | `/api/v1/heals` | `handleListHeals` |  | signed-in: master.data-healer | every signed-in role | `ListHeals`, `IsSuperAdmin` | `internal/server/handlers_data_healer_test.go` +9 |
 | GET | `/api/v1/health` | `handleHealth` |  | public: health.default | anyone | - | `internal/server/pool_exhaustion_49105_test.go` |
 | GET | `/api/v1/images` | `handleListOwnerImages` |  | signed-in: images.default | every signed-in role | `ImageOwnerDoctype`, `ItemImagesOrDesign` +1 | `engines/image_drive_test.go` +1 |
 | POST | `/api/v1/images` | `handleUploadOwnerImage` |  | signed-in: images.default | every signed-in role | `ImageOwnerDoctype`, `SaveOwnerImage` | `engines/pim_ai_photo_cutout_test.go` +1 |
@@ -1246,14 +1255,14 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | GET | `/api/v1/jobs` | `handleListJobs` |  | signed-in: jobs.view | Super Admin, Admin, Administrator, Auditor | `ListJobs` | `internal/server/tenant_harness_test.go` +2 |
 | ANY | `/api/v1/labels` | `handleLabels` |  | signed-in: labels.default | every signed-in role | `GetLabels`, `SaveLabel` +3 | `internal/server/screen_burst_test.go` +2 |
 | GET | `/api/v1/localization` | `handleGetLocalization` |  | signed-in: localization.default | every signed-in role | `GetLocalizationInfo` | `internal/server/date_order_test.go` +1 |
-| POST | `/api/v1/login` | `handleLogin` |  | public: login.default | anyone | `IsSandboxExpired`, `TenantIsOperational` +14 | `internal/server/auth_test.go` +35 |
+| POST | `/api/v1/login` | `handleLogin` |  | public: login.default | anyone | `IsSandboxExpired`, `TenantIsOperational` +14 | `internal/server/auth_test.go` +36 |
 | GET | `/api/v1/me` | `handleGetProfile` |  | signed-in: me.default | every signed-in role | `CompanyDisplayName`, `GetSettingBool` | `internal/server/admin_password_reset_test.go` +13 |
 | PUT | `/api/v1/me` | `handleUpdateProfile` |  | signed-in: me.default | every signed-in role | `SendRecoveryEmailChangedNotice` | `internal/server/admin_password_reset_test.go` +4 |
 | POST | `/api/v1/orders` | `handleCreateSalesOrder` | oms | signed-in: oms.default | every signed-in role | `FindSalesOrderByChannelRef`, `CreateSalesOrder` +1 | `internal/server/ai_access_stage148_37_test.go` +18 |
 | ANY | `/api/v1/prefix` | `handlePrefix` |  | signed-in: prefix.default | every signed-in role | `ListNumberSeries`, `SaveNumberSeries` | `engines/number_series_deleted_store_test.go` +2 |
 | GET | `/api/v1/ready` | `handleReadiness` |  | public: health.default | anyone | - | **none** |
 | GET | `/api/v1/reason-codes` | `handleListReasonCodes` |  | signed-in: doc.default | every signed-in role | `ListReasonCodes`, `ReasonCodesRequired` +1 | `engines/import_migration_test.go` +11 |
-| POST | `/api/v1/reserve` | `handleCreateReservation` |  | signed-in: reserve.default | every signed-in role | `CreateReservation` | `engines/engines_test.go` +9 |
+| POST | `/api/v1/reserve` | `handleCreateReservation` |  | signed-in: reserve.default | every signed-in role | `CreateReservation` | `engines/engines_test.go` +10 |
 | POST | `/api/v1/returns` | `handleCreateReturnRequest` | oms | signed-in: oms.default | every signed-in role | `RoleHasCapability`, `ValidateReturnReason` +2 | `internal/server/returns_test.go` +7 |
 | ANY | `/api/v1/sequence` | `handleSequence` |  | signed-in: sequence.default | every signed-in role | `GenerateSequence` | `engines/document_numbering_test.go` +6 |
 | GET | `/api/v1/stock-age-inspections` | `handleStockAgeInspections` | quality | signed-in: quality.default | every signed-in role | `UserStoreAccess`, `ListStockAgeInspections` +1 | `internal/server/quality_stock_age_off_test.go` +3 |
@@ -1300,11 +1309,11 @@ Owners: M07, M10, M20. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/inventory/adjustments/preview` | `handlePreviewInventoryAdjustment` | inventory | signed-in: inventory.default | every signed-in role | `PreviewInventoryAdjustment` | `engines/gst_inclusive_grn_test.go` |
 | POST | `/api/v1/inventory/adjustments/{id}/post` | `handlePostInventoryAdjustment` | inventory | signed-in: inventory.default | every signed-in role | `StoreAppManagerRole`, `RefreshAdjustmentSnapshot` +1 | `internal/server/admission_till_write_test.go` +4 |
-| POST | `/api/v1/inventory/adjustments/{id}/reverse` | `handleReverseInventoryAdjustment` | inventory | signed-in: inventory.default | every signed-in role | `ReverseInventoryAdjustment`, `DocumentNumber` | `engines/customer_reference_test.go` +4 |
+| POST | `/api/v1/inventory/adjustments/{id}/reverse` | `handleReverseInventoryAdjustment` | inventory | signed-in: inventory.default | every signed-in role | `ReverseInventoryAdjustment`, `DocumentNumber` | `engines/customer_reference_test.go` +5 |
 | POST | `/api/v1/inventory/adjustments` | `handleCreateInventoryAdjustment` | inventory | signed-in: inventory.default | every signed-in role | `CreateInventoryAdjustment`, `DocumentNumber` | `engines/customer_reference_test.go` +5 |
 | POST | `/api/v1/inventory/challans/{id}/cancel` | `handleCancelDeliveryChallan` | inventory | signed-in: inventory.default | every signed-in role | `CancelDeliveryChallan` | `engines/gst_inclusive_grn_test.go` +1 |
 | POST | `/api/v1/inventory/challans/{id}/dispatch` | `handleDispatchDeliveryChallan` | inventory | signed-in: inventory.default | every signed-in role | `DispatchDeliveryChallan` | `internal/server/locked_record_test.go` +1 |
@@ -1344,7 +1353,7 @@ Owners: M02, M14. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/inventory/adjustments` | `handleCreateInventoryAdjustment` | inventory | signed-in: inventory.default | every signed-in role | `CreateInventoryAdjustment`, `DocumentNumber` | `engines/customer_reference_test.go` +5 |
 | GET | `/api/v1/inventory/attribute-map/suggest` | `handleSuggestAttributeMap` |  | signed-in: doc.default | every signed-in role | `SuggestAttributeMap` | **none** |
 | POST | `/api/v1/inventory/attribute-value` | `handleAddItemAttributeValue` |  | signed-in: doc.default | every signed-in role | `AddDesignAttributeValue`, `MapAttributeValueToItemName` | `engines/item_master_test.go` +1 |
@@ -1369,7 +1378,7 @@ Owners: M15, M16. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/manufacturing/subcontract-order/charge` | `handleJobWorkCharge` | manufacturing | signed-in: manufacturing.default | every signed-in role | `PostJobWorkCharge` | `engines/gst_inclusive_grn_test.go` +1 |
 | POST | `/api/v1/manufacturing/subcontract-order/receive-lines` | `handleReceiveJobWorkLines` | manufacturing | signed-in: manufacturing.default | every signed-in role | `ReceiveJobWork` | `engines/gst_inclusive_grn_test.go` +4 |
 | POST | `/api/v1/manufacturing/subcontract-order/receive` | `handleReceiveSubcontractOrder` | manufacturing | signed-in: manufacturing.default | every signed-in role | `ReceiveFromSubcontractor` | `internal/server/manufacturing_posting_access_test.go` +2 |
@@ -1382,7 +1391,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | POST | `/api/v1/approval/submit` | `handleSubmitApproval` |  | signed-in: approval.default | every signed-in role | `SupplierCodeForUser`, `LoadAttachmentParents` +2 | `internal/server/dast_workflow_abuse_test.go` +39 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/finance/fx-revaluation` | `handleFXRevaluation` |  | signed-in: finance.default | every signed-in role | `RevalueOpenForeignItems` | `engines/currency_fx_test.go` +1 |
 | POST | `/api/v1/finance/fx-revaluation` | `handleFXRevaluation` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `RevalueOpenForeignItems` | `engines/currency_fx_test.go` +1 |
 | POST | `/api/v1/finance/intercompany-transaction` | `handleCreateIntercompanyTransaction` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `CreateIntercompanyTransaction` | `engines/intercompany_test.go` |
@@ -1395,7 +1404,7 @@ Owners: M17, M18. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | POST | `/api/v1/approval/submit` | `handleSubmitApproval` |  | signed-in: approval.default | every signed-in role | `SupplierCodeForUser`, `LoadAttachmentParents` +2 | `internal/server/dast_workflow_abuse_test.go` +39 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/finance/journal-voucher/{id}/retry-post` | `handleRetryPostJournalVoucher` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `RetryPostApprovedJournalVoucher` | `engines/backdated_posting_test.go` +2 |
 | POST | `/api/v1/finance/journal-voucher/{id}/reverse` | `handleReverseJournalVoucher` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `ReverseJournalVoucher` | `engines/atomicity_ledger_test.go` +6 |
 | POST | `/api/v1/finance/journal-voucher` | `handleCreateJournalVoucher` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `CreateJournalVoucher` | `internal/server/command_keys_test.go` +18 |
@@ -1410,8 +1419,8 @@ Owners: M19, M24. Live inspection: not recorded.
 |---|---|---|---|---|---|---|---|
 | ANY | `/api/v1/crm/loyalty-tier-rules` | `handleLoyaltyTierRules` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `GetLoyaltyTierRules`, `SaveLoyaltyTierRuleRenamed` +1 | `engines/loyalty_admin_test.go` +2 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | ANY | `/api/v1/loyalty/adjustments` | `handleLoyaltyAdjustments` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListLoyaltyAdjustments`, `CanonicalRole` +1 | `engines/admin_role_test.go` +2 |
 | GET | `/api/v1/loyalty/campaigns` | `handleLoyaltyCampaignOverview` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCampaignOverview` | `engines/loyalty_overview_test.go` |
 | POST | `/api/v1/loyalty/coupons/generate` | `handleCouponGenerate` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `GenerateCoupons` | `engines/voucher_rules_test.go` |
@@ -1439,19 +1448,19 @@ Owners: M15, M16. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/manufacturing/acknowledge-bom-variance` | `handleAcknowledgeBOMVariance` | manufacturing | signed-in: manufacturing.default | every signed-in role | `AcknowledgeBOMVariance` | `internal/server/supply_state_bom_variance_test.go` +1 |
 | POST | `/api/v1/manufacturing/complete` | `handleCompleteProductionOrder` | manufacturing | signed-in: manufacturing.default | every signed-in role | `CompleteProductionOrder` | `internal/server/manufacturing_posting_access_test.go` +4 |
 | POST | `/api/v1/manufacturing/confirm-operation` | `handleConfirmProductionOperation` | manufacturing | signed-in: manufacturing.default | every signed-in role | `ConfirmOperationRecorded` | `internal/server/manufacturing_confirm_replay_test.go` +2 |
-| POST | `/api/v1/manufacturing/issue-material` | `handleIssueProductionMaterial` | manufacturing | signed-in: manufacturing.default | every signed-in role | `IssueProductionMaterial` | `internal/server/manufacturing_posting_access_test.go` +7 |
+| POST | `/api/v1/manufacturing/issue-material` | `handleIssueProductionMaterial` | manufacturing | signed-in: manufacturing.default | every signed-in role | `IssueProductionMaterial` | `internal/server/manufacturing_posting_access_test.go` +8 |
 | GET | `/api/v1/manufacturing/material-plan` | `handleProductionMaterialPlan` | manufacturing | signed-in: manufacturing.default | every signed-in role | `ProductionOrderMaterialPlan`, `ProductionMaterialPlan` | `engines/manufacturing_material_plan_test.go` |
 | GET | `/api/v1/manufacturing/mrp-suggestions` | `handleMRPSuggestions` | manufacturing | signed-in: manufacturing.default | every signed-in role | `GetSettingInt`, `GetMRPSuggestions` | `internal/server/manufacturing_posting_access_test.go` +7 |
 | POST | `/api/v1/manufacturing/partial-complete` | `handlePartialCompleteProductionOrder` | manufacturing | signed-in: manufacturing.default | every signed-in role | `ReportPartialCompletion` | `internal/server/manufacturing_posting_access_test.go` +6 |
 | GET | `/api/v1/manufacturing/production-schedule` | `handleGetProductionSchedule` | manufacturing | signed-in: manufacturing.default | every signed-in role | `GetProductionSchedule` | `internal/server/manufacturing_posting_access_test.go` +2 |
-| POST | `/api/v1/manufacturing/record-actual-cost` | `handleRecordActualProductionCost` | manufacturing | signed-in: manufacturing.default | every signed-in role | `RecordActualProductionCost` | `internal/server/manufacturing_posting_access_test.go` |
+| POST | `/api/v1/manufacturing/record-actual-cost` | `handleRecordActualProductionCost` | manufacturing | signed-in: manufacturing.default | every signed-in role | `RecordActualProductionCost` | `internal/server/manufacturing_posting_access_test.go` +1 |
 | POST | `/api/v1/manufacturing/rework` | `handleSendProductionToRework` | manufacturing | signed-in: manufacturing.default | every signed-in role | `SendToRework` | `internal/server/manufacturing_posting_access_test.go` +1 |
-| POST | `/api/v1/manufacturing/scrap` | `handlePostProductionScrap` | manufacturing | signed-in: manufacturing.default | every signed-in role | `PostScrap` | `internal/server/manufacturing_posting_access_test.go` +1 |
+| POST | `/api/v1/manufacturing/scrap` | `handlePostProductionScrap` | manufacturing | signed-in: manufacturing.default | every signed-in role | `PostScrap` | `internal/server/manufacturing_posting_access_test.go` +2 |
 
 ### `public/view-market-harvest.js`
 
@@ -1459,7 +1468,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/pim/market-harvest` | `handlePIMMarketHarvest` | pim | signed-in: pim.default | every signed-in role | `MyntraHarvestRuns`, `MyntraHarvestStatus` | `engines/pim_market_harvest_test.go` |
 
 ### `public/view-master-recode.js`
@@ -1523,7 +1532,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/oms/carrier-claims/{id}/move` | `handleMoveCarrierClaim` | oms | signed-in: oms.default | every signed-in role | `MoveCarrierClaim` | `engines/oms_freight_test.go` |
 | POST | `/api/v1/oms/carrier-claims` | `handleRaiseCarrierClaim` | oms | signed-in: oms.default | every signed-in role | `RaiseCarrierClaim` | `engines/oms_freight_test.go` |
 | POST | `/api/v1/oms/freight/reconcile` | `handleReconcileFreightInvoices` | oms | signed-in: oms.default | every signed-in role | `ReconcileFreightInvoices` | `engines/oms_freight_test.go` |
@@ -1535,16 +1544,16 @@ Owners: M12, M13, M28. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/fulfillment/task/transition` | `handleFulfillmentTaskTransition` | wms_integration | signed-in: wms.default | every signed-in role | `RejectFulfillmentTask`, `TransitionTaskStatus` +2 | `internal/server/wms_store_scope_test.go` +12 |
 | GET | `/api/v1/marketplace/couriers/rates` | `handleCourierRates` | oms / oms_integration | signed-in: oms.default | every signed-in role | `ShopCourierRates` | `engines/courier_test.go` |
 | POST | `/api/v1/marketplace/couriers/{provider}/resolve` | `handleCourierResolveBooking` | oms / oms_integration | signed-in: oms.default | every signed-in role | `ResolveUnconfirmedCourierStep`, `ResolveUnconfirmedCourierBooking` | `internal/server/courier_resolve_47118a_test.go` +4 |
-| POST | `/api/v1/marketplace/logistics/book` | `handleLogisticsBook` | oms / oms_integration | signed-in: oms.default | every signed-in role | `IsEasyShipOrder`, `CheckCourierServiceability` +2 | `internal/server/wms_store_scope_test.go` +5 |
-| POST | `/api/v1/marketplace/logistics/manifest/handover` | `handleHandoverManifest` | oms / oms_integration | signed-in: oms.default | every signed-in role | `HandoverManifest` | `internal/server/wms_store_scope_test.go` +4 |
-| POST | `/api/v1/marketplace/logistics/manifest` | `handleGenerateManifest` | oms / oms_integration | signed-in: oms.default | every signed-in role | `LocationOutOfScope`, `LocationOutOfScopeMessage` +1 | `internal/server/wms_store_scope_test.go` +6 |
+| POST | `/api/v1/marketplace/logistics/book` | `handleLogisticsBook` | oms / oms_integration | signed-in: oms.default | every signed-in role | `IsEasyShipOrder`, `CheckCourierServiceability` +2 | `internal/server/wms_store_scope_test.go` +7 |
+| POST | `/api/v1/marketplace/logistics/manifest/handover` | `handleHandoverManifest` | oms / oms_integration | signed-in: oms.default | every signed-in role | `HandoverManifest` | `internal/server/wms_store_scope_test.go` +6 |
+| POST | `/api/v1/marketplace/logistics/manifest` | `handleGenerateManifest` | oms / oms_integration | signed-in: oms.default | every signed-in role | `LocationOutOfScope`, `LocationOutOfScopeMessage` +1 | `internal/server/wms_store_scope_test.go` +8 |
 | POST | `/api/v1/marketplace/logistics/rto` | `handleShipmentRTO` | oms / oms_integration | signed-in: oms.default | every signed-in role | `RecordRTO` | `internal/server/wms_store_scope_test.go` +1 |
-| POST | `/api/v1/marketplace/logistics/tracking` | `handleShipmentTracking` | oms / oms_integration | signed-in: oms.default | every signed-in role | `RecordDeliveryEvent` | `internal/server/wms_store_scope_test.go` +2 |
+| POST | `/api/v1/marketplace/logistics/tracking` | `handleShipmentTracking` | oms / oms_integration | signed-in: oms.default | every signed-in role | `RecordDeliveryEvent` | `internal/server/wms_store_scope_test.go` +3 |
 | POST | `/api/v1/oms/backorders/release` | `handleReleaseBackorders` | oms | signed-in: oms.default | every signed-in role | `ReleaseBackorders` | `engines/channel_fba_test.go` +1 |
 | POST | `/api/v1/oms/gate-passes/{id}/complete` | `handleGatePassTransition` | oms | signed-in: oms.default | every signed-in role | `IssueGatePass`, `CompleteGatePass` +1 | `engines/shipping_package_test.go` |
 | POST | `/api/v1/oms/gate-passes/{id}/issue` | `handleGatePassTransition` | oms | signed-in: oms.default | every signed-in role | `IssueGatePass`, `CompleteGatePass` +1 | `engines/shipping_package_test.go` |
@@ -1555,12 +1564,12 @@ Owners: M12, M13, M28. Live inspection: not recorded.
 | GET | `/api/v1/oms/orders/{id}` | `handleOMSOrderDetail` | oms | signed-in: oms.default | every signed-in role | `GetOrderConsoleDetail` | `engines/b2b_pricing_test.go` +2 |
 | GET | `/api/v1/oms/orders` | `handleOMSOrderList` | oms | signed-in: oms.default | every signed-in role | `ListOrdersForConsole` | `engines/oms_console_test.go` |
 | GET | `/api/v1/oms/pick-queue` | `handlePickQueue` | oms | signed-in: oms.default | every signed-in role | `PickTasksInPriorityOrder` | `internal/server/oms_pick_queue_store_test.go` |
-| POST | `/api/v1/oms/shipping-packages/{id}/invoice` | `handleInvoiceShippingPackage` | oms | signed-in: oms.default | every signed-in role | `GenerateOMSBillForPackage` | `internal/server/wms_store_scope_test.go` +3 |
+| POST | `/api/v1/oms/shipping-packages/{id}/invoice` | `handleInvoiceShippingPackage` | oms | signed-in: oms.default | every signed-in role | `GenerateOMSBillForPackage` | `internal/server/wms_store_scope_test.go` +6 |
 | POST | `/api/v1/oms/shipping-packages/{id}/update` | `handleUpdateShippingPackage` | oms | signed-in: oms.default | every signed-in role | `UpdateShippingPackage` | `engines/shipping_package_test.go` |
 | GET | `/api/v1/oms/shipping-packages` | `handleListShippingPackages` | oms | signed-in: oms.default | every signed-in role | `ListShippingPackages` | **none** |
-| POST | `/api/v1/oms/shipping-packages` | `handleCreateShippingPackage` | oms | signed-in: oms.default | every signed-in role | `CreateShippingPackageFromTask` | `engines/oms_bill_shipping_stage148_46_test.go` +3 |
+| POST | `/api/v1/oms/shipping-packages` | `handleCreateShippingPackage` | oms | signed-in: oms.default | every signed-in role | `CreateShippingPackageFromTask` | `engines/oms_bill_once_test.go` +6 |
 | POST | `/api/v1/orders/{id}/pickup` | `handleOrderPickup` | oms | signed-in: oms.default | every signed-in role | `PickupOrderStore`, `LocationOutOfScope` +3 | `engines/oms_store_pickup_test.go` +1 |
-| POST | `/api/v1/orders/{id}/release-hold` | `handleReleaseOrderHold` | oms | signed-in: oms.default | every signed-in role | `ReleaseOrderHoldAs`, `GetOrderStatus` | `engines/b2b_pricing_test.go` +7 |
+| POST | `/api/v1/orders/{id}/release-hold` | `handleReleaseOrderHold` | oms | signed-in: oms.default | every signed-in role | `ReleaseOrderHoldAs`, `GetOrderStatus` | `engines/b2b_pricing_test.go` +8 |
 | GET | `/api/v1/wms/bin-contents` | `handleBinContents` | wms | signed-in: wms.default | every signed-in role | `GetBinContents` | `engines/wms_bin_move_test.go` |
 | POST | `/api/v1/wms/bin-generator` | `handleBinGenerator` | wms | signed-in: wms.default | every signed-in role | `GenerateBins` | `internal/server/bin_generator_test.go` +1 |
 | POST | `/api/v1/wms/bin-move` | `handleBinMove` | wms | signed-in: wms.default | every signed-in role | `MoveBinStock` | `engines/flow_block_test.go` +5 |
@@ -1589,8 +1598,8 @@ Owners: M12, M13, M28. Live inspection: not recorded.
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/availability` | `handleGetAvailability` |  | signed-in: availability.default | every signed-in role | `AvailableToSellMany`, `DesignNumbersOf` +3 | `internal/server/search_item_design_number_test.go` +10 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/marketplace/channels/{channel}/credentials` | `handleChannelConnectorCredentials` | oms / oms_integration | signed-in: oms.default | every signed-in role | `LoadChannelRuntimeConfig`, `GetChannelCredentialInfo` +2 | `engines/channel_buffer_test.go` +8 |
 | POST | `/api/v1/marketplace/channels/{channel}/credentials` | `handleChannelConnectorCredentials` | oms / oms_integration | signed-in: oms.default | every signed-in role | `LoadChannelRuntimeConfig`, `GetChannelCredentialInfo` +2 | `engines/channel_buffer_test.go` +8 |
 | GET | `/api/v1/marketplace/channels/{channel}/dispatch-sheet` | `handleChannelDispatchSheet` | oms / oms_integration | signed-in: oms.default | every signed-in role | `ChannelDispatchSheet` | `internal/server/channel_files_test.go` +1 |
@@ -1605,7 +1614,7 @@ Owners: M12, M13, M28. Live inspection: not recorded.
 | POST | `/api/v1/marketplace/channels/{channel}/sync-inventory` | `handleChannelInventorySync` | oms / oms_integration | signed-in: oms.default | every signed-in role | `SyncChannelInventory` | `engines/channel_listings_test.go` +1 |
 | GET | `/api/v1/marketplace/connectors/health` | `handleConnectorHealth` | oms / oms_integration | signed-in: oms.default | every signed-in role | `GetConnectorHealth` | `engines/channel_sync_guard_test.go` +1 |
 | GET | `/api/v1/marketplace/logistics/label.pdf` | `handleShippingLabelPDF` | oms / oms_integration | signed-in: oms.default | every signed-in role | `GenerateShippingLabelPDF` | **none** |
-| GET | `/api/v1/marketplace/logistics/label` | `handleShippingLabel` | oms / oms_integration | signed-in: oms.default | every signed-in role | `GenerateShippingLabel`, `IsEasyShipBooking` | `engines/engines_test.go` +2 |
+| GET | `/api/v1/marketplace/logistics/label` | `handleShippingLabel` | oms / oms_integration | signed-in: oms.default | every signed-in role | `GenerateShippingLabel`, `IsEasyShipBooking` | `engines/engines_test.go` +4 |
 | POST | `/api/v1/marketplace/settlement/reconcile` | `handleMarketplaceReconcile` | oms / oms_integration | signed-in: oms.default | every signed-in role | `ProcessMarketplaceSettlement` | `engines/engines_test.go` +2 |
 | GET | `/api/v1/marketplace/sku-exceptions` | `handleChannelSKUExceptions` | oms / oms_integration | signed-in: oms.default | every signed-in role | `ListOpenChannelSKUExceptions` | `engines/channel_test.go` |
 | GET | `/api/v1/marketplace/sku-mappings` | `handleChannelSKUMappings` | oms / oms_integration | signed-in: oms.default | every signed-in role | `ListChannelSKUMappings`, `UpsertChannelSKUMapping` | `engines/channel_buffer_test.go` +5 |
@@ -1616,7 +1625,7 @@ Owners: M12, M13, M28. Live inspection: not recorded.
 | POST | `/api/v1/oms/orders/{id}/channel-change-done` | `handleChannelChangeDone` | oms | signed-in: oms.default | every signed-in role | `ClearChannelChange` | `engines/shopify_sync_test.go` |
 | GET | `/api/v1/oms/orders/{id}` | `handleOMSOrderDetail` | oms | signed-in: oms.default | every signed-in role | `GetOrderConsoleDetail` | `engines/b2b_pricing_test.go` +2 |
 | GET | `/api/v1/oms/orders` | `handleOMSOrderList` | oms | signed-in: oms.default | every signed-in role | `ListOrdersForConsole` | `engines/oms_console_test.go` |
-| GET | `/api/v1/oms/promise` | `handlePromisePreview` | oms | signed-in: oms.default | every signed-in role | `UserStoreAccess`, `ValidateUserMayWorkAt` +1 | `engines/promise_date_test.go` +1 |
+| GET | `/api/v1/oms/promise` | `handlePromisePreview` | oms | signed-in: oms.default | every signed-in role | `UserStoreAccess`, `ValidateUserMayWorkAt` +1 | `engines/oms_order_lifecycle_test.go` +2 |
 | GET | `/api/v1/oms/queues/{queue}` | `handleOMSExceptionQueues` | oms | signed-in: oms.default | every signed-in role | `OMSExceptionQueueCounts`, `OMSExceptionQueueCapped` | `engines/oms_exception_queues_test.go` +1 |
 | GET | `/api/v1/oms/queues` | `handleOMSExceptionQueues` | oms | signed-in: oms.default | every signed-in role | `OMSExceptionQueueCounts`, `OMSExceptionQueueCapped` | `engines/oms_exception_queues_test.go` +1 |
 | POST | `/api/v1/oms/settlements/reconcile` | `handleReconcileMarketplaceSettlements` | oms | signed-in: oms.default | every signed-in role | `ReconcileMarketplaceSettlements` | `engines/posting_locks_payslip_test.go` +1 |
@@ -1635,7 +1644,7 @@ Owners: M12, M13, M28. Live inspection: not recorded.
 | POST | `/api/v1/orders/{id}/edit` | `handleEditOrder` | oms | signed-in: oms.default | every signed-in role | `EditSalesOrder` | `engines/customer_reference_test.go` +3 |
 | POST | `/api/v1/orders/{id}/lines/{lineId}/substitute` | `handleSubstituteOrderLine` | oms | signed-in: oms.default | every signed-in role | `SubstituteOrderLine` | `engines/oms_substitution_test.go` |
 | POST | `/api/v1/orders/{id}/lines` | `handleEditOrderLines` | oms | signed-in: oms.default | every signed-in role | `EditOrderLines` | `engines/dropship_stage148_32_test.go` +2 |
-| POST | `/api/v1/orders/{id}/release-hold` | `handleReleaseOrderHold` | oms | signed-in: oms.default | every signed-in role | `ReleaseOrderHoldAs`, `GetOrderStatus` | `engines/b2b_pricing_test.go` +7 |
+| POST | `/api/v1/orders/{id}/release-hold` | `handleReleaseOrderHold` | oms | signed-in: oms.default | every signed-in role | `ReleaseOrderHoldAs`, `GetOrderStatus` | `engines/b2b_pricing_test.go` +8 |
 | POST | `/api/v1/orders/{id}/replacement` | `handleCreateReplacementOrder` | oms | signed-in: oms.default | every signed-in role | `CreateReplacementOrder` | `engines/order_changes_test.go` |
 | POST | `/api/v1/orders` | `handleCreateSalesOrder` | oms | signed-in: oms.default | every signed-in role | `FindSalesOrderByChannelRef`, `CreateSalesOrder` +1 | `internal/server/ai_access_stage148_37_test.go` +18 |
 | POST | `/api/v1/pricing/line` | `handlePricingLine` |  | signed-in: pos.default | every signed-in role | `ResolveCustomerLink`, `ResolveCustomerLinePrice` +2 | `engines/b2b_pricing_test.go` |
@@ -1652,8 +1661,8 @@ Owners: M02, M14. Live inspection: not recorded.
 | GET | `/api/v1/admin/users` | `handleListUsers` |  | admin: admin.users | Super Admin, Admin | `NotSupportUserSQL` | `internal/server/bld020_boundary_matrix_test.go` +3 |
 | POST | `/api/v1/admin/users` | `handleCreateUser` |  | admin: admin.users | Super Admin, Admin | `IsSuperAdmin`, `IsPlatformTenant` +8 | `internal/server/bld020_boundary_matrix_test.go` +16 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/finance/trial-balance` | `handleTrialBalance` |  | signed-in: finance.statements | Super Admin, Admin, Administrator, Store Supervisor, Accounts Payable, Accounts Receivable, Accountant, Auditor | `GetTrialBalance` | `internal/server/redteam_authz_test.go` +4 |
 | GET | `/api/v1/hsn/suggest` | `handleHSNSuggest` |  | signed-in: doc.default | every signed-in role | `SuggestHSN` | `engines/hsn_suggest_test.go` |
 | POST | `/api/v1/lines/resolve` | `handleResolveLineCodes` |  | signed-in: inventory.default | every signed-in role | `ResolveLineCodes` | `internal/server/security_read_only_test.go` +1 |
@@ -1707,8 +1716,8 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/pim/category-rules` | `handlePIMCategoryRules` | pim | signed-in: pim.default | every signed-in role | `EffectiveCategoryRules` | `engines/pim_category_rules_test.go` |
 
 ### `public/view-pim-data.js`
@@ -1717,7 +1726,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/pim/channel-templates/load` | `handlePIMChannelTemplateLoad` | pim | signed-in: pim.default | every signed-in role | `LoadChannelTemplate` | `engines/pim_channel_template_test.go` |
 | GET | `/api/v1/pim/channel-templates/{id}/coverage` | `handlePIMChannelTemplateCoverage` | pim | signed-in: pim.default | every signed-in role | `ChannelTemplateCoverage` | `engines/pim_channel_template_test.go` |
 | GET | `/api/v1/pim/checklists/{id}` | `handlePIMChecklist` | pim | signed-in: pim.default | every signed-in role | `PIMTaskChecklistFor` | `engines/pim_task_checklist_test.go` |
@@ -1735,8 +1744,8 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/pim/items/merge` | `handlePIMItemMerge` | pim | signed-in: pim.default | every signed-in role | `MayMergeItems`, `PreviewItemMerge` +1 | `engines/pim_item_merge_test.go` |
 | GET | `/api/v1/pim/live-on/{itemCode}` | `handlePIMLiveOn` | pim | signed-in: pim.default | every signed-in role | `ItemLiveOn` | `engines/pim_slices_test.go` |
 
@@ -1747,8 +1756,8 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/marketplace/channels/{channel}/listings/pull` | `handleChannelListingsPull` | oms / oms_integration | signed-in: oms.default | every signed-in role | `PullChannelListings` | `internal/server/channel_listings_test.go` +1 |
 | POST | `/api/v1/pim/assortment/bulk` | `handleAssortmentBulk` | pim | signed-in: pim.default | every signed-in role | `BulkAddAssortment` | `engines/pim_range_test.go` |
 | GET | `/api/v1/pim/listing-drift` | `handleListingDrift` | pim | signed-in: pim.default | every signed-in role | `ChannelDrift`, `LoadChannelRuntimeConfig` +1 | `engines/channel_buffer_test.go` +4 |
@@ -1762,7 +1771,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | POST | `/api/v1/approval/submit` | `handleSubmitApproval` |  | signed-in: approval.default | every signed-in role | `SupplierCodeForUser`, `LoadAttachmentParents` +2 | `internal/server/dast_workflow_abuse_test.go` +39 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/pim/media-order` | `handlePIMMediaOrder` | pim | signed-in: pim.default | every signed-in role | `ListMediaForItemChannel`, `SetChannelImageOrder` | `engines/pim_stewardship_test.go` |
 | POST | `/api/v1/pim/media-order` | `handlePIMMediaOrder` | pim | signed-in: pim.default | every signed-in role | `ListMediaForItemChannel`, `SetChannelImageOrder` | `engines/pim_stewardship_test.go` |
 | GET | `/api/v1/pim/stewardship/{attribute}` | `handlePIMStewardshipDetail` | pim | signed-in: pim.default | every signed-in role | `StewardshipDetail` | `engines/pim_stewardship_test.go` |
@@ -1778,8 +1787,8 @@ Owners: M14, M27. Live inspection: not recorded.
 | GET | `/api/v1/approval/log` | `handleApprovalLog` |  | signed-in: approval.default | every signed-in role | `ModuleForDoctype`, `RequireModules` +2 | `internal/server/approval_log_scope_test.go` +7 |
 | POST | `/api/v1/approval/submit` | `handleSubmitApproval` |  | signed-in: approval.default | every signed-in role | `SupplierCodeForUser`, `LoadAttachmentParents` +2 | `internal/server/dast_workflow_abuse_test.go` +39 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/pim/assignable-users` | `handlePIMAssignableUsers` | pim | signed-in: pim.default | every signed-in role | `ListPIMAssignableUsers` | **none** |
 | POST | `/api/v1/pim/bulk-edit` | `handlePIMBulkEdit` | pim | signed-in: pim.default | every signed-in role | `ResolvePIMBulkTargetIDs`, `BulkUpdateDocuments` | `engines/approval_sod_test.go` +3 |
 | GET | `/api/v1/pim/catalog-share` | `handlePIMCatalogShare` | pim | public: pim.default | anyone | `ResolvePIMCatalogShareToken` | `engines/pim_export_test.go` |
@@ -1856,8 +1865,8 @@ Owners: M05, M06, M19. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/pos/advances/refund` | `handlePOSAdvanceRefund` |  | signed-in: pos.default | every signed-in role | `GetOpenSessionForCashier`, `RefundCustomerAdvance` | `engines/customer_advance_test.go` +1 |
 | GET | `/api/v1/pos/advances` | `handlePOSAdvances` |  | signed-in: pos.default | every signed-in role | `ListCustomerAdvances`, `StoreCreditBalance` +3 | `engines/customer_advance_test.go` +4 |
 | POST | `/api/v1/pos/advances` | `handlePOSAdvances` |  | signed-in: pos.default | every signed-in role | `ListCustomerAdvances`, `StoreCreditBalance` +3 | `engines/customer_advance_test.go` +4 |
@@ -1877,8 +1886,8 @@ Owners: M05, M06, M19. Live inspection: not recorded.
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/availability` | `handleGetAvailability` |  | signed-in: availability.default | every signed-in role | `AvailableToSellMany`, `DesignNumbersOf` +3 | `internal/server/search_item_design_number_test.go` +10 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/images/{id}/file` | `handleImageFile` |  | signed-in: images.default | every signed-in role | `ReadMediaFile` | `engines/image_drive_copy_test.go` +3 |
 | GET | `/api/v1/images/{id}/thumbnail` | `handleImageThumbnail` |  | signed-in: images.default | every signed-in role | `ReadMediaThumbnail`, `ReadMediaFile` | `engines/image_drive_copy_test.go` +3 |
 | GET | `/api/v1/images` | `handleListOwnerImages` |  | signed-in: images.default | every signed-in role | `ImageOwnerDoctype`, `ItemImagesOrDesign` +1 | `engines/image_drive_test.go` +1 |
@@ -1926,8 +1935,8 @@ Owners: M05, M06, M19. Live inspection: not recorded.
 | GET | `/api/v1/availability` | `handleGetAvailability` |  | signed-in: availability.default | every signed-in role | `AvailableToSellMany`, `DesignNumbersOf` +3 | `internal/server/search_item_design_number_test.go` +10 |
 | POST | `/api/v1/checkout` | `handleCheckout` |  | signed-in: checkout.default | every signed-in role | `ValidatePOSSellableLocation`, `GetOpenSessionForCashier` +42 | `internal/server/admission_till_write_test.go` +99 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/items/search-by` | `handleItemSearchBy` |  | signed-in: availability.default | every signed-in role | `GetDesignMatrix` | `internal/server/handlers_item_search_test.go` +1 |
 | GET | `/api/v1/me` | `handleGetProfile` |  | signed-in: me.default | every signed-in role | `CompanyDisplayName`, `GetSettingBool` | `internal/server/admin_password_reset_test.go` +13 |
 | PUT | `/api/v1/me` | `handleUpdateProfile` |  | signed-in: me.default | every signed-in role | `SendRecoveryEmailChangedNotice` | `internal/server/admin_password_reset_test.go` +4 |
@@ -1943,8 +1952,8 @@ Owners: M27. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/print/agent/printers` | `handleAgentPrinters` | stickers | signed-in: stickers.default | every signed-in role | `ListAgentPrinters` | `engines/data_healer_printer_name_test.go` +2 |
 | GET | `/api/v1/stickers/documents` | `handleStickerSourceDocs` | stickers | signed-in: stickers.default | every signed-in role | `DoctypeIsTransaction`, `SearchStickerSourceDocs` | `engines/gate_entry_test.go` +3 |
 | GET | `/api/v1/stickers/history` | `handlePrintHistory` | stickers | signed-in: stickers.default | every signed-in role | `GetPrintHistory` | `engines/sticker_document_source_test.go` |
@@ -1973,8 +1982,8 @@ Owners: M03, M04. Live inspection: not recorded.
 | POST | `/api/v1/approval/submit` | `handleSubmitApproval` |  | signed-in: approval.default | every signed-in role | `SupplierCodeForUser`, `LoadAttachmentParents` +2 | `internal/server/dast_workflow_abuse_test.go` +39 |
 | POST | `/api/v1/crm/customer/merge` | `handleMergeCustomers` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `MergeCustomers` | `engines/crm_analytics_test.go` +2 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/finance/charge-entries/bill` | `handleBillChargeEntries` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `BillChargeEntries` | `engines/charge_codes_test.go` |
 | GET | `/api/v1/grn-steps/open-pos` | `handleGRNStepsOpenPOs` | procurement | signed-in: procurement.default | every signed-in role | `GRNStepAllowed`, `OpenPOsForVendor` | `internal/server/grn_steps_store_scope_test.go` |
 | GET | `/api/v1/grn-steps/{id}/charges` | `handleGRNChargeLines` | procurement | signed-in: procurement.default | every signed-in role | `GRNStepAllowed`, `GRNChargeLines` | `internal/server/grn_steps_store_scope_test.go` +1 |
@@ -2031,7 +2040,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/procurement/contract/{id}/activate` | `handleActivatePurchaseContract` | procurement | signed-in: procurement.default | every signed-in role | `ActivatePurchaseContract` | `engines/purchase_contract_test.go` |
 | POST | `/api/v1/procurement/contract/{id}/close` | `handleClosePurchaseContract` | procurement | signed-in: procurement.default | every signed-in role | `ClosePurchaseContract` | **none** |
 | GET | `/api/v1/procurement/contract/{id}/summary` | `handlePurchaseContractSummary` | procurement | signed-in: procurement.default | every signed-in role | `PurchaseContractSummary` | `engines/purchase_contract_test.go` |
@@ -2073,8 +2082,8 @@ Owners: M15, M16. Live inspection: not recorded.
 |---|---|---|---|---|---|---|---|
 | POST | `/api/v1/approval/submit` | `handleSubmitApproval` |  | signed-in: approval.default | every signed-in role | `SupplierCodeForUser`, `LoadAttachmentParents` +2 | `internal/server/dast_workflow_abuse_test.go` +39 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/quality/coa/{id}/reject` | `handleRejectCertificateOfAnalysis` | quality | signed-in: quality.default | every signed-in role | `RejectCertificateOfAnalysis` | `engines/quality_maintenance_test.go` |
 | POST | `/api/v1/quality/coa/{id}/release` | `handleReleaseCertificateOfAnalysis` | quality | signed-in: quality.default | every signed-in role | `ReleaseCertificateOfAnalysis` | `engines/quality_maintenance_test.go` |
 | POST | `/api/v1/quality/coa` | `handleCreateCertificateOfAnalysis` | quality | signed-in: quality.default | every signed-in role | `CreateCertificateOfAnalysis` | `engines/quality_maintenance_test.go` |
@@ -2096,10 +2105,10 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/finance/receipts/open-items` | `handleCustomerOpenItems` |  | signed-in: finance.statements | Super Admin, Admin, Administrator, Store Supervisor, Accounts Payable, Accounts Receivable, Accountant, Auditor | `CustomerOpenItems` | `engines/guide_enhancement_till_close_test.go` |
-| GET | `/api/v1/finance/receipts` | `handleCustomerReceipts` |  | signed-in: finance.statements | Super Admin, Admin, Administrator, Store Supervisor, Accounts Payable, Accounts Receivable, Accountant, Auditor | `ListCustomerReceipts`, `RecordCustomerReceipt` | `engines/finance_payment_links_test.go` +2 |
-| POST | `/api/v1/finance/receipts` | `handleCustomerReceipts` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `ListCustomerReceipts`, `RecordCustomerReceipt` | `engines/finance_payment_links_test.go` +2 |
+| GET | `/api/v1/finance/receipts` | `handleCustomerReceipts` |  | signed-in: finance.statements | Super Admin, Admin, Administrator, Store Supervisor, Accounts Payable, Accounts Receivable, Accountant, Auditor | `ListCustomerReceipts`, `RecordCustomerReceipt` | `engines/finance_payment_links_test.go` +3 |
+| POST | `/api/v1/finance/receipts` | `handleCustomerReceipts` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `ListCustomerReceipts`, `RecordCustomerReceipt` | `engines/finance_payment_links_test.go` +3 |
 
 ### `public/view-reports.js`
 
@@ -2110,13 +2119,13 @@ Owners: M25, M26. Live inspection: not recorded.
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/admin/master-merges` | `handleMasterMerges` |  | admin: admin.master-merges | Super Admin, Admin | `ListMasterMerges`, `RequestMasterMerge` | `engines/master_merge_test.go` |
 | POST | `/api/v1/admin/master-merges` | `handleMasterMerges` |  | admin: admin.master-merges | Super Admin, Admin | `ListMasterMerges`, `RequestMasterMerge` | `engines/master_merge_test.go` |
-| ANY | `/api/v1/crm/segments` | `handleCRMSegments` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMSegments`, `CountCRMSegment` +4 | `engines/crm_consent_age_test.go` +3 |
+| ANY | `/api/v1/crm/segments` | `handleCRMSegments` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMSegments`, `CountCRMSegment` +4 | `engines/crm_consent_age_test.go` +4 |
 | DELETE | `/api/v1/dashboards/layouts/{id}` | `handleDeleteDashboardLayout` | reports | signed-in: reports.default | every signed-in role | `DeleteDashboardLayout` | `engines/dashboard_test.go` |
 | GET | `/api/v1/dashboards/layouts` | `handleDashboardLayouts` | reports | signed-in: reports.default | every signed-in role | `ListDashboardLayouts`, `SaveDashboardLayout` | `engines/dashboard_custom_test.go` +2 |
 | POST | `/api/v1/dashboards/layouts` | `handleDashboardLayouts` | reports | signed-in: reports.default | every signed-in role | `ListDashboardLayouts`, `SaveDashboardLayout` | `engines/dashboard_custom_test.go` +2 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/finance/reconciliation/exceptions` | `handleReconciliationException` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `SetReconciliationException` | `engines/dashboard_kpi_confidence_test.go` +4 |
 | GET | `/api/v1/inventory/stock` | `handleInventoryStock` | inventory | signed-in: inventory.default | every signed-in role | `GetSettingInt`, `InventoryStockPage` | `internal/server/inventory_stock_test.go` +9 |
 | GET | `/api/v1/pim/media/{id}/thumbnail` | `handlePIMMediaThumbnail` | pim | signed-in: pim.default | every signed-in role | `ReadMediaThumbnail` | `engines/image_drive_copy_test.go` +2 |
@@ -2140,7 +2149,7 @@ Owners: M27. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/print/history` | `handleDocumentPrintHistory` |  | signed-in: doc.default | every signed-in role | `EnabledModuleDoctypes`, `ListDocumentPrints` | `engines/print_history_test.go` |
 
 ### `public/view-returns.js`
@@ -2151,13 +2160,13 @@ Owners: M06. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
-| POST | `/api/v1/refunds/{id}/approve` | `handleApproveRefundRequest` | oms | signed-in: oms.default | every signed-in role | `CheckRefundStoreAccess`, `ApproveRefundRequest` | `engines/engines_test.go` +7 |
-| POST | `/api/v1/refunds/{id}/process` | `handleProcessRefundRequest` | oms | signed-in: oms.default | every signed-in role | `CheckRefundStoreAccess`, `ProcessRefundRequest` | `engines/atomicity_ledger_test.go` +9 |
-| POST | `/api/v1/returns/{id}/approve` | `handleApproveReturnRequest` | oms | signed-in: oms.default | every signed-in role | `CheckReturnStoreAccess`, `ApproveReturnRequest` | `internal/server/returns_test.go` +13 |
-| POST | `/api/v1/returns/{id}/qc` | `handleApplyReturnQC` | oms | signed-in: oms.default | every signed-in role | `CheckReturnStoreAccess`, `SetDocumentStockField` +1 | `engines/bld017_economic_properties_test.go` +16 |
-| POST | `/api/v1/returns/{id}/receive` | `handleReceiveReturnRequest` | oms | signed-in: oms.default | every signed-in role | `CheckReturnStoreAccess`, `ReceiveReturnRequest` | `internal/server/admission_till_write_test.go` +15 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
+| POST | `/api/v1/refunds/{id}/approve` | `handleApproveRefundRequest` | oms | signed-in: oms.default | every signed-in role | `CheckRefundStoreAccess`, `ApproveRefundRequest` | `engines/engines_test.go` +8 |
+| POST | `/api/v1/refunds/{id}/process` | `handleProcessRefundRequest` | oms | signed-in: oms.default | every signed-in role | `CheckRefundStoreAccess`, `ProcessRefundRequest` | `engines/atomicity_ledger_test.go` +10 |
+| POST | `/api/v1/returns/{id}/approve` | `handleApproveReturnRequest` | oms | signed-in: oms.default | every signed-in role | `CheckReturnStoreAccess`, `ApproveReturnRequest` | `internal/server/returns_test.go` +14 |
+| POST | `/api/v1/returns/{id}/qc` | `handleApplyReturnQC` | oms | signed-in: oms.default | every signed-in role | `CheckReturnStoreAccess`, `SetDocumentStockField` +1 | `engines/bld017_economic_properties_test.go` +17 |
+| POST | `/api/v1/returns/{id}/receive` | `handleReceiveReturnRequest` | oms | signed-in: oms.default | every signed-in role | `CheckReturnStoreAccess`, `ReceiveReturnRequest` | `internal/server/admission_till_write_test.go` +16 |
 | POST | `/api/v1/returns/{id}/reject` | `handleRejectReturnRequest` | oms | signed-in: oms.default | every signed-in role | `CheckReturnStoreAccess`, `RejectReturnRequest` | `internal/server/returns_test.go` +2 |
 | POST | `/api/v1/returns/{id}/reverse-pickup` | `handleScheduleReturnReversePickup` | oms | signed-in: oms.default | every signed-in role | `CheckReturnStoreAccess`, `ScheduleReturnReversePickup` | `internal/server/page_inventory_test.go` +2 |
 
@@ -2168,7 +2177,7 @@ Owners: M08–M11. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/grn-steps/open-pos` | `handleGRNStepsOpenPOs` | procurement | signed-in: procurement.default | every signed-in role | `GRNStepAllowed`, `OpenPOsForVendor` | `internal/server/grn_steps_store_scope_test.go` |
 | GET | `/api/v1/grn-steps/{id}` | `handleGRNStepsGet` | procurement | signed-in: procurement.default | every signed-in role | `GRNStepAllowed`, `GetGRNStepView` | `internal/server/grn_steps_store_scope_test.go` +3 |
 | GET | `/api/v1/grn-steps` | `handleGRNStepsInbox` | procurement | signed-in: procurement.default | every signed-in role | `GRNStepAllowed`, `ListGRNInbox` +1 | `engines/grn_inbox_stage148_49_test.go` +10 |
@@ -2187,8 +2196,8 @@ Owners: M03, M04. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/rfq/save` | `handleSaveRFQ` | rfq | signed-in: rfq.default | every signed-in role | `SaveRFQ` | `engines/rfq_sourcing_test.go` |
 | POST | `/api/v1/rfq/{id}/award` | `handleAwardRFQ` | rfq | signed-in: rfq.default | every signed-in role | `AwardRFQ` | `engines/rfq_sourcing_test.go` |
 | GET | `/api/v1/rfq/{id}/comparison` | `handleRFQComparison` | rfq | signed-in: rfq.default | every signed-in role | `GetRFQComparison` | `engines/rfq_sourcing_test.go` |
@@ -2224,7 +2233,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
 | GET | `/api/v1/pos/sales-history` | `handlePOSSalesHistory` |  | signed-in: pos.default | every signed-in role | `UserStoreAccess`, `SearchSalesHistory` | `internal/server/admission_till_write_test.go` +3 |
 | GET | `/api/v1/returns/eligibility` | `handleReturnEligibility` | oms | signed-in: oms.default | every signed-in role | `ResolveReturnEligibility`, `BillCancelStateFor` | `internal/server/returns_test.go` +2 |
 
@@ -2235,8 +2244,8 @@ Owners: M17, M18. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/pricing/line` | `handlePricingLine` |  | signed-in: pos.default | every signed-in role | `ResolveCustomerLink`, `ResolveCustomerLinePrice` +2 | `engines/b2b_pricing_test.go` |
 
 ### `public/view-security-notify.js`
@@ -2271,7 +2280,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | POST | `/api/v1/admin/security/detections/run` | `handleRunSecurityDetections` |  | admin: admin.audit-logs | Super Admin, Admin | `RunSecurityDetections` | `engines/one_evidence_test.go` +3 |
 | POST | `/api/v1/admin/security/freeze-exports` | `handleFreezeExports` |  | admin: admin.audit-logs | Super Admin, Admin | `SetExportFreeze` | `internal/server/security_ops_test.go` +2 |
 | POST | `/api/v1/admin/security/freeze-integrations` | `handleFreezeIntegrations` |  | admin: admin.audit-logs | Super Admin, Admin | `SetIntegrationFreeze` | `internal/server/security_ops_test.go` +1 |
-| GET | `/api/v1/admin/security/posture` | `handleSecurityPosture` |  | admin: admin.audit-logs | Super Admin, Admin | `GetSecurityPosture` | `internal/server/security_ops_test.go` +6 |
+| GET | `/api/v1/admin/security/posture` | `handleSecurityPosture` |  | admin: admin.audit-logs | Super Admin, Admin | `GetSecurityPosture` | `internal/server/security_ops_test.go` +7 |
 | POST | `/api/v1/admin/security/read-only` | `handleReadOnlyMode` |  | admin: admin.audit-logs | Super Admin, Admin | `SetReadOnlyMode` | `internal/server/security_read_only_test.go` |
 | POST | `/api/v1/admin/security/sessions/end` | `handleEndPrivilegedSession` |  | admin: admin.audit-logs | Super Admin, Admin | `EndPrivilegedSession` | `internal/server/privileged_sessions_test.go` |
 | GET | `/api/v1/admin/security/sessions` | `handleListPrivilegedSessions` |  | admin: admin.audit-logs | Super Admin, Admin | `ListPrivilegedSessions` | `internal/server/privileged_sessions_test.go` |
@@ -2292,8 +2301,8 @@ Owners: M21–M24. Live inspection: not recorded.
 | POST | `/api/v1/projects/revenue/run` | `handleRunProjectRevenue` | finance | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `RunProjectRevenue` | `engines/expense_project_service_test.go` |
 | GET | `/api/v1/projects/{id}/ledger` | `handleProjectLedger` | finance | signed-in: finance.default | every signed-in role | `ProjectLedger` | `engines/service_desk_test.go` |
 | GET | `/api/v1/service/contracts/{id}` | `handleServiceContractView` | service | signed-in: service.default | every signed-in role | `ServiceContractView` | `engines/service_desk_test.go` |
-| GET | `/api/v1/service/desk` | `handleServiceDesk` | service | signed-in: service.default | every signed-in role | `ServiceDesk` | `engines/service_desk_test.go` |
-| POST | `/api/v1/service/ticket` | `handleCreateServiceTicket` | service | signed-in: service.default | every signed-in role | `CreateServiceTicket` | `engines/service_desk_test.go` +2 |
+| GET | `/api/v1/service/desk` | `handleServiceDesk` | service | signed-in: service.default | every signed-in role | `ServiceDesk` | `engines/service_desk_history_test.go` +1 |
+| POST | `/api/v1/service/ticket` | `handleCreateServiceTicket` | service | signed-in: service.default | every signed-in role | `CreateServiceTicket` | `engines/service_desk_history_test.go` +3 |
 
 ### `public/view-service-entry.js`
 
@@ -2302,7 +2311,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/procurement/service-entry/po/{id}` | `handleServiceBalance` | procurement | signed-in: procurement.default | every signed-in role | `ServiceBalanceForPO` | **none** |
 | POST | `/api/v1/procurement/service-entry/{id}/accept` | `handleAcceptServiceEntrySheet` | procurement | signed-in: procurement.default | every signed-in role | `AcceptServiceEntrySheet` | `engines/service_entry_test.go` |
 
@@ -2312,7 +2321,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/finance/set-off/pairs/{id}/balances` | `handleSetOffBalances` |  | signed-in: finance.default | every signed-in role | `CanManagePeriodClose`, `GetSetOffBalances` | `engines/setoff_test.go` |
 | GET | `/api/v1/finance/set-off/suggestions` | `handleSetOffSuggestions` |  | signed-in: finance.default | every signed-in role | `CanManagePeriodClose`, `SetOffEnabled` +1 | `engines/setoff_test.go` |
 | POST | `/api/v1/finance/set-off/{id}/reverse` | `handleSetOffReverse` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `CanManagePeriodClose`, `ReverseSetOff` | `engines/setoff_test.go` |
@@ -2338,8 +2347,8 @@ Owners: M12, M13, M28. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/crm/segments` | `handleCRMSegments` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMSegments`, `CountCRMSegment` +4 | `engines/crm_consent_age_test.go` +3 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/crm/segments` | `handleCRMSegments` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMSegments`, `CountCRMSegment` +4 | `engines/crm_consent_age_test.go` +4 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/integrations/credentials/disconnect` | `handleConnectorDisconnect` |  | admin: admin.integrations | Super Admin, Admin | `DisconnectConnectorCredentialContext` | `engines/connector_disconnect_test.go` |
 | GET | `/api/v1/shopify/{channel}` | `handleShopifyOverview` |  | signed-in: oms.default | every signed-in role | `GetShopifyOverview` | `internal/server/security_rest_test.go` +1 |
 
@@ -2349,7 +2358,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/stock-age-inspections` | `handleStockAgeInspections` | quality | signed-in: quality.default | every signed-in role | `UserStoreAccess`, `ListStockAgeInspections` +1 | `internal/server/quality_stock_age_off_test.go` +3 |
 | POST | `/api/v1/stock-age-inspections` | `handleStockAgeInspections` | quality | signed-in: quality.default | every signed-in role | `UserStoreAccess`, `ListStockAgeInspections` +1 | `internal/server/quality_stock_age_off_test.go` +3 |
 
@@ -2360,7 +2369,7 @@ Owners: M07, M10, M20. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/stock-locations/balance` | `handleStockLocationBalance` |  | signed-in: inventory.default | every signed-in role | `UserStoreAccess`, `ValidateUserMayWorkAt` +1 | `engines/stock_defaults_test.go` +4 |
 | POST | `/api/v1/stock-locations/defaults` | `handleStockLocationDefault` |  | admin: admin.stock_locations | Super Admin, Admin | `SetStockLocationDefault` | `engines/stock_defaults_test.go` +1 |
 | GET | `/api/v1/stock-locations/doc-lines` | `handleStockDocLines` |  | signed-in: inventory.default | every signed-in role | `UserStoreAccess`, `ValidateUserMayWorkAt` +1 | `engines/stock_locations_doc_lines_test.go` +1 |
@@ -2377,7 +2386,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
 | POST | `/api/v1/stock-requests/accept` | `handleAcceptStockRequest` | inventory | signed-in: inventory.default | every signed-in role | `AcceptStockRequest` | `engines/inventory_stock_requests_test.go` |
 | POST | `/api/v1/stock-requests/auto-run` | `handleAutoRunStockRequests` | inventory | signed-in: inventory.default | every signed-in role | `RunAutoStockRequests` | `engines/inventory_stock_requests_test.go` |
 | GET | `/api/v1/stock-requests/reasons` | `handleStockRequestReasons` | inventory | signed-in: inventory.default | every signed-in role | `ListStockRequestReasons` | **none** |
@@ -2408,8 +2417,8 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 
 ### `public/view-subscription.js`
 
@@ -2452,7 +2461,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | POST | `/api/v1/approval/submit` | `handleSubmitApproval` |  | signed-in: approval.default | every signed-in role | `SupplierCodeForUser`, `LoadAttachmentParents` +2 | `internal/server/dast_workflow_abuse_test.go` +39 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/finance/tds/certificates/{id}/received` | `handleTDSCertificateReceived` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `MarkTDSCertificateReceived` | `engines/tds_vendor_returns_test.go` |
 | GET | `/api/v1/finance/tds/certificates` | `handleTDSCertificates` |  | signed-in: finance.default | every signed-in role | `TDSCertificates` | `engines/tds_vendor_returns_test.go` |
 | POST | `/api/v1/finance/tds/certificates` | `handleOpenTDSCertificate` |  | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `OpenTDSCertificate` | `engines/tds_vendor_returns_test.go` |
@@ -2466,7 +2475,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/transfer/allocation` | `handleTransferAllocationRun` | inventory | signed-in: inventory.default | every signed-in role | `GetAllocationRun` | `internal/server/admission_till_write_test.go` +1 |
 | POST | `/api/v1/transfer/allocation` | `handleTransferAllocationUpload` | inventory | signed-in: inventory.default | every signed-in role | `RunStoreAllocation` | `internal/server/admission_till_write_test.go` +1 |
 
@@ -2478,7 +2487,7 @@ Owners: M07, M10, M20. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | POST | `/api/v1/approval/decide` | `handleDecideApproval` |  | signed-in: approval.default | every signed-in role | `DecideApproval`, `FinishApprovedDocument` +3 | `internal/server/admin_password_reset_test.go` +73 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/stock-locations/doc-lines` | `handleStockDocLines` |  | signed-in: inventory.default | every signed-in role | `UserStoreAccess`, `ValidateUserMayWorkAt` +1 | `engines/stock_locations_doc_lines_test.go` +1 |
 | POST | `/api/v1/transfer/approve-direct` | `handleApproveTransferOrderDirect` | inventory | signed-in: inventory.default | every signed-in role | `ApproveTransferOrderDirect` | `engines/transfer_lifecycle_test.go` |
 | POST | `/api/v1/transfer/cancel` | `handleCancelTransferOrder` | inventory | signed-in: inventory.default | every signed-in role | `CancelTransferOrder` | `engines/posted_stays_posted_test.go` +3 |
@@ -2508,7 +2517,7 @@ Owners: M29. Live inspection: not recorded.
 | POST | `/api/v1/admin/users/supplier` | `handleSetUserSupplier` |  | admin: admin.users | Super Admin, Admin | `IsPlatformSupportUser` | `internal/server/platform_support_test.go` |
 | GET | `/api/v1/admin/users` | `handleListUsers` |  | admin: admin.users | Super Admin, Admin | `NotSupportUserSQL` | `internal/server/bld020_boundary_matrix_test.go` +3 |
 | POST | `/api/v1/admin/users` | `handleCreateUser` |  | admin: admin.users | Super Admin, Admin | `IsSuperAdmin`, `IsPlatformTenant` +8 | `internal/server/bld020_boundary_matrix_test.go` +16 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 
 ### `public/view-vendor-advance.js`
 
@@ -2516,7 +2525,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/procurement/combine-requisitions` | `handleCombineRequisitions` | procurement | signed-in: procurement.default | every signed-in role | `CombineRequisitionLines` | `internal/server/purchase_trust_access_test.go` +1 |
 | POST | `/api/v1/procurement/vendor-advances/{id}/apply` | `handleApplyVendorAdvance` | procurement | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `ApplyVendorAdvance` | `engines/vendor_advance_stage148_50_test.go` +1 |
 | POST | `/api/v1/procurement/vendor-advances/{id}/cancel` | `handleCancelVendorAdvance` | procurement | signed-in: finance.post | Super Admin, Admin, Administrator, Accounts Payable, Accounts Receivable, Accountant | `CancelVendorAdvance` | `engines/vendor_advance_stage148_50_test.go` +1 |
@@ -2546,20 +2555,20 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | POST | `/api/v1/approval/decide` | `handleDecideApproval` |  | signed-in: approval.default | every signed-in role | `DecideApproval`, `FinishApprovedDocument` +3 | `internal/server/admin_password_reset_test.go` +73 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/procurement/vendor-onboarding/request` | `handleVendorOnboardingRequest` | procurement | signed-in: procurement.default | every signed-in role | `RequestVendorOnboarding` | `engines/vendor_onboarding_test.go` |
 
 ### `public/view-warehouse.js`
 
-Screens: Putaway (`#/view/putaway`; help: Inventory & Warehouse Operations, verified 2026-11-15; Warehouse (WMS) - what each screen is for, verified 2026-10-18; A day as a warehouse operator, verified 2026-11-24), WMS home (`#/view/warehouse-cockpit`; help: Inventory & Warehouse Operations, verified 2026-11-15; Warehouse (WMS) - what each screen is for, verified 2026-10-18), Appointment Calendar (`#/view/appointment-calendar`; help: Dock appointments, verified 2026-09-09; Warehouse (WMS) - what each screen is for, verified 2026-10-18), Yard Board (`#/view/yard-board`; help: Warehouse (WMS) - what each screen is for, verified 2026-10-18; Trailer check-in and yard movement, verified 2026-09-09), Place Hold (`#/view/place-hold`; help: Place and release an inventory hold, verified 2026-10-18; Warehouse (WMS) - what each screen is for, verified 2026-10-18), RF Receiving (`#/view/rf-receiving`; help: Inventory & Warehouse Operations, verified 2026-11-15; Warehouse (WMS) - what each screen is for, verified 2026-10-18), Sortation (`#/view/sortation`; help: Sort orders into put-wall slots, verified 2026-09-09; Warehouse (WMS) - what each screen is for, verified 2026-10-18), Loading Dock (`#/view/loading-dock`; help: Load cartons and record departure, verified 2026-09-09; Warehouse (WMS) - what each screen is for, verified 2026-10-18), Bin Conditions (`#/view/bin-conditions`; help: Warehouse (WMS) - what each screen is for, verified 2026-10-18; A day as a warehouse operator, verified 2026-11-24), Cycle Count (`#/view/cycle-count`; help: Inventory & Warehouse Operations, verified 2026-11-15; Warehouse (WMS) - what each screen is for, verified 2026-10-18; A day as a warehouse operator, verified 2026-11-24), License Plates (`#/view/lpn`; help: Warehouse (WMS) - what each screen is for, verified 2026-10-18; A day as a warehouse operator, verified 2026-11-24), Bin Replenishment (`#/view/bin-replenishment`; help: Warehouse (WMS) - what each screen is for, verified 2026-10-18; A day as a warehouse operator, verified 2026-11-24), Location Movement (`#/view/location-movement`; help: Warehouse (WMS) - what each screen is for, verified 2026-10-18), Wave Picking (`#/view/wave-picking`; help: Inventory & Warehouse Operations, verified 2026-11-15; Batch, Serial & Expiry Traceability, verified 2026-11-15; Warehouse (WMS) - what each screen is for, verified 2026-10-18; A day as a warehouse operator, verified 2026-11-24), Mobile Picking (`#/view/mobile-picking`; help: Warehouse (WMS) - what each screen is for, verified 2026-10-18; A day as a warehouse operator, verified 2026-11-24).  
+Screens: Putaway (`#/view/putaway`; help: Inventory & Warehouse Operations, verified 2026-11-15; Warehouse (WMS) - what each screen is for, verified 2026-10-18; A day as a warehouse operator, verified 2026-11-24), WMS home (`#/view/warehouse-cockpit`; help: Inventory & Warehouse Operations, verified 2026-11-15; Warehouse (WMS) - what each screen is for, verified 2026-10-18), Appointment Calendar (`#/view/appointment-calendar`; help: Dock appointments, verified 2026-12-09; Warehouse (WMS) - what each screen is for, verified 2026-10-18), Yard Board (`#/view/yard-board`; help: Warehouse (WMS) - what each screen is for, verified 2026-10-18; Trailer check-in and yard movement, verified 2026-12-09), Place Hold (`#/view/place-hold`; help: Place and release an inventory hold, verified 2026-10-18; Warehouse (WMS) - what each screen is for, verified 2026-10-18), RF Receiving (`#/view/rf-receiving`; help: Inventory & Warehouse Operations, verified 2026-11-15; Warehouse (WMS) - what each screen is for, verified 2026-10-18), Sortation (`#/view/sortation`; help: Sort orders into put-wall slots, verified 2026-12-09; Warehouse (WMS) - what each screen is for, verified 2026-10-18), Loading Dock (`#/view/loading-dock`; help: Load cartons and record departure, verified 2026-12-09; Warehouse (WMS) - what each screen is for, verified 2026-10-18), Bin Conditions (`#/view/bin-conditions`; help: Warehouse (WMS) - what each screen is for, verified 2026-10-18; A day as a warehouse operator, verified 2026-11-24), Cycle Count (`#/view/cycle-count`; help: Inventory & Warehouse Operations, verified 2026-11-15; Warehouse (WMS) - what each screen is for, verified 2026-10-18; A day as a warehouse operator, verified 2026-11-24), License Plates (`#/view/lpn`; help: Warehouse (WMS) - what each screen is for, verified 2026-10-18; A day as a warehouse operator, verified 2026-11-24), Bin Replenishment (`#/view/bin-replenishment`; help: Warehouse (WMS) - what each screen is for, verified 2026-10-18; A day as a warehouse operator, verified 2026-11-24), Location Movement (`#/view/location-movement`; help: Warehouse (WMS) - what each screen is for, verified 2026-10-18), Wave Picking (`#/view/wave-picking`; help: Inventory & Warehouse Operations, verified 2026-11-15; Batch, Serial & Expiry Traceability, verified 2026-11-15; Warehouse (WMS) - what each screen is for, verified 2026-10-18; A day as a warehouse operator, verified 2026-11-24), Mobile Picking (`#/view/mobile-picking`; help: Warehouse (WMS) - what each screen is for, verified 2026-10-18; A day as a warehouse operator, verified 2026-11-24).  
 Owners: M08–M11. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/availability` | `handleGetAvailability` |  | signed-in: availability.default | every signed-in role | `AvailableToSellMany`, `DesignNumbersOf` +3 | `internal/server/search_item_design_number_test.go` +10 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/fulfillment/task/transition` | `handleFulfillmentTaskTransition` | wms_integration | signed-in: wms.default | every signed-in role | `RejectFulfillmentTask`, `TransitionTaskStatus` +2 | `internal/server/wms_store_scope_test.go` +12 |
 | GET | `/api/v1/stock-locations` | `handleStockLocations` |  | signed-in: inventory.default | every signed-in role | `ListStockLocations`, `ListStores` +4 | `engines/inventory_stock_location_split_test.go` +6 |
 | POST | `/api/v1/stock-locations` | `handleStockLocations` |  | admin: admin.stock_locations | Super Admin, Admin | `ListStockLocations`, `ListStores` +4 | `engines/inventory_stock_location_split_test.go` +6 |
@@ -2623,7 +2632,7 @@ Owners: M08–M11. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/wms/billing/invoices` | `handleCapturedChargeInvoice` | wms | signed-in: wms.default | every signed-in role | `GenerateInvoiceFromCapturedCharges` | `engines/wms_labour_billing_depth_test.go` |
 | GET | `/api/v1/wms/billing/review` | `handleBillingReview` | wms | signed-in: wms.default | every signed-in role | `BillingReview` | `engines/wms_outbound_work_test.go` |
 | POST | `/api/v1/wms/billing/storage/capture` | `handleCaptureStorageCharges` | wms | signed-in: wms.default | every signed-in role | `CaptureStorageCharges` | `engines/wms_labour_billing_depth_test.go` |
@@ -2668,9 +2677,9 @@ Each record type is one generic list and form (`#/view/doctype-table`, `view-doc
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
-| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +227 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
-| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +225 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
 | POST | `/api/v1/doc/{doctype}/{id}/reactivate` | `handleReactivateMasterDocument` |  | signed-in: doc.default | every signed-in role | `ValidateMasterDataRules` | `internal/server/soft_delete_test.go` +13 |
 
 | Module | Record types |
@@ -2700,14 +2709,14 @@ Settings → Configuration renders the settings registry by module, through the 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/admin/settings` | `handleGetSettings` |  | admin: admin.settings | Super Admin, Admin, Setup Operator | `RoleHasCapability`, `ListSettingsWithValues` +1 | `internal/server/security_read_only_test.go` +5 |
-| PUT | `/api/v1/admin/settings` | `handleUpdateSettings` |  | admin: admin.settings | Super Admin, Admin, Setup Operator | `RoleHasCapability`, `SettingIsAdminOnly` +2 | `internal/server/security_read_only_test.go` +149 |
+| PUT | `/api/v1/admin/settings` | `handleUpdateSettings` |  | admin: admin.settings | Super Admin, Admin, Setup Operator | `RoleHasCapability`, `SettingIsAdminOnly` +2 | `internal/server/security_read_only_test.go` +150 |
 | POST | `/api/v1/shopify/{channel}/settings` | `handleShopifySettings` |  | signed-in: oms.default | every signed-in role | `SaveShopifySettings` | `engines/channel_listings_test.go` +5 |
 
 | Module | Settings |
 |---|---|
 | App branding | 1 |
 | Assets | 1 |
-| CRM | 37 |
+| CRM | 38 |
 | Expenses | 3 |
 | Finance | 24 |
 | GST & Compliance | 1 |
@@ -2819,19 +2828,23 @@ Integration, device, webhook or customer-link routes, calls built in a way the s
 | ANY | `/api/v1/crm/hooks/sms` | `handleCRMHook` | crm_loyalty | public: crm_loyalty.default | anyone | `HandleCRMProviderCallback` | **none** |
 | ANY | `/api/v1/crm/hooks/webhook` | `handleCRMHook` | crm_loyalty | public: crm_loyalty.default | anyone | `HandleCRMProviderCallback` | **none** |
 | ANY | `/api/v1/crm/hooks/whatsapp` | `handleCRMHookWhatsApp` | crm_loyalty | public: crm_loyalty.default | anyone | `VerifyCRMWhatsAppSubscription`, `HandleCRMWhatsAppWebhook` | `engines/crm_test.go` |
-| ANY | `/api/v1/crm/journeys/{id}` | `handleCRMJourneys` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMJourneys`, `InstallCRMReadyJourneys` +7 | `engines/crm_test.go` +1 |
-| ANY | `/api/v1/crm/journeys/{id}/{part}` | `handleCRMJourneys` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMJourneys`, `InstallCRMReadyJourneys` +7 | `engines/crm_test.go` +1 |
-| ANY | `/api/v1/crm/leads/{id}` | `handleCRMLeads` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMLeads`, `SetCRMLeadStatus` +3 | `engines/b2b_pricing_test.go` +3 |
-| ANY | `/api/v1/crm/leads/{id}/{part}` | `handleCRMLeads` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMLeads`, `SetCRMLeadStatus` +3 | `engines/b2b_pricing_test.go` +3 |
+| ANY | `/api/v1/crm/journeys/{id}` | `handleCRMJourneys` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMJourneys`, `InstallCRMReadyJourneys` +7 | `engines/crm_meta_lead_journey_test.go` +2 |
+| ANY | `/api/v1/crm/journeys/{id}/{part}` | `handleCRMJourneys` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMJourneys`, `InstallCRMReadyJourneys` +7 | `engines/crm_meta_lead_journey_test.go` +2 |
+| ANY | `/api/v1/crm/leads/{id}` | `handleCRMLeads` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMLeads`, `SetCRMLeadStatus` +3 | `engines/b2b_pricing_test.go` +6 |
+| ANY | `/api/v1/crm/leads/{id}/{part}` | `handleCRMLeads` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMLeads`, `SetCRMLeadStatus` +3 | `engines/b2b_pricing_test.go` +6 |
 | POST | `/api/v1/crm/loyalty-redemption/initiate` | `handleInitiateSecureLoyaltyRedemption` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `InitiateSecureLoyaltyRedemption` | `engines/loyalty_redemption_security_test.go` |
 | POST | `/api/v1/crm/loyalty-redemption/verify` | `handleVerifySecureLoyaltyRedemption` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `VerifyAndRedeemLoyaltyOTP` | `engines/loyalty_redemption_security_test.go` |
 | ANY | `/api/v1/crm/messages/{id}/{part}` | `handleCRMMessages` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMSends`, `RoleSeesContacts` +2 | `engines/crm_test.go` |
+| ANY | `/api/v1/crm/meta-ads/accounts` | `handleMetaAdAccounts` | crm_loyalty | admin: crm_loyalty.default | Super Admin, Admin | `ListMetaAdAccounts`, `SaveMetaAdAccount` | `engines/crm_meta_ads_test.go` +1 |
+| ANY | `/api/v1/crm/meta-ads/accounts/{id}` | `handleMetaAdAccounts` | crm_loyalty | admin: crm_loyalty.default | Super Admin, Admin | `ListMetaAdAccounts`, `SaveMetaAdAccount` | `engines/crm_meta_ads_test.go` +1 |
+| POST | `/api/v1/crm/meta-ads/accounts/{id}/pull` | `handleMetaAdAccountPull` | crm_loyalty | admin: crm_loyalty.default | Super Admin, Admin | `PullMetaAdAccountNow` | `engines/crm_meta_ads_test.go` |
+| POST | `/api/v1/crm/meta-ads/accounts/{id}/test` | `handleMetaAdAccountTest` | crm_loyalty | admin: crm_loyalty.default | Super Admin, Admin | `TestMetaAdAccount` | `engines/crm_meta_ads_test.go` |
 | ANY | `/api/v1/crm/opportunities/{id}` | `handleCRMOpportunities` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMOpportunities`, `ListCRMPipelineStages` +8 | `engines/b2b_pricing_test.go` +2 |
 | ANY | `/api/v1/crm/opportunities/{id}/{part}` | `handleCRMOpportunities` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMOpportunities`, `ListCRMPipelineStages` +8 | `engines/b2b_pricing_test.go` +2 |
 | ANY | `/api/v1/crm/pipeline/{part}` | `handleCRMPipelineConfig` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMPipelineStages`, `SaveCRMPipelineStages` +5 | `engines/crm_test.go` +2 |
 | POST | `/api/v1/crm/public/unsubscribe` | `handleCRMPublicUnsubscribe` | crm_loyalty | public: crm_loyalty.default | anyone | `CRMUnsubscribe` | **none** |
 | ANY | `/api/v1/crm/referrals/{id}/{part}` | `handleCRMReferrals` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMReferrals`, `RecordCRMReferral` +1 | `engines/crm_coupon_rewards_test.go` +1 |
-| ANY | `/api/v1/crm/segments/{id}` | `handleCRMSegments` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMSegments`, `CountCRMSegment` +4 | `engines/crm_consent_age_test.go` +3 |
+| ANY | `/api/v1/crm/segments/{id}` | `handleCRMSegments` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMSegments`, `CountCRMSegment` +4 | `engines/crm_consent_age_test.go` +4 |
 | ANY | `/api/v1/crm/senders/{id}` | `handleCRMSenders` | crm_loyalty | admin: crm_loyalty.default | Super Admin, Admin | `ListCRMSenders`, `SaveCRMSender` | `engines/crm_test.go` +1 |
 | POST | `/api/v1/crm/senders/{id}/test` | `handleCRMSenderTest` | crm_loyalty | admin: crm_loyalty.default | Super Admin, Admin | `TestCRMSender` | `engines/guide_enhancement_channel_pack_test.go` |
 | ANY | `/api/v1/crm/stores/{store}/slots` | `handleCRMStoreSlots` | crm_loyalty | signed-in: crm_loyalty.default | every signed-in role | `ListCRMSlots`, `GetCRMStoreSlots` +1 | `engines/crm_test.go` |
@@ -2892,11 +2905,11 @@ Integration, device, webhook or customer-link routes, calls built in a way the s
 | POST | `/api/v1/marketplace/couriers/{provider}/cancel` | `handleCourierCancel` | oms / oms_integration | signed-in: oms.default | every signed-in role | `CancelCourierShipment` | `internal/server/courier_screen_47118bs_test.go` +4 |
 | POST | `/api/v1/marketplace/couriers/{provider}/pickup` | `handleCourierPickup` | oms / oms_integration | signed-in: oms.default | every signed-in role | `ScheduleCourierPickup` | `internal/server/courier_screen_47118bs_test.go` +4 |
 | GET | `/api/v1/marketplace/logistics/serviceability` | `handleCourierServiceability` | oms / oms_integration | signed-in: oms.default | every signed-in role | `CheckCourierServiceability` | `engines/engines_test.go` |
-| POST | `/api/v1/marketplace/ndr/{id}/resolve` | `handleNDRResolve` | oms / oms_integration | signed-in: oms.default | every signed-in role | `ResolveNDR` | `internal/server/wms_store_scope_test.go` +1 |
+| POST | `/api/v1/marketplace/ndr/{id}/resolve` | `handleNDRResolve` | oms / oms_integration | signed-in: oms.default | every signed-in role | `ResolveNDR` | `internal/server/wms_store_scope_test.go` +2 |
 | POST | `/api/v1/oms/gate-passes/{id}/discard` | `handleGatePassTransition` | oms | signed-in: oms.default | every signed-in role | `IssueGatePass`, `CompleteGatePass` +1 | `engines/shipping_package_test.go` |
 | POST | `/api/v1/oms/gate-passes/{id}/update` | `handleUpdateGatePass` | oms | signed-in: oms.default | every signed-in role | `UpdateGatePass` | `engines/shipping_package_test.go` |
 | POST | `/api/v1/oms/shipping-packages/{id}/cancel` | `handleCancelShippingPackage` | oms | signed-in: oms.default | every signed-in role | `CancelShippingPackage` | `engines/posted_stays_posted_test.go` |
-| POST | `/api/v1/oms/shipping-packages/{id}/split` | `handleSplitShippingPackage` | oms | signed-in: oms.default | every signed-in role | `SplitShippingPackage` | `engines/oms_bill_shipping_stage148_46_test.go` +2 |
+| POST | `/api/v1/oms/shipping-packages/{id}/split` | `handleSplitShippingPackage` | oms | signed-in: oms.default | every signed-in role | `SplitShippingPackage` | `engines/oms_bill_shipping_stage148_46_test.go` +4 |
 | POST | `/api/v1/optimization/forecast` | `handleDemandForecast` | advanced_forecasting | signed-in: optimization.default | every signed-in role | `ForecastDemand` | `internal/server/server_test.go` +1 |
 | GET | `/api/v1/optimization/replenishment-suggestions` | `handleReplenishmentSuggestions` | advanced_forecasting | signed-in: optimization.default | every signed-in role | `GetReplenishmentSuggestions` | `engines/engines_test.go` +1 |
 | GET | `/api/v1/optimization/sla-breaches` | `handleSLABreaches` | advanced_forecasting | signed-in: optimization.default | every signed-in role | `GetSettingFloat`, `GetSLABreaches` | `engines/engines_test.go` +2 |
@@ -2904,7 +2917,7 @@ Integration, device, webhook or customer-link routes, calls built in a way the s
 | POST | `/api/v1/orders/{id}/hold` | `handlePlaceOrderHold` | oms | signed-in: oms.default | every signed-in role | `PlaceOrderHold` | **none** |
 | POST | `/api/v1/orders/{id}/payment` | `handleRecordOrderPayment` | oms | signed-in: oms.default | every signed-in role | `RecordOrderPayment` | `engines/oms_payment_events_test.go` |
 | POST | `/api/v1/orders/{id}/priority` | `handleSetOrderPriority` | oms | signed-in: oms.default | every signed-in role | `SetOrderPriority` | `engines/oms_console_test.go` |
-| POST | `/api/v1/orders/{id}/release-to-fulfillment` | `handleReleaseOrderToFulfillment` | oms | signed-in: oms.default | every signed-in role | `ReleaseOrderToFulfillment` | `engines/moving_cost_pieces_test.go` +9 |
+| POST | `/api/v1/orders/{id}/release-to-fulfillment` | `handleReleaseOrderToFulfillment` | oms | signed-in: oms.default | every signed-in role | `ReleaseOrderToFulfillment` | `engines/moving_cost_pieces_test.go` +10 |
 | POST | `/api/v1/orders/{id}/split` | `handleSplitOrder` | oms | signed-in: oms.default | every signed-in role | `SplitOrder` | `engines/oms_console_test.go` |
 | POST | `/api/v1/orders/{id}/switch-facility` | `handleSwitchOrderFacility` | oms | signed-in: oms.default | every signed-in role | `SwitchOrderFacility` | `engines/inventory_wms_step6_test.go` +1 |
 | POST | `/api/v1/pim/channels/{code}/credentials` | `handleSaveChannelCredential` | pim | signed-in: pim.default | every signed-in role | `SaveChannelCredential` | `engines/channel_bigcommerce_redelivery_test.go` +21 |
@@ -2944,7 +2957,7 @@ Integration, device, webhook or customer-link routes, calls built in a way the s
 | GET | `/api/v1/reports/vendor-ledger` | `handleVendorLedgerReport` | reports | signed-in: finance.statements | Super Admin, Admin, Administrator, Store Supervisor, Accounts Payable, Accounts Receivable, Accountant, Auditor | `GetVendorLedgerReport` | `engines/po_partial_receipt_test.go` |
 | GET | `/api/v1/rfq/quotes` | `handleGetVendorQuotesForRFQ` | rfq | signed-in: rfq.default | every signed-in role | `GetVendorQuotesForRFQ` | **none** |
 | POST | `/api/v1/rfq/select-quote` | `handleSelectWinningQuote` | rfq | signed-in: rfq.default | every signed-in role | `SelectWinningQuote` | **none** |
-| POST | `/api/v1/security/csp-report` | `handleCSPReport` |  | public: security.default | anyone | - | `internal/server/handlers_csp_test.go` +1 |
+| POST | `/api/v1/security/csp-report` | `handleCSPReport` |  | public: security.default | anyone | - | `internal/server/cors_boundary_test.go` +2 |
 | POST | `/api/v1/shopify/{channel}/credentials` | `handleShopifyCredentials` |  | signed-in: oms.default | every signed-in role | `LoadShopifyChannel`, `ChannelCredentialFields` +2 | `engines/channel_stock_price_test.go` +9 |
 | POST | `/api/v1/shopify/{channel}/do/{action}` | `handleShopifyAction` |  | signed-in: oms.default | every signed-in role | `LoadShopifyCredential`, `CheckShopifyChannel` +12 | `engines/channel_listings_test.go` +8 |
 | GET | `/api/v1/shopify/{channel}/links` | `handleShopifyLinks` |  | signed-in: oms.default | every signed-in role | `ListShopifyLinks` | `engines/channel_listings_test.go` +2 |

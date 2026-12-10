@@ -15,7 +15,7 @@ These requirements apply to every capability and configuration below: [docs/requ
 - Automated tests: [internal/server/pos_atomic_checkout_test.go](../../internal/server/pos_atomic_checkout_test.go), [internal/server/pos_pricing_test.go](../../internal/server/pos_pricing_test.go)
 - User help: [docs/kb/module-handbooks/pos-operations.md](../../docs/kb/module-handbooks/pos-operations.md)
 - Work items: 47.2, 47.3
-- Verification/review: 2026-09-09 / 2026-10-09
+- Verification/review: 2026-12-09 / 2027-03-09
 - Signed release evidence: pending
 
 - Business need: [docs/requirements/business-requirements.md#br-001](../../docs/requirements/business-requirements.md#br-001), [docs/requirements/business-requirements.md#br-002](../../docs/requirements/business-requirements.md#br-002), [docs/requirements/business-requirements.md#br-003](../../docs/requirements/business-requirements.md#br-003), [docs/requirements/business-requirements.md#br-004](../../docs/requirements/business-requirements.md#br-004), [docs/requirements/business-requirements.md#br-005](../../docs/requirements/business-requirements.md#br-005)
@@ -30,7 +30,7 @@ These requirements apply to every capability and configuration below: [docs/requ
 - Automated tests: [internal/server/returns_test.go](../../internal/server/returns_test.go)
 - User help: [docs/kb/module-handbooks/returns-and-refunds.md](../../docs/kb/module-handbooks/returns-and-refunds.md)
 - Work items: 47.4
-- Verification/review: 2026-09-09 / 2026-10-09
+- Verification/review: 2026-12-09 / 2027-03-09
 - Signed release evidence: pending
 
 - Business need: [docs/requirements/business-requirements.md#br-001](../../docs/requirements/business-requirements.md#br-001), [docs/requirements/business-requirements.md#br-002](../../docs/requirements/business-requirements.md#br-002), [docs/requirements/business-requirements.md#br-003](../../docs/requirements/business-requirements.md#br-003), [docs/requirements/business-requirements.md#br-004](../../docs/requirements/business-requirements.md#br-004), [docs/requirements/business-requirements.md#br-005](../../docs/requirements/business-requirements.md#br-005)
@@ -45,7 +45,7 @@ These requirements apply to every capability and configuration below: [docs/requ
 - Automated tests: [engines/redteam_owner_allocation_test.go](../../engines/redteam_owner_allocation_test.go), [engines/wms_single_owner_test.go](../../engines/wms_single_owner_test.go), [engines/wms_owner_isolation_test.go](../../engines/wms_owner_isolation_test.go)
 - User help: [docs/kb/module-handbooks/inventory-wms-operations.md](../../docs/kb/module-handbooks/inventory-wms-operations.md)
 - Work items: 47.5, 47.6, 42, 59
-- Verification/review: 2026-09-10 / 2026-10-09
+- Verification/review: 2026-12-09 / 2027-03-09
 - Signed release evidence: pending
 
 - Business need: [docs/requirements/business-requirements.md#br-001](../../docs/requirements/business-requirements.md#br-001), [docs/requirements/business-requirements.md#br-002](../../docs/requirements/business-requirements.md#br-002), [docs/requirements/business-requirements.md#br-003](../../docs/requirements/business-requirements.md#br-003), [docs/requirements/business-requirements.md#br-004](../../docs/requirements/business-requirements.md#br-004), [docs/requirements/business-requirements.md#br-005](../../docs/requirements/business-requirements.md#br-005)
@@ -60,7 +60,7 @@ These requirements apply to every capability and configuration below: [docs/requ
 - Automated tests: [engines/oms_console_test.go](../../engines/oms_console_test.go)
 - User help: [docs/kb/module-handbooks/oms-order-management.md](../../docs/kb/module-handbooks/oms-order-management.md)
 - Work items: 35, 47.5
-- Verification/review: 2026-09-09 / 2026-10-09
+- Verification/review: 2026-12-09 / 2027-03-09
 - Signed release evidence: pending
 
 - Business need: [docs/requirements/business-requirements.md#br-001](../../docs/requirements/business-requirements.md#br-001), [docs/requirements/business-requirements.md#br-002](../../docs/requirements/business-requirements.md#br-002), [docs/requirements/business-requirements.md#br-003](../../docs/requirements/business-requirements.md#br-003), [docs/requirements/business-requirements.md#br-004](../../docs/requirements/business-requirements.md#br-004), [docs/requirements/business-requirements.md#br-005](../../docs/requirements/business-requirements.md#br-005)
@@ -75,7 +75,7 @@ These requirements apply to every capability and configuration below: [docs/requ
 - Automated tests: [engines/pim_tasks_test.go](../../engines/pim_tasks_test.go), [engines/pim_import_test.go](../../engines/pim_import_test.go)
 - User help: [docs/kb/module-handbooks/pim-pxm.md](../../docs/kb/module-handbooks/pim-pxm.md)
 - Work items: 36, 47.13
-- Verification/review: 2026-09-09 / 2026-10-09
+- Verification/review: 2026-12-09 / 2027-03-09
 - Signed release evidence: pending
 
 - Business need: [docs/requirements/business-requirements.md#br-001](../../docs/requirements/business-requirements.md#br-001), [docs/requirements/business-requirements.md#br-002](../../docs/requirements/business-requirements.md#br-002), [docs/requirements/business-requirements.md#br-003](../../docs/requirements/business-requirements.md#br-003), [docs/requirements/business-requirements.md#br-004](../../docs/requirements/business-requirements.md#br-004), [docs/requirements/business-requirements.md#br-005](../../docs/requirements/business-requirements.md#br-005)
@@ -90,7 +90,7 @@ These requirements apply to every capability and configuration below: [docs/requ
 - Automated tests: [engines/engines_test.go](../../engines/engines_test.go)
 - User help: [docs/kb/module-handbooks/procurement.md](../../docs/kb/module-handbooks/procurement.md)
 - Work items: 17, 47.13
-- Verification/review: 2026-09-09 / 2026-10-09
+- Verification/review: 2026-12-09 / 2027-03-09
 - Signed release evidence: pending
 
 - Business need: [docs/requirements/business-requirements.md#br-001](../../docs/requirements/business-requirements.md#br-001), [docs/requirements/business-requirements.md#br-002](../../docs/requirements/business-requirements.md#br-002), [docs/requirements/business-requirements.md#br-003](../../docs/requirements/business-requirements.md#br-003), [docs/requirements/business-requirements.md#br-004](../../docs/requirements/business-requirements.md#br-004), [docs/requirements/business-requirements.md#br-005](../../docs/requirements/business-requirements.md#br-005)
@@ -105,7 +105,7 @@ These requirements apply to every capability and configuration below: [docs/requ
 - Automated tests: [engines/traceability_test.go](../../engines/traceability_test.go)
 - User help: [docs/kb/module-handbooks/traceability-batch-serial.md](../../docs/kb/module-handbooks/traceability-batch-serial.md)
 - Work items: 42, 47.5
-- Verification/review: 2026-09-09 / 2026-10-09
+- Verification/review: 2026-12-09 / 2027-03-09
 - Signed release evidence: pending
 
 - Business need: [docs/requirements/business-requirements.md#br-001](../../docs/requirements/business-requirements.md#br-001), [docs/requirements/business-requirements.md#br-002](../../docs/requirements/business-requirements.md#br-002), [docs/requirements/business-requirements.md#br-003](../../docs/requirements/business-requirements.md#br-003), [docs/requirements/business-requirements.md#br-004](../../docs/requirements/business-requirements.md#br-004), [docs/requirements/business-requirements.md#br-005](../../docs/requirements/business-requirements.md#br-005)
@@ -120,7 +120,7 @@ These requirements apply to every capability and configuration below: [docs/requ
 - Automated tests: [engines/finance_statement_builder_test.go](../../engines/finance_statement_builder_test.go)
 - User help: [docs/kb/module-handbooks/finance-tax.md](../../docs/kb/module-handbooks/finance-tax.md)
 - Work items: 37, 47.7, 47.16
-- Verification/review: 2026-09-09 / 2026-10-09
+- Verification/review: 2026-12-09 / 2027-03-09
 - Signed release evidence: pending
 
 - Business need: [docs/requirements/business-requirements.md#br-001](../../docs/requirements/business-requirements.md#br-001), [docs/requirements/business-requirements.md#br-002](../../docs/requirements/business-requirements.md#br-002), [docs/requirements/business-requirements.md#br-003](../../docs/requirements/business-requirements.md#br-003), [docs/requirements/business-requirements.md#br-004](../../docs/requirements/business-requirements.md#br-004), [docs/requirements/business-requirements.md#br-005](../../docs/requirements/business-requirements.md#br-005)
@@ -135,7 +135,7 @@ These requirements apply to every capability and configuration below: [docs/requ
 - Automated tests: [engines/crm_analytics_test.go](../../engines/crm_analytics_test.go)
 - User help: [docs/kb/module-handbooks/crm-loyalty.md](../../docs/kb/module-handbooks/crm-loyalty.md)
 - Work items: 26.7, 47.3
-- Verification/review: 2026-09-09 / 2026-10-09
+- Verification/review: 2026-12-09 / 2027-03-09
 - Signed release evidence: pending
 
 - Business need: [docs/requirements/business-requirements.md#br-001](../../docs/requirements/business-requirements.md#br-001), [docs/requirements/business-requirements.md#br-002](../../docs/requirements/business-requirements.md#br-002), [docs/requirements/business-requirements.md#br-003](../../docs/requirements/business-requirements.md#br-003), [docs/requirements/business-requirements.md#br-004](../../docs/requirements/business-requirements.md#br-004), [docs/requirements/business-requirements.md#br-005](../../docs/requirements/business-requirements.md#br-005)
@@ -150,7 +150,7 @@ These requirements apply to every capability and configuration below: [docs/requ
 - Automated tests: [engines/sensitive_fields_test.go](../../engines/sensitive_fields_test.go)
 - User help: [docs/kb/module-handbooks/hr-payroll.md](../../docs/kb/module-handbooks/hr-payroll.md)
 - Work items: 26.8, 47.1, 47.16
-- Verification/review: 2026-09-09 / 2026-10-09
+- Verification/review: 2026-12-09 / 2027-03-09
 - Signed release evidence: pending
 
 - Business need: [docs/requirements/business-requirements.md#br-001](../../docs/requirements/business-requirements.md#br-001), [docs/requirements/business-requirements.md#br-002](../../docs/requirements/business-requirements.md#br-002), [docs/requirements/business-requirements.md#br-003](../../docs/requirements/business-requirements.md#br-003), [docs/requirements/business-requirements.md#br-004](../../docs/requirements/business-requirements.md#br-004), [docs/requirements/business-requirements.md#br-005](../../docs/requirements/business-requirements.md#br-005)
@@ -165,7 +165,7 @@ These requirements apply to every capability and configuration below: [docs/requ
 - Automated tests: [engines/manufacturing_scheduling_test.go](../../engines/manufacturing_scheduling_test.go)
 - User help: [docs/kb/module-handbooks/manufacturing-mrp.md](../../docs/kb/module-handbooks/manufacturing-mrp.md)
 - Work items: 37.10, 26.9
-- Verification/review: 2026-09-09 / 2026-10-09
+- Verification/review: 2026-12-09 / 2027-03-09
 - Signed release evidence: pending
 
 - Business need: [docs/requirements/business-requirements.md#br-001](../../docs/requirements/business-requirements.md#br-001), [docs/requirements/business-requirements.md#br-002](../../docs/requirements/business-requirements.md#br-002), [docs/requirements/business-requirements.md#br-003](../../docs/requirements/business-requirements.md#br-003), [docs/requirements/business-requirements.md#br-004](../../docs/requirements/business-requirements.md#br-004), [docs/requirements/business-requirements.md#br-005](../../docs/requirements/business-requirements.md#br-005)
@@ -180,7 +180,7 @@ These requirements apply to every capability and configuration below: [docs/requ
 - Automated tests: [engines/project_test.go](../../engines/project_test.go), [engines/service_management_test.go](../../engines/service_management_test.go)
 - User help: [docs/kb/reference/report-catalog.md](../../docs/kb/reference/report-catalog.md)
 - Work items: 37.7, 37.8
-- Verification/review: 2026-09-09 / 2026-10-09
+- Verification/review: 2026-12-09 / 2027-03-09
 - Signed release evidence: pending
 
 - Business need: [docs/requirements/business-requirements.md#br-001](../../docs/requirements/business-requirements.md#br-001), [docs/requirements/business-requirements.md#br-002](../../docs/requirements/business-requirements.md#br-002), [docs/requirements/business-requirements.md#br-003](../../docs/requirements/business-requirements.md#br-003), [docs/requirements/business-requirements.md#br-004](../../docs/requirements/business-requirements.md#br-004), [docs/requirements/business-requirements.md#br-005](../../docs/requirements/business-requirements.md#br-005)
@@ -195,7 +195,7 @@ These requirements apply to every capability and configuration below: [docs/requ
 - Automated tests: [engines/public_api_runtime_test.go](../../engines/public_api_runtime_test.go)
 - User help: [docs/kb/reference/public-api-idempotency.md](../../docs/kb/reference/public-api-idempotency.md)
 - Work items: 38, 49
-- Verification/review: 2026-09-09 / 2026-10-09
+- Verification/review: 2026-12-09 / 2027-03-09
 - Signed release evidence: pending
 
 - Business need: [docs/requirements/business-requirements.md#br-001](../../docs/requirements/business-requirements.md#br-001), [docs/requirements/business-requirements.md#br-002](../../docs/requirements/business-requirements.md#br-002), [docs/requirements/business-requirements.md#br-003](../../docs/requirements/business-requirements.md#br-003), [docs/requirements/business-requirements.md#br-004](../../docs/requirements/business-requirements.md#br-004), [docs/requirements/business-requirements.md#br-005](../../docs/requirements/business-requirements.md#br-005)
@@ -210,7 +210,7 @@ These requirements apply to every capability and configuration below: [docs/requ
 - Automated tests: [internal/kb/build_test.go](../../internal/kb/build_test.go)
 - User help: [docs/kb/getting-started/finding-your-way-around.md](../../docs/kb/getting-started/finding-your-way-around.md)
 - Work items: 39, 48.7
-- Verification/review: 2026-09-09 / 2026-10-09
+- Verification/review: 2026-12-09 / 2027-03-09
 - Signed release evidence: pending
 
 - Business need: [docs/requirements/business-requirements.md#br-001](../../docs/requirements/business-requirements.md#br-001), [docs/requirements/business-requirements.md#br-002](../../docs/requirements/business-requirements.md#br-002), [docs/requirements/business-requirements.md#br-003](../../docs/requirements/business-requirements.md#br-003), [docs/requirements/business-requirements.md#br-004](../../docs/requirements/business-requirements.md#br-004), [docs/requirements/business-requirements.md#br-005](../../docs/requirements/business-requirements.md#br-005)

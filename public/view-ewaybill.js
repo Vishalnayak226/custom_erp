@@ -10,6 +10,7 @@ const LABEL = { DeliveryChallan: 'Delivery challan', SalesInvoice: 'Sales invoic
 let ewbTab = 'required';
 
 export async function renderEWBView(container) {
+  ewbTab = window.screenTab('einvoice:ewb', ewbTab, TABS.map(([k]) => k)); // 493.3: a reload keeps the tab
   const res = await apiFetch(`/api/v1/gst/ewaybills?tab=${encodeURIComponent(ewbTab)}`);
   if (!res || !res.ok) { renderErrorPanel(container, 'Failed to load e-way bills.', () => renderView('einvoice:ewb')); return; }
   const { rows = [], counts = {} } = await res.json();
@@ -33,7 +34,7 @@ export async function renderEWBView(container) {
     <div data-ewb-pane class="s-d6f2af"></div>`;
   container.appendChild(el);
   el.querySelector('[data-ewb-irn]').addEventListener('click', () => renderView('einvoice'));
-  el.querySelectorAll('[data-ewb-tab]').forEach(b => b.addEventListener('click', () => { ewbTab = b.dataset.ewbTab; renderView('einvoice:ewb'); }));
+  el.querySelectorAll('[data-ewb-tab]').forEach(b => b.addEventListener('click', () => { ewbTab = b.dataset.ewbTab; window.keepScreenTab('einvoice:ewb', ewbTab); renderView('einvoice:ewb'); }));
   const pane = el.querySelector('[data-ewb-pane]');
   const field = (id, label, width, extra = '') => `<div class="form-group s-116966"><label class="form-label" for="${id}">${label}</label><input class="form-input" id="${id}" data-css="width:${width}px;" ${extra}></div>`;
   const send = async (r, action, body, ok) => {

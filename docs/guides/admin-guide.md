@@ -9,11 +9,11 @@ audience: [maintainers, documentation-maintainer]
 applies_to: source documentation; scoped release acceptance required
 authority: transition-copy
 confidentiality: internal
-last_verified: 2026-09-09
-review_by: 2026-10-09
+last_verified: 2026-12-09
+review_by: 2027-03-09
 supersedes: none
 superseded_by: none
-verification_scope: metadata and lifecycle classification; domain acceptance pending
+verification_scope: menu paths, setting and screen names, file references and links checked against the source on 2026-12-09 (ask 497, item 491.4); domain acceptance pending
 ---
 
 # Admin Guide
@@ -77,6 +77,8 @@ This guide is split into 6 parts so each one opens quickly. The sections of each
          - [B.3.23 Credit control on the order (Stage 148.3)](admin-guide-finance-integrations-and-go-live.md#b323-credit-control-on-the-order-stage-1483)
          - [B.3.24 Journal dimension rules and templates (Stage 148.20 and 148.21)](admin-guide-finance-integrations-and-go-live.md#b324-journal-dimension-rules-and-templates-stage-14820-and-14821)
          - [B.3.23a Brand-restricted dealers (Stage 148.43)](admin-guide-finance-integrations-and-go-live.md#b323a-brand-restricted-dealers-stage-14843)
+          - [Meta Ads](admin-guide-meta-ads.md)
+             - [B.3.21a Meta Ads — ad results and lead forms (ask 486)](admin-guide-meta-ads.md#b321a-meta-ads--ad-results-and-lead-forms-ask-486)
           - [Purchasing and vendors](admin-guide-purchasing-and-vendors.md)
              - [B.3.12 RFQ to purchase order (Stages 73.2.1-73.2.3, decision D06)](admin-guide-purchasing-and-vendors.md#b312-rfq-to-purchase-order-stages-7321-7323-decision-d06)
              - [B.3.13 Supply proposals (Stage 73.2.18)](admin-guide-purchasing-and-vendors.md#b313-supply-proposals-stage-73218)

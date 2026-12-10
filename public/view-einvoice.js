@@ -55,6 +55,7 @@ function screen(container, title, actions, body) {
 // Workbench
 // ---------------------------------------------------------------------------
 async function renderWorkbench(container) {
+  wb.tab = window.screenTab('einvoice', wb.tab, TABS.map(([k]) => k)); // 493.3: a reload keeps the tab
   const qs = new URLSearchParams({ tab: wb.tab, limit: PAGE, offset: wb.offset });
   ['gstin', 'from', 'to', 'q'].forEach(k => { if (wb[k]) qs.set(k, wb[k]); });
   const res = await apiFetch(`/api/v1/einvoice/documents?${qs}`);
@@ -93,7 +94,7 @@ async function renderWorkbench(container) {
        <button class="btn btn-outline btn-sm" id="einv-next" ${wb.offset + PAGE >= (data.total || 0) ? 'disabled' : ''}>Next</button>
      </div>`);
   const redraw = () => renderView('einvoice');
-  el.querySelectorAll('[data-einv-tab]').forEach(b => b.addEventListener('click', () => { wb.tab = b.dataset.einvTab; wb.offset = 0; redraw(); }));
+  el.querySelectorAll('[data-einv-tab]').forEach(b => b.addEventListener('click', () => { wb.tab = b.dataset.einvTab; wb.offset = 0; window.keepScreenTab('einvoice', wb.tab); redraw(); }));
   el.querySelector('#einv-apply').addEventListener('click', () => {
     wb.q = el.querySelector('#einv-q').value.trim(); wb.gstin = el.querySelector('#einv-gstin').value.trim().toUpperCase();
     wb.from = el.querySelector('#einv-from').value; wb.to = el.querySelector('#einv-to').value; wb.offset = 0; redraw();
@@ -294,9 +295,9 @@ async function renderProfileForm(container, gstin) {
      <p class="s-5872de">Never shown again${p.credential_set ? ' - <b>stored</b>; leave blank to keep them' : ''}.</p>
      <div class="po-header-grid">
        <div class="form-group"><label class="form-label" for="einv-user">API user name</label><input class="form-input" id="einv-user" autocomplete="off"></div>
-       <div class="form-group"><label class="form-label" for="einv-pass">API password</label><input class="form-input" type="password" id="einv-pass" autocomplete="new-password"></div>
+       <div class="form-group"><label class="form-label" for="einv-pass">API password</label><input class="form-input secret-input" type="text" id="einv-pass" autocomplete="off" spellcheck="false"></div>
        <div class="form-group"><label class="form-label" for="einv-cid">Client ID</label><input class="form-input" id="einv-cid" autocomplete="off"></div>
-       <div class="form-group"><label class="form-label" for="einv-csec">Client secret</label><input class="form-input" type="password" id="einv-csec" autocomplete="new-password"></div>
+       <div class="form-group"><label class="form-label" for="einv-csec">Client secret</label><input class="form-input secret-input" type="text" id="einv-csec" autocomplete="off" spellcheck="false"></div>
      </div>`);
   el.querySelector('[data-einv-back]').addEventListener('click', () => renderView('einvoice:settings'));
   attachLinkTypeahead(el.querySelector('#einv-le'), 'LegalEntity', { noSetupHint: true }); // 350.3

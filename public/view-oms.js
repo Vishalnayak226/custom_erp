@@ -809,6 +809,7 @@ window.openOMSOrderDetail = async function(orderID) {
         <div class="oms-detail-summary">
           <div><span class="stat-label">Status</span><div>${omsStatusBadge(status, order.hold_reason, order.hold_owner, order.hold_since)}</div></div>
           <div><span class="stat-label">Source</span><div>${escapeHTMLText(order.channel || 'Manual')}${order.channel_order_id ? `<div class="oms-channel-ref">${escapeHTMLText(order.channel_order_id)}</div>` : ''}</div></div>
+          ${omsCameFrom(order)}
           <div><span class="stat-label">Customer</span><div>${escapeHTMLText(order.customer_name || '—')}${order.customer_phone ? `<div class="oms-channel-ref">${escapeHTMLText(order.customer_phone)}</div>` : ''}${order.customer_phone_as_received && order.customer_phone_as_received !== order.customer_phone ? `<div class="oms-channel-ref" title="As the channel sent it (215.15)">Sent as ${escapeHTMLText(order.customer_phone_as_received)}</div>` : ''}</div></div>
           ${order.customer_reference ? `<div><span class="stat-label">Customer PO / Ref</span><div>${escapeHTMLText(order.customer_reference)}</div></div>` : ''}
           <div><span class="stat-label">Payment</span><div>${escapeHTMLText(order.payment_status || '—')}${Number(order.refunded_amount) > 0 ? `<div class="oms-channel-ref">Refunded ${formatMoney(order.refunded_amount)}</div>` : ''}${order.chargeback_status ? `<div class="oms-channel-ref">Chargeback ${escapeHTMLText(order.chargeback_status)} · ${formatMoney(order.chargeback_amount)}</div>` : ''}</div></div>
@@ -2024,4 +2025,16 @@ function omsShipTo(o) {
   const tail = [o.shipping_state, o.shipping_pincode].filter(Boolean).join(' ');
   if (!o.shipping_address_line2 && !o.shipping_city && !o.shipping_pincode) return o.shipping_address || '';
   return [o.shipping_address, o.shipping_address_line2, o.shipping_city, tail].filter(Boolean).join(', ');
+}
+
+// omsCameFrom (486.3) is where a web order's buyer came from: the UTM source
+// and medium, else the referring site, else Facebook for a bare fbclid; the
+// campaign under it; the landing page and referrer on hover.
+function omsCameFrom(o) {
+  let host = '';
+  try { host = o.referring_site ? new URL(o.referring_site).hostname : ''; } catch (e) { host = ''; }
+  const head = [o.utm_source, o.utm_medium].filter(Boolean).join(' / ') || host || (o.fbclid ? 'Facebook' : '');
+  if (!head) return '';
+  const tip = [o.landing_site, o.referring_site].filter(Boolean).join(' · ');
+  return `<div><span class="stat-label">Came from</span><div title="${escapeHTMLText(tip)}">${escapeHTMLText(head)}${o.utm_campaign ? `<div class="oms-channel-ref">${escapeHTMLText(o.utm_campaign)}</div>` : ''}</div></div>`;
 }

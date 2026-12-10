@@ -175,17 +175,19 @@ function setupFormHtml(v, models) {
       <td><textarea class="form-input" data-ins="prompt" rows="3" aria-label="Prompt"${cut ? ' disabled' : ''}>${esc(x.prompt)}</textarea></td>
     </tr>`;
   }).join('');
+  // 492.2, 494.2: text boxes shown as dots (.secret-input), not type=password - Edge and
+  // Chrome fill the saved ERP login into a password box, which Save would store as the key.
   return `
     <label class="img-drive-check"><input type="checkbox" id="ai-enabled" ${v.enabled ? 'checked' : ''}> AI photos on</label>
     <div class="img-drive-grid">
-      ${field('api_key', 'API key', `<input type="password" class="form-input" id="ai-api_key" autocomplete="off" placeholder="${esc(stored(v.api_key_set))}">`)}
-      ${field('management_key', 'Management key', `<input type="password" class="form-input" id="ai-management_key" autocomplete="off" placeholder="${esc(stored(v.management_key_set))}">`)}
+      ${field('api_key', 'API key', `<input type="text" class="form-input secret-input" id="ai-api_key" autocomplete="off" spellcheck="false" placeholder="${esc(stored(v.api_key_set))}">`)}
+      ${field('management_key', 'Management key', `<input type="text" class="form-input secret-input" id="ai-management_key" autocomplete="off" spellcheck="false" placeholder="${esc(stored(v.management_key_set))}">`)}
       ${field('model', 'Model', modelField('id="ai-model"', 'Choose…', v.model || '', 'google/gemini-2.5-flash-image'))}
       ${field('resolution', 'Size', `<select class="form-input" id="ai-resolution">${options(v.resolutions || [], v.resolution)}</select>`)}
       ${field('bucket', 'Bucket', `<input class="form-input" id="ai-bucket" value="${esc(v.bucket)}" placeholder="${esc(v.drive_bucket || '')}">`)}
       ${field('rule', 'Rule for every photo', `<textarea class="form-input" id="ai-rule" rows="2">${esc(v.rule)}</textarea>`, true)}
       ${field('cutout_account_id', 'Cloudflare account ID', `<input class="form-input" id="ai-cutout_account_id" autocomplete="off" value="${esc(v.cutout_account_id || '')}">`)}
-      ${field('cutout_token', 'Cloudflare token', `<input type="password" class="form-input" id="ai-cutout_token" autocomplete="off" placeholder="${esc(stored(v.cutout_token_set))}">`)}
+      ${field('cutout_token', 'Cloudflare token', `<input type="text" class="form-input secret-input" id="ai-cutout_token" autocomplete="off" spellcheck="false" placeholder="${esc(stored(v.cutout_token_set))}">`)}
     </div>
     ${v.management_key_set ? '<label class="img-drive-check"><input type="checkbox" id="ai-clear-mk"> Remove management key</label>' : ''}
     ${v.cutout_token_set ? '<label class="img-drive-check"><input type="checkbox" id="ai-clear-cf"> Remove Cloudflare token</label>' : ''}
@@ -247,40 +249,45 @@ export async function renderAIPhotosSetup(container) {
     return;
   }
   const v = await res.json();
-  const [models, status] = await Promise.all([
+  const [modelList, status] = await Promise.all([
     getJSON('/api/v1/admin/ai-photos/models'),
     getJSON(`${API}/status?balance=1`)
   ]);
-  const st = status || {};
-  const recharge = st.recharge_url || v.recharge_url;
-  panel.innerHTML = `
+  const models = Array.isArray(modelList) ? modelList : [];
+  let recharge = (status && status.recharge_url) || v.recharge_url;
+  // The balance and this month's usage: their own box, filled from the status answer.
+  const statusHtml = st => (st && st.enabled
+    ? `${balanceHtml(st.balance, recharge)}<h3 class="ai-h3">This month</h3>${usageHtml(st.usage)}` : '');
+  const paint = (view, st) => {
+    panel.innerHTML = `
     <h2 class="ai-h">AI Photos</h2>
-    ${stateHtml(v)}
-    <div class="ai-block" data-ai-balance>${st.enabled ? balanceHtml(st.balance, recharge) : ''}</div>
-    ${st.enabled ? `<h3 class="ai-h3">This month</h3>${usageHtml(st.usage)}` : ''}
+    ${stateHtml(view)}
+    <div class="ai-block" data-ai-status>${statusHtml(st)}</div>
     <h3 class="ai-h3">Setup</h3>
-    ${setupFormHtml(v, Array.isArray(models) ? models : [])}`;
+    ${setupFormHtml(view, models)}`;
+  };
+  let statusSeq = 0;
+  const loadStatus = async (query, btn) => {
+    const seq = ++statusSeq;
+    const fresh = await getJSON(`${API}/status?${query}`);
+    if (seq !== statusSeq || !panel.isConnected) return;
+    if (!fresh) { if (btn) btn.disabled = false; return; }
+    recharge = fresh.recharge_url || recharge;
+    const box = panel.querySelector('[data-ai-status]');
+    if (box) box.innerHTML = statusHtml(fresh);
+  };
+  paint(v, status);
 
-  const balanceBox = panel.querySelector('[data-ai-balance]');
-  balanceBox.addEventListener('click', async e => {
-    const btn = e.target.closest('[data-ai-refresh]');
-    if (!btn) return;
-    btn.disabled = true;
-    const fresh = await getJSON(`${API}/status?refresh=1`);
-    if (!balanceBox.isConnected) return;
-    if (fresh) balanceBox.innerHTML = balanceHtml(fresh.balance, fresh.recharge_url || recharge);
-    else btn.disabled = false;
-  });
-
-  panel.querySelector('.ai-ins').addEventListener('change', e => {
+  // 492.3: one set of listeners on the panel, so a repaint after Save keeps them.
+  panel.addEventListener('change', e => {
     const maker = e.target.closest('[data-ins="maker"]');
     if (!maker) return;
     const tr = maker.closest('tr');
     for (const name of ['model', 'prompt']) tr.querySelector(`[data-ins="${name}"]`).disabled = maker.value === 'cutout';
   });
 
-  const result = panel.querySelector('#ai-result');
   const send = async (btn, url, busy) => {
+    const result = panel.querySelector('#ai-result');
     btn.disabled = true;
     result.textContent = busy;
     const out = await postJSON(url, readSetup(panel), 'AI photos did not accept the setup.');
@@ -288,15 +295,24 @@ export async function renderAIPhotosSetup(container) {
     result.textContent = '';
     return out;
   };
-  panel.querySelector('#ai-test').addEventListener('click', async e => {
-    const b = await send(e.currentTarget, '/api/v1/admin/ai-photos/test', 'Testing…');
-    if (b) showToast(b.known ? `Keys work · ${usd(b.balance_usd)} left` : 'Keys work', { variant: 'success' });
-  });
-  panel.querySelector('#ai-save').addEventListener('click', async e => {
-    if (await send(e.currentTarget, '/api/v1/admin/ai-photos', 'Saving…')) {
+  panel.addEventListener('click', async e => {
+    const btn = e.target.closest('[data-ai-refresh], #ai-test, #ai-save');
+    if (!btn || btn.disabled) return;
+    if (btn.matches('[data-ai-refresh]')) {
+      btn.disabled = true;
+      await loadStatus('refresh=1', btn);
+    } else if (btn.id === 'ai-test') {
+      const b = await send(btn, '/api/v1/admin/ai-photos/test', 'Testing…');
+      if (b) showToast(b.known ? `Keys work · ${usd(b.balance_usd)} left` : 'Keys work', { variant: 'success' });
+    } else {
+      // 492.3: the save's answer is the stored setup, so the page repaints from it
+      // at once; it no longer reloads itself and waits on the portal's model list.
+      const saved = await send(btn, '/api/v1/admin/ai-photos', 'Saving…');
+      if (!saved || !panel.isConnected) return;
       showToast('AI photos saved.', { variant: 'success' });
-      panel.remove();
-      renderAIPhotosSetup(container);
+      statusSeq++; // an older balance answer must not paint over this
+      paint(saved, null);
+      if (saved.enabled) loadStatus('balance=1');
     }
   });
 }

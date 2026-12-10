@@ -426,7 +426,9 @@ async function refreshPOSSessionStatus() {
   }
   const data = await res.json();
   posOpenSessionId = data.open ? data.session_id : '';
-  ensureTillSeries(posLocation); // 76.10: this till's offline bill series
+  // 76.10: this till's offline bill series. 484.4: only for a store with a
+  // Location record - the server numbers no other, and refused every ask.
+  if (posStoreProfile && posStoreProfile.code === posLocation && posStoreProfile.registered) ensureTillSeries(posLocation);
   if (posOpenSessionId) {
     statusEl.textContent = `Session open at ${shown}.`;
     openBtn.classList.add('hidden');
@@ -1729,10 +1731,11 @@ async function loadPOSStoreProfile() {
 
   // sellable follows engines.LocationIsSellable: no Location record sells
   // (unregistered codes keep working), a blank flag follows the type.
-  const profile = { code, name: code, type: '', sellable: true, entityName: '', gstin: '', stateName: '', cashier: '' };
+  const profile = { code, name: code, type: '', sellable: true, registered: false, entityName: '', gstin: '', stateName: '', cashier: '' };
   const locRes = await apiFetch(`/api/v1/doc/Location/${encodeURIComponent(code)}`);
   if (locRes && locRes.ok) {
     const loc = await locRes.json();
+    profile.registered = true;
     profile.name = loc.name || code;
     profile.type = loc.type || '';
     profile.sellable = loc.sellable ? loc.sellable === 'Yes' : profile.type === 'Store';

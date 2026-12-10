@@ -9,11 +9,11 @@ audience: [maintainers, security-owner]
 applies_to: source documentation; scoped release acceptance required
 authority: proposed-policy
 confidentiality: internal
-last_verified: 2026-09-09
-review_by: 2026-10-09
+last_verified: 2026-12-09
+review_by: 2027-03-09
 supersedes: none
 superseded_by: none
-verification_scope: metadata and lifecycle classification; domain acceptance pending
+verification_scope: links, file references and the named tests checked against the tree on 2026-12-09 (ask 497, item 491.4); domain acceptance pending
 ---
 
 # Security charter and threat model

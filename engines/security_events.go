@@ -171,8 +171,10 @@ func lastAuditVerification(schema string) *PostureVerify {
 	var at time.Time
 	var status, lastErr string
 	var intact *bool
+	// 496.15: async_jobs is the job runner's table; this read "jobs", which
+	// no schema has, so the scheduled verifier's runs never reached the tile.
 	if err := db.DB.QueryRow(fmt.Sprintf(`SELECT COALESCE(completed_at, updated_at), status, last_error,
-		(result->>'intact')::boolean FROM %s.jobs WHERE job_type = $1 AND status IN ('Succeeded', 'Failed', 'DeadLettered')
+		(result->>'intact')::boolean FROM %s.async_jobs WHERE job_type = $1 AND status IN ('Succeeded', 'Failed', 'DeadLettered')
 		ORDER BY COALESCE(completed_at, updated_at) DESC LIMIT 1`, schema), AuditVerifyJobType).Scan(&at, &status, &lastErr, &intact); err == nil {
 		out = &PostureVerify{At: at}
 		switch {

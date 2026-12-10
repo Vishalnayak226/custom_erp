@@ -107,9 +107,12 @@ func tenantSchemas(operationalOnly bool, moduleKeys ...string) ([]string, error)
 // readTenantSchemas reads the tenant registry: each schema with the tenant
 // whose entitlements it follows. sweepTenantSchemas shares the same read.
 func readTenantSchemas(operationalOnly bool) ([]string, map[string]string, error) {
-	rows, err := db.DB.Query(`SELECT schema_name, MIN(tenant_id),
-		bool_or(lifecycle_status = 'active' AND (trial_ends_at IS NULL OR trial_ends_at > NOW()))
-		FROM public.tenants GROUP BY schema_name ORDER BY schema_name`)
+	// 496.13: only clients whose schema exists - a client registered without
+	// one (an interrupted removal) would fail every worker tick.
+	rows, err := db.DB.Query(`SELECT t.schema_name, MIN(t.tenant_id),
+		bool_or(t.lifecycle_status = 'active' AND (t.trial_ends_at IS NULL OR t.trial_ends_at > NOW()))
+		FROM public.tenants t JOIN pg_namespace n ON n.nspname = t.schema_name
+		GROUP BY t.schema_name ORDER BY t.schema_name`)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -49,6 +49,7 @@ type CRMCustomerPage struct {
 	Notes          []CRMCustomerNote      `json:"notes"`
 	Wishlist       []CRMWishItem          `json:"wishlist"`
 	MergedInto     string                 `json:"merged_into,omitempty"`
+	FirstTouch     *CRMFirstTouch         `json:"first_touch,omitempty"` // 486.11
 }
 
 // CRMCustomerNote is one note on the customer page.
@@ -84,6 +85,7 @@ func GetCRMCustomerPage(tenantID, role, customerID string) (*CRMCustomerPage, er
 		page.Customer = filtered
 	}
 	page.Masked = !RoleSeesContacts(tenantID, role)
+	page.FirstTouch = GetCRMFirstTouch(schema, c.ID) // 486.11
 
 	if f, err := crmCustomerFacts(schema, c.ID); err == nil {
 		s := &page.Summary

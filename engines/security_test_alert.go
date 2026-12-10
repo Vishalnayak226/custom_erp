@@ -101,6 +101,12 @@ type TestAlertState struct {
 
 func testAlertState(tenantID, schema string) TestAlertState {
 	st := TestAlertState{EveryHours: GetSettingInt(tenantID, SettingSecurityTestAlertHours)}
+	// 496.15: the pane shows this only while test alerts are on. Off, there
+	// are usually no rows, and each lookup walked the whole audit log back
+	// (1.7 s on 600k rows) to find none.
+	if st.EveryHours <= 0 {
+		return st
+	}
 	var at time.Time
 	if err := db.DB.QueryRow(fmt.Sprintf(`SELECT created_at FROM %s.audit_logs
 		WHERE action = $1 AND status = $2 AND signature IS NOT NULL ORDER BY created_at DESC LIMIT 1`, schema),

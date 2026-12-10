@@ -9,11 +9,11 @@ audience: [maintainers, operations-owner]
 applies_to: source documentation; scoped release acceptance required
 authority: canonical
 confidentiality: internal
-last_verified: 2026-09-09
-review_by: 2026-10-09
+last_verified: 2026-12-09
+review_by: 2027-03-09
 supersedes: none
 superseded_by: none
-verification_scope: metadata and lifecycle classification; domain acceptance pending
+verification_scope: files, handler, route, role and the credential file shape checked against the tree on 2026-12-09 (ask 497, item 491.4); the live store run (17.11) is still pending
 ---
 
 # Live connector verification (Stage 17.11)
@@ -23,7 +23,7 @@ verification_scope: metadata and lifecycle classification; domain acceptance pen
 ## What's already built (code-complete, per `docs/ai_handover.md` §6)
 
 - `engines/connector_shopify.go`, `connector_bigcommerce.go`, `connector_magento.go` — real API calls, each unit-tested against an `httptest.Server` standing in for the platform (`engines/connector_platforms_test.go`) so the request/response contract is verified without touching a live store.
-- Credential storage: AES-256-GCM encrypted at rest (`engines/connector.go`'s `encryptChannelCredential`), saved via `POST /api/v1/pim/channels/{code}/credentials` (HR/Admin only).
+- Credential storage: AES-256-GCM encrypted at rest (`engines/channel_credentials.go`'s `encryptChannelCredential`), saved via `POST /api/v1/pim/channels/{code}/credentials` (HR/Admin only).
 - The full publish pipeline (readiness check → queue → background worker → connector call → log/retry) — Stage 15.2/16.1, unchanged by this stage.
 - `scripts/verify-connector-live.ps1` — drives one real verification run: creates a disposable Channel, maps the item's category to it, saves real credentials, checks readiness, triggers a real publish, polls to a terminal status, reports the platform's own external id (proof it hit the real API, not the stub), then cleans up the Channel/ChannelCategoryMap it created.
 

@@ -9,11 +9,11 @@ audience: [maintainers, documentation-maintainer]
 applies_to: source documentation; scoped release acceptance required
 authority: transition-copy
 confidentiality: internal
-last_verified: 2026-09-09
-review_by: 2026-10-09
+last_verified: 2026-12-09
+review_by: 2027-03-09
 supersedes: none
 superseded_by: none
-verification_scope: metadata and lifecycle classification; domain acceptance pending
+verification_scope: menu paths, setting and screen names, file references and links checked against the source on 2026-12-09 (ask 497, item 491.4); domain acceptance pending
 ---
 
 # Admin Guide: Security events and operations
@@ -249,6 +249,7 @@ A release never changes a client's data. When existing records must catch up to 
   *GRNI account* (`grni-account`, 340.20) lists GRNs posted before 340.20 whose value still sits in 2100 with no live bill, and moves each to 2120 in one run (Dr 2100 / Cr 2120). Billed and part-billed GRNs stay in 2100.
   *Stock ledger location* (`stock-ledger-location`, 459.4) lists stock ledger lines posted before 459.3 that do not say where in their store the stock went, and gives each one the location a new line would get: the condition it names (QC Hold, Damage, In-Transit, Purchase Return), else its document's own From / To, else the setting in **Stock Locations › Transactions** as it is today, else Main. Where that setting was changed since a line was posted, the line gets today's setting: a best guess, as the owner chose. A line that moved nothing inside its store (a bin move) gets an empty location. It takes no typed value. Stock and its value do not change; until it runs, Stock Ledger and the catalog's stock ledger reports show those lines with a blank Location (the catalog shows the store there, as before).
   *Store facility level* (`location-level`, 469.2) lists each store, warehouse and HO saved with a blank **Facility Level** and gives it its **Type** (Store, Warehouse, HO), as a save now does. A Level already set stays, and so does a Type your Level list does not offer. It takes no typed value.
+  *Cashiers add customers at the till* (`cashier-adds-customers`, 472.6) waits in a client set up before 55.5a whose **Cashier** can still only see customers, so the till's **+ New Customer** was refused. Run heal lets the Cashier add a customer - not edit or delete one - through the same change as a Roles save, recorded as a *Grants changed* row in the audit log by `data_healer`. A Cashier whose customer rights you changed yourself is left alone. It covers no list or form, so nothing waits on it.
 - **API.** `GET /api/v1/heals`, `GET /api/v1/heals/{id}/records` (the first 500) and `POST /api/v1/heals/{id}/run` with `{"typed": {"Item/<id>": "Short name"}}`. Errors: `MASTER-1703` (no such heal), `MASTER-1704` (a Data Heal record created or changed by hand). Extension tokens are refused.
 - **Adding a heal (developers).** Add one `healDef` to `dataHeals()` in `engines/data_healer.go`, with its count, records, check and apply functions in its own `engines/data_healer_<what>.go` and a test. Its `Doctypes` are the record types whose lists show the panel and whose forms wait.
 

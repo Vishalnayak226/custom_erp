@@ -178,7 +178,7 @@ export async function openPOSCustomerForm({ id = '', phone = '', name = '', titl
   if (fresh && attach) { const t = typedInBoxes(); phone = phone || t.phone; name = name || t.name; }
   // 215.2: the B2B buyer's GSTIN and address fill what the record leaves blank.
   const seed = attach && b2b ? { gstin: b2b.gstin, address: b2b.address, city: b2b.city, pincode: b2b.pincode, state: b2b.state, email: b2b.email } : {};
-  const r = await p.openCustomerForm({ id, phone, name: name || (fresh && b2b ? b2b.legal_name : ''), title, need, seed, till: true, saveLabel: fresh && attach ? 'Add to bill' : '' });
+  const r = await p.openCustomerForm({ id, phone, name: name || (fresh && b2b ? b2b.legal_name : ''), title, need, seed, till: true, store: posLocation, saveLabel: fresh && attach ? 'Add to bill' : '' });
   if (!r) return false;
   const code = r.doc.id || r.doc.code || '';
   lastSaved = { id: code, name: r.doc.name, phone: r.doc.phone };

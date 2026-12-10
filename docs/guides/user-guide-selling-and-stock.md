@@ -9,11 +9,11 @@ audience: [maintainers, documentation-maintainer]
 applies_to: source documentation; scoped release acceptance required
 authority: transition-copy
 confidentiality: internal
-last_verified: 2026-09-09
-review_by: 2026-10-09
+last_verified: 2026-12-09
+review_by: 2027-03-09
 supersedes: none
 superseded_by: none
-verification_scope: metadata and lifecycle classification; domain acceptance pending
+verification_scope: menu paths, setting and screen names, file references and links checked against the source on 2026-12-09 (ask 497, item 491.4); domain acceptance pending
 ---
 
 # User Guide: Selling and checking stock

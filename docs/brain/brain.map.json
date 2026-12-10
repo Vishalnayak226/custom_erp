@@ -899,7 +899,7 @@
       "id": "crm",
       "lobe": "business",
       "name": "CRM & Loyalty",
-      "role": "Append-only loyalty points ledger with tiering, expiry and pending points, redemption security controls, and the Stage 101 CRM platform: one customer page and timeline, consent ledger and preference page, segments and lifecycle, the send gate every message passes, templates and senders (email, DLT SMS, WhatsApp Cloud), campaigns, journeys, feedback, tickets, WhatsApp inbox, voucher holds, referrals, clienteling, and the business-buyer pipeline; customer analytics and CRM reports.",
+      "role": "Append-only loyalty points ledger with tiering, expiry and pending points, redemption security controls, and the Stage 101 CRM platform: one customer page and timeline, consent ledger and preference page, segments and lifecycle, the send gate every message passes, templates and senders (email, DLT SMS, WhatsApp Cloud), campaigns, journeys, feedback, tickets, WhatsApp inbox, voucher holds, referrals, clienteling, and the business-buyer pipeline; customer analytics and CRM reports; Meta ad accounts and their nightly ad results (ask 486).",
       "match": [
         "engines/quote_expiry.go",
         "engines/loyalty*.go",
@@ -907,6 +907,7 @@
         "engines/crm_*.go",
         "engines/voucher_rules.go",
         "internal/server/handlers_crm_platform.go",
+        "internal/server/handlers_crm_meta_ads.go",
         "public/crm.css",
         "public/p/*",
         "public/f/*",

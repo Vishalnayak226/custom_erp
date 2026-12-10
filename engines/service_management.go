@@ -1,6 +1,7 @@
 package engines
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"wholeops_erp/db"
@@ -161,24 +162,50 @@ func ResolveServiceTicket(tenantID, ticketID, resolutionNotes string) error {
 // CloseServiceTicket moves Resolved -> Closed and, if the ticket references
 // a ServiceContract, consumes one visit from it - the entitlement is used
 // once the visit is genuinely done, not when it's merely logged.
-func CloseServiceTicket(tenantID, ticketID string) error {
+//
+// 495.24: the ticket, its contract's visit count and the close are one
+// transaction under the ticket's row lock, so two Closes at once use one visit.
+// actor (a user id) is named on both records' audit rows.
+func CloseServiceTicket(tenantID, ticketID, actor string) error {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return err
 	}
-	data, status, err := fetchServiceTicket(schema, ticketID)
+	tx, err := db.DB.Begin()
 	if err != nil {
 		return err
+	}
+	defer tx.Rollback()
+	if err := SetAuditActorTx(tx, actor); err != nil {
+		return err
+	}
+	var dataStr, status string
+	if err := tx.QueryRow(fmt.Sprintf(`SELECT data, status FROM %s.documents WHERE doctype = 'ServiceTicket' AND id = $1 FOR UPDATE`, schema), ticketID).
+		Scan(&dataStr, &status); err != nil {
+		return fmt.Errorf("service ticket not found: %v", err)
+	}
+	var data map[string]interface{}
+	if err := json.Unmarshal([]byte(dataStr), &data); err != nil {
+		return fmt.Errorf("service ticket %s has corrupt stored data: %v", ticketID, err)
 	}
 	if status != "Resolved" {
 		return fmt.Errorf("only a Resolved service ticket can be closed (current status: %s)", status)
 	}
 	if contractID, _ := data["service_contract_id"].(string); contractID != "" {
-		if err := ConsumeServiceContractVisit(tenantID, contractID); err != nil {
+		if err := consumeServiceContractVisitTx(tx, schema, contractID, actor); err != nil {
 			LogSystemError(tenantID, "", "ERROR", "CloseServiceTicket", fmt.Sprintf("ticket %s closed but its contract %s visit could not be consumed: %v", ticketID, contractID, err), "")
 		}
 	}
-	return updateServiceTicket(schema, ticketID, "Closed", data)
+	data["status"] = "Closed"
+	marshaled, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(fmt.Sprintf(`UPDATE %s.documents SET data = $1, status = 'Closed', updated_at = CURRENT_TIMESTAMP WHERE doctype = 'ServiceTicket' AND id = $2`, schema),
+		marshaled, ticketID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // CancelServiceTicket refuses to cancel an already-terminal ticket and
@@ -233,13 +260,36 @@ func ValidateServiceContractDocument(tenantID string, payload map[string]interfa
 // contract's entitlement is exhausted - the caller (CloseServiceTicket)
 // logs rather than fails the ticket close on this error, since the visit
 // physically happened regardless of what the contract's own counter says.
-func ConsumeServiceContractVisit(tenantID, contractID string) error {
+func ConsumeServiceContractVisit(tenantID, contractID, actor string) error {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return err
 	}
-	data, status, err := fetchDocData(tenantID, "ServiceContract", contractID)
+	tx, err := db.DB.Begin()
 	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := consumeServiceContractVisitTx(tx, schema, contractID, actor); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// consumeServiceContractVisitTx (495.24) counts the visit under the
+// contract's row lock: two tickets closing at once on one contract both
+// read the same count and wrote the same +1 before, losing a visit.
+func consumeServiceContractVisitTx(tx *sql.Tx, schema, contractID, actor string) error {
+	if err := SetAuditActorTx(tx, actor); err != nil {
+		return err
+	}
+	var dataStr, status string
+	if err := tx.QueryRow(fmt.Sprintf(`SELECT data, status FROM %s.documents WHERE doctype = 'ServiceContract' AND id = $1 FOR UPDATE`, schema), contractID).
+		Scan(&dataStr, &status); err != nil {
+		return fmt.Errorf("service contract %s not found: %v", contractID, err)
+	}
+	var data map[string]interface{}
+	if err := json.Unmarshal([]byte(dataStr), &data); err != nil {
 		return err
 	}
 	if status != "Active" {
@@ -255,7 +305,7 @@ func ConsumeServiceContractVisit(tenantID, contractID string) error {
 	if err != nil {
 		return err
 	}
-	_, err = db.DB.Exec(fmt.Sprintf(
+	_, err = tx.Exec(fmt.Sprintf(
 		`UPDATE %s.documents SET data = $1, updated_at = CURRENT_TIMESTAMP WHERE doctype = 'ServiceContract' AND id = $2`, schema),
 		marshaled, contractID)
 	return err

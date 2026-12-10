@@ -623,7 +623,7 @@ func crmSendSMS(ctx context.Context, s *crmSenderRow, d crmDispatch) (crmProvide
 
 func crmSendWhatsApp(ctx context.Context, s *crmSenderRow, d crmDispatch) (crmProviderResult, error) {
 	base := strings.TrimRight(firstNonEmpty(s.cfg("graph_base"), "https://graph.facebook.com"), "/")
-	ver := firstNonEmpty(s.cfg("api_version"), "v21.0")
+	ver := firstNonEmpty(s.cfg("api_version"), MetaGraphVersion) // 486.10
 	endpoint := fmt.Sprintf("%s/%s/%s/messages", base, ver, url.PathEscape(s.cfg("phone_number_id")))
 	msg := map[string]interface{}{"messaging_product": "whatsapp", "recipient_type": "individual", "to": strings.TrimPrefix(d.To, "+"),
 		"biz_opaque_callback_data": d.SendID}
@@ -703,7 +703,7 @@ func SyncCRMWhatsAppTemplate(tenantID, templateID string) (*CRMTemplate, error) 
 		return nil, crmErr(CRMCodeSender, "%s, so WhatsApp cannot be asked", reason)
 	}
 	base := strings.TrimRight(firstNonEmpty(s.cfg("graph_base"), "https://graph.facebook.com"), "/")
-	endpoint := fmt.Sprintf("%s/%s/%s/message_templates?name=%s", base, firstNonEmpty(s.cfg("api_version"), "v21.0"),
+	endpoint := fmt.Sprintf("%s/%s/%s/message_templates?name=%s", base, firstNonEmpty(s.cfg("api_version"), MetaGraphVersion),
 		url.PathEscape(s.cfg("waba_id")), url.QueryEscape(t.Current.WATemplateName))
 	req, _ := http.NewRequest(http.MethodGet, endpoint, nil)
 	req.Header.Set("Authorization", "Bearer "+s.secret["access_token"])

@@ -56,6 +56,7 @@ var portableExcluded = map[string]string{
 	"api_oauth_tokens":         "secret: re-issue in the new client",
 	"channel_credentials":      "secret: re-enter in the new client",
 	"clevertap_credentials":    "secret: re-enter in the new client",
+	"meta_ad_accounts":         "secret: re-enter in the new client", // 486.1
 	"ai_access_clients":        "secret: re-issue in the new client",
 	"api_idempotency_keys":     "transient: replay protection of the old client",
 	"api_request_log":          "transient: request log of the old client",
@@ -656,10 +657,7 @@ func ImportTenantPortable(dir, newTenantID, newSchema, actor, reason string) (*P
 }
 
 func portableRemoveClient(tenantID, schema string) {
-	_, _ = db.DB.Exec(`DROP SCHEMA IF EXISTS ` + portableQuote(schema) + ` CASCADE`)
-	_, _ = db.DB.Exec(`DELETE FROM public.tenants WHERE tenant_id = $1`, tenantID)
-	_, _ = db.DB.Exec(`DELETE FROM public.tenant_lifecycle_events WHERE tenant_id = $1`, tenantID)
-	InvalidateTenantLifecycleCache(tenantID)
+	_ = dropClientSchemaAndRow(tenantID, schema, true) // 496.13: in one transaction
 }
 
 // portableSchemaShape maps table -> columns (including generated) of a schema.

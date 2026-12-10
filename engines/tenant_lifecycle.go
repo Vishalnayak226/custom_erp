@@ -810,6 +810,47 @@ func validSQLIdentifier(name string) bool {
 	return true
 }
 
+// dropClientSchemaAndRow removes a client's schema and its registry row in one
+// transaction (496.13), as PurgeTenant does. Done as separate statements
+// (sandbox delete, synthetic delete, a failed import's cleanup), a failure or
+// a crash between them left a registered client with no schema, and every
+// later -migrate run stopped on it. withEvents also deletes the client's
+// lifecycle events: a sandbox or a failed import keeps no history.
+func dropClientSchemaAndRow(tenantID, schema string, withEvents bool) error {
+	if !validSQLIdentifier(schema) || schema == "tenant_default" {
+		return fmt.Errorf("refused: unusable client schema name %q", schema)
+	}
+	tx, err := db.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DROP SCHEMA IF EXISTS ` + schema + ` CASCADE`); err != nil {
+		return err
+	}
+	if withEvents {
+		if _, err := tx.Exec(`DELETE FROM public.tenant_lifecycle_events WHERE tenant_id = $1`, tenantID); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(`DELETE FROM public.tenants WHERE tenant_id = $1`, tenantID); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	InvalidateTenantLifecycleCache(tenantID)
+	return nil
+}
+
+// registeredClientsWithSchemaSQL lists one tenant id per client schema that
+// exists (496.13). A loop over every client reads this instead of the bare
+// registry, so a client registered without its schema - debris of an
+// interrupted removal - is passed over rather than stopping the loop.
+const registeredClientsWithSchemaSQL = `SELECT MIN(t.tenant_id) FROM public.tenants t
+	JOIN pg_namespace n ON n.nspname = t.schema_name
+	GROUP BY t.schema_name ORDER BY 1`
+
 // PurgeTenant permanently destroys a tenant. Every precondition below is a
 // refusal, not a warning, and each refusal is itself recorded:
 //

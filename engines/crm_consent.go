@@ -49,6 +49,7 @@ var crmConsentSources = map[string]string{
 	"bounce":          "The address bounced or complained",
 	"legacy":          "Carried in from the customer record",
 	"shopify":         "The web shop",
+	"meta_lead_form":  "The customer, on a Meta lead form", // 486.4
 	"merge":           "Moved from a merged duplicate",
 }
 
@@ -843,6 +844,8 @@ func CRMErasedContactBlocked(tenantID, phone, email string) (bool, error) {
 type CRMCustomerSave struct {
 	tenantID, actor, source string
 	changes                 []CRMConsentInput
+	tillStore               string // 486.11: + New Customer at the till, and its store
+	atTill                  bool
 }
 
 // PrepareCRMCustomerSave runs before the write. source is "form" for the
@@ -861,8 +864,13 @@ func PrepareCRMCustomerSave(tenantID, doctype, role string, isCreate bool, prior
 			return nil, crmErr(CRMCodeErased, "this phone number or email belonged to a customer who asked to be erased, so it cannot be added again")
 		}
 	}
+	// 486.11: the till's + New Customer says so; never kept on the record.
+	atTill := isCreate && strField(payload, "_made_at") == "till"
+	tillStore := strings.TrimSpace(strField(payload, "_made_at_store"))
+	delete(payload, "_made_at")
+	delete(payload, "_made_at_store")
 	crmStampProfileSources(prior, payload, source, actor)
-	save := &CRMCustomerSave{tenantID: tenantID, actor: actor, source: source}
+	save := &CRMCustomerSave{tenantID: tenantID, actor: actor, source: source, atTill: atTill, tillStore: tillStore}
 	for _, ch := range crmChannels {
 		f := crmConsentTick(ch)
 		if _, present := payload[f]; !present {
@@ -895,6 +903,9 @@ func (s *CRMCustomerSave) Commit(customerID string, isCreate bool) {
 	if isCreate {
 		if schema, err := crmSchema(s.tenantID); err == nil {
 			_ = RecordCRMEvent(schema, customerID, CRMEventCustomerCreated, customerID, nil)
+			if s.atTill {
+				recordStoreFirstTouch(schema, customerID, s.tillStore) // 486.11
+			}
 		}
 	}
 }

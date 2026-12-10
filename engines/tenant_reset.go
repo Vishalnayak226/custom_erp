@@ -188,6 +188,7 @@ var tenantResetClear = map[string]string{
 	"crm_customer_notes":           "CRM customer notes",
 	"crm_events":                   "CRM events",
 	"crm_feedback":                 "CRM feedback",
+	"crm_first_touch":              "CRM first-touch sources", // 486.11
 	"crm_forecast_snapshots":       "CRM forecast snapshots",
 	"crm_hold_requests":            "CRM hold requests",
 	"crm_journey_runs":             "CRM journey runs",
@@ -195,6 +196,7 @@ var tenantResetClear = map[string]string{
 	"crm_journeys":                 "CRM journeys",
 	"crm_lead_rules":               "CRM lead assignment rules",
 	"crm_leads":                    "CRM leads",
+	"crm_lead_ads":                 "CRM leads from Meta lead forms", // 486.4
 	"crm_lifecycle_versions":       "CRM lifecycle thresholds (back to the defaults)",
 	"crm_opportunities":            "CRM deals",
 	"crm_opportunity_history":      "CRM deal history",
@@ -207,6 +209,8 @@ var tenantResetClear = map[string]string{
 	"crm_segment_versions":         "CRM segments",
 	"crm_segments":                 "CRM segments",
 	"crm_senders":                  "CRM message senders (connections)",
+	"meta_ad_accounts":             "Meta ad account connections", // 486.1
+	"meta_ad_insights":             "Meta ad results",             // 486.2
 	"crm_sends":                    "CRM messages",
 	"crm_static_list_members":      "CRM uploaded lists",
 	"crm_static_lists":             "CRM uploaded lists",

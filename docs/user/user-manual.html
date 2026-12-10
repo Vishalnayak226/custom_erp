@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>User manual</title><style>:root{color-scheme:light dark}body{font:1rem/1.6 system-ui,sans-serif;max-width:72rem;margin:auto;padding:1.5rem;overflow-wrap:anywhere}a{text-underline-offset:.18em}a:focus-visible{outline:3px solid currentColor;outline-offset:3px}.skip{display:block}table{border-collapse:collapse;display:block;overflow-x:auto}td,th{border:1px solid #888;padding:.45rem;text-align:left}pre{overflow:auto;padding:1rem;border:1px solid #888}img{max-width:100%;height:auto}article{margin-block:3rem;border-top:2px solid #888;padding-top:1rem}.provenance{font-size:.9rem}blockquote{border-left:3px solid #888;margin-left:0;padding-left:1rem}@media print{body{font-size:10pt;color:#000;background:#fff}article{break-before:page}h2,h3,h4{break-after:avoid}table{display:table;font-size:9pt}pre{white-space:pre-wrap;overflow-wrap:anywhere}.skip,.kb-anchor{display:none}a{color:inherit}}</style></head><body>
 <a class="skip" href="#manual-content">Skip to topics</a><header><h1>User manual</h1>
-<p>Audience: cashier, store manager and warehouse operator. Content owner: documentation-maintainer. Source release: 0.40.0.</p>
+<p>Audience: cashier, store manager and warehouse operator. Content owner: documentation-maintainer. Source release: 0.41.0.</p>
 <p><strong>Draft reading and print edition.</strong> Generated from canonical Knowledge Center topics. Individual source verification dates are retained; generation does not establish release acceptance. Check the <a href="../generated/capability-catalog.md">capability catalog</a> for configuration limits. Some linked references require the repository or the signed-in Knowledge Center.</p></header>
 <nav aria-label="Manual contents"><h2>Contents</h2><ol>
 <li><a href="#topic-what-is-this-system">What this system is</a></li>
@@ -567,7 +567,7 @@
 <p><strong>Rate limit.</strong> A cap on how fast requests of some kind are accepted. Five failed sign-ins in a minute is a rate limit, not a lockout; a minute&#39;s wait clears it.</p>
 <p><strong>API key.</strong> A credential issued to an integration rather than a person. It carries explicit scopes, can be rotated and revoked, and is shown in full exactly once.</p>
 </article>
-<article id="topic-appointment-calendar"><p class="provenance"><a href="../kb/module-handbooks/appointment-calendar.md">Canonical topic</a> · Source last verified: 2026-09-09</p>
+<article id="topic-appointment-calendar"><p class="provenance"><a href="../kb/module-handbooks/appointment-calendar.md">Canonical topic</a> · Source last verified: 2026-12-09</p>
 <h2 id="appointment-calendar--dock-appointments">Dock appointments <a class="kb-anchor" href="#appointment-calendar--dock-appointments" aria-label="Copy link to this section">#</a></h2>
 <p>Use <strong>Appointment Calendar</strong> to schedule inbound or outbound work at a dock door.</p>
 <h3 id="appointment-calendar--schedule-an-appointment">Schedule an appointment <a class="kb-anchor" href="#appointment-calendar--schedule-an-appointment" aria-label="Copy link to this section">#</a></h3>
@@ -583,7 +583,7 @@
 <p>The calendar is a plan. Physical arrival and movement belong on the <a href="#topic-yard-board">Yard Board</a>; a saved appointment alone is not a check-in or goods receipt.</p>
 <p>These steps were reviewed against the current screen source. Customer role, device and business acceptance remain release-review activities.</p>
 </article>
-<article id="topic-yard-board"><p class="provenance"><a href="../kb/module-handbooks/yard-board.md">Canonical topic</a> · Source last verified: 2026-09-09</p>
+<article id="topic-yard-board"><p class="provenance"><a href="../kb/module-handbooks/yard-board.md">Canonical topic</a> · Source last verified: 2026-12-09</p>
 <h2 id="yard-board--trailer-check-in-and-yard-movement">Trailer check-in and yard movement <a class="kb-anchor" href="#yard-board--trailer-check-in-and-yard-movement" aria-label="Copy link to this section">#</a></h2>
 <p>Use <strong>Yard Board</strong> when a trailer arrives, moves to a door or departs.</p>
 <h3 id="yard-board--receive-and-move-a-trailer">Receive and move a trailer <a class="kb-anchor" href="#yard-board--receive-and-move-a-trailer" aria-label="Copy link to this section">#</a></h3>
@@ -622,7 +622,7 @@
 <p>If the action is refused, review the item, location, available quantity and access scope. If the response is uncertain, inspect the existing hold before retrying. Escalate with the hold reference, error code and correlation ID; do not repeatedly submit the same quantity.</p>
 <p>These steps were reviewed against the current screen source. Customer role, device and business acceptance remain release-review activities.</p>
 </article>
-<article id="topic-sortation"><p class="provenance"><a href="../kb/module-handbooks/sortation.md">Canonical topic</a> · Source last verified: 2026-09-09</p>
+<article id="topic-sortation"><p class="provenance"><a href="../kb/module-handbooks/sortation.md">Canonical topic</a> · Source last verified: 2026-12-09</p>
 <h2 id="sortation--sort-orders-into-put-wall-slots">Sort orders into put-wall slots <a class="kb-anchor" href="#sortation--sort-orders-into-put-wall-slots" aria-label="Copy link to this section">#</a></h2>
 <p>Use <strong>Sortation / Put-Wall</strong> to assign an order to a slot and record the quantity placed there.</p>
 <h3 id="sortation--assign-and-fill-a-slot">Assign and fill a slot <a class="kb-anchor" href="#sortation--assign-and-fill-a-slot" aria-label="Copy link to this section">#</a></h3>
@@ -638,7 +638,7 @@
 <p>The screen accepts a quantity confirmation; it does not by itself prove each physical item was scanned correctly. Do not clear a slot while goods still belong to its previous order.</p>
 <p>These steps were reviewed against the current screen source. Customer role, device and business acceptance remain release-review activities.</p>
 </article>
-<article id="topic-loading-dock"><p class="provenance"><a href="../kb/module-handbooks/loading-dock.md">Canonical topic</a> · Source last verified: 2026-09-09</p>
+<article id="topic-loading-dock"><p class="provenance"><a href="../kb/module-handbooks/loading-dock.md">Canonical topic</a> · Source last verified: 2026-12-09</p>
 <h2 id="loading-dock--load-cartons-and-record-departure">Load cartons and record departure <a class="kb-anchor" href="#loading-dock--load-cartons-and-record-departure" aria-label="Copy link to this section">#</a></h2>
 <p>Use <strong>Loading</strong> after packing and staging are complete.</p>
 <h3 id="loading-dock--open-and-load">Open and load <a class="kb-anchor" href="#loading-dock--open-and-load" aria-label="Copy link to this section">#</a></h3>
@@ -654,7 +654,7 @@
 <p>A printed bill is a projection of the saved load and is not proof of physical delivery. Follow the approved carrier and site handoff process. <a href="#topic-yard-board">Yard Board</a> tracks the trailer separately.</p>
 <p>These steps were reviewed against the current screen source. Customer role, device and business acceptance remain release-review activities.</p>
 </article>
-<article id="topic-assets"><p class="provenance"><a href="../kb/module-handbooks/assets.md">Canonical topic</a> · Source last verified: 2026-09-09</p>
+<article id="topic-assets"><p class="provenance"><a href="../kb/module-handbooks/assets.md">Canonical topic</a> · Source last verified: 2026-12-09</p>
 <h2 id="assets--register-and-manage-fixed-assets">Register and manage fixed assets <a class="kb-anchor" href="#assets--register-and-manage-fixed-assets" aria-label="Copy link to this section">#</a></h2>
 <p>Use <strong>Fixed Assets</strong> to maintain asset records and review the calculated straight-line depreciation and net block.</p>
 <h3 id="assets--create-and-capitalize">Create and capitalize <a class="kb-anchor" href="#assets--create-and-capitalize" aria-label="Copy link to this section">#</a></h3>
@@ -670,7 +670,7 @@
 <p>If loading fails or a save is uncertain, reload before creating another asset. An empty register does not prove a record is absent if access or loading failed. Escalate discrepancies with the asset number and error reference; do not reuse an asset number to force another record.</p>
 <p>These steps were reviewed against the current screen source. Customer role, device and business acceptance remain release-review activities.</p>
 </article>
-<article id="topic-expenses"><p class="provenance"><a href="../kb/module-handbooks/expenses.md">Canonical topic</a> · Source last verified: 2026-09-09</p>
+<article id="topic-expenses"><p class="provenance"><a href="../kb/module-handbooks/expenses.md">Canonical topic</a> · Source last verified: 2026-12-09</p>
 <h2 id="expenses--submit-and-settle-an-expense-claim">Submit and settle an expense claim <a class="kb-anchor" href="#expenses--submit-and-settle-an-expense-claim" aria-label="Copy link to this section">#</a></h2>
 <p>Use <strong>Expenses</strong> to move a claim from Draft through approval, verification and payment. <strong>HRM → Home</strong> counts the claims, and their amount, waiting at each step.</p>
 <h3 id="expenses--submit-a-claim">Submit a claim <a class="kb-anchor" href="#expenses--submit-a-claim" aria-label="Copy link to this section">#</a></h3>

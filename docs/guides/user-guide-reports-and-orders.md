@@ -9,11 +9,11 @@ audience: [maintainers, documentation-maintainer]
 applies_to: source documentation; scoped release acceptance required
 authority: transition-copy
 confidentiality: internal
-last_verified: 2026-09-09
-review_by: 2026-10-09
+last_verified: 2026-12-09
+review_by: 2027-03-09
 supersedes: none
 superseded_by: none
-verification_scope: metadata and lifecycle classification; domain acceptance pending
+verification_scope: menu paths, setting and screen names, file references and links checked against the source on 2026-12-09 (ask 497, item 491.4); domain acceptance pending
 ---
 
 # User Guide: Reports and customer orders
@@ -461,6 +461,7 @@ Lines that need a look are listed first; the chips above the list count each sta
 Once an administrator has connected the shop (Admin Guide B.3.20), web-shop orders arrive by themselves, within moments, and are worked like any channel order — Pending Orders, Pick, Pack, Ship.
 
 - **What you see on the order:** the Shopify order number (#1001), the channel, each line at its price after discount (with the discount kept by kind: coupon, voucher, manual or offer, 346.7), the shipping charge (billed as a *Shipping charge* line at the order's GST rate, on the first package invoice only), the order discount, CGST / SGST / IGST as Shopify charged them, how it was paid (and whether it is **COD**), the customer — found by mobile number, or added if new — and the shipping state for GST. An order not yet paid (and not COD) waits on its payment.
+- **Where the buyer came from (486.3):** the order's **Came from** shows the ad or site that brought the buyer: the UTM source and medium (for example *facebook / paid*) with the campaign under it, else the referring site; point at it to see the landing page. It is kept from orders that arrive from now on, when Shopify knows it (a buyer who blocks tracking leaves nothing, and the order shows no **Came from**).
 - **Changed or cancelled in Shopify:** before picking starts the order here changes with it (lines, quantities, a cancellation). After picking starts nothing is changed for you: the order appears in **OMS → Channel changes** with what changed. Do it by hand — edit the lines, cancel, or return it once shipped — then click **Done** on that row.
 - **When you ship:** handing a task to the courier (or dispatching it) sends Shopify the fulfilment with its lines, the carrier and the tracking number, so the customer gets Shopify's shipping email; a part shipment sends only its lines. Cancelling the order here cancels it in Shopify; marking the shipment **RTO** tags the order in Shopify.
 - **Refunded in Shopify:** after the order was invoiced, a **Customer Return** is raised against the invoice for the refunded items — work it in Returns as usual. An order shipped in two parcels has a bill each; the return goes against the bill holding the refunded items, back into that bill's store, and shows in **POS → Sales History** as an online return (215.17). Shopify sending the same refund again changes nothing. Before shipping, the refund waits in **Channel changes**. A marketplace that sends no returns: take the parcel back at the till (§4.13).

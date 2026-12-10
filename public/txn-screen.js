@@ -100,6 +100,7 @@ function showPage(screenId, pane) {
   const screen = document.getElementById(screenId);
   if (!screen) return;
   lastPane[screenId] = pane;
+  if (!screen.dataset.landing) window.keepScreenTab(screenId, pane); // 493.1
   if (pageHandlers[screenId]) { pageHandlers[screenId](pane); return; }
   const panes = [...screen.querySelectorAll(':scope > [data-pane]')];
   panes.forEach(p => p.classList.toggle('hidden', p.dataset.pane !== pane));
@@ -175,12 +176,16 @@ export function txnDone(screenId) {
 }
 
 // txnRestorePane puts a re-rendered screen on its page: a paged screen on the
-// page its history entry names; others back on the pane they were showing (a
-// Return done on POS's Return tab stays there).
+// page its history entry names; others on the tab their history entry names -
+// so a reload keeps it (493.1) - else the pane they were showing (a Return
+// done on POS's Return tab stays there). A tab the screen no longer has is skipped.
 export function txnRestorePane(screenId) {
   const screen = document.getElementById(screenId);
-  if (screen && screen.dataset.landing) showPage(screenId, txnPageOf(screenId, screen.dataset.landing));
-  else if (lastPane[screenId]) showPage(screenId, lastPane[screenId]);
+  if (!screen) return;
+  if (screen.dataset.landing) { showPage(screenId, txnPageOf(screenId, screen.dataset.landing)); return; }
+  const panes = [...screen.querySelectorAll(':scope > [data-pane]')].map(p => p.dataset.pane);
+  const pane = window.screenTab(screenId, lastPane[screenId] || '', panes);
+  if (pane) showPage(screenId, pane);
 }
 
 // txnPageTitle is a paged screen's title: on the list, its name and how many

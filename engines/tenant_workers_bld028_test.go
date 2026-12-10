@@ -36,18 +36,23 @@ func TestBLD028WorkersServeOnlyOperationalTenants(t *testing.T) {
 		{"bld028f" + suffix, "active", "NOW() + INTERVAL '7 days'", true},
 		{"bld028d" + suffix, "deprovision_requested", "NULL", false},
 	}
+	defer func() {
+		for _, r := range rows {
+			db.DB.Exec(`DELETE FROM public.tenants WHERE tenant_id = $1`, r.id)
+			db.DB.Exec(`DROP SCHEMA IF EXISTS tenant_` + r.id + ` CASCADE`)
+		}
+	}()
 	for _, r := range rows {
-		// Registry rows only: the lists read public.tenants, not the schema.
+		// The lists read public.tenants, and since 496.13 only rows whose
+		// schema exists, so each row gets an empty schema.
+		if _, err := db.DB.Exec(`CREATE SCHEMA IF NOT EXISTS tenant_` + r.id); err != nil {
+			t.Fatalf("schema %s: %v", r.id, err)
+		}
 		if _, err := db.DB.Exec(fmt.Sprintf(`INSERT INTO public.tenants (tenant_id, name, schema_name, lifecycle_status, trial_ends_at)
 			VALUES ($1, $1, $2, $3, %s)`, r.trialEnds), r.id, "tenant_"+r.id, r.status); err != nil {
 			t.Fatalf("insert %s: %v", r.id, err)
 		}
 	}
-	defer func() {
-		for _, r := range rows {
-			db.DB.Exec(`DELETE FROM public.tenants WHERE tenant_id = $1`, r.id)
-		}
-	}()
 
 	toSet := func(list []string, err error) map[string]bool {
 		t.Helper()

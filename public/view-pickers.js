@@ -591,7 +591,7 @@ const CUSTOMER_FORM_SKIP = new Set(['id', 'code', 'status', 'loyalty_points', 'l
 
 // seed (ask 215.2): values for fields still blank on the record, such as the
 // GSTIN and address a B2B bill at the till was given.
-async function openCustomerForm({ id = '', phone = '', name = '', title = '', need = '', till = false, saveLabel = '', seed = {} } = {}) {
+async function openCustomerForm({ id = '', phone = '', name = '', title = '', need = '', till = false, store = '', saveLabel = '', seed = {} } = {}) {
   let doc = {};
   if (id) {
     const res = await apiFetch(`/api/v1/doc/Customer/${encodeURIComponent(id)}`);
@@ -720,6 +720,8 @@ async function openCustomerForm({ id = '', phone = '', name = '', title = '', ne
         consent.forEach(n => { body[n] = form.elements[n].checked; });
         if (walkIn) ['walk_in', 'walk_in_store', 'id', 'code'].forEach(k => delete body[k]);
         const codeFormat = isNew ? readMasterCodeFormat(form) : null;
+        // 486.11: a customer made at the till keeps the store as where they first came from.
+        if (till) { body._made_at = 'till'; if (store) body._made_at_store = store; }
         if (codeFormat) body._code_format = codeFormat;
         const res = await apiFetch(editing ? `/api/v1/doc/Customer/${encodeURIComponent(id)}` : '/api/v1/doc/Customer', {
           method: 'POST', body: JSON.stringify(body)
@@ -1549,6 +1551,9 @@ const fieldSuggestSources = {
   report: async () => ((await (await loadViewModule('./shortcuts.js')).loadReportCatalog()) || [])
     .map(r => ({ value: r.id, label: [r.number, r.label || r.id].filter(Boolean).join(' ') })), // as the reports screen shows it, so "12" finds R12xx
   user: async () => {
+    // 496.20: only a full-access role may read the users list; for anyone
+    // else ask nothing, rather than leave a 403 in the console.
+    if (!state.permissions.isAdmin) return [];
     const res = await apiFetch('/api/v1/admin/users');
     const users = res && res.ok ? await res.json() : [];
     return (Array.isArray(users) ? users : []).map(u => u.username).filter(Boolean);

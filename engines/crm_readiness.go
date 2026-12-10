@@ -131,7 +131,7 @@ func TestCRMSender(ctx context.Context, tenantID, senderID, to string) (*CRMSend
 	switch s.Provider {
 	case CRMProviderWhatsApp:
 		base := strings.TrimRight(firstNonEmpty(s.cfg("graph_base"), "https://graph.facebook.com"), "/")
-		ver := firstNonEmpty(s.cfg("api_version"), "v19.0")
+		ver := firstNonEmpty(s.cfg("api_version"), MetaGraphVersion) // 486.10
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/%s/%s?fields=display_phone_number,verified_name", base, ver, url.PathEscape(s.cfg("phone_number_id"))), nil)
 		if err != nil {
 			return nil, err

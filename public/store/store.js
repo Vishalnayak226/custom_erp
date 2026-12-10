@@ -450,6 +450,22 @@
     { route: 'inspect', label: 'Inspect', icon: 'check', later: true },
   ];
 
+  // 484.4: the company's modules, read once a sign-in, so Home asks for a
+  // tile's data only when its module is on. An off module answered with a
+  // refusal that wrote a High row to the client's log on every Home.
+  let modulesOn = null;
+  let modulesToken = '';
+  async function moduleOn(key) {
+    const token = ls.get('erp_token') || '';
+    if (!modulesOn || modulesToken !== token) {
+      try {
+        modulesOn = new Set((await api('/api/v1/me/modules')).enabled_modules || []);
+        modulesToken = token;
+      } catch (_) { return true; } // unread: ask, as before
+    }
+    return modulesOn.has(key);
+  }
+
   async function renderHome() {
     setBar('Store', false);
     main.innerHTML = `
@@ -474,12 +490,14 @@
       }
     } catch (_) { /* the tile still opens the list, which shows the error */ }
     try { // 148.33: the Inspect tile shows only while inspection by rule is on
+      if (!await moduleOn('quality')) throw 0;
       const r = await api('/api/v1/store-app/inspections');
       const tile = main.querySelector('[data-later]');
       if (tile) { tile.hidden = false; if ((r.lots || []).length) tile.insertAdjacentHTML('beforeend', `<span class="badge">${r.lots.length}</span>`); }
     } catch (_) { /* off or unreachable: no tile */ }
     // 148.30: a salesman's own earnings tile - only when the module is on and the login is a salesman.
     try {
+      if (!await moduleOn('sales_incentives')) throw 0;
       const e = await api('/api/v1/store-app/earnings');
       const tiles = main.querySelector('.tiles');
       if (e.linked && tiles && routeName() === 'home') tiles.insertAdjacentHTML('beforeend', `<a class="tile" href="#/earnings">${ICON.today}<span>My earnings</span></a>`);
@@ -1140,7 +1158,7 @@
     inspect: 'store-inspect.js',
   };
   const loadedModules = {};
-  const loadModule = (file) => loadedModules[file] || (loadedModules[file] = import(`./${file}?v=7`).catch((e) => { delete loadedModules[file]; throw e; }));
+  const loadModule = (file) => loadedModules[file] || (loadedModules[file] = import(`./${file}?v=8`).catch((e) => { delete loadedModules[file]; throw e; }));
 
   // ctx is what a module may use of the shell.
   const ctx = {

@@ -829,11 +829,5 @@ func DeleteSyntheticTenant(tenantID string) error {
 	if !sandbox || !strings.HasPrefix(schema, "tenant_") {
 		return fmt.Errorf("%s is not a synthetic sandbox tenant", tenantID)
 	}
-	if _, err := db.DB.Exec(`DROP SCHEMA IF EXISTS ` + schema + ` CASCADE`); err != nil {
-		return err
-	}
-	_, _ = db.DB.Exec(`DELETE FROM public.tenant_lifecycle_events WHERE tenant_id = $1`, tenantID)
-	_, err := db.DB.Exec(`DELETE FROM public.tenants WHERE tenant_id = $1`, tenantID)
-	InvalidateTenantLifecycleCache(tenantID)
-	return err
+	return dropClientSchemaAndRow(tenantID, schema, true) // 496.13: in one transaction
 }

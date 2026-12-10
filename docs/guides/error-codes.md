@@ -9,7 +9,7 @@
 
 Every error dialog in the app shows a code like `GLOBAL-0001`. Look it up here.
 
-There are **1080** codes. Each row says what the user is shown, what to do about
+There are **1081** codes. Each row says what the user is shown, what to do about
 it, and how serious it is.
 
 **How to read an error dialog** - it has up to three lines: the *headline* (the
@@ -36,6 +36,7 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 - [CRM / Lists](#crm--lists) - 1 codes
 - [CRM / Loyalty](#crm--loyalty) - 2 codes
 - [CRM / Messages](#crm--messages) - 1 codes
+- [CRM / Meta Ads](#crm--meta-ads) - 1 codes
 - [CRM / Pipeline](#crm--pipeline) - 3 codes
 - [CRM / Privacy](#crm--privacy) - 1 codes
 - [CRM / Referrals](#crm--referrals) - 1 codes
@@ -263,6 +264,12 @@ fix. See the [user guide, §12](user-guide-store-app-and-help.md#12-if-you-get-l
 | Code | When it happens | What you see | What to do | Severity | HTTP |
 |---|---|---|---|---|---|
 | `CRMPLT-1113` | Message not sent or not valid (no text, no template, refused by the send rules) | This message can't be sent. | Read the reason in the detail. Outside WhatsApp's 24-hour reply window, choose a template. | Low | 422 |
+
+## CRM / Meta Ads
+
+| Code | When it happens | What you see | What to do | Severity | HTTP |
+|---|---|---|---|---|---|
+| `CRMPLT-1135` | Meta ad account refused or not working (ad account or Page ID not a number, no access token, account already connected, Meta refused the token, or the database update for Meta ads has not run) | The Meta ad account cannot be used as it is. | Use the numbers Ads Manager and the Page show, paste the system user's access token, then press Test and fix what it lists. | Medium | 422 |
 
 ## CRM / Pipeline
 

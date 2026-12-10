@@ -9,11 +9,11 @@ audience: [maintainers, documentation-maintainer]
 applies_to: source documentation; scoped release acceptance required
 authority: transition-copy
 confidentiality: internal
-last_verified: 2026-09-09
-review_by: 2026-10-09
+last_verified: 2026-12-09
+review_by: 2027-03-09
 supersedes: none
 superseded_by: none
-verification_scope: metadata and lifecycle classification; domain acceptance pending
+verification_scope: menu paths, setting and screen names, file references and links checked against the source on 2026-12-09 (ask 497, item 491.4); domain acceptance pending
 ---
 
 # Admin Guide: Finance, integrations and go-live
@@ -233,7 +233,7 @@ Every check shows **Pass**, **Fail**, **Not evidenced**, **Waived** or **Not app
 
 **Who owns what.** The ERP owns products, prices and stock; Shopify owns online orders and their payments. A price or stock figure changed in Shopify admin is overwritten at the next send (the sync log says so). Shopify POS is not used — the ERP's own POS bills the stores.
 
-**1. In Shopify** (381.2). Make the app in the **Dev Dashboard** (`dev.shopify.com`; a shop's own "Develop apps" closed on 1 January 2026), signed in to the organisation that owns the client's shop. **Apps → Create app**, give it a name. **Versions → Create a version**: the App URL can stay `https://example.com` (the ERP never opens it); leave **Embed app in Shopify admin** and **Use legacy install flow** off; under **Scopes** enter `read_products,write_products,read_inventory,write_inventory,read_locations,read_orders,write_orders,read_customers,write_merchant_managed_fulfillment_orders,write_publications`, and `read_shopify_payments_payouts` if the store uses Shopify Payments, and `write_locations` if the ERP is to make the shop's locations (407.2), and `write_customers,write_discounts` if CRM sends its segments and coupon codes (412.1); **Release**. Then **Install app**, pick the shop and approve it on Shopify's own permission page (landing on example.com means it did not finish: the version had no scopes or used the legacy install flow). From the app's **Settings** copy the **Client ID** and **Client secret**. The ERP turns them into a 24-hour token and renews it itself. An app made in another organisation is refused by Shopify. Set the store currency to INR before the first publish: the ERP sends rupee prices, and a new development store starts in US dollars.
+**1. In Shopify** (381.2). Make the app in the **Dev Dashboard** (`dev.shopify.com`; a shop's own "Develop apps" closed on 1 January 2026), signed in to the organisation that owns the client's shop. **Apps → Create app**, give it a name. **Versions → Create a version**: the App URL can stay `https://example.com` (the ERP never opens it); leave **Embed app in Shopify admin** and **Use legacy install flow** off; under **Scopes** enter `read_products,write_products,read_inventory,write_inventory,read_locations,read_orders,write_orders,read_customers,write_merchant_managed_fulfillment_orders,write_publications`, and `read_shopify_payments_payouts` if the store uses Shopify Payments, and `write_locations` if the ERP is to make the shop's locations (407.2), and `write_customers,write_discounts` if CRM sends its segments and coupon codes (412.1); **Release**. Then **Install app**, pick the shop and approve it on Shopify's own permission page (landing on example.com means it did not finish: the version had no scopes or used the legacy install flow). From the app's **Settings** copy the **Client ID** and **Client secret**. The ERP turns them into a 24-hour token and renews it itself. An app made in another organisation is refused by Shopify. Set the store currency to INR before the first publish: the ERP sends rupee prices, and a new development store starts in US dollars. Where a web buyer came from (UTM tags, referrer, landing page; 486.3) needs no further scope: `read_orders` covers it.
 
 **2. In the ERP:** Setup ▸ PIM ▸ **Channel** (Setup ▸ OMS ▸ **Channel** on an account without PIM, Setup ▸ CRM ▸ **Channel** with CRM alone; 386.3) → **+ New** (Platform **Shopify**, Channel Type **Website**, Status **Active**) → save. Its row now has a **Shopify** button, which opens the channel's Shopify page:
 
@@ -345,7 +345,7 @@ How staff use the CRM is in USER_GUIDE §9D. This section covers what an adminis
 |---|---|---|
 | Email | **Mail account (SMTP)** | mail server and port (blank = this server's mail settings), user name, password, From address and name, reply-to. Offers carry `List-Unsubscribe` headers and a preferences footer. |
 | SMS | **DLT SMS gateway (HTTP)** | the gateway's send URL and parameter names, the DLT sender header, the principal entity ID, and the API key. Each SMS template needs its DLT template ID, and its text must match the registered one. The **Report** parameters map the gateway's delivery reports. |
-| WhatsApp | **WhatsApp Business Cloud API** | phone number ID, business account ID, API version, a verify token you choose, the access token and the **app secret** (callbacks are refused without it). Offers and first messages need templates approved in WhatsApp Manager (Templates → **Check approval with WhatsApp**). |
+| WhatsApp | **WhatsApp Business Cloud API** | phone number ID, business account ID, API version (blank = the current Meta version, v26.0; 486.10), a verify token you choose, the access token and the **app secret** (callbacks are refused without it). Offers and first messages need templates approved in WhatsApp Manager (Templates → **Check approval with WhatsApp**). |
 | any | **Your own gateway (webhook)** | an https URL that receives each message as signed JSON. |
 | any | **Test only - nothing leaves** | for trials: `accept`, `deliver`, `reject` or `timeout`. |
 
@@ -388,6 +388,8 @@ After saving, the sender shows its **Callback URL** (`…/api/v1/crm/hooks/<kind
 **Under 18 (471.2).** A customer whose date of birth makes them under 18 that day gets no offer, whatever their consent says. This covers CRM campaigns and journeys and the Loyalty birthday and lapsed campaigns. Messages logs the skip as *UNDER_18*, and campaign counts and the **Reachable** tiles leave them out. Bills, order updates and one-time codes still go. A blank or unreadable date counts as an adult. Nothing on the record changes, so offers start again when the customer turns 18.
 
 **5. What runs by itself.** The send worker runs every 20 seconds: it starts approved campaigns, moves journeys on, sends queued messages, marks unanswered sends *Unknown*, and raises the ops alert (hourly at most) for stuck journeys, unknown outcomes, provider failures and budgets used up. Each night it deletes message records past their retention.
+
+**6. Meta Ads (CRM → Meta Ads; administrators only; 486.1-486.4).** Connecting Meta ad accounts and their lead forms is in [B.3.21a Meta Ads](admin-guide-meta-ads.md#b321a-meta-ads--ad-results-and-lead-forms-ask-486).
 
 #### B.3.23 Credit control on the order (Stage 148.3)
 

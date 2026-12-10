@@ -36,15 +36,20 @@ foreach ($pkg in @(@($guards.Keys) + @($Also.Keys) | Select-Object -Unique)) {
         $cur = if ($cur) { "$cur|$n" } else { $n }
     }
     if ($cur) { $parts.Add($cur) }
+    # 489.3: 60 minutes a part, not 20. A release that touches most test files (ask 480
+    # renamed the module in every one) makes nearly the whole engines suite "changed",
+    # and one part of it ran past 20 minutes on this laptop: the run panicked, and the
+    # tests after that point never ran. The whole engines suite needs about 70 minutes here.
+    $partTimeout = '60m'
     $out = [System.Collections.Generic.List[string]]::new(); $code = 0
     foreach ($part in $parts) {
         $run = "^($part)$"
         if ($Exes.ContainsKey($pkg)) {
             Push-Location (Join-Path $Root $pkg)
-            try { $o = @(& $Exes[$pkg] '-test.count=1' '-test.v' '-test.timeout' '20m' '-test.run' $run 2>&1 | ForEach-Object { "$_" }) } finally { Pop-Location }
+            try { $o = @(& $Exes[$pkg] '-test.count=1' '-test.v' '-test.timeout' $partTimeout '-test.run' $run 2>&1 | ForEach-Object { "$_" }) } finally { Pop-Location }
         } else {
             Push-Location $Root
-            try { $o = @(& $Go test -count=1 -v -timeout 20m -run $run "./$pkg" 2>&1 | ForEach-Object { "$_" }) } finally { Pop-Location }
+            try { $o = @(& $Go test -count=1 -v -timeout $partTimeout -run $run "./$pkg" 2>&1 | ForEach-Object { "$_" }) } finally { Pop-Location }
         }
         if ($LASTEXITCODE -ne 0) { $code = $LASTEXITCODE }
         $out.AddRange([string[]]$o)

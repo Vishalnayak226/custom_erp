@@ -314,6 +314,13 @@ func publicAPIMiddleware(requiredScope string, next http.HandlerFunc) http.Handl
 					"This Idempotency-Key has already been used for a different request. Use a new key for a new request.")
 				record("idempotency_conflict")
 				return
+			case errors.Is(idemErr, engines.ErrIdempotencyOutcomeUnknown):
+				// 495.19: the server stopped under the first request; it is
+				// never run again by itself.
+				writeAPIErrorGeneric(rec, r, http.StatusConflict,
+					"The first request with this Idempotency-Key stopped before it answered, so whether it took effect is unknown. Check the record, then send the request again with a new key.")
+				record("idempotency_outcome_unknown")
+				return
 			case errors.Is(idemErr, engines.ErrIdempotencyInProgress):
 				rec.Header().Set("Retry-After", "1")
 				writeAPIErrorGeneric(rec, r, http.StatusConflict,

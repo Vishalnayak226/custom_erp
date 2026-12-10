@@ -7,8 +7,8 @@ import (
 
 // Stage 101.4.1 - ready-made journeys (the blueprint's J01-J08): welcome,
 // thank-you after the first bill, birthday, anniversary, points about to
-// expire, win-back, product arrived, a left web-shop cart, and the feedback
-// survey after a bill. "Add the ready-made journeys" creates each once, with
+// expire, win-back, product arrived, a left web-shop cart, the follow-up of
+// a Meta lead (486.5), and the feedback survey after a bill. "Add the ready-made journeys" creates each once, with
 // its own template (WhatsApp, editable), published but switched OFF - the
 // client turns on the ones it wants, after linking the WhatsApp template
 // name WhatsApp approved (or changing the channel).
@@ -83,6 +83,20 @@ var crmReadyJourneys = []crmReadyJourney{
 			return CRMJourneyDefinition{Trigger: CRMJourneyTrigger{Type: "event", Event: CRMEventCartAbandoned, StaleHours: 24}, PerCart: true,
 				Goal: &CRMJourneyGoal{Event: CRMEventCartPurchased}, CooldownDays: 1,
 				Steps: []CRMJourneyStep{{Type: "wait", Hours: 1}, {Type: "send", Channel: CRMChannelWhatsApp, TemplateID: t, Purpose: CRMPurposeMarketing}}}
+		}},
+	// 486.5: a WhatsApp within minutes (to a lead who ticked the form's consent
+	// box), a call task for the lead's owner when there is no reply in 2 hours;
+	// it ends when the lead is converted.
+	{Key: "meta_lead_followup", Name: "Meta lead follow-up", Description: "A WhatsApp within minutes of a Meta lead; a call task for its owner if no reply in 2 hours.",
+		Template: CRMTemplateInput{Name: "Thanks for your enquiry", Channel: CRMChannelWhatsApp, Purpose: CRMPurposeMarketing,
+			Body: "Hi {{customer.first_name|there}}, thank you for your interest in {{business.name|our store}}! We will call you shortly - reply here with any question. To stop: {{link.preferences}}"},
+		Def: func(t string) CRMJourneyDefinition {
+			return CRMJourneyDefinition{Trigger: CRMJourneyTrigger{Type: "event", Event: CRMEventLeadFromAd}, Goal: &CRMJourneyGoal{Event: CRMEventLeadConverted}, CooldownDays: 7,
+				Steps: []CRMJourneyStep{
+					{Type: "send", Channel: CRMChannelWhatsApp, TemplateID: t, Purpose: CRMPurposeMarketing},
+					{Type: "wait_event", Event: CRMEventMessageReply, Hours: 2, Yes: -1},
+					{Type: "task", Kind: "call", Title: "Call {{customer.first_name|the lead}} - Meta lead, no reply in 2 hours", Owner: "lead_owner", DueHours: 4},
+				}}
 		}},
 }
 

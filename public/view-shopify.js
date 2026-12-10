@@ -67,18 +67,18 @@ export async function renderShopifyPage(root, channel, from) {
       <div class="s-aad644">
         <div class="form-group"><label class="form-label" for="shp-domain">Shop address</label><input id="shp-domain" class="form-input s-a20ea0" placeholder="yourstore.myshopify.com" value="${esc(ov.shop_domain || '')}"></div>
         <div class="form-group"><label class="form-label" for="shp-client-id">Client ID</label><input id="shp-client-id" class="form-input s-30196d" autocomplete="off" value="${esc(ov.client_id || '')}"></div>
-        <div class="form-group"><label class="form-label" for="shp-client-secret">Client secret</label><input id="shp-client-secret" type="password" class="form-input s-0fac91" autocomplete="off" placeholder="${ov.client_secret_set ? 'saved - type to replace' : ''}"></div>
+        <div class="form-group"><label class="form-label" for="shp-client-secret">Client secret</label><input id="shp-client-secret" type="text" class="form-input secret-input s-0fac91" autocomplete="off" spellcheck="false" placeholder="${ov.client_secret_set ? 'saved - type to replace' : ''}"></div>
         <button type="button" class="btn btn-primary" id="shp-save-cred">Save</button>
         <button type="button" class="btn btn-outline" id="shp-check"${ov.credentials_set ? '' : ' disabled'}>Test connection</button>
         ${ov.credentials_set ? '<button type="button" class="btn btn-outline" id="shp-disconnect">Disconnect</button>' : ''}
       </div>
       <details${ov.access_token_set ? ' open' : ''}><summary>Fixed token (older app)</summary><div class="s-aad644">
-        <div class="form-group"><label class="form-label" for="shp-token">Admin API access token</label><input id="shp-token" type="password" class="form-input s-30196d" autocomplete="off" placeholder="${ov.access_token_set ? 'saved - type to replace' : 'shpat_...'}"></div>
-        <div class="form-group"><label class="form-label" for="shp-secret">Webhook secret</label><input id="shp-secret" type="password" class="form-input s-0fac91" autocomplete="off" placeholder="${ov.webhook_secret_set ? 'saved - type to replace' : 'API secret key'}"></div>
+        <div class="form-group"><label class="form-label" for="shp-token">Admin API access token</label><input id="shp-token" type="text" class="form-input secret-input s-30196d" autocomplete="off" spellcheck="false" placeholder="${ov.access_token_set ? 'saved - type to replace' : 'shpat_...'}"></div>
+        <div class="form-group"><label class="form-label" for="shp-secret">Webhook secret</label><input id="shp-secret" type="text" class="form-input secret-input s-0fac91" autocomplete="off" spellcheck="false" placeholder="${ov.webhook_secret_set ? 'saved - type to replace' : 'API secret key'}"></div>
       </div></details>
       ${held.length > 1 ? `<details${Object.keys(apps).length ? ' open' : ''}><summary>Own app per module</summary>${held.map(m => `<div class="s-aad644">
         <div class="form-group"><label class="form-label" for="shp-app-id-${m}">${SHP_MODULES[m]} client ID</label><input id="shp-app-id-${m}" data-shp-app="${m}" class="form-input s-30196d" autocomplete="off" placeholder="blank = the main app" value="${esc((apps[m] || {}).client_id || '')}"></div>
-        <div class="form-group"><label class="form-label" for="shp-app-secret-${m}">${SHP_MODULES[m]} client secret</label><input id="shp-app-secret-${m}" type="password" class="form-input s-0fac91" autocomplete="off" placeholder="${(apps[m] || {}).client_secret_set ? 'saved - type to replace' : ''}"></div>
+        <div class="form-group"><label class="form-label" for="shp-app-secret-${m}">${SHP_MODULES[m]} client secret</label><input id="shp-app-secret-${m}" type="text" class="form-input secret-input s-0fac91" autocomplete="off" spellcheck="false" placeholder="${(apps[m] || {}).client_secret_set ? 'saved - type to replace' : ''}"></div>
         ${apps[m] ? `<button type="button" class="btn btn-outline" data-shp-app-remove="${m}">Remove</button>` : ''}</div>`).join('')}</details>` : ''}
       ${ov.credentials_set ? `<div class="text-muted s-8a77e5">Owner ${esc((ov.credential || {}).owner || '—')} · Last used ${esc(shpWhen((ov.credential || {}).last_used_at))} · Expires ${(ov.credential || {}).expired ? '<span class="badge badge-danger">Expired</span>' : esc(shpWhen((ov.credential || {}).expires_at))}</div>` : ''}
       <div id="shp-check-out" class="s-d2c171">${s.shop ? `<span class="badge badge-success">Connected to ${esc(s.shop)}</span>` : ''}</div>

@@ -144,6 +144,7 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | CRM | `WKL` | Worklist |
 | CRM | `PIPE` | Pipeline |
 | CRM | `RTS` | Ready to send |
+| CRM | `META` | Meta Ads |
 | CRM | `CRMS` | CRM Settings |
 | CRM | `VCH` | Coupons |
 | CRM | `COP` | Coupon on purchase |

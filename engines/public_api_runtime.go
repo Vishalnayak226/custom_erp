@@ -405,7 +405,36 @@ var (
 	ErrIdempotencyKeyReused = errors.New("idempotency key reused with a different request")
 	// ErrIdempotencyInProgress means an identical request is still running.
 	ErrIdempotencyInProgress = errors.New("an identical request is still in progress")
+	// ErrIdempotencyOutcomeUnknown (495.19) means the first request with this
+	// key began longer ago than any request can run and never answered: the
+	// server stopped under it. It may or may not have taken effect, so it is
+	// never run again by itself - the caller checks, then uses a new key.
+	ErrIdempotencyOutcomeUnknown = errors.New("the first request with this key stopped before it answered; its outcome is unknown")
 )
+
+// idempotencyAbandonedAfter is how long a claim may stay In Progress before
+// it cannot still be running: every request ends inside the 55-second
+// deadline of request_envelope.go and the 60-second WriteTimeout.
+const idempotencyAbandonedAfter = 5 * time.Minute
+
+// idempotencyScope (495.19) is the credential a replay record is kept under:
+// the first key of a rotation chain. A rotated key is the same integration,
+// so a retry sent with the new key after a lost answer finds the old key's
+// record instead of running the write a second time. A key never rotated is
+// its own scope, as before.
+func idempotencyScope(schema, credentialID string) string {
+	var root string
+	err := db.DB.QueryRow(fmt.Sprintf(`WITH RECURSIVE chain AS (
+			SELECT id, rotated_from, 0 AS depth FROM %[1]s.api_credentials WHERE id::text = $1
+			UNION ALL
+			SELECT c.id, c.rotated_from, chain.depth + 1 FROM %[1]s.api_credentials c JOIN chain ON c.id = chain.rotated_from WHERE chain.depth < 64
+		)
+		SELECT id::text FROM chain ORDER BY depth DESC LIMIT 1`, schema), credentialID).Scan(&root)
+	if err != nil || root == "" {
+		return credentialID
+	}
+	return root
+}
 
 func publicAPIRequestFingerprint(method, path string, body []byte) string {
 	sum := sha256.New()
@@ -434,6 +463,7 @@ func BeginIdempotentRequest(tenantID, credentialID, key, method, path string, bo
 	if err != nil {
 		return nil, err
 	}
+	credentialID = idempotencyScope(schema, credentialID)
 	fingerprint := publicAPIRequestFingerprint(method, path, body)
 	retentionHours := GetSettingInt(tenantID, "platform.public_api_idempotency_retention_hours")
 	if retentionHours <= 0 {
@@ -481,6 +511,9 @@ func BeginIdempotentRequest(tenantID, credentialID, key, method, path string, bo
 		return nil, ErrIdempotencyKeyReused
 	}
 	if state != "Completed" {
+		if time.Since(createdAt) > idempotencyAbandonedAfter {
+			return nil, ErrIdempotencyOutcomeUnknown
+		}
 		return nil, ErrIdempotencyInProgress
 	}
 	replay := &PublicAPIIdempotentReplay{StatusCode: int(status.Int64), Body: storedBody.String}
@@ -499,6 +532,7 @@ func CompleteIdempotentRequest(tenantID, credentialID, key string, statusCode in
 	if err != nil {
 		return err
 	}
+	credentialID = idempotencyScope(schema, credentialID)
 	if statusCode >= 500 {
 		_, err = db.DB.Exec(fmt.Sprintf(`DELETE FROM %s.api_idempotency_keys
 			WHERE credential_id = $1 AND idempotency_key = $2 AND state = 'In Progress'`, schema), credentialID, key)
@@ -522,6 +556,7 @@ func ReleaseIdempotentRequest(tenantID, credentialID, key string) {
 	if err != nil {
 		return
 	}
+	credentialID = idempotencyScope(schema, credentialID)
 	_, _ = db.DB.Exec(fmt.Sprintf(`DELETE FROM %s.api_idempotency_keys
 		WHERE credential_id = $1 AND idempotency_key = $2 AND state = 'In Progress'`, schema), credentialID, key)
 }

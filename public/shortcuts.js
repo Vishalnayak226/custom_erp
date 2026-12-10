@@ -1318,6 +1318,8 @@ export async function copyRecord(doctype, id) {
 // ---------------------------------------------------------------------------
 
 setupBar(document.getElementById('global-search'));
+// 494.1: the search box has a form of its own (index.html) only to keep a saved login out of it; Enter never submits it.
+document.getElementById('global-search')?.form?.addEventListener('submit', (e) => e.preventDefault());
 // 162.5 (ask 193): the Ctrl+K index is built once the page is idle (waits for the record types; a few tries), so the first key
 // typed does not pay for it. A key typed sooner builds it then, as before.
 {

@@ -101,7 +101,7 @@ func handleCloseServiceTicket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	if err := engines.CloseServiceTicket(tenantID, id); err != nil {
+	if err := engines.CloseServiceTicket(tenantID, id, r.Header.Get("Resolved-User-ID")); err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, err.Error())
 		return
 	}

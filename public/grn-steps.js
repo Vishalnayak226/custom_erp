@@ -755,11 +755,14 @@ function ageText(h) {
 }
 
 // renderGRNInbox draws the tabs - each with its count and the age of its
-// oldest receipt - and that tab's receipts; onOpen(id) opens one.
+// oldest receipt - and that tab's receipts; onOpen(id) opens one. tab is a
+// click's; without one, the tab this history entry names (493.3: a reload
+// keeps it), else the first that holds receipts.
 export function renderGRNInbox(el, rows, onOpen, tab) {
-  const current = tab || (TABS.find(t => rows.some(r => r.tab === t.key)) || TABS[0]).key;
   const counts = {};
   const shown = TABS.filter(t => t.key !== 'po' || rows.some(r => r.tab === 'po')); // 148.49: only when a bill waits
+  if (tab) window.keepScreenTab('grn-inbox', tab);
+  const current = tab || window.screenTab('grn-inbox', (TABS.find(t => rows.some(r => r.tab === t.key)) || TABS[0]).key, shown.map(t => t.key));
   shown.forEach(t => {
     const mine = rows.filter(r => r.tab === t.key);
     counts[t.key] = { n: mine.length, oldest: mine.reduce((m, r) => Math.max(m, r.age_hours), 0) };

@@ -9,10 +9,11 @@ audience: finance operator, asset custodian
 applies_to: source release 0.1.0; configured tenant permissions
 authority: canonical
 confidentiality: internal
-last_verified: 2026-09-09
-review_by: 2026-10-09
+last_verified: 2026-12-09
+review_by: 2027-03-09
 supersedes: none
 superseded_by: none
+verification_scope: field and button names checked against the screen source on 2026-12-09 (ask 497, item 491.4); customer role, device and business acceptance pending
 section: Module Handbooks
 order: 66
 summary: Register and manage fixed assets with saved-state checks and exception recovery.

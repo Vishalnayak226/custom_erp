@@ -1,6 +1,9 @@
 /* Ask 413: PIM › AI Photos and AI Drafts, and the AI row in a record's Images
    section (view-pim-ai-photos.js). Tiles, grid and checks come from view-images.css. */
-.ai-page { margin-top: 16px; }
+/* 492.1: .table-panel has no padding of its own (a table fills it), so this page,
+   a form, brings its own; a tick box takes only its own width, not the row. */
+.ai-page { margin-top: 16px; padding: 16px 20px; }
+.ai-page > .img-drive-check { align-self: flex-start; }
 .ai-h { font-size: 18px; margin: 0 0 12px; }
 .ai-h3 { font-size: 13.5px; font-weight: 600; margin: 16px 0 8px; }
 .ai-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
@@ -13,14 +16,23 @@
 .ai-ins { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13.5px; }
 .ai-ins th { text-align: left; font-weight: 600; padding: 6px; border-bottom: 1px solid var(--border-color); white-space: nowrap; }
 .ai-ins td { padding: 6px; vertical-align: top; border-bottom: 1px solid var(--border-color); }
-.ai-ins td:nth-child(2) { width: 140px; }
+/* 492.1: every column but Prompt has a set width, so the room left goes to Prompt;
+   Model no longer grows to its longest model name. */
+.ai-ins td:nth-child(1) { width: 36px; }
+.ai-ins td:nth-child(2) { width: 160px; }
+.ai-ins td:nth-child(3) { width: 170px; }
+.ai-ins td:nth-child(4) { width: 90px; }
 .ai-ins td:nth-child(5) { width: 130px; }
 .ai-ins td:nth-child(6) { width: 170px; }
+.ai-ins td:nth-child(7) { width: 200px; }
 .ai-ins textarea { min-width: 220px; resize: vertical; }
 /* 439.6: each box keeps a usable width (Model had none and shrank to 43 px; Name and
    Role then took the squeeze); the table scrolls sideways in its box instead. */
 .ai-ins :is(input, select).form-input { min-width: 130px; }
 .ai-ins [data-ins="model"] { min-width: 170px; }
+/* 492.1: in a narrow window the table shrinks each box to its minimum; Name keeps room
+   for "White background", the longest standard name. */
+.ai-ins [data-ins="name"].form-input { min-width: 150px; }
 .ai-make { margin: 0 0 12px; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; }
 .ai-cap { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; font-size: 12px; overflow-wrap: anywhere; }
 .ai-cap label { display: flex; align-items: center; gap: 4px; font-weight: 600; }

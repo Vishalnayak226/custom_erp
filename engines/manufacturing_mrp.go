@@ -201,20 +201,16 @@ func PostScrap(tenantID, orderID, sku string, qty float64, reason, actorUserID s
 	if GetSettingBool(tenantID, SettingProductionScrapRework) {
 		return postCostedScrap(tenantID, orderID, sku, qty, reason, actorUserID) // 170.11
 	}
-	data, status, err := fetchProductionOrder(tenantID, orderID)
-	if err != nil {
-		return fmt.Errorf("production order not found: %v", err)
-	}
-
-	var log []scrapEntry
-	if raw, ok := data["scrap_log"].(string); ok && raw != "" {
-		_ = json.Unmarshal([]byte(raw), &log)
-	}
-	log = append(log, scrapEntry{Sku: sku, Qty: qty, Reason: reason, Timestamp: time.Now().Format(time.RFC3339)})
-	marshaled, _ := json.Marshal(log)
-	data["scrap_log"] = string(marshaled)
-
-	if err := saveProductionOrderStatus(tenantID, orderID, status, data); err != nil {
+	if err := changeProductionOrder(tenantID, orderID, func(data map[string]interface{}, _ string) error {
+		var log []scrapEntry
+		if raw, ok := data["scrap_log"].(string); ok && raw != "" {
+			_ = json.Unmarshal([]byte(raw), &log)
+		}
+		log = append(log, scrapEntry{Sku: sku, Qty: qty, Reason: reason, Timestamp: time.Now().Format(time.RFC3339)})
+		marshaled, _ := json.Marshal(log)
+		data["scrap_log"] = string(marshaled)
+		return nil
+	}); err != nil {
 		return err
 	}
 	LogAuditEvent(tenantID, actorUserID, "PRODUCTION_SCRAP_POSTED", "SUCCESS", fmt.Sprintf("Scrap posted for order %s: %s qty %v (%s)", orderID, sku, qty, reason))
@@ -486,23 +482,17 @@ func SendToRework(tenantID, orderID string, qty float64, reason, actorUserID str
 	if GetSettingBool(tenantID, SettingProductionScrapRework) {
 		return openReworkOrder(tenantID, orderID, qty, reason, actorUserID) // 170.11
 	}
-	data, status, err := fetchProductionOrder(tenantID, orderID)
-	if err != nil {
-		return fmt.Errorf("production order not found: %v", err)
-	}
-
-	reworkSoFar := numFromInterface(data["rework_qty"])
-	data["rework_qty"] = reworkSoFar + qty
-
-	var log []reworkEntry
-	if raw, ok := data["rework_log"].(string); ok && raw != "" {
-		_ = json.Unmarshal([]byte(raw), &log)
-	}
-	log = append(log, reworkEntry{Qty: qty, Reason: reason, Timestamp: time.Now().Format(time.RFC3339)})
-	marshaled, _ := json.Marshal(log)
-	data["rework_log"] = string(marshaled)
-
-	if err := saveProductionOrderStatus(tenantID, orderID, status, data); err != nil {
+	if err := changeProductionOrder(tenantID, orderID, func(data map[string]interface{}, _ string) error {
+		data["rework_qty"] = numFromInterface(data["rework_qty"]) + qty
+		var log []reworkEntry
+		if raw, ok := data["rework_log"].(string); ok && raw != "" {
+			_ = json.Unmarshal([]byte(raw), &log)
+		}
+		log = append(log, reworkEntry{Qty: qty, Reason: reason, Timestamp: time.Now().Format(time.RFC3339)})
+		marshaled, _ := json.Marshal(log)
+		data["rework_log"] = string(marshaled)
+		return nil
+	}); err != nil {
 		return err
 	}
 	LogAuditEvent(tenantID, actorUserID, "PRODUCTION_REWORK_LOGGED", "SUCCESS", fmt.Sprintf("Rework logged for order %s: qty %v (%s)", orderID, qty, reason))
@@ -642,18 +632,16 @@ func GetMRPSuggestions(tenantID, locationCode string, leadTimeDays, safetyStock 
 // postings elsewhere); this engine's job is comparing it against the BOM's
 // standard_cost * quantity for the variance report below.
 func RecordActualProductionCost(tenantID, orderID string, actualCost float64, actorUserID string) error {
-	data, status, err := fetchProductionOrder(tenantID, orderID)
-	if err != nil {
-		return fmt.Errorf("production order not found: %v", err)
-	}
-	if status != "Completed" {
-		return fmt.Errorf("actual cost can only be recorded once a production order is Completed (current status: %s)", status)
-	}
 	if actualCost < 0 {
 		return fmt.Errorf("actual cost cannot be negative")
 	}
-	data["actual_cost"] = actualCost
-	if err := saveProductionOrderStatus(tenantID, orderID, status, data); err != nil {
+	if err := changeProductionOrder(tenantID, orderID, func(data map[string]interface{}, status string) error {
+		if status != "Completed" {
+			return fmt.Errorf("actual cost can only be recorded once a production order is Completed (current status: %s)", status)
+		}
+		data["actual_cost"] = actualCost
+		return nil
+	}); err != nil {
 		return err
 	}
 	LogAuditEvent(tenantID, actorUserID, "PRODUCTION_ACTUAL_COST_RECORDED", "SUCCESS", fmt.Sprintf("Actual cost %v recorded for order %s", actualCost, orderID))

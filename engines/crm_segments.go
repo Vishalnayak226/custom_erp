@@ -77,6 +77,8 @@ var CRMSegmentFields = []struct {
 	{"bought", "Bought in the last N days (optionally a category, brand, item or store)", "bought", nil},
 	{"not_bought", "Did not buy in the last N days (optionally a category, brand, item or store)", "bought", nil},
 	{"in_list", "Is on static list", "list", nil},
+	{"first_touch", "First came from", "select", FirstTouchSources},        // 486.11
+	{"first_touch_campaign", "First came from Meta campaign", "text", nil}, // 486.11: name or id
 }
 
 func crmSegmentFieldKind(f string) string {
@@ -244,6 +246,27 @@ func (b *crmSQLBuilder) compileRule(r *CRMSegmentRule, depth int) (string, error
 			return "NOT " + exists, nil
 		}
 		return exists, nil
+	case "first_touch": // 486.11
+		v := crmString(r.Value)
+		if v == "" {
+			return "", crmErr(CRMCodeSegment, "choose where the customer first came from")
+		}
+		var expr string
+		if strings.EqualFold(v, "None") {
+			expr = fmt.Sprintf("NOT EXISTS (SELECT 1 FROM %s.crm_first_touch ft WHERE ft.customer_id = cf.id)", b.schema)
+		} else {
+			expr = fmt.Sprintf("EXISTS (SELECT 1 FROM %s.crm_first_touch ft WHERE ft.customer_id = cf.id AND LOWER(ft.source) = LOWER(%s))", b.schema, b.arg(v))
+		}
+		if r.Cmp == "!=" {
+			expr = "NOT (" + expr + ")"
+		}
+		return expr, nil
+	case "first_touch_campaign": // 486.11
+		v := strings.TrimSpace(crmString(r.Value))
+		if v == "" {
+			return "", crmErr(CRMCodeSegment, "name the Meta campaign")
+		}
+		return fmt.Sprintf("EXISTS (SELECT 1 FROM %s.crm_first_touch ft WHERE ft.customer_id = cf.id AND ft.campaign_id <> '' AND (ft.campaign_id = %[2]s OR LOWER(ft.campaign_name) = LOWER(%[2]s)))", b.schema, b.arg(v)), nil
 	case "in_list":
 		id := crmString(r.Value)
 		if id == "" {

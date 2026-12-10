@@ -370,7 +370,7 @@ func SetCRMTicketState(tenantID, ticketID, action, value, actor string) (*CRMTic
 			_ = setField("waiting_on", "")
 		}
 	case "close":
-		opErr = CloseServiceTicket(tenantID, ticketID)
+		opErr = CloseServiceTicket(tenantID, ticketID, actor)
 	case "cancel":
 		opErr = CancelServiceTicket(tenantID, ticketID, strings.TrimSpace(value))
 	default:

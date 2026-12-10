@@ -408,9 +408,15 @@ func verifyLoyaltyOTPChallenge(tenantID, challengeID, otpCode string) (customerI
 	if hashOTP(otpCode) != otpHash {
 		return "", 0, "", "", fmt.Errorf("incorrect OTP")
 	}
-	if _, err := db.DB.Exec(fmt.Sprintf(
-		`UPDATE %s.loyalty_redemption_otp_challenges SET verified = TRUE WHERE id = $1`, schema), challengeID); err != nil {
+	// 495.22: the code is used once. Two confirms at once both read
+	// verified = false above; only the one whose update flips it goes on.
+	res, err := db.DB.Exec(fmt.Sprintf(
+		`UPDATE %s.loyalty_redemption_otp_challenges SET verified = TRUE WHERE id = $1 AND NOT verified`, schema), challengeID)
+	if err != nil {
 		return "", 0, "", "", err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return "", 0, "", "", fmt.Errorf("this OTP challenge has already been used")
 	}
 	return customerID, points, referenceID, initiatedBy, nil
 }

@@ -50,7 +50,7 @@ loyalty and voucher redemption - through `commandKeyed` in routes.go
 `idempotency_key` body field. The findings left are commands that move an
 existing record on, guarded by that record's status.
 
-Routes audited: **775**; keyed: **44**; findings (money / stock without a key): **164**.
+Routes audited: **780**; keyed: **44**; findings (money / stock without a key): **164**.
 
 ## Findings
 
@@ -242,6 +242,7 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `ANY /api/v1/crm/holds` | `handleCRMHolds` | no | - | document |
 | `ANY /api/v1/crm/holds/{id}/{action}` | `handleCRMHolds` | no | - | document |
 | `ANY /api/v1/crm/hooks/email` | `handleCRMHook` | no | - | document |
+| `ANY /api/v1/crm/hooks/meta-leads` | `handleCRMHookMetaLeads` | no | - | document |
 | `ANY /api/v1/crm/hooks/sms` | `handleCRMHook` | no | - | document |
 | `ANY /api/v1/crm/hooks/webhook` | `handleCRMHook` | no | - | document |
 | `ANY /api/v1/crm/hooks/whatsapp` | `handleCRMHookWhatsApp` | no | - | document |
@@ -256,6 +257,8 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `ANY /api/v1/crm/loyalty-tier-rules` | `handleLoyaltyTierRules` | no | - | document |
 | `ANY /api/v1/crm/messages` | `handleCRMMessages` | no | - | document |
 | `ANY /api/v1/crm/messages/{id}/{part}` | `handleCRMMessages` | no | - | document |
+| `ANY /api/v1/crm/meta-ads/accounts` | `handleMetaAdAccounts` | no | - | document |
+| `ANY /api/v1/crm/meta-ads/accounts/{id}` | `handleMetaAdAccounts` | no | - | document |
 | `ANY /api/v1/crm/opportunities` | `handleCRMOpportunities` | no | - | document |
 | `ANY /api/v1/crm/opportunities/{id}` | `handleCRMOpportunities` | no | - | document |
 | `ANY /api/v1/crm/opportunities/{id}/{part}` | `handleCRMOpportunities` | no | - | document |
@@ -431,6 +434,8 @@ A retry of any of these can repeat its effect. Each is either given a key throug
 | `POST /api/v1/crm/loyalty-redemption/initiate` | `handleInitiateSecureLoyaltyRedemption` | no | - | money |
 | `POST /api/v1/crm/loyalty-redemption/verify` | `handleVerifySecureLoyaltyRedemption` | n.a. (a question, not a command) | - | money |
 | `POST /api/v1/crm/merges` | `handleCRMMerge` | no | - | document |
+| `POST /api/v1/crm/meta-ads/accounts/{id}/pull` | `handleMetaAdAccountPull` | no | - | document |
+| `POST /api/v1/crm/meta-ads/accounts/{id}/test` | `handleMetaAdAccountTest` | n.a. (a question, not a command) | - | document |
 | `POST /api/v1/crm/public/unsubscribe` | `handleCRMPublicUnsubscribe` | no | - | document |
 | `POST /api/v1/crm/senders/{id}/test` | `handleCRMSenderTest` | n.a. (a question, not a command) | - | document |
 | `POST /api/v1/crm/voucher-holds/{action}` | `handleCRMVoucherHold` | no | - | money |

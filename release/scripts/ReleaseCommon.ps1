@@ -15,6 +15,22 @@ function Get-ReleaseConfig {
     return $cfg
 }
 
+# 489.4: a click keeps the computer awake while it runs. On 2026-12-08 Windows put the
+# laptop to sleep for idleness ("System Idle") in the middle of release 489's G10; Go's
+# test timer counted the 100 minutes asleep and killed a passing internal/server part.
+# ES_CONTINUOUS holds while this pwsh's thread lives; the screen may still turn off.
+function Set-StayAwake([bool]$On = $true) {
+    if (-not $IsWindows) { return }
+    try {
+        if (-not ('ErpRelease.Power' -as [type])) {
+            Add-Type -Namespace ErpRelease -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);'
+        }
+        # ES_CONTINUOUS (0x80000000), plus ES_SYSTEM_REQUIRED (0x1) while on
+        $flags = if ($On) { [uint32]2147483649 } else { [uint32]2147483648 }
+        [void][ErpRelease.Power]::SetThreadExecutionState($flags)
+    } catch { Write-Host "note: could not keep the computer awake: $($_.Exception.Message)" }
+}
+
 # Each gate heading carries the time since the click, so a slow gate shows in
 # the report and can be tuned (Stage 109.9).
 $script:GateClock = [Diagnostics.Stopwatch]::StartNew()

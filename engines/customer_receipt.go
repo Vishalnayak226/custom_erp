@@ -158,6 +158,19 @@ func RecordCustomerReceipt(tenantID, user string, in CustomerReceiptInput) (*Cus
 	if err := db.SetSearchPath(tx, schema); err != nil {
 		return nil, err
 	}
+	// 495.18: the same receipt sent twice at once both missed the key above.
+	// Hold the key and look again, before a number is taken: the second send
+	// returns the first receipt instead of settling the invoice again.
+	if key != "" {
+		if _, err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtext($1))`, schema+":receipt-key:"+key); err != nil {
+			return nil, err
+		}
+		var existing string
+		if tx.QueryRow(fmt.Sprintf(`SELECT id FROM %s.documents WHERE doctype = 'CustomerReceipt' AND data->>'idempotency_key' = $1`, schema), key).Scan(&existing) == nil {
+			tx.Rollback()
+			return LoadCustomerReceipt(tenantID, existing)
+		}
+	}
 	number, err := issueCompactNumberTx(tx, schema, "CustomerReceipt", "RCT", in.Location, time.Now())
 	if err != nil {
 		return nil, err

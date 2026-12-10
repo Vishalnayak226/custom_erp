@@ -169,6 +169,19 @@ var reviewedEgress = map[string]egressEntry{
 			no (the client's Outside calls off, outside production, the emergency switch).`,
 		Evidence: []string{"crmDoJSON(", "outboundDial", viaOutsideCalls},
 	},
+	"engines/crm_meta_ads.go": {
+		Uses: map[string]int{"http-request": 1},
+		Destination: `Meta's Graph API (graph.facebook.com) for a client's own connected ad accounts (486.1,
+			486.2): the account, token and Page checks of Test, the nightly read of ad results, and (486.4)
+			the Page's lead forms and leads, read with the Page's own token - every 15 minutes and when
+			Meta's signed webhook names a new lead. Reads only; nothing about customers is sent.`,
+		Guard: `metaGet, through newOutboundClient (60 s); only Meta's own host is called - a next-page
+			link to another host is refused - and the token goes in the Authorization header.`,
+		KillSwitch: `outsideCallRefusal on every call: refused in a sandbox client and, outside production,
+			for any non-loopback address; reads still go under the emergency switch and the client's
+			Outside calls off, as connector reads do.`,
+		Evidence: []string{viaGuard, viaCallGate},
+	},
 	"engines/image_drive.go": {
 		Uses:        map[string]int{"http-client": 1, "http-transport": 1, "http-request": 1},
 		Destination: `A client's image drive (S3-compatible storage) - product images read and written.`,

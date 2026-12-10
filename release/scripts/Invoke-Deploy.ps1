@@ -60,6 +60,7 @@ function Test-BelowFloor([string]$version, $floor) {
     return ([version]$version) -lt ([version]$floor[0])
 }
 
+Set-StayAwake   # 489.4: no idle sleep while the deploy waits on GitHub or the host
 try {
 # ---------------------------------------------------------------- D0 preflight
 Write-Gate 'D0 What is being deployed'
@@ -90,6 +91,13 @@ if ($last -and "$($last.tests)" -eq 'github' -and $last.commit) {
     if ($LASTEXITCODE -ne 0) {
         $runJson = Invoke-Native -Exe 'gh' -Arguments @('run', 'list', '--workflow', 'release.yml', '--commit', $last.commit, '--limit', '1', '--json', 'databaseId,status,conclusion,url') -AllowFail
         $run = $null; try { $run = @(($runJson -join "`n") | ConvertFrom-Json)[0] } catch { }
+        # 489.6: GitHub's filters by commit and by branch both returned nothing for 0.40.0's
+        # queued run (on candidate/0.40.0, with that commit), so the deploy stopped. The
+        # workflow's latest runs did list it: match the commit among them.
+        if (-not $run) {
+            $runJson = Invoke-Native -Exe 'gh' -Arguments @('run', 'list', '--workflow', 'release.yml', '--limit', '10', '--json', 'databaseId,status,conclusion,url,headSha') -AllowFail
+            try { $run = @(($runJson -join "`n") | ConvertFrom-Json | Where-Object { $_.headSha -eq $last.commit })[0] } catch { }
+        }
         if (-not $run) { Stop-Deploy "release $($last.commit.Substring(0, 7)) is not on origin/main and GitHub has no run of it - push $($last.candidate) again" }
         if ($Check -and $run.status -ne 'completed') {
             Note "NOTE: GitHub is still testing release $($last.commit.Substring(0, 7)) - a real deploy waits for it: $($run.url)"
@@ -297,7 +305,12 @@ foreach ($line in @(Invoke-Git @('grep', '-h', '-o', '-E', 'loadVersionedKeyring
 # Remote returns its lines as one array object - no @() around it, or the
 # list nests one level deep and -contains never matches.
 $envNames = Remote "grep -E '^[A-Z0-9_]+=.' /etc/erp/erp.env | cut -d= -f1"
-$keyDir = (Remote "d=$($cfg.remoteDir)/.config; if [ -d $d/wholeops_erp ]; then echo $d/wholeops_erp; else echo $d/custom_erp; fi")[0]   # 480.2: the old folder until the first build after the rename carries the keys over
+# 480.2: the old folder until the first build after the rename carries the keys over.
+# 489.9: the folder is put together here, not as a shell $d inside this "..." string:
+# PowerShell filled $d with nothing, so the check listed /custom_erp, found no key file
+# and called AUDIT_ARCHIVE_KEY and WEB_PUSH_KEY missing although both files were there.
+$cfgDir = "$($cfg.remoteDir)/.config"
+$keyDir = (Remote "if [ -d $cfgDir/wholeops_erp ]; then echo $cfgDir/wholeops_erp; else echo $cfgDir/custom_erp; fi")[0]
 $localFiles = Remote "ls -1 $keyDir 2>/dev/null || true"
 $missingKeys = @()
 foreach ($name in @($keyFiles.Keys)) {

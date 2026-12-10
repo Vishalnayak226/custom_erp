@@ -150,7 +150,8 @@ func TestStage999ShopifySync(t *testing.T) {
 		UpdatedAt: time.Now().Add(-time.Hour), Financial: "paid", Gateways: []string{"razorpay"}, Shipping: 50, Discount: 100,
 		Tax:   []ShopifyTaxLine{{Title: "CGST 2.5%", Amount: 22.5}, {Title: "SGST 2.5%", Amount: 22.5}},
 		Ship:  ShopifyAddress{Name: "Asha Rao", Address1: "1 MG Road", City: "Bengaluru", Province: "Karnataka", Zip: "560001", Country: "India"},
-		Lines: []ShopifyOrderLine{{SKU: skus[0], Qty: 2, UnitPrice: 1000, Discount: 100}}}
+		Lines: []ShopifyOrderLine{{SKU: skus[0], Qty: 2, UnitPrice: 1000, Discount: 100}},
+		Visit: ShopifyVisit{SourceName: "web", UTMSource: "facebook", UTMCampaign: "Diwali", FBClid: "IwAR1"}} // 486.3
 	orderID, action, err := ImportShopifyOrder(ctx, tenantID, ch, o)
 	if err != nil || action != "imported" {
 		t.Fatalf("import: %s %s %v", orderID, action, err)
@@ -161,6 +162,9 @@ func TestStage999ShopifySync(t *testing.T) {
 	_ = json.Unmarshal([]byte(raw), &od)
 	if od["shopify_order_number"] != "#1099" || od["tax_cgst"].(float64) != 22.5 || od["shipping_charge"].(float64) != 50 || od["customer_id"] == nil || od["place_of_supply_state"] != "Karnataka" {
 		t.Errorf("the order's Shopify details: %v", od)
+	}
+	if od["utm_source"] != "facebook" || od["utm_campaign"] != "Diwali" || od["fbclid"] != "IwAR1" || od["channel_source_name"] != "web" || od["utm_medium"] != nil {
+		t.Errorf("486.3: the order keeps where the buyer came from, and nothing empty: %v", od)
 	}
 	// Stage 101's cart journey: a known customer's open checkout is noted.
 	if r, err := handleShopifyCheckout(tenantID, []byte(`{"token": "cart-999", "phone": "+919811199901", "abandoned_checkout_url": "https://shop/cart"}`)); err != nil || r != "cart noted" {

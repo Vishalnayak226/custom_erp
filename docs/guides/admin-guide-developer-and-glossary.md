@@ -9,11 +9,11 @@ audience: [maintainers, documentation-maintainer]
 applies_to: source documentation; scoped release acceptance required
 authority: transition-copy
 confidentiality: internal
-last_verified: 2026-09-09
-review_by: 2026-10-09
+last_verified: 2026-12-09
+review_by: 2027-03-09
 supersedes: none
 superseded_by: none
-verification_scope: metadata and lifecycle classification; domain acceptance pending
+verification_scope: menu paths, setting and screen names, file references and links checked against the source on 2026-12-09 (ask 497, item 491.4); domain acceptance pending
 ---
 
 # Admin Guide: Developer reference and glossary
@@ -64,16 +64,16 @@ See `README.md`'s "Project Structure" section for the full current map. In short
 
 ### D.4 Architecture Reference
 
-- **[`../ERP_BLUEPRINT.md`](../archive/legacy/erp-blueprint.md)** — the full project snapshot: scope, architecture, build history, known gaps. Read this first for orientation.
-- **[`../architecture/framework_architecture.md`](../archive/legacy/framework-architecture.md)** — the metadata-driven Record Type engine every module is built on (internal/architectural docs still use the framework's original technical name, "DocType", when describing the underlying database tables and API shape — the UI and admin-facing docs use "Record Type" throughout).
-- **[`../architecture/architecture_evaluation.md`](../archive/legacy/architecture-evaluation.md)** — why Go/PostgreSQL/schema-per-tenant, with the cost/footprint reasoning.
-- **[`../requirements/PRD.md`](../archive/legacy/prd.md)** — module-by-module functional requirements and built-vs-specified status.
+- **[ERP blueprint](../archive/legacy/erp-blueprint.md)** (archived) — the full project snapshot: scope, architecture, build history, known gaps. Read this first for orientation.
+- **[Framework architecture](../archive/legacy/framework-architecture.md)** (archived) — the metadata-driven Record Type engine every module is built on (internal/architectural docs still use the framework's original technical name, "DocType", when describing the underlying database tables and API shape — the UI and admin-facing docs use "Record Type" throughout).
+- **[Architecture evaluation](../archive/legacy/architecture-evaluation.md)** (archived) — why Go/PostgreSQL/schema-per-tenant, with the cost/footprint reasoning.
+- **[Product requirements](../archive/legacy/prd.md)** (archived) — module-by-module functional requirements and built-vs-specified status.
 
 ### D.5 Security Posture
 
 **Browser style policy (49.4.3).** Screens style themselves with classes, not `style="..."` attributes. The enforced Content-Security-Policy is `style-src 'self'`: a style written into a page's markup is refused, and screens set run-time styles through the browser's style API instead. A report-only copy of the policy sends what it would refuse to `/api/v1/security/csp-report`. Nothing for you to set. The Trusted Types trial (`require-trusted-types-for 'script'`) joins that copy only when the server has `CSP_TRUSTED_TYPES_TRIAL=on`: it reports every markup write, which slows each screen, so turn it on only for a CSP sweep on a test server. The enforced policy tightens only when those reports stay at zero.
 
-JWT bearer auth with expiry, TOTP MFA for privileged roles, server-side RBAC on every document operation, parameterized SQL (values always go in as `$n`; `TestNoUnreviewedSQLSplice` fails the build when a query writes a value into quoted SQL text, see [security README](../security/README.md)), a request body size cap, per-category rate limiting, a CORS allowlist, HMAC-verified inbound webhooks, AES-256-GCM encrypted-at-rest channel credentials. Historical hardening record: **[`../operations/hardening_roadmap.md`](../archive/legacy/hardening-roadmap.md)** (closed, historical reference — not an active backlog).
+JWT bearer auth with expiry, TOTP MFA for privileged roles, server-side RBAC on every document operation, parameterized SQL (values always go in as `$n`; `TestNoUnreviewedSQLSplice` fails the build when a query writes a value into quoted SQL text, see [security README](../security/README.md)), a request body size cap, per-category rate limiting, a CORS allowlist, HMAC-verified inbound webhooks, AES-256-GCM encrypted-at-rest channel credentials. Historical hardening record: **[Hardening roadmap](../archive/legacy/hardening-roadmap.md)** (closed, historical reference — not an active backlog).
 
 **Every API request passes one shared check before it reaches any screen's logic** (the request envelope, Stage 49.4.4; `internal/server/request_envelope.go`). An integration or script that breaks a rule gets a clear error with a `correlation_id` to quote to support:
 
@@ -135,7 +135,7 @@ Two additions worth knowing about (Stage 29.8):
 
 These are different from extension tokens and browser sessions. Extension tokens are short-lived and read one doctype; a public API credential is a durable integration identity with expiry, rotation and immediate revocation. Since ask 224 (items 205.3-205.22) every key also has an **owner**, the person who made it. A call runs with the owner's own rights, capped by the modules ticked on the key, so a key can never do more than its owner. It stops the moment the owner is made inactive, and starts again when an Admin uses **Take over**. Keys made before this keep their old scopes and keep working.
 
-After `db/migrations/migrations_stage38_2_api_credentials.sql` is applied, a Super Admin can issue/list/rotate/revoke credentials through the private `/api/v1/admin/api-credentials` endpoints documented in `../specs/public_api_v1.md`. A newly issued or rotated key is shown once and the response is marked `Cache-Control: no-store`; copy it directly into the integrator's secret store. The database retains only a one-way digest and an operator-visible prefix, so a lost key cannot be recovered—rotate it.
+After `db/migrations/migrations_stage38_2_api_credentials.sql` is applied, a Super Admin can issue/list/rotate/revoke credentials through the private `/api/v1/admin/api-credentials` endpoints documented in [the public API v1 reference](../api/public-api-v1.md). A newly issued or rotated key is shown once and the response is marked `Cache-Control: no-store`; copy it directly into the integrator's secret store. The database retains only a one-way digest and an operator-visible prefix, so a lost key cannot be recovered—rotate it.
 
 The curated `/api/public/v1` routes (items, inventory, order status, notification delivery receipts) accept these credentials, behind the per-credential limiter (38.3) and the idempotency contract (38.5). Do not try to send an API key to the private `/api/v1` application routes; it is not a user session and will be rejected.
 
@@ -378,7 +378,7 @@ Administrators must use an authenticator code at sign-in. This setting extends t
 
 **Changing role permissions (49.3.6)** is in the same tier list ("Privilege change"): under Required, an administrator with no authenticator cannot save or undo a role change.
 
-**Cross-site write check (49.4.2):** the server compares the `Origin` of every data-changing request with the allowed list and its own host. By default (`CSRF_ORIGIN_CHECK` unset or `report`) it only logs `[csrf-origin]` lines. After a week with no lines for your own address, set `CSRF_ORIGIN_CHECK=enforce` in the server environment. `off` disables it.
+**Cross-site write check (49.4.2):** the server compares the `Origin` of every data-changing request with the allowed list and its own host. By default (`CSRF_ORIGIN_CHECK` unset or `report`) it only logs `[csrf-origin]` lines. After a week with no lines for your own address, set `CSRF_ORIGIN_CHECK=enforce` in the server environment. `off` disables it. A browser's CSP report from a sandboxed frame arrives with `Origin: null`. The report route accepts it, as it accepts a report with no `Origin` (490.1).
 
 ## Staged imports: approval rule and retention (Stage 47.13.1)
 

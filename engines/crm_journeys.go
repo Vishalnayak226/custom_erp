@@ -45,6 +45,7 @@ type CRMJourneyTrigger struct {
 	Days          int    `json:"days,omitempty"`
 	SegmentID     string `json:"segment_id,omitempty"`
 	StaleHours    int    `json:"stale_hours,omitempty"`
+	Campaign      string `json:"campaign,omitempty"` // 486.5: a lead from an ad - one Meta campaign (id or name); blank = all
 }
 
 // CRMJourneyGoal ends a run early.
@@ -67,7 +68,7 @@ type CRMJourneyStep struct {
 	Voucher    map[string]interface{} `json:"voucher,omitempty"`
 	Kind       string                 `json:"kind,omitempty"`
 	Title      string                 `json:"title,omitempty"`
-	Owner      string                 `json:"owner,omitempty"` // preferred_salesman, store, or a username
+	Owner      string                 `json:"owner,omitempty"` // preferred_salesman, lead_owner (486.5), store, or a username
 	DueHours   int                    `json:"due_hours,omitempty"`
 	Points     int                    `json:"points,omitempty"`   // give_points (146.2.7)
 	Occasion   string                 `json:"occasion,omitempty"` // give_points: birthday or anniversary
@@ -200,6 +201,13 @@ func crmValidateJourney(schema string, def *CRMJourneyDefinition) error {
 	case "event":
 		if !crmKnownEvent(t.Event) {
 			return crmErr(CRMCodeJourney, "choose the event that starts the journey")
+		}
+		def.Trigger.Campaign = strings.TrimSpace(t.Campaign)
+		if def.Trigger.Campaign != "" && t.Event != CRMEventLeadFromAd {
+			return crmErr(CRMCodeJourney, "a campaign applies only to \"a lead comes from an ad\"")
+		}
+		if len(def.Trigger.Campaign) > 400 {
+			return crmErr(CRMCodeJourney, "the campaign is its Meta name or ID (at most 400 characters)")
 		}
 	case "date":
 		if t.Date != "birthday" && t.Date != "anniversary" && t.Date != "points_expiring" {
@@ -668,6 +676,10 @@ func crmJourneysOnEvent(schema string, e crmEvent) {
 		if j.def.Trigger.StaleHours > 0 && e.AgeHours > float64(j.def.Trigger.StaleHours) {
 			continue // the blueprint's stale-data hold: too old to act on
 		}
+		if c := j.def.Trigger.Campaign; c != "" && e.Type == CRMEventLeadFromAd &&
+			c != crmString(e.Payload["campaign_id"]) && !strings.EqualFold(c, crmString(e.Payload["campaign_name"])) {
+			continue // 486.5: a journey for one Meta campaign
+		}
 		if j.def.Trigger.FirstBillOnly && e.Type == CRMEventBillPaid {
 			var bills int
 			_ = db.DB.QueryRow(fmt.Sprintf(`SELECT COUNT(*) FROM %s.documents WHERE doctype = 'POSCart' AND status = 'Paid' AND data->>'customer_id' = $1`, schema), e.CustomerID).Scan(&bills)
@@ -937,8 +949,8 @@ func crmAdvanceOneStep(schema, runID string) (bool, error) {
 			due = 24
 		}
 		if _, err := tx.Exec(fmt.Sprintf(`INSERT INTO %s.crm_tasks (id, kind, title, customer_id, store, owner, due_at, ref_doctype, ref_id, created_by)
-			SELECT $1, $2, $3, $4, NULLIF($5, ''), NULLIF($6, ''), LOCALTIMESTAMP + make_interval(hours => $7), 'CRMJourneyRun', $8, 'journey'
-			 WHERE NOT EXISTS (SELECT 1 FROM %s.crm_tasks WHERE ref_doctype = 'CRMJourneyRun' AND ref_id = $8)`, schema, schema),
+			SELECT $1, $2, $3, $4, NULLIF($5, ''), NULLIF($6, ''), LOCALTIMESTAMP + make_interval(hours => $7), 'CRMJourneyRun', $8::text, 'journey'
+			 WHERE NOT EXISTS (SELECT 1 FROM %s.crm_tasks WHERE ref_doctype = 'CRMJourneyRun' AND ref_id = $8::text)`, schema, schema), // 491.1: one type for $8
 			NewDocID("TSK"), firstNonEmpty(s.Kind, "follow_up"), truncateRunes(title, 300), customerID, crmString(ctxVals["store"]), owner, due, fmt.Sprintf("%s:%d", runID, step)); err != nil {
 			return true, err
 		}
@@ -980,13 +992,19 @@ func crmCustomerMatchesRule(schema, customerID string, r *CRMSegmentRule) (bool,
 }
 
 // crmTaskOwner resolves a task step's owner: the customer's preferred
-// salesman, "store" (anyone at the store), or a named user.
+// salesman, the owner of the customer's latest open lead (486.5), "store"
+// (anyone at the store), or a named user.
 func crmTaskOwner(schema, customerID, owner string) string {
 	switch owner {
 	case "", "store":
 		return ""
 	case "preferred_salesman":
 		return strField(crmCustomerData(schema, customerID), "preferred_salesman")
+	case "lead_owner":
+		var o string
+		_ = db.DB.QueryRow(fmt.Sprintf(`SELECT COALESCE(owner, '') FROM %s.crm_leads WHERE customer_id = $1
+			ORDER BY (status IN ('Converted', 'Disqualified')), created_at DESC LIMIT 1`, schema), customerID).Scan(&o)
+		return o
 	}
 	return owner
 }

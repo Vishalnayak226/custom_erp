@@ -261,12 +261,9 @@ func DeleteSandboxTenant(tenantID string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := db.DB.Exec(fmt.Sprintf("DROP SCHEMA IF EXISTS %s CASCADE", schema)); err != nil {
-		return err
-	}
-	_, err = db.DB.Exec(`DELETE FROM public.tenants WHERE tenant_id = $1`, tenantID)
-	InvalidateTenantLifecycleCache(tenantID) // 248.1: also forgets the cached schema
-	return err
+	// 496.13: schema and registry row go together or not at all; the helper
+	// also forgets the cached schema (248.1).
+	return dropClientSchemaAndRow(tenantID, schema, false)
 }
 
 // ListSandboxTenants returns every sandbox tenant for the admin visibility

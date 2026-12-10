@@ -211,10 +211,12 @@ func ReverseInventoryAdjustment(tenantID, id, reason, userID, role string) (stri
 		in.Lines = append(in.Lines, InventoryAdjustmentLine{SKU: strField(l, "sku"), Qty: -int(numFromInterface(l["qty"])), ReasonCode: strField(l, "reason_code"),
 			Note: "Reverses " + number, Bin: strField(l, "bin"), BatchNo: strField(l, "batch_no"), Serials: stringList(l["serials"]), Condition: strField(l, "condition")})
 	}
+	// 495.1: CreateInventoryAdjustment marks reversed_by under the original's
+	// lock; only the reason is added here.
 	newID, newStatus, err := CreateInventoryAdjustment(tenantID, in, userID, role)
 	if newID != "" {
 		if schema, serr := db.GetTenantSchema(tenantID); serr == nil {
-			_ = mergeDocData(schema, InventoryAdjustmentDoctype, id, map[string]interface{}{"reversed_by": newID, "reversal_reason": strings.TrimSpace(reason)})
+			_ = mergeDocData(schema, InventoryAdjustmentDoctype, id, map[string]interface{}{"reversal_reason": strings.TrimSpace(reason)})
 		}
 		LogAuditEvent(tenantID, userID, "REVERSE_INVENTORY_ADJUSTMENT", "SUCCESS", fmt.Sprintf("%s reversed by %s (%s)", number, newID, newStatus))
 	}

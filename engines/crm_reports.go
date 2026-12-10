@@ -377,6 +377,7 @@ type CRMDashboard struct {
 	Unknown          int                 `json:"unknown_outcomes"`
 	PipelineWeighted float64             `json:"pipeline_weighted"`
 	SendersReady     map[string]bool     `json:"senders_ready"`
+	LeadFunnel       *CRMLeadFunnelTile  `json:"lead_funnel,omitempty"` // 486.6: the last 90 days' leads and customers
 	TimeZone         string              `json:"time_zone"`
 	At               time.Time           `json:"at"`
 }
@@ -432,5 +433,6 @@ func GetCRMDashboard(tenantID string) (*CRMDashboard, error) {
 		s, _ := crmActiveSender(schema, ch)
 		d.SendersReady[ch] = s != nil && len(s.Problems) == 0
 	}
+	d.LeadFunnel = crmLeadFunnelTile(tenantID)
 	return d, nil
 }

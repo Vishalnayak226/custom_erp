@@ -268,7 +268,7 @@ async function crmJourneyEdit(host, id) {
       crmField(`st-p-${i}`, 'For', crmSelect(`st-p-${i}`, [['marketing', 'Offers'], ['service', 'Service']], s.purpose || 'marketing', `data-sk="purpose" data-i="${i}"`)) +
       crmField(`st-vv-${i}`, 'Coupon % off (blank = none)', crmInput(`st-vv-${i}`, (s.voucher || {}).discount_value || '', `data-sk="voucher_pct" data-i="${i}" inputmode="numeric"`));
     if (s.type === 'task') p = crmField(`st-ti-${i}`, 'Task', crmInput(`st-ti-${i}`, s.title || '', `data-sk="title" data-i="${i}"`)) +
-      crmField(`st-to-${i}`, 'For', crmSelect(`st-to-${i}`, [['store', 'Anyone at the store'], ['preferred_salesman', 'Their salesman']], s.owner || 'store', `data-sk="owner" data-i="${i}"`)) +
+      crmField(`st-to-${i}`, 'For', crmSelect(`st-to-${i}`, [['store', 'Anyone at the store'], ['preferred_salesman', 'Their salesman'], ['lead_owner', "Their lead's owner"]], s.owner || 'store', `data-sk="owner" data-i="${i}"`)) +
       crmField(`st-td-${i}`, 'Due in hours', crmInput(`st-td-${i}`, s.due_hours || 24, `data-sk="due_hours" data-i="${i}" inputmode="numeric"`));
     if (s.type === 'give_points') p = crmField(`st-gp-${i}`, 'Points', crmInput(`st-gp-${i}`, s.points || '', `data-sk="points" data-i="${i}" inputmode="numeric"`)) +
       crmField(`st-go-${i}`, 'For', crmSelect(`st-go-${i}`, [['', 'The journey date'], ['birthday', 'Birthday'], ['anniversary', 'Anniversary']], s.occasion || '', `data-sk="occasion" data-i="${i}"`));
@@ -286,6 +286,7 @@ async function crmJourneyEdit(host, id) {
       <fieldset class="crm-fieldset"><legend>Starts when</legend><div class="crm-form-row">
         ${crmField('jr-tt', 'Type', crmSelect('jr-tt', [['event', 'Something happens'], ['date', 'A date comes round'], ['inactive', 'Not seen for some days'], ['segment', 'They are in a segment']], t.type))}
         ${t.type === 'event' ? crmField('jr-te', 'What', crmSelect('jr-te', events, t.event)) + (t.event === 'bill_paid' ? `<label class="crm-check"><input type="checkbox" id="jr-tf" ${t.first_bill_only ? 'checked' : ''}> First bill only</label>` : '') +
+          (t.event === 'lead_from_ad' ? crmField('jr-tm', 'Meta campaign (blank = all)', crmInput('jr-tm', t.campaign || '', 'placeholder="Name or ID" maxlength="400"')) : '') +
           crmField('jr-ts', 'Ignore events older than hours (0 = never)', crmInput('jr-ts', t.stale_hours || 0, 'inputmode="numeric"')) : ''}
         ${t.type === 'date' ? crmField('jr-td', 'Date', crmSelect('jr-td', [['birthday', 'Birthday'], ['anniversary', 'Anniversary'], ['points_expiring', 'Points expiring']], t.date || 'birthday')) +
           crmField('jr-tb', 'Days before', crmInput('jr-tb', t.days_before || 0, 'inputmode="numeric"')) : ''}
@@ -308,7 +309,7 @@ async function crmJourneyEdit(host, id) {
   };
   const readTrigger = () => {
     const t = { type: crmVal(body, 'jr-tt') };
-    if (t.type === 'event') { t.event = crmVal(body, 'jr-te') || 'bill_paid'; t.first_bill_only = !!crmVal(body, 'jr-tf'); t.stale_hours = Number(crmVal(body, 'jr-ts')) || 0; }
+    if (t.type === 'event') { t.event = crmVal(body, 'jr-te') || 'bill_paid'; t.first_bill_only = !!crmVal(body, 'jr-tf'); t.stale_hours = Number(crmVal(body, 'jr-ts')) || 0; if (t.event === 'lead_from_ad') t.campaign = crmVal(body, 'jr-tm') || ''; }
     if (t.type === 'date') { t.date = crmVal(body, 'jr-td') || 'birthday'; t.days_before = Number(crmVal(body, 'jr-tb')) || 0; }
     if (t.type === 'inactive') t.days = Number(crmVal(body, 'jr-tn')) || 90;
     if (t.type === 'segment') t.segment_id = crmVal(body, 'jr-tg');
@@ -514,7 +515,7 @@ const crmProviderFields = {
     ['message_param', 'Text parameter'], ['sender_param', 'Header parameter'], ['sender_value', 'DLT sender header (e.g. SEZNIK)'], ['entity_param', 'Entity ID parameter'], ['entity_value', 'DLT principal entity ID'],
     ['template_param', 'DLT template ID parameter'], ['ref_param', 'Our reference parameter (optional)'], ['auth_header', 'Auth header name'], ['auth_param', 'Or auth parameter name'], ['extra', 'Fixed parameters (JSON)'], ['test_template_id', 'DLT template ID for a test'], ['id_field', 'Message id in the answer (e.g. data.id)'],
     ['dlr_id_param', 'Report: message id parameter'], ['dlr_status_param', 'Report: status parameter'], ['dlr_cost_param', 'Report: cost parameter']], secret: [['auth_value', 'Auth header value (API key)']] },
-  whatsapp_cloud: { config: [['phone_number_id', 'Phone number ID'], ['waba_id', 'WhatsApp business account ID'], ['api_version', 'API version (v21.0)'], ['verify_token', 'Webhook verify token']], secret: [['access_token', 'Access token'], ['app_secret', 'App secret']] },
+  whatsapp_cloud: { config: [['phone_number_id', 'Phone number ID'], ['waba_id', 'WhatsApp business account ID'], ['api_version', 'API version (blank = current)'], ['verify_token', 'Webhook verify token']], secret: [['access_token', 'Access token'], ['app_secret', 'App secret']] },
   webhook: { config: [['url', 'Webhook URL (https)'], ['id_field', 'Message id in the answer']], secret: [['signing_secret', 'Signing secret']] },
   mock: { config: [['mode', 'Behaviour (accept / deliver / reject / timeout)']], secret: [] },
 };
@@ -530,7 +531,7 @@ async function crmSenderEdit(host, id) {
       ${crmField('sd-pr', 'Provider', crmSelect('sd-pr', crmProviders[s.channel] || [], s.provider, id ? 'disabled' : ''))}
       ${crmField('sd-name', 'Name', crmInput('sd-name', s.name || ''))}${crmField('sd-st', 'Status', crmSelect('sd-st', [['Active', 'Active'], ['Inactive', 'Off']], s.status))}</div>
       <div class="crm-form-grid">${f.config.map(([k, l]) => crmField('sdc-' + k, l, crmInput('sdc-' + k, (s.config || {})[k] || ''))).join('')}</div>
-      <div class="crm-form-grid">${f.secret.map(([k, l]) => crmField('sds-' + k, l + ((s.secrets_set || {})[k] ? ' (set - blank keeps it)' : ''), `<input class="form-input" type="password" id="sds-${k}" autocomplete="new-password">`)).join('')}</div>
+      <div class="crm-form-grid">${f.secret.map(([k, l]) => crmField('sds-' + k, l + ((s.secrets_set || {})[k] ? ' (set - blank keeps it)' : ''), `<input class="form-input secret-input" type="text" id="sds-${k}" autocomplete="off" spellcheck="false">`)).join('')}</div>
       ${s.callback_url ? `<p class="crm-small"><b>Callback URL</b> (give this to the provider for delivery reports${s.provider === 'whatsapp_cloud' ? ' and customer replies' : ''}): <code>${crmEsc(s.callback_url.startsWith('/') ? location.origin + s.callback_url : s.callback_url)}</code></p>` : ''}
       ${(s.problems || []).length ? `<div class="crm-note crm-note-warn">${s.problems.map(crmEsc).join('<br>')}</div>` : ''}
       <div class="crm-form-actions"><button class="btn btn-primary" type="submit">Save</button>${s.provider === 'sms_http' ? ' <select class="form-select s-30e741" id="sd-preset"><option value="">Fill from...</option></select>' : ''}${id ? ' <button class="btn btn-outline" type="button" id="sd-test">Test connection</button>' : ''}</div></form>

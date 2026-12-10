@@ -9,10 +9,11 @@ audience: [engineering, operations, security-owner]
 applies_to: source release 0.1.0; configuration-specific acceptance required
 authority: proposed-policy
 confidentiality: internal
-last_verified: 2026-09-11
-review_by: 2026-10-11
+last_verified: 2026-12-09
+review_by: 2027-03-09
 supersedes: none
 superseded_by: none
+verification_scope: links, file references and the named tests checked against the tree on 2026-12-09 (ask 497, item 491.4); domain acceptance pending
 ---
 
 # Dependency inventory and verification

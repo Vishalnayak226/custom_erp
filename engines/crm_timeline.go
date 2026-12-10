@@ -128,6 +128,12 @@ func GetCRMTimeline(tenantID, customerID, before string, limit int, kinds []stri
 			  AND right(regexp_replace(COALESCE(o.data->>'customer_phone', ''), '[^0-9]', '', 'g'), 10) = right(regexp_replace($2, '[^0-9]', '', 'g'), 10)
 			  AND length(regexp_replace($2, '[^0-9]', '', 'g')) >= 8`, crmNumSQL("o.data->>'total_amount'"), s)
 	}
+	// 486.4: the customer's leads, a Meta lead form's with its campaign, ad and form.
+	if metaTablesReady(s) {
+		parts["lead"] = fmt.Sprintf(`SELECT l.created_at, 'lead', 'Lead · ' || l.source || COALESCE(' · ' || NULLIF(a.campaign_name, ''), ''),
+			concat_ws(' · ', NULLIF(a.ad_name, ''), NULLIF(a.form_name, ''), l.status), NULL::numeric, 'CRMLead', l.id
+			FROM %[1]s.crm_leads l LEFT JOIN %[1]s.crm_lead_ads a ON a.lead_id = l.id WHERE l.customer_id = $1`, s)
+	}
 	want := map[string]bool{}
 	for _, k := range kinds {
 		if k = strings.TrimSpace(k); k != "" {
@@ -135,7 +141,7 @@ func GetCRMTimeline(tenantID, customerID, before string, limit int, kinds []stri
 		}
 	}
 	var selects []string
-	for _, k := range []string{"bill", "return", "order", "invoice", "points", "voucher", "message", "reply", "ticket", "note", "consent", "feedback", "appointment", "task", "journey", "tier"} {
+	for _, k := range []string{"bill", "return", "order", "invoice", "points", "voucher", "message", "reply", "ticket", "note", "consent", "feedback", "appointment", "task", "journey", "tier", "lead"} {
 		q, ok := parts[k]
 		if !ok || (len(want) > 0 && !want[k]) {
 			continue

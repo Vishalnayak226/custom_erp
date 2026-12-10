@@ -19,8 +19,8 @@ applies_to: source registries; not release acceptance
 
 # Error code reference
 
-Every refusal in this application carries a code. There are **1080** of them,
-across **85** areas. This page is produced from the running catalog, so it
+Every refusal in this application carries a code. There are **1081** of them,
+across **86** areas. This page is produced from the running catalog, so it
 cannot describe a code the application does not have, or miss one it does.
 
 Search is usually faster than scrolling: type the code into the search box
@@ -54,6 +54,7 @@ open the right page.
 - [CRM / Lists](#crm-lists) - 1 codes
 - [CRM / Loyalty](#crm-loyalty) - 2 codes
 - [CRM / Messages](#crm-messages) - 1 codes
+- [CRM / Meta Ads](#crm-meta-ads) - 1 codes
 - [CRM / Pipeline](#crm-pipeline) - 3 codes
 - [CRM / Privacy](#crm-privacy) - 1 codes
 - [CRM / Referrals](#crm-referrals) - 1 codes
@@ -279,6 +280,12 @@ open the right page.
 | Code | When it happens | What you see | What to do | Severity | HTTP |
 |---|---|---|---|---|---|
 | `CRMPLT-1113` | Message not sent or not valid (no text, no template, refused by the send rules) | This message can't be sent. | Read the reason in the detail. Outside WhatsApp's 24-hour reply window, choose a template. | Low | 422 |
+
+## CRM / Meta Ads
+
+| Code | When it happens | What you see | What to do | Severity | HTTP |
+|---|---|---|---|---|---|
+| `CRMPLT-1135` | Meta ad account refused or not working (ad account or Page ID not a number, no access token, account already connected, Meta refused the token, or the database update for Meta ads has not run) | The Meta ad account cannot be used as it is. | Use the numbers Ads Manager and the Page show, paste the system user's access token, then press Test and fix what it lists. | Medium | 422 |
 
 ## CRM / Pipeline
 

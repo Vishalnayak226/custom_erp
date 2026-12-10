@@ -11,11 +11,12 @@ const crmModules = {
   messaging: ['templates', 'campaigns', 'journeys', 'messages', 'ready', 'settings'],
   service: ['inbox', 'tickets', 'feedback', 'referrals', 'worklist'],
   sales: ['pipeline'],
+  meta: ['meta'], // 486.1: view-crm-meta.js
 };
 const crmTabs = [
   ['overview', 'CRM home'], ['customers', 'Customers'], ['segments', 'Segments'], ['templates', 'Templates'], ['campaigns', 'Campaigns'],
   ['journeys', 'Journeys'], ['messages', 'Messages'], ['inbox', 'Inbox'], ['tickets', 'Tickets'], ['feedback', 'Feedback'], ['referrals', 'Referrals'],
-  ['worklist', 'Worklist'], ['pipeline', 'Pipeline'], ['ready', 'Ready to send'], ['settings', 'Settings'],
+  ['worklist', 'Worklist'], ['pipeline', 'Pipeline'], ['ready', 'Ready to send'], ['meta', 'Meta Ads'], ['settings', 'Settings'],
 ];
 let crmMeta = null;
 let crmRoot = null;
@@ -160,7 +161,7 @@ export async function renderCRMView(root) {
 async function crmPaint() {
   // Stage 155.6: each tab is its own sidebar entry; a page this role cannot open falls back to Overview.
   // 288.3: Ready to send left Settings for its own page and keeps its gate.
-  const open = k => ((k !== 'settings' && k !== 'ready') || (crmMeta && crmMeta.can_manage)) && (k !== 'tickets' || canReadDoctype('ServiceTicket')) && (k !== 'pipeline' || canReadDoctype('SalesQuotation')); // 140.14.3
+  const open = k => ((k !== 'settings' && k !== 'ready' && k !== 'meta') || (crmMeta && crmMeta.can_manage)) && (k !== 'tickets' || canReadDoctype('ServiceTicket')) && (k !== 'pipeline' || canReadDoctype('SalesQuotation')); // 140.14.3
   const tab = crmTabs.some(([k]) => k === crmState.tab) && open(crmState.tab) ? crmState.tab : 'overview';
   setActiveMenu(({ overview: 'menu-crm', customers: 'menu-customers', campaigns: 'menu-campaigns' })[tab] || `menu-crm-${tab}`);
   crmRoot.innerHTML = `<div class="page-header crm-page-header"><div class="page-title-section"><h1 class="page-title">${crmTabs.find(([k]) => k === tab)[1]}</h1></div></div>
@@ -209,6 +210,7 @@ async function crmOverview(host) {
       ${tile('Open tasks', d.open_tasks, 'worklist')}
       ${tile('Unread in the inbox', d.unread_inbox, 'inbox')}
       ${canReadDoctype('SalesQuotation') ? tile('Weighted pipeline', crmMoney(d.pipeline_weighted), 'pipeline') : ''}
+      ${d.lead_funnel ? `<button type="button" class="crm-tile" data-report="crm-lead-funnel" data-from="${crmEsc(d.lead_funnel.from || '')}" data-to="${crmEsc(d.lead_funnel.to || '')}"><span class="crm-tile-value">${crmEsc(d.lead_funnel.customers)} of ${crmEsc(d.lead_funnel.leads)}</span><span class="crm-tile-label">Leads to customers (90 days)</span></button>` : ''}
     </div>
     ${d.unknown_outcomes ? `<div class="crm-note crm-note-warn">${d.unknown_outcomes} message(s) have an unknown outcome. Messages > Unknown to settle them.</div>` : ''}
     ${setup.length ? `<div class="crm-note"><strong>To finish setting up</strong><ul>${setup.map(s => `<li>${crmEsc(s)}</li>`).join('')}</ul></div>` : ''}
@@ -217,6 +219,13 @@ async function crmOverview(host) {
       <span class="crm-bar-track"><span data-css="width:${Math.round(100 * l.count / max)}%"></span></span><span class="crm-bar-n">${l.count}</span></button>`).join('')}</div>
     <p class="text-muted crm-small">Counted now, in ${crmEsc(d.time_zone)} time.</p>`;
   body.querySelectorAll('[data-go-tab]').forEach(b => b.addEventListener('click', () => crmGo(b.dataset.goTab)));
+  // 486.6, 491.3: the tile opens its report on the same days, filled in and run.
+  body.querySelectorAll('[data-report]').forEach(b => b.addEventListener('click', async () => {
+    const params = b.dataset.from ? { from_date: b.dataset.from, to_date: b.dataset.to, by: 'Source' } : {};
+    try {
+      (await loadViewModule('/view-reports.js?v=1')).execDashboardOpenReport(b.dataset.report, params);
+    } catch (_) { renderView('reports:' + b.dataset.report); }
+  }));
   body.querySelectorAll('[data-life]').forEach(b => b.addEventListener('click', () => crmGo('customers', '', { lifecycle: b.dataset.life })));
 }
 
@@ -266,6 +275,13 @@ async function crmCustomers(host, st) {
 
 const crmConsentWords = { granted: 'Agreed', denied: 'Said no', withdrawn: 'Withdrew', none: 'Not asked' };
 
+// 486.11: where the customer first came from, in a few words ("Meta Ads · Diwali").
+function crmFirstTouchText(t) {
+  if (!t || !t.source) return '';
+  const what = t.campaign_name || t.detail || t.utm_campaign || '';
+  return [t.source, what].filter(Boolean).join(' · ') + (t.at ? ` (${crmDate(t.at)})` : '');
+}
+
 export async function crmCustomerPage(host, id) {
   const c = await crmApi('customers/' + encodeURIComponent(id));
   if (!c) { crmFrame(host, { title: 'Customer', back: () => crmGo('customers'), backLabel: 'Customers' }); return; }
@@ -298,7 +314,7 @@ export async function crmCustomerPage(host, id) {
       <section><h3 class="crm-section">Profile</h3><dl class="crm-kv">
         ${kv('Phone', 'phone')}${kv('Email', 'email')}${kv('Birthday', 'date_of_birth')}${kv('Anniversary', 'date_of_anniversary')}${kv('Gender', 'gender')}
         ${kv('Sizes', 'sizes')}${kv('Preferred store', 'preferred_store')}${kv('Preferred salesman', 'preferred_salesman')}${kv('Tags', 'tags')}
-        ${kv('City', 'city')}${kv('Referral code', '', s.referral_code || '')}${s.next_appointment ? kv('Next appointment', '', crmDate(s.next_appointment, true)) : ''}
+        ${kv('City', 'city')}${kv('First came from', '', crmFirstTouchText(c.first_touch))}${kv('Referral code', '', s.referral_code || '')}${s.next_appointment ? kv('Next appointment', '', crmDate(s.next_appointment, true)) : ''}
       </dl>${!s.referral_code ? '<button class="btn btn-outline btn-sm" type="button" id="cp-ref">Give a referral code</button>' : ''}</section>
       <section><h3 class="crm-section">Consent</h3>
         <table class="crm-table crm-consent"><thead><tr><th></th><th>Offers</th><th>Service messages</th></tr></thead>

@@ -36,6 +36,8 @@
   margin-top: 16px; padding: 12px 24px; background: var(--panel-bg);
   border: 1px solid var(--border-color); border-radius: 8px; box-shadow: 0 -4px 12px rgba(15, 23, 42, 0.08);
 }
+/* 496.21: display:flex above beat the hidden attribute, so the bar sat over the cards with nothing to save. */
+.config-savebar[hidden] { display: none; }
 .config-savebar .text-muted { font-size: 13.5px; }
 @media (max-width: 600px) {
   .config-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

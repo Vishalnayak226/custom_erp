@@ -1127,6 +1127,7 @@ func shopifyCustomer(tenantID, store string, o ShopifyOrder) string {
 		return ""
 	}
 	LogAuditEvent(tenantID, shopifyActor, "CRM", "CUSTOMER_CREATED", fmt.Sprintf("Customer %s from Shopify order %s", id, o.Number))
+	recordWebFirstTouch(schema, id, o.Number, o.Visit) // 486.11
 	return id
 }
 
@@ -1208,6 +1209,9 @@ func ImportShopifyOrder(ctx context.Context, tenantID, channel string, o Shopify
 	}
 	if bill := billingUnlessShipping(o.Bill.Line(), o.Ship.Line()); bill != "" { // 49.6.2
 		extra["billing_address"] = bill
+	}
+	for k, v := range o.Visit.data() { // 486.3: where the buyer came from; new orders only
+		extra[k] = v
 	}
 	if customer != "" {
 		extra["customer_id"] = customer

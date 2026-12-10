@@ -18404,6 +18404,361 @@
       "number": "R6077"
     },
     {
+      "id": "crm-lead-funnel",
+      "label": "Lead to Customer Funnel",
+      "category": "CRM",
+      "module_key": "crm_loyalty",
+      "columns": [
+        {
+          "key": "group",
+          "label": "Source or campaign",
+          "sensitive": false
+        },
+        {
+          "key": "spend",
+          "label": "Spend",
+          "sensitive": true,
+          "total": true
+        },
+        {
+          "key": "leads",
+          "label": "Leads",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "contacted",
+          "label": "Contacted",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "contacted_pct",
+          "label": "Contacted %",
+          "sensitive": false
+        },
+        {
+          "key": "customers",
+          "label": "Customers",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "customers_pct",
+          "label": "Customers %",
+          "sensitive": false
+        },
+        {
+          "key": "first_bill",
+          "label": "First bill",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "first_bill_pct",
+          "label": "First bill %",
+          "sensitive": false
+        },
+        {
+          "key": "repeat_bill",
+          "label": "Repeat bill",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "repeat_bill_pct",
+          "label": "Repeat bill %",
+          "sensitive": false
+        },
+        {
+          "key": "days_to_contact",
+          "label": "Days to contact",
+          "sensitive": false
+        },
+        {
+          "key": "days_to_customer",
+          "label": "Days to customer",
+          "sensitive": false
+        },
+        {
+          "key": "days_to_first_bill",
+          "label": "Days to first bill",
+          "sensitive": false
+        },
+        {
+          "key": "days_to_repeat",
+          "label": "Days to repeat",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "from_date",
+          "label": "From",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "to_date",
+          "label": "To",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "by",
+          "label": "Show by",
+          "type": "select",
+          "options": "Source,Meta campaign",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "description": "The leads made in the days chosen, by source or by Meta campaign, through each step: contacted (a message reached them, a task on them was done or the lead moved past New), customer (converted, or bought), first bill and repeat bill (bills and web orders after the lead). Each step's % is of the step before; days are averages between steps. Spend is Meta's, in the ad account's currency.",
+      "number": "R6081"
+    },
+    {
+      "id": "meta-ads-performance",
+      "label": "Meta Ads Performance",
+      "category": "CRM",
+      "module_key": "crm_loyalty",
+      "columns": [
+        {
+          "key": "day",
+          "label": "Day",
+          "sensitive": false
+        },
+        {
+          "key": "campaign",
+          "label": "Campaign",
+          "sensitive": false
+        },
+        {
+          "key": "adset",
+          "label": "Ad set",
+          "sensitive": false
+        },
+        {
+          "key": "ad",
+          "label": "Ad",
+          "sensitive": false
+        },
+        {
+          "key": "currency",
+          "label": "Currency",
+          "sensitive": false
+        },
+        {
+          "key": "spend",
+          "label": "Spend",
+          "sensitive": true,
+          "total": true
+        },
+        {
+          "key": "impressions",
+          "label": "Impressions",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "reach",
+          "label": "Reach",
+          "sensitive": false
+        },
+        {
+          "key": "clicks",
+          "label": "Clicks",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "link_clicks",
+          "label": "Link clicks",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "ctr",
+          "label": "CTR %",
+          "sensitive": false
+        },
+        {
+          "key": "cpc",
+          "label": "Cost per click",
+          "sensitive": true
+        },
+        {
+          "key": "cpm",
+          "label": "Cost per 1,000",
+          "sensitive": true
+        },
+        {
+          "key": "leads",
+          "label": "Leads",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "cost_per_lead",
+          "label": "Cost per lead",
+          "sensitive": true
+        },
+        {
+          "key": "purchases",
+          "label": "Purchases (Meta)",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "purchase_value",
+          "label": "Purchase value (Meta)",
+          "sensitive": true,
+          "total": true
+        },
+        {
+          "key": "roas",
+          "label": "ROAS (Meta)",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "from_date",
+          "label": "From",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "to_date",
+          "label": "To",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "by",
+          "label": "Show by",
+          "type": "select",
+          "options": "Campaign,Ad set,Ad,Day,Day and ad",
+          "required": false
+        },
+        {
+          "key": "campaign",
+          "label": "Campaign name has",
+          "type": "",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "description": "Meta's own results for each campaign, ad set, ad or day: spend, impressions, clicks, leads and the purchases Meta counted. Days are the ad account's days in Meta. Pulled from Meta every night (CRM \u003e Meta Ads); Meta revises the last few days, so they can change. Purchases and ROAS are Meta's count, not the ERP's bills.",
+      "number": "R6080"
+    },
+    {
+      "id": "meta-campaign-sales",
+      "label": "Meta Campaigns to Sales",
+      "category": "CRM",
+      "module_key": "crm_loyalty",
+      "columns": [
+        {
+          "key": "campaign",
+          "label": "Campaign",
+          "sensitive": false
+        },
+        {
+          "key": "currency",
+          "label": "Currency",
+          "sensitive": false
+        },
+        {
+          "key": "spend",
+          "label": "Spend",
+          "sensitive": true,
+          "total": true
+        },
+        {
+          "key": "leads",
+          "label": "Leads",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "converted",
+          "label": "Leads converted",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "customers",
+          "label": "Customers credited",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "buyers",
+          "label": "Customers who bought",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "bills",
+          "label": "Bills",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "web_orders",
+          "label": "Web orders",
+          "sensitive": false,
+          "total": true
+        },
+        {
+          "key": "sales",
+          "label": "ERP sales",
+          "sensitive": true,
+          "total": true
+        },
+        {
+          "key": "cost_per_customer",
+          "label": "Cost per buying customer",
+          "sensitive": true
+        },
+        {
+          "key": "roas",
+          "label": "ROAS (ERP)",
+          "sensitive": false
+        },
+        {
+          "key": "meta_roas",
+          "label": "ROAS (Meta)",
+          "sensitive": false
+        }
+      ],
+      "params": [
+        {
+          "key": "from_date",
+          "label": "From",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "to_date",
+          "label": "To",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "campaign",
+          "label": "Campaign name has",
+          "type": "",
+          "required": false
+        }
+      ],
+      "has_drill_down": false,
+      "has_control_totals": false,
+      "description": "Each Meta campaign's spend beside the ERP's own count: leads, leads converted, customers who first came from it, those who bought, their bills and web orders and the sales. A customer's sales count from their first touch for the days set in CRM settings (default 90). ROAS (ERP) is ERP sales / spend; ROAS (Meta) is Meta's own count. Spend is in the ad account's currency.",
+      "number": "R6082"
+    },
+    {
       "id": "crm-customer-summary",
       "label": "CRM Customer Summary",
       "category": "CRM",

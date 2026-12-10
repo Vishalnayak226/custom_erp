@@ -55,8 +55,8 @@
         "47.3"
       ],
       "limits": "Source/test locations available; no approved deployment-specific release/UAT evidence attached. Stage gates remain authoritative.",
-      "last_verified": "2026-09-09",
-      "review_by": "2026-10-09",
+      "last_verified": "2026-12-09",
+      "review_by": "2027-03-09",
       "approver": "",
       "release_evidence": [],
       "business_needs": [
@@ -223,8 +223,8 @@
         "47.4"
       ],
       "limits": "Source/test locations available; no approved deployment-specific release/UAT evidence attached. Stage gates remain authoritative.",
-      "last_verified": "2026-09-09",
-      "review_by": "2026-10-09",
+      "last_verified": "2026-12-09",
+      "review_by": "2027-03-09",
       "approver": "",
       "release_evidence": [],
       "business_needs": [
@@ -288,8 +288,8 @@
         "59"
       ],
       "limits": "Single-owner-per-warehouse guard implemented (47.5). Mixed-owner warehouses are a supported setting since Stage 59: orders, allocation, availability and every bin movement carry the owner, with an owner-stock exception report. Physical device, deployment and qualified release acceptance remain open.",
-      "last_verified": "2026-09-10",
-      "review_by": "2026-10-09",
+      "last_verified": "2026-12-09",
+      "review_by": "2027-03-09",
       "approver": "",
       "release_evidence": [],
       "business_needs": [
@@ -388,8 +388,8 @@
         "47.5"
       ],
       "limits": "Source/test locations available; no approved deployment-specific release/UAT evidence attached. Stage gates remain authoritative.",
-      "last_verified": "2026-09-09",
-      "review_by": "2026-10-09",
+      "last_verified": "2026-12-09",
+      "review_by": "2027-03-09",
       "approver": "",
       "release_evidence": [],
       "business_needs": [
@@ -697,8 +697,8 @@
         "47.13"
       ],
       "limits": "Source/test locations available; no approved deployment-specific release/UAT evidence attached. Stage gates remain authoritative.",
-      "last_verified": "2026-09-09",
-      "review_by": "2026-10-09",
+      "last_verified": "2026-12-09",
+      "review_by": "2027-03-09",
       "approver": "",
       "release_evidence": [],
       "business_needs": [
@@ -1008,8 +1008,8 @@
         "47.13"
       ],
       "limits": "Source/test locations available; no approved deployment-specific release/UAT evidence attached. Stage gates remain authoritative.",
-      "last_verified": "2026-09-09",
-      "review_by": "2026-10-09",
+      "last_verified": "2026-12-09",
+      "review_by": "2027-03-09",
       "approver": "",
       "release_evidence": [],
       "business_needs": [
@@ -1207,8 +1207,8 @@
         "47.5"
       ],
       "limits": "Source/test locations available; no approved deployment-specific release/UAT evidence attached. Stage gates remain authoritative.",
-      "last_verified": "2026-09-09",
-      "review_by": "2026-10-09",
+      "last_verified": "2026-12-09",
+      "review_by": "2027-03-09",
       "approver": "",
       "release_evidence": [],
       "business_needs": [
@@ -1323,8 +1323,8 @@
         "47.16"
       ],
       "limits": "Source/test locations available; no approved deployment-specific release/UAT evidence attached. Stage gates remain authoritative.",
-      "last_verified": "2026-09-09",
-      "review_by": "2026-10-09",
+      "last_verified": "2026-12-09",
+      "review_by": "2027-03-09",
       "approver": "",
       "release_evidence": [],
       "business_needs": [
@@ -1678,8 +1678,8 @@
         "47.3"
       ],
       "limits": "Source/test locations available; no approved deployment-specific release/UAT evidence attached. Stage gates remain authoritative.",
-      "last_verified": "2026-09-09",
-      "review_by": "2026-10-09",
+      "last_verified": "2026-12-09",
+      "review_by": "2027-03-09",
       "approver": "",
       "release_evidence": [],
       "business_needs": [
@@ -1907,8 +1907,8 @@
         "47.16"
       ],
       "limits": "Source/test locations available; no approved deployment-specific release/UAT evidence attached. Stage gates remain authoritative.",
-      "last_verified": "2026-09-09",
-      "review_by": "2026-10-09",
+      "last_verified": "2026-12-09",
+      "review_by": "2027-03-09",
       "approver": "",
       "release_evidence": [],
       "business_needs": [
@@ -2229,8 +2229,8 @@
         "26.9"
       ],
       "limits": "Source/test locations available; no approved deployment-specific release/UAT evidence attached. Stage gates remain authoritative.",
-      "last_verified": "2026-09-09",
-      "review_by": "2026-10-09",
+      "last_verified": "2026-12-09",
+      "review_by": "2027-03-09",
       "approver": "",
       "release_evidence": [],
       "business_needs": [
@@ -2522,8 +2522,8 @@
         "37.8"
       ],
       "limits": "Source/test locations available; no approved deployment-specific release/UAT evidence attached. Stage gates remain authoritative.",
-      "last_verified": "2026-09-09",
-      "review_by": "2026-10-09",
+      "last_verified": "2026-12-09",
+      "review_by": "2027-03-09",
       "approver": "",
       "release_evidence": [],
       "business_needs": [
@@ -2694,8 +2694,8 @@
         "49"
       ],
       "limits": "Source/test locations available; no approved deployment-specific release/UAT evidence attached. Stage gates remain authoritative.",
-      "last_verified": "2026-09-09",
-      "review_by": "2026-10-09",
+      "last_verified": "2026-12-09",
+      "review_by": "2027-03-09",
       "approver": "",
       "release_evidence": [],
       "business_needs": [
@@ -3291,8 +3291,8 @@
         "48.7"
       ],
       "limits": "Source/test locations available; no approved deployment-specific release/UAT evidence attached. Stage gates remain authoritative.",
-      "last_verified": "2026-09-09",
-      "review_by": "2026-10-09",
+      "last_verified": "2026-12-09",
+      "review_by": "2027-03-09",
       "approver": "",
       "release_evidence": [],
       "business_needs": [

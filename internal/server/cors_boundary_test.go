@@ -140,6 +140,23 @@ func TestCrossOriginWriteCheck(t *testing.T) {
 			t.Errorf("%s: refused=%v want %v", c.name, got, c.want)
 		}
 	}
+	// 490.1: a sandboxed frame's CSP report carries Origin "null"; only the
+	// report route takes it, and a stranger is still refused there.
+	t.Setenv("CSRF_ORIGIN_CHECK", "enforce")
+	for _, c := range []struct {
+		path, origin string
+		want         bool
+	}{
+		{"/api/v1/security/csp-report", "null", false},
+		{"/api/v1/security/csp-report", "https://evil.example", true},
+		{"/api/v1/x", "null", true},
+	} {
+		req := httptest.NewRequest("POST", "http://erp.test"+c.path, strings.NewReader(""))
+		req.Header.Set("Origin", c.origin)
+		if got := crossOriginWriteRefused(req); got != c.want {
+			t.Errorf("POST %s from %q: refused=%v want %v", c.path, c.origin, got, c.want)
+		}
+	}
 	// Through the real middleware.
 	t.Setenv("CSRF_ORIGIN_CHECK", "enforce")
 	if rec := corsProbe("POST", "https://evil.example", nil); rec.Code != http.StatusForbidden {

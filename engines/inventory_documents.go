@@ -255,14 +255,48 @@ func CreateInventoryAdjustment(tenantID string, in InventoryAdjustmentInput, use
 	if in.InspectionLot != "" {
 		data["inspection_lot_id"] = in.InspectionLot
 	}
+	tx, err := db.DB.Begin()
+	if err != nil {
+		return "", "", err
+	}
+	defer tx.Rollback()
+	if err := SetAuditActorTx(tx, userID); err != nil {
+		return "", "", err
+	}
+	// 495.1: a reversal locks the adjustment it reverses, checks it is not
+	// already reversed and marks it in the same transaction as its own insert,
+	// so two Reverse clicks at once make one reversal. The lock comes before
+	// the number, so a refused click uses none.
+	if in.ReversalOf != "" {
+		var raw string
+		if err := tx.QueryRow(fmt.Sprintf(`SELECT data FROM %s.documents WHERE doctype = $1 AND id = $2 FOR UPDATE`, schema),
+			InventoryAdjustmentDoctype, in.ReversalOf).Scan(&raw); err != nil {
+			return "", "", fmt.Errorf("stock adjustment %s not found", in.ReversalOf)
+		}
+		var orig map[string]interface{}
+		_ = json.Unmarshal([]byte(raw), &orig)
+		if by := strField(orig, "reversed_by"); by != "" {
+			number := firstNonEmpty(strField(orig, "code"), in.ReversalOf)
+			return "", "", &ValidationError{Code: "INVENT-1313", SubFor: number, Message: fmt.Sprintf("%s is already reversed by %s", number, by)}
+		}
+	}
 	issueNumberInto(data, tenantID, InventoryAdjustmentDoctype, id, "", location)
 	encoded, err := json.Marshal(data)
 	if err != nil {
 		return "", "", err
 	}
-	if _, err := db.DB.Exec(fmt.Sprintf(
+	if _, err := tx.Exec(fmt.Sprintf(
 		`INSERT INTO %s.documents (id, doctype, data, status, created_by) VALUES ($1, $2, $3, 'Draft', 'system')`, schema),
 		id, InventoryAdjustmentDoctype, encoded); err != nil {
+		return "", "", err
+	}
+	if in.ReversalOf != "" {
+		if _, err := tx.Exec(fmt.Sprintf(`UPDATE %s.documents SET data = data || jsonb_build_object('reversed_by', $1::text), updated_at = CURRENT_TIMESTAMP WHERE doctype = $2 AND id = $3`, schema),
+			id, InventoryAdjustmentDoctype, in.ReversalOf); err != nil {
+			return "", "", err
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return "", "", err
 	}
 	LogAuditEvent(tenantID, userID, "CREATE_INVENTORY_ADJUSTMENT", "SUCCESS", fmt.Sprintf("%s at %s: %d line(s), +%.2f / -%.2f", id, location, len(lines), increase, decrease))

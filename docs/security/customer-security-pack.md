@@ -46,7 +46,7 @@ detail (numbered, for anyone doing a deeper review) is in
 
 **Notable, and unusual for a vendor of this kind: the entire source tree is
 publicly auditable.** This is an open-source project
-(`github.com/Vishalnayak226/custom_erp`, public repository) — every control
+(`github.com/Vishalnayak226/wholeops_erp`, public repository) — every control
 described in this pack, including the ones that are incomplete, is visible in
 the actual code, not asserted in a slide. That is a stronger transparency
 position than most vendors offer, and it is also why this pack is careful not

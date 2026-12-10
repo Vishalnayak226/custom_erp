@@ -283,6 +283,38 @@ func firstLivePackageForTask(schema, taskID string) (string, error) {
 	return id, err
 }
 
+// bookingPackageIDs is every package that leaves with a booking: the one it
+// names, then each other live package of its fulfillment task. A task has one
+// booking (47.11.8b), so a box split off at pack rides it; before 495.28 the
+// label and handover saw only the named box, and the split box stayed Invoiced
+// with no ERP bill while its stock left with the task.
+func bookingPackageIDs(schema, packageID, taskID string) ([]string, error) {
+	var ids []string
+	if packageID != "" {
+		ids = append(ids, packageID)
+	}
+	if taskID == "" {
+		return ids, nil
+	}
+	rows, err := db.DB.Query(fmt.Sprintf(
+		`SELECT id FROM %s.documents
+		  WHERE doctype = 'ShippingPackage' AND deleted_at IS NULL
+		    AND data->>'fulfillment_task_id' = $1 AND status <> 'Cancelled' AND id <> $2
+		  ORDER BY created_at, id`, schema), taskID, packageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 // ShippingPackageUpdate carries the mutable physical attributes. Pointers so an
 // omitted field means "leave it alone" - the same partial-edit convention
 // handleEditOrder already uses, and the right one here because the weigh

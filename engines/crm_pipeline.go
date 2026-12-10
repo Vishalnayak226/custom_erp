@@ -155,10 +155,11 @@ type CRMLead struct {
 	CreatedBy        string     `json:"created_by,omitempty"`
 	CreatedAt        time.Time  `json:"created_at"`
 	ConvertedAt      *time.Time `json:"converted_at,omitempty"`
+	Ad               *CRMLeadAd `json:"ad,omitempty"` // 486.4: the Meta ad and form it came from
 }
 
-// CRMLeadSources are where leads come from.
-var CRMLeadSources = []string{"Walk-in", "Phone", "Website", "Referral", "Exhibition", "Marketplace", "Social", "Other"}
+// CRMLeadSources are where leads come from ("Meta Ads": a Meta lead form, 486.4).
+var CRMLeadSources = []string{"Walk-in", "Phone", "Website", "Referral", "Exhibition", "Marketplace", "Social", CRMLeadSourceMeta, "Other"}
 
 // SaveCRMLead creates (id "") or edits a lead. A new lead with no owner goes
 // to the owner the assignment rules give its source, else to the
@@ -307,6 +308,11 @@ func GetCRMLead(tenantID, id string) (*CRMLead, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, crmNotFound("lead", id)
 	}
+	if err == nil {
+		one := []CRMLead{l}
+		crmAttachLeadAds(schema, one) // 486.4
+		l = one[0]
+	}
 	return &l, err
 }
 
@@ -346,7 +352,11 @@ func ListCRMLeads(tenantID string, f map[string]string) ([]CRMLead, error) {
 		}
 		out = append(out, l)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	crmAttachLeadAds(schema, out) // 486.4
+	return out, nil
 }
 
 // SetCRMLeadStatus moves a lead to Contacted / Qualified, or Disqualified
@@ -408,6 +418,7 @@ func ConvertCRMLead(tenantID, id, title string, value float64, expectedClose, ac
 			customerID = ref.ID
 		}
 	}
+	madeCustomer := customerID == "" // 486.11: this conversion makes the customer
 	if customerID == "" {
 		data := map[string]interface{}{"name": firstNonEmpty(company, name), "phone": phone, "email": email, "status": "Active",
 			"profile_sources": map[string]interface{}{"name": map[string]interface{}{"source": "lead", "by": actor, "at": time.Now().Format("2006-01-02 15:04")}}}
@@ -461,6 +472,11 @@ func ConvertCRMLead(tenantID, id, title string, value float64, expectedClose, ac
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
+	metaLeadRecordConsent(tenantID, schema, id, customerID, actor) // 486.4: a Meta form's ticked consent box
+	if madeCustomer {
+		recordLeadFirstTouch(schema, id, customerID) // 486.11
+	}
+	_ = RecordCRMEvent(schema, customerID, CRMEventLeadConverted, id, map[string]interface{}{"lead": id}) // 486.5: a journey's goal
 	return GetCRMLead(tenantID, id)
 }
 

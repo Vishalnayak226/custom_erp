@@ -20,7 +20,7 @@ screens: [reports]
 
 # Report catalog
 
-**489** reports across **28** categories, all reachable from
+**492** reports across **28** categories, all reachable from
 **Sales & Marketplace » Reports**.
 
 Pick one from the catalog list on that screen, fill in any parameter marked
@@ -46,7 +46,7 @@ open the right page.
 - [Admin](#admin) - 9 reports
 - [Assets](#assets) - 1 reports
 - [BI](#bi) - 1 reports
-- [CRM](#crm) - 36 reports
+- [CRM](#crm) - 39 reports
 - [E-commerce & Integration](#e-commerce-integration) - 12 reports
 - [Exceptions](#exceptions) - 6 reports
 - [Expense Management](#expense-management) - 11 reports
@@ -838,6 +838,20 @@ open the right page.
 
 **Drill-down:** no.
 
+### R6081 Lead to Customer Funnel
+
+**Report id:** `crm-lead-funnel`
+
+**Parameters:**
+
+- **From** (`from_date`) - date, optional
+- **To** (`to_date`) - date, optional
+- **Show by** (`by`) - select, optional, one of: Source,Meta campaign
+
+**Columns:** Source or campaign · Spend *(sensitive)* · Leads · Contacted · Contacted % · Customers · Customers % · First bill · First bill % · Repeat bill · Repeat bill % · Days to contact · Days to customer · Days to first bill · Days to repeat
+
+**Drill-down:** no.
+
 ### R6070 Loyalty Ledger Summary
 
 **Report id:** `loyalty-summary`
@@ -909,6 +923,35 @@ open the right page.
 - **Status** (`status`) - select, optional, one of: ,Queued,Sending,Accepted,Delivered,Read,Failed,Unknown,Suppressed,Expired,Cancelled,HeldOut,Simulated
 
 **Columns:** Queued · From · Customer · Name · Channel · Purpose · Status · Reason · To · SMS parts · Cost *(sensitive)*
+
+**Drill-down:** no.
+
+### R6080 Meta Ads Performance
+
+**Report id:** `meta-ads-performance`
+
+**Parameters:**
+
+- **From** (`from_date`) - date, optional
+- **To** (`to_date`) - date, optional
+- **Show by** (`by`) - select, optional, one of: Campaign,Ad set,Ad,Day,Day and ad
+- **Campaign name has** (`campaign`) - , optional
+
+**Columns:** Day · Campaign · Ad set · Ad · Currency · Spend *(sensitive)* · Impressions · Reach · Clicks · Link clicks · CTR % · Cost per click *(sensitive)* · Cost per 1,000 *(sensitive)* · Leads · Cost per lead *(sensitive)* · Purchases (Meta) · Purchase value (Meta) *(sensitive)* · ROAS (Meta)
+
+**Drill-down:** no.
+
+### R6082 Meta Campaigns to Sales
+
+**Report id:** `meta-campaign-sales`
+
+**Parameters:**
+
+- **From** (`from_date`) - date, optional
+- **To** (`to_date`) - date, optional
+- **Campaign name has** (`campaign`) - , optional
+
+**Columns:** Campaign · Currency · Spend *(sensitive)* · Leads · Leads converted · Customers credited · Customers who bought · Bills · Web orders · ERP sales *(sensitive)* · Cost per buying customer *(sensitive)* · ROAS (ERP) · ROAS (Meta)
 
 **Drill-down:** no.
 

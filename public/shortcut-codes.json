@@ -45,6 +45,7 @@
     { "code": "WKL", "name": "Worklist", "area": "CRM", "menu": "menu-crm-worklist" },
     { "code": "PIPE", "name": "Pipeline", "area": "CRM", "menu": "menu-crm-pipeline" },
     { "code": "RTS", "name": "Ready to send", "area": "CRM", "menu": "menu-crm-ready" },
+    { "code": "META", "name": "Meta Ads", "area": "CRM", "menu": "menu-crm-meta" },
     { "code": "CRMS", "name": "CRM Settings", "area": "CRM", "menu": "menu-crm-settings" },
     { "code": "VCH", "name": "Coupons", "area": "CRM", "menu": "menu-vouchers", "doctype": "Voucher" },
     { "code": "COP", "name": "Coupon on purchase", "area": "CRM", "menu": "menu-coupon-on-purchase", "doctype": "CouponOnPurchase" },

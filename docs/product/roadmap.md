@@ -23,6 +23,9 @@ outcomes and order; the [capability register](capability-register.json) owns sco
 The [Wholeops improvement roadmap](wholeops-improvement-roadmap.md) proposes the next work
 on transaction recovery, operator and admin workflows, performance and partner add-ons.
 
+The [smarter ERP plan](smarter-erp-plan-2026-12-09.md) (approved 2026-12-09, ask 496) lists
+what already thinks for the user and six phases where it could do more.
+
 The [ERP maturity build checklist](erp-build-checklist.md) supplies Stage 50's detailed
 execution and acceptance queue: demonstrated defects first, then reliable verification,
 sellable modules, usable UI, measured operating budgets and approved customer journeys.

@@ -1300,22 +1300,24 @@ async function renderLogHubView(container) {
   const logTab = LOG_PAGES[currentViewTab] && canSeeLog(currentViewTab) ? currentViewTab : 'audit';
   currentViewTab = logTab;
   setActiveMenu(logTab === 'audit' ? 'menu-audit-logs' : `menu-log-${logTab}`);
-  const auditRes = await apiFetch('/api/v1/logs/audit');
+  // 496.17: each log page loads only its own list (the Security pages none),
+  // not all four one after another before any page draws.
+  const auditRes = logTab === 'audit' ? await apiFetch('/api/v1/logs/audit') : null;
   const auditLoadFailed = !!auditRes && !auditRes.ok;
   const auditLogs = auditRes && auditRes.ok ? await auditRes.json() : [];
 
-  const sysRes = canSeeLog('system') ? await apiFetch('/api/v1/logs/system') : null;
+  const sysRes = logTab === 'system' ? await apiFetch('/api/v1/logs/system') : null;
   const sysLoadFailed = !!sysRes && !sysRes.ok;
   const systemLogs = sysRes && sysRes.ok ? await sysRes.json() : [];
 
   // Stage 9.2: Integration payload logs - wire the existing backend endpoint
   // that was previously unreachable from the UI.
-  const intRes = await apiFetch('/api/v1/integration/logs');
+  const intRes = logTab === 'integration' ? await apiFetch('/api/v1/integration/logs') : null;
   const intLoadFailed = !!intRes && !intRes.ok;
   const intLogs = (intRes && intRes.ok ? await intRes.json() : null) || [];
 
   // Stage 38.6: the async job runner's visibility screen, same pane pattern.
-  const jobsRes = canSeeLog('jobs') ? await apiFetch('/api/v1/jobs') : null;
+  const jobsRes = logTab === 'jobs' ? await apiFetch('/api/v1/jobs') : null;
   let jobsLoadFailed = !!jobsRes && !jobsRes.ok;
   let jobs = jobsRes && jobsRes.ok ? ((await jobsRes.json()).jobs || []) : [];
 

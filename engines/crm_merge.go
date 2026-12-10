@@ -365,6 +365,11 @@ func crmMergeRowsTx(tx *sql.Tx, schema, keepID, mergeID string) error {
 		`UPDATE %[1]s.documents SET data = jsonb_set(data, '{customer}', to_jsonb($1::text)), updated_at = CURRENT_TIMESTAMP
 		 WHERE doctype IN ('ServiceTicket', 'SalesQuotation') AND data->>'customer' = $2`,
 	}
+	if ok, err := crmTableExistsTx(tx, schema, "crm_first_touch"); err != nil {
+		return err
+	} else if ok {
+		steps = append(steps, crmMergeFirstTouchSQL) // 486.11: the earlier first touch is kept
+	}
 	for _, q := range steps {
 		if _, err := tx.Exec(fmt.Sprintf(q, schema), keepID, mergeID); err != nil {
 			return err

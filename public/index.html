@@ -9,7 +9,7 @@
   <!-- Absolute, not relative (Stage 39.4): the SPA is served for multi-segment
        URLs like /help/<article>, where a relative "styles.css" would resolve to
        /help/styles.css and be answered with the SPA shell itself. -->
-  <link rel="stylesheet" href="/styles.css?v=59">
+  <link rel="stylesheet" href="/styles.css?v=60">
   <!-- Stage 28.2/47.8: external same-origin theme bootstrap avoids an inline
        script exception in the strict CSP candidate. -->
   <script src="/theme-boot.js?v=6"></script>
@@ -306,6 +306,7 @@
               <li><a class="menu-item" id="menu-crm-journeys" data-go="crm:journeys"><span>Journeys</span></a></li>
               <li><a class="menu-item" id="menu-crm-messages" data-go="crm:messages"><span>Messages</span></a></li>
               <li><a class="menu-item" id="menu-crm-ready" data-go="crm:ready"><span>Ready to send</span></a></li>
+              <li><a class="menu-item" id="menu-crm-meta" data-go="crm:meta"><span>Meta Ads</span></a></li>
             </ul></li>
             <li class="has-subflyout"><a class="menu-item submenu-parent">Service</a><ul class="menu-subflyout">
               <li><a class="menu-item" id="menu-crm-tickets" data-go="crm:tickets"><span>Tickets</span></a></li>
@@ -737,7 +738,10 @@
           <img class="brand-logo brand-logo-dark" src="/brand-logo-dark.png" alt="Wholeops" width="127" height="32" loading="lazy">
           <img class="brand-symbol" src="/brand-mark.png" alt="Wholeops" width="32" height="32">
         </a>
-        <div class="header-search">
+        <!-- 494.1: a form of its own, so a browser's saved login never takes this box
+             as the user name of a password box elsewhere on the screen. It never
+             submits (shortcuts.js). -->
+        <form class="header-search" role="search" autocomplete="off">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2">
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
@@ -748,7 +752,7 @@
                Use each screen's own search box to find records. -->
           <input type="text" id="global-search" aria-label="Search screens and setup lists"
                  placeholder="Search screens and setup lists...">
-        </div>
+        </form>
         <div class="header-actions">
           <!-- Stage 85.A5: the working store (view-store.js). -->
           <div class="store-switch hidden" id="store-switch"></div>
@@ -991,11 +995,11 @@
   <div id="bol-print-area"></div>
 
   <!-- 297.1: db.js carries the view-module version, bumped with app.js?v= at release (G4). -->
-  <script src="/db.js?v=115"></script>
+  <script src="/db.js?v=116"></script>
   <!-- 21.14: this app's first Web Component - plain <script>, no build
        step, registers <erp-typeahead> globally before app.js runs. -->
   <script src="/components/erp-typeahead.js?v=2"></script>
-  <script src="/app.js?v=115"></script>
+  <script src="/app.js?v=116"></script>
   <!-- 234.5: print-agent.js loads from app.js -->
 </body>
 </html>

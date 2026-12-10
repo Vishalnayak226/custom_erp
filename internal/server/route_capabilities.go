@@ -840,6 +840,11 @@ var routeCapabilities = map[string]RouteClassification{
 	"GET /api/v1/crm/readiness":                                     {LevelAuthenticated, "crm_loyalty.default"}, // 140.12.26
 	"POST /api/v1/crm/senders/{id}/test":                            {LevelAdmin, "crm_loyalty.default"},         // 140.12.26
 	"GET /api/v1/crm/sender-presets":                                {LevelAdmin, "crm_loyalty.default"},         // 140.12.26
+	"/api/v1/crm/meta-ads/accounts":                                 {LevelAdmin, "crm_loyalty.default"},         // 486.1: holds the client's Meta token
+	"/api/v1/crm/meta-ads/accounts/{id}":                            {LevelAdmin, "crm_loyalty.default"},         // 486.1
+	"POST /api/v1/crm/meta-ads/accounts/{id}/test":                  {LevelAdmin, "crm_loyalty.default"},         // 486.1
+	"POST /api/v1/crm/meta-ads/accounts/{id}/pull":                  {LevelAdmin, "crm_loyalty.default"},         // 486.2
+	"/api/v1/crm/hooks/meta-leads":                                  {LevelPublic, "crm_loyalty.default"},        // 486.4: Meta's signed lead webhook
 	"POST /api/v1/fulfillment/return":                               {LevelAuthenticated, "wms.default"},
 	"POST /api/v1/fulfillment/task/transition":                      {LevelAuthenticated, "wms.default"},
 	"POST /api/v1/gst/calculate":                                    {LevelAuthenticated, "gst.default"},

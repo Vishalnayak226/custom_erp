@@ -9,11 +9,11 @@ audience: [maintainers, documentation-maintainer]
 applies_to: source documentation; scoped release acceptance required
 authority: transition-copy
 confidentiality: internal
-last_verified: 2026-09-09
-review_by: 2026-10-09
+last_verified: 2026-12-09
+review_by: 2027-03-09
 supersedes: none
 superseded_by: none
-verification_scope: metadata and lifecycle classification; domain acceptance pending
+verification_scope: links checked by doclint; the screen-pages paragraph (POS tabs, a reload keeping the tab and the + New page) checked in a browser on 2026-12-09 (ask 493); the rest of the page not re-walked; owner approval pending
 ---
 
 # User Guide: Getting started
@@ -117,7 +117,9 @@ The sidebar has **fifteen top-level entries**. Most are module groups: hover one
 - the breadcrumb's first word, or your browser's **Back** button, returns to the list. Anything you half-typed is kept: **+ New** (or **Forward**) brings it back, until you save it or leave the screen. A **purchase order** and a **goods receipt** are kept longer: through a reload, a closed tab or another screen, until you save them or click **Reset**;
 - **saving returns you to the list**, where the new record is now shown with its next steps (Submit, Approve, Post, Print…).
 
-The POS till is the exception: it opens ready to sell, and its **Sale** / **Return** tabs switch in place.
+The POS till is the exception: it opens ready to sell, and its **Sale** / **Return** / **Advance** tabs switch in place.
+
+A reload (F5) keeps you where you were: every screen opens on the tab you had open (the till's **Return** or **Advance**, an E-way bills or E-invoice tab, a GRN inbox tab), and a **+ New** page stays on New.
 
 | Sidebar entry | What lives inside |
 |---|---|
@@ -327,6 +329,7 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | CRM | `WKL` | Worklist |
 | CRM | `PIPE` | Pipeline |
 | CRM | `RTS` | Ready to send |
+| CRM | `META` | Meta Ads |
 | CRM | `CRMS` | CRM Settings |
 | CRM | `VCH` | Coupons |
 | CRM | `COP` | Coupon on purchase |

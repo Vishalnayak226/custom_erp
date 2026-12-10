@@ -1115,4 +1115,7 @@ var reportNumbers = map[string]string{
 	"upi-bills-not-confirmed":                                  "R5180",
 	"audit-trail":                                              "R9064",
 	"gift-card-breakage":                                       "R5181",
+	"meta-ads-performance":                                     "R6080",
+	"crm-lead-funnel":                                          "R6081",
+	"meta-campaign-sales":                                      "R6082",
 }

@@ -2,7 +2,9 @@ package engines
 
 import (
 	"encoding/json"
+	"strconv"
 	"testing"
+	"time"
 	"wholeops_erp/db"
 )
 
@@ -24,11 +26,15 @@ func TestWMSEnterprise(t *testing.T) {
 		sku := "SKU-WMSENT-QC"
 		location := "WH01"
 		_, _ = db.DB.Exec("DELETE FROM "+schema+".inventory_availability WHERE sku = $1", sku)
+		// 496.5: a GRN id of its own per run. The receipt's ledger keys are per GRN
+		// and SKU, so on the shared test database a fixed id was a replay of the
+		// last run: nothing posted and the availability row read back missing.
+		run := strconv.FormatInt(time.Now().UnixNano(), 36)
 
 		items := []interface{}{
 			map[string]interface{}{"sku": sku, "qty": 10.0, "accepted_qty": 7.0, "rejected_qty": 2.0, "damaged_qty": 1.0},
 		}
-		if _, err := PostGRNReceiptWithQC(tenantID, location, items, "system", "GRN-WMSENT-QC"); err != nil {
+		if _, err := PostGRNReceiptWithQC(tenantID, location, items, "system", "GRN-WMSENT-QC-"+run); err != nil {
 			t.Fatalf("PostGRNReceiptWithQC failed: %v", err)
 		}
 
@@ -56,7 +62,7 @@ func TestWMSEnterprise(t *testing.T) {
 		sku2 := "SKU-WMSENT-QC-LEGACY"
 		_, _ = db.DB.Exec("DELETE FROM "+schema+".inventory_availability WHERE sku = $1", sku2)
 		legacyItems := []interface{}{map[string]interface{}{"sku": sku2, "qty": 5.0}}
-		if _, err := PostGRNReceiptWithQC(tenantID, location, legacyItems, "system", "GRN-WMSENT-QC-LEGACY"); err != nil {
+		if _, err := PostGRNReceiptWithQC(tenantID, location, legacyItems, "system", "GRN-WMSENT-QC-LEGACY-"+run); err != nil {
 			t.Fatalf("PostGRNReceiptWithQC (legacy) failed: %v", err)
 		}
 		var legacyAvailable int

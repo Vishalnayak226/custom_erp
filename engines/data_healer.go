@@ -99,7 +99,8 @@ type healDef struct {
 }
 
 func dataHeals() []healDef {
-	return append([]healDef{itemAliasHeal(), printerNameHeal(), orderRouteHeal(), binCodeHeal(), discountTypesHeal(), grniHeal(), barcodeLengthHeal(), ledgerLocationHeal(), locationLevelHeal()},
+	return append([]healDef{itemAliasHeal(), printerNameHeal(), orderRouteHeal(), binCodeHeal(), discountTypesHeal(), grniHeal(), barcodeLengthHeal(), ledgerLocationHeal(), locationLevelHeal(),
+		cashierCustomersHeal()}, // 472.6
 		masterNameCaseHeals()...) // 380.3
 }
 

@@ -160,6 +160,10 @@ Idempotency semantics: the first request with a given key runs; an identical ret
 stored response with `Idempotency-Replayed: true`; the same key with a *different* body is a `409`
 rather than a replay; a still-running duplicate is a `409` with `Retry-After`. A `5xx` is never
 stored, so retrying after a server error is a genuine second attempt. Keys expire after
-`platform.public_api_idempotency_retention_hours` (default 24).
+`platform.public_api_idempotency_retention_hours` (default 24). A key belongs to the integration,
+not one credential: a retry sent with a rotated credential finds the first attempt. A duplicate of
+a request the server stopped under (still unanswered five minutes after it began) is a `409`
+saying the outcome is unknown; it is never run again by itself, so check the record and retry
+with a new key (495.19).
 
 Unknown paths under `/api/public/v1/` answer a JSON `404`, never the SPA's HTML.

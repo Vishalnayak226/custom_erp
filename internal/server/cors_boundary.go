@@ -113,6 +113,13 @@ func crossOriginWriteRefused(r *http.Request) bool {
 	if origin == "" || originAllowed(origin) || originIsSameHost(r, origin) {
 		return false
 	}
+	// 490.1: a sandboxed or srcdoc frame has no origin of its own, so the
+	// browser posts its CSP reports with Origin "null". The report route takes
+	// them: it already takes a post with no Origin at all, so this lets in
+	// nothing new, and the frame's violations stop going unseen.
+	if origin == "null" && r.URL.Path == "/api/v1/security/csp-report" {
+		return false
+	}
 	mode := csrfOriginMode()
 	if mode == "off" {
 		return false

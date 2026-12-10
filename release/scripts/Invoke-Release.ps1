@@ -133,6 +133,7 @@ for ($attempt = 0; -not $lockHeld -and $attempt -lt 2; $attempt++) {
     }
 }
 if (-not $lockHeld) { Stop-Release "could not take the release lock $lockPath" }
+Set-StayAwake   # 489.4: no idle sleep under a running release
 
 try {
 # ---------------------------------------------------------------- G0 preflight
@@ -1130,7 +1131,22 @@ if ($onGitHub) {
         # 365.2: every Test in a changed _test.go file, and the tests GitHub failed last
         # (release/board/github-failures.txt, written by the Deploy click's watch, 365.3).
         $also = @{}
+        # 489.5: a test file whose only change is import lines has no changed test; G8's
+        # build and vet compile it. Ask 480 renamed the module in every file, so 2,693 tests
+        # counted as changed and G10 ran almost the whole suite here, over an hour (GitHub's
+        # shards take about 15 minutes). One diff for all of them; a new (untracked) file is
+        # not in it and still counts.
+        $importOnly = [System.Collections.Generic.HashSet[string]]::new()
+        $cur = $null; $onlyImports = $false
+        foreach ($l in @(& git -C $wt diff -U0 HEAD -- '*_test.go' 2>$null)) {
+            if ($l -match '^diff --git a/(.+) b/') { if ($cur -and $onlyImports) { [void]$importOnly.Add($cur) }; $cur = $Matches[1]; $onlyImports = $true; continue }
+            if ($l -match '^(\+\+\+|---) ' -or $l -notmatch '^[+-]') { continue }
+            if ($l -notmatch '^[+-]\s*(import\s+)?(\w+\s+)?"[\w./-]+"\s*$') { $onlyImports = $false }
+        }
+        if ($cur -and $onlyImports) { [void]$importOnly.Add($cur) }
+        $importOnlyN = 0
         foreach ($f in @($goChanged | Where-Object { $_ -like '*_test.go' })) {
+            if ($importOnly.Contains(($f -replace '\\', '/'))) { $importOnlyN++; continue }
             $pkg = (Split-Path $f -Parent) -replace '\\', '/'
             foreach ($m in [regex]::Matches([IO.File]::ReadAllText((Join-Path $wt $f)), '(?m)^func (Test\w+)\(t \*testing\.T\)')) { if (-not $also[$pkg]) { $also[$pkg] = [System.Collections.Generic.List[string]]::new() }; $also[$pkg].Add($m.Groups[1].Value) }
         }
@@ -1161,7 +1177,7 @@ if ($onGitHub) {
             }
         }
         $alsoN = 0; foreach ($k in @($also.Keys)) { $also[$k] = @($also[$k] | Select-Object -Unique); $alsoN += $also[$k].Count }
-        Note "before the push: the guard tests + $alsoN more: changed, last failed on GitHub ($ghCount) or fast ($fastN at 0.5 s or less on GitHub)"
+        Note "before the push: the guard tests + $alsoN more: changed, last failed on GitHub ($ghCount) or fast ($fastN at 0.5 s or less on GitHub); $importOnlyN test file(s) changed only in imports left out (489.5)"
         $guardOut = @(& (Join-Path $PSScriptRoot 'Invoke-GuardTests.ps1') -Root $wt -Go $go -Also $also)
         if ($LASTEXITCODE -ne 0) { Stop-Release "$(($guardOut | Select-Object -Last 1) -join '') - fix and click Release again; nothing was pushed" }
         Note "$(($guardOut | Select-Object -Last 1) -join '') (on this laptop, before the push)"
@@ -1642,4 +1658,5 @@ exit 0
     if ($lockHeld) { Remove-Item -LiteralPath $lockPath -Force -ErrorAction SilentlyContinue }
     if ($heavyHeld) { Remove-Item -LiteralPath $heavyLock -Force -ErrorAction SilentlyContinue }
     if ($snapshotStop) { Clear-Freeze }
+    Set-StayAwake $false
 }

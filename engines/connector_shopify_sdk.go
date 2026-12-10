@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -308,6 +309,56 @@ type ShopifyOrder struct {
 	// DiscountCodes are the codes typed at the checkout; one that is an ERP
 	// voucher takes a use of it (Stage 101.11.2).
 	DiscountCodes []string
+	// Visit is where the buyer came from (486.3).
+	Visit ShopifyVisit
+}
+
+// ShopifyVisit is where a web-shop buyer came from (486.3): the order's source
+// name, the landing page and referrer of the visit that led to the order, its
+// UTM tags and the click id a Meta ad leaves (fbclid), so a web order can be
+// credited to a campaign.
+type ShopifyVisit struct {
+	SourceName    string // web, pos, or a sales channel's name
+	LandingPage   string
+	ReferringSite string
+	UTMSource     string
+	UTMMedium     string
+	UTMCampaign   string
+	UTMContent    string
+	UTMTerm       string
+	FBClid        string
+}
+
+// fillFromLanding takes the UTM tags and fbclid from the landing page's
+// address where Shopify gave none of its own.
+func (v *ShopifyVisit) fillFromLanding() {
+	u, err := url.Parse(strings.TrimSpace(v.LandingPage))
+	if err != nil {
+		return
+	}
+	q := u.Query()
+	for _, f := range []struct {
+		dst *string
+		key string
+	}{{&v.UTMSource, "utm_source"}, {&v.UTMMedium, "utm_medium"}, {&v.UTMCampaign, "utm_campaign"},
+		{&v.UTMContent, "utm_content"}, {&v.UTMTerm, "utm_term"}, {&v.FBClid, "fbclid"}} {
+		if strings.TrimSpace(*f.dst) == "" {
+			*f.dst = strings.TrimSpace(q.Get(f.key))
+		}
+	}
+}
+
+// data is what the ERP order keeps of the visit; empty values are left out.
+func (v ShopifyVisit) data() map[string]interface{} {
+	out := map[string]interface{}{}
+	for k, s := range map[string]string{"channel_source_name": v.SourceName, "landing_site": v.LandingPage, "referring_site": v.ReferringSite,
+		"utm_source": v.UTMSource, "utm_medium": v.UTMMedium, "utm_campaign": v.UTMCampaign, "utm_content": v.UTMContent,
+		"utm_term": v.UTMTerm, "fbclid": v.FBClid} {
+		if s = strings.TrimSpace(s); s != "" {
+			out[k] = truncateRunes(s, 500)
+		}
+	}
+	return out
 }
 
 // COD is a cash-on-delivery order.
@@ -328,7 +379,8 @@ func shopifyGIDNumber(gid string) string {
 }
 
 const shopifyOrderFields = `id legacyResourceId name email phone createdAt updatedAt cancelledAt displayFinancialStatus displayFulfillmentStatus
-  paymentGatewayNames currencyCode tags note discountCodes
+  paymentGatewayNames currencyCode tags note discountCodes sourceName
+  customerJourneySummary { firstVisit { ` + shopifyVisitFields + ` } lastVisit { ` + shopifyVisitFields + ` } }
   totalDiscountsSet { shopMoney { amount } } totalShippingPriceSet { shopMoney { amount } } totalPriceSet { shopMoney { amount } }
   taxLines { title rate priceSet { shopMoney { amount } } }
   customer { id firstName lastName email phone }
@@ -340,6 +392,23 @@ const shopifyOrderFields = `id legacyResourceId name email phone createdAt updat
       discountApplication { __typename targetSelection ... on DiscountCodeApplication { code } ... on AutomaticDiscountApplication { title }
         ... on ManualDiscountApplication { title } ... on ScriptDiscountApplication { title } } }
     taxLines { title rate priceSet { shopMoney { amount } } } } } }`
+
+// shopifyVisitFields is what an order's customer journey says of one visit
+// (486.3; read_orders is enough).
+const shopifyVisitFields = `landingPage referrerUrl utmParameters { source medium campaign content term }`
+
+// shopifyGQLVisit is one visit of an order's customer journey (486.3).
+type shopifyGQLVisit struct {
+	LandingPage string `json:"landingPage"`
+	Referrer    string `json:"referrerUrl"`
+	UTM         *struct {
+		Source   string `json:"source"`
+		Medium   string `json:"medium"`
+		Campaign string `json:"campaign"`
+		Content  string `json:"content"`
+		Term     string `json:"term"`
+	} `json:"utmParameters"`
+}
 
 type shopifyGQLAddress struct {
 	Name         string `json:"name"`
@@ -394,7 +463,12 @@ type shopifyGQLOrder struct {
 	Shipping    shopifyMoney    `json:"totalShippingPriceSet"`
 	Total       shopifyMoney    `json:"totalPriceSet"`
 	TaxLines    []shopifyGQLTax `json:"taxLines"`
-	Customer    *struct {
+	SourceName  string          `json:"sourceName"` // 486.3
+	Journey     *struct {
+		First *shopifyGQLVisit `json:"firstVisit"`
+		Last  *shopifyGQLVisit `json:"lastVisit"`
+	} `json:"customerJourneySummary"`
+	Customer *struct {
 		ID        string `json:"id"`
 		FirstName string `json:"firstName"`
 		LastName  string `json:"lastName"`
@@ -433,6 +507,19 @@ func (g shopifyGQLOrder) order() ShopifyOrder {
 		CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt, CancelledAt: g.CancelledAt, Financial: strings.ToLower(g.Financial),
 		Fulfillment: strings.ToLower(g.Fulfillment), Gateways: g.Gateways, Currency: g.Currency, Discount: g.Discounts.f(),
 		Shipping: g.Shipping.f(), Total: g.Total.f(), Tax: gqlTaxes(g.TaxLines), Ship: g.Ship.addr(), Bill: g.Bill.addr(), Tags: g.Tags, Note: g.Note, DiscountCodes: g.Codes}
+	o.Visit.SourceName = g.SourceName
+	if g.Journey != nil { // the visit that led to the order: the last, or the only one
+		if v := g.Journey.Last; v != nil || g.Journey.First != nil {
+			if v == nil {
+				v = g.Journey.First
+			}
+			o.Visit.LandingPage, o.Visit.ReferringSite = v.LandingPage, v.Referrer
+			if v.UTM != nil {
+				o.Visit.UTMSource, o.Visit.UTMMedium, o.Visit.UTMCampaign, o.Visit.UTMContent, o.Visit.UTMTerm = v.UTM.Source, v.UTM.Medium, v.UTM.Campaign, v.UTM.Content, v.UTM.Term
+			}
+		}
+	}
+	o.Visit.fillFromLanding()
 	if g.Customer != nil {
 		o.CustomerID, o.FirstName, o.LastName = shopifyGIDNumber(g.Customer.ID), g.Customer.FirstName, g.Customer.LastName
 		o.Email, o.Phone = firstNonEmpty(o.Email, g.Customer.Email), firstNonEmpty(o.Phone, g.Customer.Phone)
@@ -519,6 +606,9 @@ func ParseShopifyOrderWebhook(body []byte) (ShopifyOrder, error) {
 		Tags           string           `json:"tags"`
 		CheckoutToken  string           `json:"checkout_token"`
 		Note           string           `json:"note"`
+		SourceName     string           `json:"source_name"`    // 486.3
+		LandingSite    string           `json:"landing_site"`   // 486.3
+		ReferringSite  string           `json:"referring_site"` // 486.3
 		TotalDiscounts shopifyRESTMoney `json:"total_discounts"`
 		TotalPrice     shopifyRESTMoney `json:"total_price"`
 		TaxLines       []shopifyRESTTax `json:"tax_lines"`
@@ -567,7 +657,9 @@ func ParseShopifyOrderWebhook(body []byte) (ShopifyOrder, error) {
 	o := ShopifyOrder{ID: w.ID.String(), GID: firstNonEmpty(w.AdminGID, "gid://shopify/Order/"+w.ID.String()), Number: w.Name, Email: w.Email, Phone: w.Phone,
 		CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt, CancelledAt: w.CancelledAt, Financial: strings.ToLower(w.Financial), Fulfillment: strings.ToLower(w.Fulfillment),
 		Gateways: w.Gateways, Currency: w.Currency, Discount: float64(w.TotalDiscounts), Total: float64(w.TotalPrice), Tax: restTaxes(w.TaxLines),
-		Ship: w.Ship.addr(), Bill: w.Bill.addr(), Note: w.Note, CheckoutToken: w.CheckoutToken}
+		Ship: w.Ship.addr(), Bill: w.Bill.addr(), Note: w.Note, CheckoutToken: w.CheckoutToken,
+		Visit: ShopifyVisit{SourceName: w.SourceName, LandingPage: w.LandingSite, ReferringSite: w.ReferringSite}}
+	o.Visit.fillFromLanding()
 	for _, d := range w.DiscountCodes {
 		if d.Code != "" {
 			o.DiscountCodes = append(o.DiscountCodes, d.Code)

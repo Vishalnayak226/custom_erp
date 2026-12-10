@@ -818,6 +818,9 @@ var publicRoutes = map[string]bool{
 	"/api/v1/crm/hooks/sms":                           true,
 	"/api/v1/crm/hooks/email":                         true,
 	"/api/v1/crm/hooks/webhook":                       true,
+	// 486.4: Meta's lead webhook - the address's key names the account, and
+	// X-Hub-Signature-256 is checked against its app secret.
+	"/api/v1/crm/hooks/meta-leads": true,
 	// BLD-031 (2026-09-23): Shopify itself cannot hold a human ERP bearer
 	// token either - the same reasoning as the courier routes above, missed
 	// when these two were added (Stage 14.21-14.24/16). Without this entry

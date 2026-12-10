@@ -31,7 +31,12 @@ async function renderDocTableView(container) {
   const searchAtRequestTime = currentSearchQuery;
   const mySeq = ++docTableRequestSeq;
   const columnChoice = listCols.loadColumnChoice(doctypeAtRequestTime); // 276.2, beside the rows' fetch
-  const cacheKey = `doctable:${doctypeAtRequestTime}:${pageAtRequestTime}:${searchAtRequestTime}`;
+  // 74.1.1: a list opens on All. 493.3: a reload keeps its category tab ('*' is All), set
+  // before the rows are read so they match it; each category is cached apart.
+  const catField = DOC_CATEGORY_TABS[doctypeAtRequestTime];
+  const keptCat = catField ? window.screenTab(`doc-cat:${doctypeAtRequestTime}`, '*') : '*';
+  window.docTableFilter = keptCat !== '*' ? { doctype: doctypeAtRequestTime, field: catField, value: keptCat } : null;
+  const cacheKey = `doctable:${doctypeAtRequestTime}:${pageAtRequestTime}:${searchAtRequestTime}${window.docTableFilter ? `:${keptCat}` : ''}`;
   const cached = swrFetch(cacheKey, () => fetchDocTableData(doctypeAtRequestTime, pageAtRequestTime, searchAtRequestTime), (fresh) => {
     // Only apply if the user hasn't navigated to a different doctype/view,
     // or changed page/search, by the time this background revalidation
@@ -234,7 +239,6 @@ async function renderDocTableView(container) {
 
   const panel = document.createElement('div');
   panel.className = 'table-panel';
-  window.docTableFilter = null; // 74.1.1: a list opens on All
   if (DOC_CATEGORY_TABS[currentDoctype]) await loadViewStyles('txn-screen.css');
   panel.innerHTML = `
     ${docCategoryTabsHTML()}
@@ -299,10 +303,14 @@ function docCategoryTabsHTML() {
   const f = field && (state.activeDocFields || []).find(x => x.fieldname === field);
   const cats = f && f.options ? f.options.split(',').map(s => s.trim()).filter(Boolean) : [];
   if (cats.length < 2) return '';
-  return `<div class="txn-tabs doc-cat-tabs" role="tablist" aria-label="Category">${['', ...cats].map(c => `<button type="button" role="tab" class="txn-tab${c ? '' : ' active'}" aria-selected="${!c}" data-doc-cat="${escapeHTMLText(c)}">${c ? escapeHTMLText(c) : 'All'}</button>`).join('')}</div>`;
+  // 493.3: the tab the rows were read for (renderDocTableView).
+  const tf = window.docTableFilter;
+  const active = tf && tf.doctype === currentDoctype ? tf.value : '';
+  return `<div class="txn-tabs doc-cat-tabs" role="tablist" aria-label="Category">${['', ...cats].map(c => `<button type="button" role="tab" class="txn-tab${c === active ? ' active' : ''}" aria-selected="${c === active}" data-doc-cat="${escapeHTMLText(c)}">${c ? escapeHTMLText(c) : 'All'}</button>`).join('')}</div>`;
 }
 function pickDocCategory(panel, btn) {
   const value = btn.dataset.docCat;
+  window.keepScreenTab(`doc-cat:${currentDoctype}`, value || '*'); // 493.3
   window.docTableFilter = value ? { doctype: currentDoctype, field: DOC_CATEGORY_TABS[currentDoctype], value } : null;
   panel.querySelectorAll('[data-doc-cat]').forEach(b => { const on = b === btn; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
   currentTablePage = 1;

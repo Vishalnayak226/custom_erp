@@ -111,7 +111,7 @@ func BackfillLocationCostCenters(tenantID string) (int, error) {
 // from `erp-server -migrate` after the schema sync. Returns the locations
 // handled per tenant id.
 func BackfillLocationCostCentersAllTenants() (map[string]int, error) {
-	rows, err := db.DB.Query(`SELECT MIN(tenant_id) FROM public.tenants GROUP BY schema_name ORDER BY 1`)
+	rows, err := db.DB.Query(registeredClientsWithSchemaSQL) // 496.13: skip a client whose schema is gone
 	if err != nil {
 		return nil, err
 	}

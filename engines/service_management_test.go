@@ -63,7 +63,7 @@ func TestStage378ServiceManagement(t *testing.T) {
 		if err := ResolveServiceTicket(tenantID, ticketID, "replaced capacitor"); err != nil {
 			t.Fatalf("ResolveServiceTicket: %v", err)
 		}
-		if err := CloseServiceTicket(tenantID, ticketID); err != nil {
+		if err := CloseServiceTicket(tenantID, ticketID, "tester"); err != nil {
 			t.Fatalf("CloseServiceTicket: %v", err)
 		}
 		data, status, err := fetchServiceTicket(schema, ticketID)
@@ -124,13 +124,13 @@ func TestStage378ServiceManagement(t *testing.T) {
 			"visits_included": 2.0, "visits_used": 0.0,
 		})
 
-		if err := ConsumeServiceContractVisit(tenantID, contractID); err != nil {
+		if err := ConsumeServiceContractVisit(tenantID, contractID, "tester"); err != nil {
 			t.Fatalf("ConsumeServiceContractVisit (1st): %v", err)
 		}
-		if err := ConsumeServiceContractVisit(tenantID, contractID); err != nil {
+		if err := ConsumeServiceContractVisit(tenantID, contractID, "tester"); err != nil {
 			t.Fatalf("ConsumeServiceContractVisit (2nd): %v", err)
 		}
-		if err := ConsumeServiceContractVisit(tenantID, contractID); err == nil {
+		if err := ConsumeServiceContractVisit(tenantID, contractID, "tester"); err == nil {
 			t.Fatalf("expected a 3rd visit against a 2-visit contract to be refused")
 		}
 
@@ -156,7 +156,7 @@ func TestStage378ServiceManagement(t *testing.T) {
 		if err := ResolveServiceTicket(tenantID, ticketID, "annual service done"); err != nil {
 			t.Fatalf("ResolveServiceTicket: %v", err)
 		}
-		if err := CloseServiceTicket(tenantID, ticketID); err != nil {
+		if err := CloseServiceTicket(tenantID, ticketID, "tester"); err != nil {
 			t.Fatalf("CloseServiceTicket: %v", err)
 		}
 		db.DB.QueryRow("SELECT (data->>'visits_used')::numeric FROM "+schema+".documents WHERE id=$1", contractID).Scan(&visitsUsed)

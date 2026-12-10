@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 	"wholeops_erp/db"
+
+	"github.com/lib/pq"
 )
 
 // Stage 55.18 - service desk and project context, read-only.
@@ -31,21 +33,55 @@ var servicePriorityRank = map[string]int{"Critical": 0, "High": 1, "Medium": 2, 
 // from X to Y"), one row per save since (parseAuditFieldChanges) - on the
 // session clock those unsigned rows are written in.
 func serviceStatusHistory(schema, docID string) []map[string]interface{} {
+	return serviceStatusHistories(schema, []string{docID}, time.Time{})[docID]
+}
+
+// serviceStatusHistories reads the status history of many tickets in one
+// query (496.15). The desk used to run one query per open ticket, and the
+// old one-row-per-field lines carry no entity columns, so each of those was
+// a full scan of the audit log: 4 open tickets took 9 s on a 600k-row log.
+// New lines come by the entity index; old lines (action UPDATE_ServiceTicket)
+// in one pass from a day before since, the oldest ticket's creation (a ticket
+// has no history before it exists; the day covers the audit and document
+// clocks differing; zero reads all), matched to their ticket by the id they
+// end with, as before.
+func serviceStatusHistories(schema string, ids []string, since time.Time) map[string][]map[string]interface{} {
+	out := make(map[string][]map[string]interface{}, len(ids))
+	byID := make(map[string]bool, len(ids))
+	lens := map[int]bool{}
+	for _, id := range ids {
+		out[id] = []map[string]interface{}{}
+		byID[id] = true
+		lens[len(id)] = true
+	}
+	if len(ids) == 0 {
+		return out
+	}
+	var sinceArg interface{}
+	if !since.IsZero() {
+		sinceArg = since
+	}
 	rows, err := db.DB.Query(fmt.Sprintf(`
-		SELECT COALESCE(user_id, ''), COALESCE(details, ''), created_at AT TIME ZONE current_setting('TimeZone')
-		FROM %s.audit_logs
-		WHERE (details LIKE 'Field "status" modified%%' AND details LIKE '%%' || $1)
-		   OR (entity_type = 'ServiceTicket' AND entity_id = $1 AND details LIKE $2)
-		ORDER BY created_at, id`, schema), docID, auditEditPrefix+`%"status": {"new": %`)
+		SELECT entity_id, user_id, details, at FROM (
+			SELECT COALESCE(entity_id, '') AS entity_id, COALESCE(user_id, '') AS user_id, COALESCE(details, '') AS details,
+			       created_at AT TIME ZONE current_setting('TimeZone') AS at, created_at, id
+			FROM %[1]s.audit_logs
+			WHERE entity_type = 'ServiceTicket' AND entity_id = ANY($1) AND details LIKE $2
+			UNION ALL
+			SELECT '', COALESCE(user_id, ''), COALESCE(details, ''),
+			       created_at AT TIME ZONE current_setting('TimeZone'), created_at, id
+			FROM %[1]s.audit_logs
+			WHERE action = 'UPDATE_ServiceTicket' AND details LIKE 'Field "status" modified%%'
+			  AND created_at >= COALESCE(($3::timestamptz AT TIME ZONE current_setting('TimeZone')) - INTERVAL '1 day', '-infinity')
+		) h ORDER BY created_at, id`, schema), pq.Array(ids), auditEditPrefix+`%"status": {"new": %`, sinceArg)
 	if err != nil {
-		return []map[string]interface{}{}
+		return out
 	}
 	defer rows.Close()
-	out := []map[string]interface{}{}
 	for rows.Next() {
-		var user, details string
+		var entity, user, details string
 		var at time.Time
-		if rows.Scan(&user, &details, &at) != nil {
+		if rows.Scan(&entity, &user, &details, &at) != nil {
 			continue
 		}
 		change := details
@@ -55,7 +91,17 @@ func serviceStatusHistory(schema, docID string) []map[string]interface{} {
 				change = `from "` + c.Old + `" to "` + c.New + `"`
 			}
 		}
-		out = append(out, map[string]interface{}{"at": at, "by": user, "change": change})
+		entry := map[string]interface{}{"at": at, "by": user, "change": change}
+		if entity != "" {
+			out[entity] = append(out[entity], entry)
+			continue
+		}
+		for n := range lens {
+			if n <= len(details) && byID[details[len(details)-n:]] {
+				id := details[len(details)-n:]
+				out[id] = append(out[id], entry)
+			}
+		}
 	}
 	return out
 }
@@ -124,6 +170,18 @@ func ServiceDesk(tenantID, userID string, mine bool) ([]map[string]interface{}, 
 
 	today := BusinessToday()
 	out := []map[string]interface{}{}
+	var shown []string
+	var oldest time.Time
+	for _, t := range tickets {
+		assigned, _ := t.data["assigned_to"].(string)
+		if !mine || assigned == "" || assigned == userID {
+			shown = append(shown, t.id)
+			if oldest.IsZero() || t.created.Before(oldest) {
+				oldest = t.created
+			}
+		}
+	}
+	histories := serviceStatusHistories(schema, shown, oldest)
 	for _, t := range tickets {
 		str := func(k string) string { v, _ := t.data[k].(string); return v }
 		assigned := str("assigned_to")
@@ -145,7 +203,7 @@ func ServiceDesk(tenantID, userID string, mine bool) ([]map[string]interface{}, 
 			"priority": str("priority"), "assigned_to": assigned, "respond_by_date": respondBy,
 			"resolve_by_date": resolveBy, "due": due, "overdue": strings.Contains(due, "overdue"),
 			"next_step": serviceTicketNextStep[t.status], "created_at": t.created, "asset": str("asset"),
-			"history": serviceStatusHistory(schema, t.id),
+			"history": histories[t.id],
 		}
 		if contractID := str("service_contract_id"); contractID != "" {
 			cdata, cstatus, err := fetchDocData(tenantID, "ServiceContract", contractID)

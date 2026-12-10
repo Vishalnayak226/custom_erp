@@ -80,6 +80,15 @@ func TestSettingsRegistry(t *testing.T) {
 		if by, at := changed(); by != "test" || len(at) != 10 {
 			t.Fatalf("a saved setting must name who saved it and the day: %q %q", by, at)
 		}
+		// 496.18: on a cold cache the list reads the saved value in its one read.
+		settingsCacheMu.Lock()
+		delete(settingsCache, settingsCacheKey(schema, key))
+		settingsCacheMu.Unlock()
+		for _, s := range ListSettingsWithValues(tenantID) {
+			if s.Key == key && s.Value != "180" {
+				t.Fatalf("list on a cold cache: %s = %q, want the saved 180", key, s.Value)
+			}
+		}
 		if got := GetSettingIntForSchema(schema, key); got != 180 {
 			t.Fatalf("expected schema-scoped read to see 180, got %d", got)
 		}

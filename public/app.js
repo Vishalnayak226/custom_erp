@@ -406,7 +406,7 @@ const loadedViewModules = new Map();
 const viewModuleLoadAttempts = new Map();
 // 53.17: VIEW_MODULE_VERSION busts lazy view modules' cache after a deploy (the release bumps it
 // with index.html's app.js?v=); viewModuleCacheBust is set by Reset so it re-fetches them too.
-const VIEW_MODULE_VERSION = '115';
+const VIEW_MODULE_VERSION = '116';
 let viewModuleCacheBust = '';
 function loadViewModule(src) {
   if (loadedViewModules.has(src)) return loadedViewModules.get(src);
@@ -966,6 +966,27 @@ function currentScreenLink() {
 let viewQuery = { route: '', query: '', push: false };
 window.setViewQuery = (route, query, push) => { viewQuery = { route, query: query || '', push: !!push }; };
 window.viewQueryParam = (route, name) => (viewQuery.route === route ? new URLSearchParams(viewQuery.query).get(name) || '' : '');
+
+// 493.3: the tab a screen shows inside its page (POS Sale / Return / Advance, E-way bills'
+// Required / Pending...) rides in its history entry, under erpTabs, so a reload - F5, or the
+// app's own for a new build - opens on the same tab. No entry is added and the address stays.
+// screenTab(key, current, allowed) is the tab to draw: this entry's when allowed lists it, else
+// current; it records the answer. keepScreenTab(key, tab) records a switch - call it before a
+// redraw, or the redraw's screenTab reads the old tab back.
+window.keepScreenTab = (key, tab) => {
+  try {
+    const s = history.state && typeof history.state === 'object' ? history.state : {};
+    if (!tab || (s.erpTabs && s.erpTabs[key] === tab)) return;
+    history.replaceState({ ...s, erpTabs: { ...(s.erpTabs || {}), [key]: tab } }, '', location.href);
+  } catch (_) { /* a sandboxed frame - the tab still switches */ }
+};
+window.screenTab = (key, current, allowed) => {
+  const t = history.state && history.state.erpTabs;
+  const kept = t && typeof t[key] === 'string' ? t[key] : '';
+  const tab = kept && (!allowed || allowed.includes(kept)) ? kept : current;
+  window.keepScreenTab(key, tab);
+  return tab;
+};
 
 function saveNavState() {
   // Stage 41 / 64.6: mirror the current screen into the address bar (pushState/replaceState, so
@@ -4557,6 +4578,7 @@ const MENU_PERMISSION_MAP = {
   'menu-crm-tickets': { doctypes: ['ServiceTicket'] },
   'menu-crm-settings': { update: 'Campaign' }, // the server's can_manage
   'menu-crm-ready': { update: 'Campaign' }, // 288.3: left CRM Settings, same gate
+  'menu-crm-meta': { update: 'Campaign' }, // 486.1: same gate; the accounts are admin-only
   'menu-einvoice': { capability: 'finance.statements' }, // /einvoice/documents (on top of data-like Finance)
   // 162.4: a screen whose data the role cannot read is hidden, on top of the borrowed module rule.
   'menu-finance-trial-balance': { capability: 'finance.statements' },

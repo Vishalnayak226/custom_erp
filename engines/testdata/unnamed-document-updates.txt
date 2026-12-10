@@ -184,7 +184,6 @@ engines/loyalty_tiering.go RenameLoyaltyTier 1
 engines/loyalty_tiering.go recomputeLoyaltyTier 1
 engines/loyalty_transfer.go ConfirmLoyaltyPointsTransfer 1
 engines/loyalty_transfer.go postLoyaltyPointsTransfer 1
-engines/manufacturing.go saveProductionOrderStatus 1
 engines/manufacturing.go saveProductionOrderStatusTx 1
 engines/manufacturing_scheduling.go saveSubcontractOrder 1
 engines/marketing_consent.go WithdrawMarketingConsent 1
@@ -342,7 +341,6 @@ engines/serial_tracking.go TransitionSerialStatus 1
 engines/serial_tracking.go claimSerialInStock 1
 engines/service_entry.go AcceptServiceEntrySheet 1
 engines/service_entry.go matchServiceVendorInvoice 1
-engines/service_management.go ConsumeServiceContractVisit 1
 engines/service_management.go updateServiceTicket 1
 engines/service_sla.go serviceSLAOne 1
 engines/setoff.go failSetOff 1

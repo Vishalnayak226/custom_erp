@@ -9,9 +9,9 @@ const REPORT_TABS = [
   { id: 'ask-words', label: 'Ask words' }, // 474.7 (view-ask-words.js), admin only
   { id: 'ask-word-new', label: 'New Ask word' },
   { id: 'dashboards', label: 'Custom dashboards' }, // Stage 100 (view-dashboards.js)
-  { id: 'payables-ageing', label: 'Payables Ageing' },
-  { id: 'receivables-ageing', label: 'Receivables Ageing' },
-  { id: 'gst-return-summary', label: 'GST Return Summary' },
+  { id: 'payables-ageing', label: 'Payables Ageing', cap: 'finance.statements' },
+  { id: 'receivables-ageing', label: 'Receivables Ageing', cap: 'finance.statements' },
+  { id: 'gst-return-summary', label: 'GST Return Summary', cap: 'finance.statements' },
   { id: 'report-catalog', label: 'Report Catalog' },
   { id: 'schedules', label: 'Schedules' }
 ];
@@ -38,7 +38,10 @@ async function fillReportsMenu(flyout) {
     const list = areas[area] = areas[area] || [];
     if (!list.some(r => r.label === label)) list.push({ id, label, number });
   };
-  REPORT_TABS.filter(t => REPORT_TAB_AREAS[t.id]).forEach(t => add(REPORT_TAB_AREAS[t.id], t.id, t.label));
+  // 496.22: a fixed report is listed only for a role its route lets read it
+  // (the catalog's own reports come from the server already filtered).
+  const canRead = t => !t.cap || state.permissions.isAdmin || state.permissions.capabilities.has(t.cap);
+  REPORT_TABS.filter(t => REPORT_TAB_AREAS[t.id] && canRead(t)).forEach(t => add(REPORT_TAB_AREAS[t.id], t.id, t.label));
   catalog.forEach(d => add(d.category || 'Other', d.id, d.label, d.number));
   const rank = area => (REPORT_AREA_ORDER.indexOf(area) + 1) || 99;
   const rows = Object.keys(areas).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map(area =>

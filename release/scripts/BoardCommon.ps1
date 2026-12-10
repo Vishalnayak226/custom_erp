@@ -163,8 +163,8 @@ function Wait-BoardHeavyTurn {
     # Waiters take turns (423.4): each leaves a ticket named by when it started, and only the
     # oldest live ticket may take the lock. Before this a check polling every 20 s had no place
     # in line: ask 369's waited 120 min on 2026-12-02 while 402, 422 and 407, started later, ran.
-    # -Jump (the real release) leaves no ticket and goes ahead of the line, but still waits for
-    # the job that is running. The wait lines go to the caller's output every 2 minutes.
+    # -Jump (the real release) leaves a ticket that sorts first and goes ahead of the line, but
+    # still waits for the job that is running (489.2). The wait lines go to the caller's output every 2 minutes.
     # -HoldMinutes (468.5) writes an end time into the lock: past it, waiters treat the lock as
     # stale, so a stalled map redraw or doc run cannot hold the line for good. Taking the lock sets
     # ERP_HEAVY_HOLDER, so the holder's own children (the release's update-docs, a ready check's
@@ -192,6 +192,16 @@ function Wait-BoardHeavyTurn {
         # A ticket past its own deadline counts as gone, so a check stopped inside a pwsh that lives on cannot hold the line.
         Set-Content -LiteralPath "$ticket.part" -Value (@{ pid = $PID; ask = $Ask; by = $By; until = $Deadline.ToString('o') } | ConvertTo-Json -Compress) -Encoding utf8
         Move-Item -LiteralPath "$ticket.part" -Destination $ticket -Force   # whole, never half-written
+    }
+    $jumpTicket = $null
+    if ($Jump) {
+        # 489.2: the release's ticket sorts before every stamp, so a queued check counts it ahead
+        # and lets it take the lock when the running job ends. With no ticket, release 489 waited
+        # while ask 487's and then 488's queued checks each won the race for the freed lock.
+        New-Item -ItemType Directory -Force -Path $queueDir | Out-Null
+        $jumpTicket = Join-Path $queueDir ('00000000000000000-{0}.json' -f $PID)
+        Set-Content -LiteralPath "$jumpTicket.part" -Value (@{ pid = $PID; ask = $Ask; by = $By; until = $Deadline.ToString('o') } | ConvertTo-Json -Compress) -Encoding utf8
+        Move-Item -LiteralPath "$jumpTicket.part" -Destination $jumpTicket -Force
     }
     $said = [datetime]::MinValue
     try {
@@ -237,6 +247,7 @@ function Wait-BoardHeavyTurn {
         }
     } finally {
         if ($ticket) { Remove-Item -LiteralPath $ticket -Force -ErrorAction SilentlyContinue }
+        if ($jumpTicket) { Remove-Item -LiteralPath $jumpTicket -Force -ErrorAction SilentlyContinue }
     }
 }
 

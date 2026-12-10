@@ -70,20 +70,6 @@ func fetchBOM(tenantID, bomID string) (parentItem string, components []bomCompon
 	return bom.ParentItem, components, nil
 }
 
-func saveProductionOrderStatus(tenantID, orderID, newStatus string, data map[string]interface{}) error {
-	schema, err := db.GetTenantSchema(tenantID)
-	if err != nil {
-		return err
-	}
-	data["status"] = newStatus
-	marshaled, err := json.Marshal(data)
-	if err != nil {
-		return err
-	}
-	_, err = db.DB.Exec(fmt.Sprintf(`UPDATE %s.documents SET data = $1, status = $2, updated_at = CURRENT_TIMESTAMP WHERE doctype = 'ProductionOrder' AND id = $3`, schema), marshaled, newStatus, orderID)
-	return err
-}
-
 // lockProductionOrderTx (Stage 135.19) reads a production order under its row
 // lock. Material issue and finished-goods receipt read the status, post stock
 // and save the new status in one transaction holding this lock, so two
@@ -155,6 +141,34 @@ func saveProductionOrderStatusTx(tx *sql.Tx, schema, orderID, newStatus string, 
 	}
 	_, err = tx.Exec(fmt.Sprintf(`UPDATE %s.documents SET data = $1, status = $2, updated_at = CURRENT_TIMESTAMP WHERE doctype = 'ProductionOrder' AND id = $3`, schema), marshaled, newStatus, orderID)
 	return err
+}
+
+// changeProductionOrder (495.23) reads the order under its row lock, lets
+// change edit it and saves it in the same transaction. A scrap, rework or
+// actual-cost note written while a completion commits used to save the copy
+// it read before, putting back the old completed quantity and status, and two
+// notes at once kept only one.
+func changeProductionOrder(tenantID, orderID string, change func(data map[string]interface{}, status string) error) error {
+	schema, err := db.GetTenantSchema(tenantID)
+	if err != nil {
+		return err
+	}
+	tx, err := db.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	data, status, err := lockProductionOrderTx(tx, schema, orderID)
+	if err != nil {
+		return fmt.Errorf("production order not found: %v", err)
+	}
+	if err := change(data, status); err != nil {
+		return err
+	}
+	if err := saveProductionOrderStatusTx(tx, schema, orderID, status, data); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // IssueProductionMaterial implements the "Material Issue" step: looks up

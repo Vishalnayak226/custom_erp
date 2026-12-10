@@ -529,3 +529,6 @@ R5179	schedule3-profit-and-loss	Profit and Loss (Schedule III)	Finance
 R5180	upi-bills-not-confirmed	UPI bills not confirmed	Finance
 R9064	audit-trail	Audit trail	Admin
 R5181	gift-card-breakage	Gift Card Breakage	Finance
+R6080	meta-ads-performance	Meta Ads Performance	CRM
+R6081	crm-lead-funnel	Lead to Customer Funnel	CRM
+R6082	meta-campaign-sales	Meta Campaigns to Sales	CRM

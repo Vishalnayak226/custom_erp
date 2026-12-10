@@ -1024,6 +1024,12 @@ func registerRoutes() {
 	http.HandleFunc("GET /api/v1/crm/readiness", apiMiddleware(moduleGate("crm_loyalty", handleCRMReadiness)))                  // 140.12.26
 	http.HandleFunc("POST /api/v1/crm/senders/{id}/test", apiMiddleware(moduleGate("crm_loyalty", handleCRMSenderTest)))        // 140.12.26
 	http.HandleFunc("GET /api/v1/crm/sender-presets", apiMiddleware(moduleGate("crm_loyalty", handleCRMSenderPresets)))         // 140.12.26
+	// 486.1 / 486.2: Meta ad accounts (handlers_crm_meta_ads.go), administrator-only.
+	http.HandleFunc("/api/v1/crm/meta-ads/accounts", apiMiddleware(moduleGate("crm_loyalty", handleMetaAdAccounts)))
+	http.HandleFunc("/api/v1/crm/meta-ads/accounts/{id}", apiMiddleware(moduleGate("crm_loyalty", handleMetaAdAccounts)))
+	http.HandleFunc("POST /api/v1/crm/meta-ads/accounts/{id}/test", apiMiddleware(moduleGate("crm_loyalty", handleMetaAdAccountTest)))
+	http.HandleFunc("POST /api/v1/crm/meta-ads/accounts/{id}/pull", apiMiddleware(moduleGate("crm_loyalty", handleMetaAdAccountPull)))
+	http.HandleFunc("/api/v1/crm/hooks/meta-leads", apiMiddleware(inboundWebhookGate(moduleGate("crm_loyalty", handleCRMHookMetaLeads)))) // 486.4
 
 	// Stage 37.1.4/37.1.5 - FX revaluation and the presentation-currency trial
 	// balance. GET previews the revaluation and POST commits it; the split is

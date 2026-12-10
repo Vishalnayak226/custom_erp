@@ -280,6 +280,17 @@ func GenerateShippingLabel(tenantID, bookingID string) (string, error) {
 		if p.Status == "Cancelled" {
 			return "", fmt.Errorf("cannot print a label for booking %s: shipping package %s is cancelled", bookingID, packageID)
 		}
+		// 495.28: a box split off this task leaves on this booking too, so it
+		// needs its bill before the label as well.
+		others, errO := bookingPackageIDs(schema, packageID, strField(data, "fulfillment_task_id"))
+		if errO != nil {
+			return "", errO
+		}
+		for _, id := range others[1:] {
+			if o, errL := loadShippingPackage(schema, id); errL == nil && o.Status == "Draft" {
+				return "", fmt.Errorf("cannot print a label for booking %s: shipping package %s of the same task has not been invoiced yet - generate its invoice first", bookingID, id)
+			}
+		}
 	}
 
 	carrier, _ := data["carrier"].(string)
@@ -453,7 +464,10 @@ func HandoverManifest(tenantID, manifestID, userID string) error {
 	if err != nil {
 		return err
 	}
-	type bookingRow struct{ id, orderID, taskID, packageID string }
+	type bookingRow struct {
+		id, orderID, taskID, packageID string
+		packages                       []string // every box that leaves on it (495.28)
+	}
 	var bookings []bookingRow
 	for rows.Next() {
 		var b bookingRow
@@ -472,7 +486,8 @@ func HandoverManifest(tenantID, manifestID, userID string) error {
 	}
 
 	affectedOrders := map[string]bool{}
-	for _, b := range bookings {
+	for i := range bookings {
+		b := &bookings[i]
 		if _, err := db.DB.Exec(fmt.Sprintf(
 			`UPDATE %s.documents SET data = jsonb_set(data, '{status}', '"Handed Over"'), status = 'Handed Over', updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND doctype = 'LogisticsBooking'`, schema),
 			b.id); err != nil {
@@ -492,11 +507,19 @@ func HandoverManifest(tenantID, manifestID, userID string) error {
 		// leaves. Doing it here rather than in a separate call is what stops
 		// "Invoiced" from becoming a permanent resting state that quietly
 		// disagrees with the booking beside it.
+		// 495.28: every box of the task leaves on its one booking.
 		if b.packageID != "" {
-			if p, errP := loadShippingPackage(schema, b.packageID); errP == nil && p.Status == "Invoiced" {
-				p.Status = "Shipped"
-				if errS := p.save(dbExecer{}, schema); errS != nil {
-					return fmt.Errorf("booking %s: failed to mark shipping package %s shipped: %v", b.id, b.packageID, errS)
+			pkgs, errK := bookingPackageIDs(schema, b.packageID, b.taskID)
+			if errK != nil {
+				return fmt.Errorf("booking %s: read its packages: %v", b.id, errK)
+			}
+			b.packages = pkgs
+			for _, id := range pkgs {
+				if p, errP := loadShippingPackage(schema, id); errP == nil && p.Status == "Invoiced" {
+					p.Status = "Shipped"
+					if errS := p.save(dbExecer{}, schema); errS != nil {
+						return fmt.Errorf("booking %s: failed to mark shipping package %s shipped: %v", b.id, id, errS)
+					}
 				}
 			}
 		}
@@ -515,11 +538,10 @@ func HandoverManifest(tenantID, manifestID, userID string) error {
 	// before the closure check, so the order-level fallback invoice finds it.
 	// A bill that fails is logged and leaves the handover standing.
 	for _, b := range bookings {
-		if b.packageID == "" {
-			continue
-		}
-		if _, errB := RaiseERPBillForPackage(tenantID, b.packageID, userID); errB != nil {
-			LogSystemError(tenantID, "", "ERROR", "oms-erp-bill", fmt.Sprintf("manifest %s, package %s: %v", manifestID, b.packageID, errB), "")
+		for _, id := range b.packages {
+			if _, errB := RaiseERPBillForPackage(tenantID, id, userID); errB != nil {
+				LogSystemError(tenantID, "", "ERROR", "oms-erp-bill", fmt.Sprintf("manifest %s, package %s: %v", manifestID, id, errB), "")
+			}
 		}
 	}
 

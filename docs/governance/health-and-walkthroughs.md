@@ -9,10 +9,11 @@ audience: [engineering, operations, implementation, QA, domain reviewers]
 applies_to: source release 0.1.0; configuration-specific acceptance required
 authority: canonical
 confidentiality: internal
-last_verified: 2026-09-09
-review_by: 2026-10-09
+last_verified: 2026-12-09
+review_by: 2027-03-09
 supersedes: none
 superseded_by: none
+verification_scope: links, the 150-line handover budget and the audit folder checked against the tree and the release gates on 2026-12-09 (ask 497, item 491.4); owner approval pending
 ---
 
 # Documentation health and sampled walkthroughs

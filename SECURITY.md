@@ -37,10 +37,10 @@ regenerated with every release so it cannot drift from the evidence it quotes.
 ## Reporting a vulnerability
 
 **Preferred: GitHub private vulnerability reporting.**
-[Report a vulnerability](https://github.com/Vishalnayak226/custom_erp/security/advisories/new)
+[Report a vulnerability](https://github.com/Vishalnayak226/wholeops_erp/security/advisories/new)
 opens a private advisory visible only to the repository owner — no public issue, no
 public commit history leak. **Status: enabled on 2026-11-15**
-(`gh api repos/Vishalnayak226/custom_erp/private-vulnerability-reporting` returns
+(`gh api repos/Vishalnayak226/wholeops_erp/private-vulnerability-reporting` returns
 `"enabled": true`; owner decision, ask 193).
 
 **Fallback if the link does not work:** open a GitHub issue containing *only* "I have a

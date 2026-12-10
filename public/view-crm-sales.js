@@ -131,7 +131,7 @@ async function crmLeads(out) {
     const r = await crmApi('leads?' + q);
     if (!r) return;
     out.querySelector('#ld-list').innerHTML = crmTable([{ label: 'Lead', html: l => `<a href="#" data-lead="${crmEsc(l.id)}">${crmEsc(l.name)}</a><small class="crm-sub">${crmEsc(l.company || '')}</small>` },
-      { label: 'Source', key: 'source' }, { label: 'Owner', html: l => crmEsc(l.owner || 'Unassigned') }, { label: 'Status', html: l => crmStatus(l.status) }, { label: 'Added', html: l => crmDate(l.created_at) }],
+      { label: 'Source', html: l => crmEsc(l.source) + (l.ad && l.ad.campaign ? `<small class="crm-reason" title="${crmEsc([l.ad.adset, l.ad.ad, l.ad.form].filter(Boolean).join(' · '))}">${crmEsc(l.ad.campaign)}</small>` : '') }, { label: 'Owner', html: l => crmEsc(l.owner || 'Unassigned') }, { label: 'Status', html: l => crmStatus(l.status) }, { label: 'Added', html: l => crmDate(l.created_at) }],
       r.leads, { empty: 'No leads here.' });
     out.querySelectorAll('[data-lead]').forEach(a => a.addEventListener('click', (e) => { e.preventDefault(); crmGo('pipeline', 'lead', { id: a.dataset.lead }); }));
   };

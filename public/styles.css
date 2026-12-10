@@ -1525,6 +1525,13 @@ tr:hover td {
   box-shadow: none;
 }
 
+/* 494.2: a box for an API key, token or secret is a text box shown as dots, never
+   type="password", so the browser's saved ERP login is not filled into it and a key
+   is not offered as the login password. Supported by Chrome, Edge, Safari, Firefox 114+. */
+.secret-input {
+  -webkit-text-security: disc;
+}
+
 .form-textarea {
   resize: vertical;
   min-height: 80px;

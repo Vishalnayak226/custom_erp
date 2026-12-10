@@ -9,10 +9,11 @@ audience: [engineering, operations, security-owner]
 applies_to: source release 0.1.0; configuration-specific acceptance required
 authority: proposed-policy
 confidentiality: internal
-last_verified: 2026-09-11
-review_by: 2026-10-11
+last_verified: 2026-12-09
+review_by: 2027-03-09
 supersedes: [SEC-SDLC-001]
 superseded_by: none
+verification_scope: links, file references and the named tests checked against the tree on 2026-12-09 (ask 497, item 491.4); domain acceptance pending
 ---
 
 # Secure development lifecycle, dependency and release-artifact supply chain
@@ -22,10 +23,10 @@ superseded_by: none
 compromise", misuse case M-11 "ship a back door", crown jewel #9 "release
 artifact and migrations") and [risk-register.md](risk-register.md) (R-09).
 
-Not a duplicate of [secure-development.md](secure-development-lifecycle.md#ssdf-practice-mapping-and-release-evidence) (Stage 48,
-`SEC-SDLC-001`): that document maps this repository's practice to NIST SP
-800-218 at the policy level and is the one to cite for SSDF language. This
-document is the engineering build of the tooling it points at — the ledger,
+The [SSDF practice mapping](#ssdf-practice-mapping-and-release-evidence) at the end of this page (merged from the former `secure-development.md`, Stage 48,
+`SEC-SDLC-001`) maps this repository's practice to NIST SP
+800-218 at the policy level and is the part to cite for SSDF language. The rest of this
+page is the engineering build of the tooling it points at — the ledger,
 the manifest generator, the pinned CI actions and the release-artifact job
 that make its "record purpose, license, maintainer/source, version,
 transitive impact" line and its "CI vulnerability tool currently installs

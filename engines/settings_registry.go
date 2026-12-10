@@ -78,6 +78,11 @@ func RegisterSetting(def SettingDefinition) {
 	if _, exists := settingsRegistry[def.Key]; exists {
 		panic(fmt.Sprintf("setting %q already registered", def.Key))
 	}
+	// 496.19: Settings › Configuration files each setting under its Module; one
+	// without showed as a blank card no one could find it under.
+	if strings.TrimSpace(def.Module) == "" {
+		panic(fmt.Sprintf("setting %q has no Module", def.Key))
+	}
 	settingsRegistry[def.Key] = def
 	settingsRegistryOrder = append(settingsRegistryOrder, def.Key)
 }
@@ -268,20 +273,42 @@ func ListSettingsWithValues(tenantID string) []SettingWithValue {
 	defs := ListSettingDefinitions()
 	out := make([]SettingWithValue, 0, len(defs))
 	saved := map[string][2]string{}
+	// 496.18: the values come from this one read too. Each setting used to be
+	// its own query on a cold cache, and Settings › Configuration waited 4.5 s
+	// for them. A cached value still wins, as in rawSettingForSchema; a NULL
+	// value is no override; a failed read falls back to one read per setting.
+	values := map[string]string{}
+	loaded := false
 	if err == nil {
-		if rows, qerr := db.DB.Query(fmt.Sprintf(`SELECT key, COALESCE(updated_by, ''), to_char(updated_at, 'YYYY-MM-DD') FROM %s.system_settings`, schema)); qerr == nil {
+		if rows, qerr := db.DB.Query(fmt.Sprintf(`SELECT key, value, COALESCE(updated_by, ''), to_char(updated_at, 'YYYY-MM-DD') FROM %s.system_settings`, schema)); qerr == nil {
 			for rows.Next() {
 				var k, by, at string
-				if rows.Scan(&k, &by, &at) == nil {
+				var v sql.NullString
+				if rows.Scan(&k, &v, &by, &at) == nil {
 					saved[k] = [2]string{by, at}
+					if v.Valid {
+						values[k] = v.String
+					}
 				}
 			}
+			loaded = rows.Err() == nil
 			rows.Close()
 		}
 	}
 	for _, d := range defs {
 		val := d.Default
-		if err == nil {
+		switch {
+		case err != nil:
+		case loaded:
+			settingsCacheMu.RLock()
+			cached, hit := settingsCache[settingsCacheKey(schema, d.Key)]
+			settingsCacheMu.RUnlock()
+			if hit {
+				val = cached
+			} else if v, ok := values[d.Key]; ok {
+				val = v
+			}
+		default:
 			val = rawSettingForSchema(schema, d.Key)
 		}
 		s := SettingWithValue{SettingDefinition: d, Value: val}

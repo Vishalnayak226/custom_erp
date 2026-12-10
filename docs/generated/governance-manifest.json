@@ -20,7 +20,7 @@
     },
     {
       "path": "docs/generated/requirements-traceability.md",
-      "sha256": "ae2f3916892c1b115f2b16dae69abfba9b16c628e0894528190d5f0160005a06",
+      "sha256": "6cbfc7caec1b0216b6211d0b4903e8b5e4b79554f3fca393f59824bafd549177",
       "sources": [
         "docs/product/capability-register.json",
         "docs/requirements/*.md",
