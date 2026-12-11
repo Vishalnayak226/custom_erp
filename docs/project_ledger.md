@@ -44,6 +44,16 @@ Started as a static, client-side HTML dashboard. Brand/Style data lived in a moc
 > This file carries the project genesis/architecture sections plus SS 63 onward.
 > Append new Stage sections here as usual.
 
+## 642. "if all done push all and releae there shpuld be in to publish" / "0*" / "yes" - release 0.43.0 live on app and minn, Go 1.27.5 (2026-12-11, ask 514, erp-2b)
+
+- **Ready.** 509 (minn's 4x6 bill, Simple transfers), 510 (minn POS without till prompts, approve a sale), 511 (print alignment for every printer, and 497.2's heal strip that no longer moves the page) and 513 (F5 keeps the screen) had green ready checks. 512 was a Guide run on minn with no code.
+- **First click** 14:56: stopped at G0, because the local Postgres had not started after the 03:13 restart (started with `pg_ctl -o "-p 5490"`). Second click 14:58: G0 to G10 passed (62 files, none held), then G10b stopped. govulncheck found six standard-library advisories published 2026-12-08 (GO-2026-7037/7038/7039/7049/7051/7052: net/http, httputil, mime/multipart, encoding/json), all fixed in Go 1.27.5.
+- **514.2 Go 1.27.5.** Bumped as 162.1 did: `go.mod`, ci/documentation-health/release workflows, both Dockerfiles, the dependency ledger and the secure development doc. The local go switched itself (`GOTOOLCHAIN=auto`). `govulncheck ./...` found 0 reachable vulnerabilities.
+- **Rerun** 15:40: 70 files, none held, every gate green. G13 pushed candidate 0e7256a, and GitHub run 48768713244 passed every job on 1.27.5, phone-2G included, and moved main at 17:13.
+- **Deploy** 17:49 on the owner's "yes" (the permission check had refused the click without it): backup sha256 OK, rollback copy `/opt/erp/rollback_20261211_174947`. One metadata migration (509.1, 4x6 paper on the print-profile field). By 17:54, app and minn answer 0.43.0 (0e7256a9). Disk 38%.
+- **Pending 0.** Five files showed as changed since 12-06 with identical content; their git index entries recorded an old size. `git add` refreshed them and staged nothing. The deploy's code-map redraw ships with these records.
+- Item ids: micro_checklist 514.1, 514.2 and the ask 514 run header.
+
 ## 641. "guide set upp the r2 for minn" / "Set r2 and operouter both in minn see which open router is business key and set up that one" - minn's image drive and AI Photos set up by Guide (2026-12-11, ask 512, erp-0e; live config only, no repo code)
 
 - **Keys, read without showing them.** The R2 file is a Cloudflare API token, not an S3 pair: R2's access key ID is the token's id (Cloudflare's read-only verify: active, never expires; not app's token) and the secret is its SHA-256. A read-only S3 list with it reached both `minn-erp-images` (`Image/Design Image`, `Image/Combination Image` empty) and `minn-pims-image` (the five AI folders). Of the two OpenRouter keys, `Open router key-2.txt` is the business one (an OpenRouter organization, $5 bought, $4.59 left); `Open Router Key.txt` is personal, free tier, $0.
