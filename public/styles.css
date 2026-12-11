@@ -2279,6 +2279,22 @@ pre {
   line-height: 1.5;
 }
 
+/* 506.4: a toast's small action (Fix on a print's "Sent to ..."). */
+.toast-action {
+  margin-left: 10px;
+  padding: 1px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--primary-color);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  cursor: pointer;
+}
+.toast-action:hover { background: var(--hover-bg, rgba(0, 0, 0, 0.05)); }
+
 .toast-danger { border-left-color: var(--danger-color); }
 .toast-warning { border-left-color: var(--warning-color); }
 .toast-success { border-left-color: var(--success-color); }

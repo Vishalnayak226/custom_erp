@@ -7694,7 +7694,7 @@
         "downloads",
         "profiles"
       ],
-      "file_count": 251,
+      "file_count": 252,
       "source": "internal/server/routes.go (http.FileServer wrapped by noDirectoryListing)"
     }
   ],
@@ -8127,7 +8127,7 @@
   ],
   "migrations": {
     "base_schema_file": "db/migrations/migration.sql",
-    "incremental_files": 536,
+    "incremental_files": 537,
     "newest": [
       "migrations_stage98_3_store_email.sql",
       "migrations_stage98_4_printer_choice.sql",
@@ -8759,7 +8759,7 @@
     "direct_dependencies": 2,
     "environment_flags": 57,
     "environment_flags_security_critical": 15,
-    "incremental_migrations": 536,
+    "incremental_migrations": 537,
     "outbound_call_sites": 29,
     "routes": 1275,
     "routes_integration_credential": 5,

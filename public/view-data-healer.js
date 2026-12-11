@@ -1,5 +1,5 @@
 // Ask 207: Data Healer. A heal is a one-time fix a client runs after a release
-// (engines/data_healer.go). While one waits: a strip above every screen that
+// (engines/data_healer.go). While one waits: a strip below every screen that
 // cannot be closed (Fix now for whoever can run it, "Ask your admin" for the
 // rest), a panel on the list of each record type it covers, and those
 // records' form refuses to save until it has run. Settings > Data Healer
@@ -16,9 +16,17 @@ let cache = null;
 let openHealID = '';
 const PAST = '#past-names';
 
+// 497.2: the strip sits below the page, held at the bottom of the window, so
+// arriving after the page moves nothing on it; it fades in, so a late answer
+// is never the page's largest paint either (0.41.0's phone-2G run: LCP 7.9 s,
+// CLS 0.145 with it above the page). A strip standing in for the boot copy
+// (theme-boot.js) is already on screen and does not fade.
 adoptCss('data-healer-css', `
-.heal-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 16px; margin: 0 0 8px;
-  background: var(--warning-bg, #fff4e5); color: var(--warning-text, #7a4a00); border-bottom: 1px solid var(--warning-border, #f0c36d); font-size: 13.5px; }
+.heal-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 16px; margin: 0;
+  position: sticky; bottom: 0; z-index: 5; flex-shrink: 0; animation: heal-strip-in .35s ease both;
+  background: var(--warning-bg, #fff4e5); color: var(--warning-text, #7a4a00); border-top: 1px solid var(--warning-border, #f0c36d); font-size: 13.5px; }
+.heal-strip.heal-steady { animation: none; }
+@keyframes heal-strip-in { from { opacity: 0; } to { opacity: 1; } }
 .heal-strip .btn { padding: 4px 12px; }
 .heal-panel { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px 16px; padding: 12px 16px; margin-bottom: 12px; }
 .heal-alias-input { width: 100%; min-width: 9.5em; max-width: 220px; }
@@ -78,7 +86,8 @@ function renderStrip(c) {
     strip.id = 'heal-strip';
     strip.className = 'heal-strip';
     strip.setAttribute('role', 'status');
-    root.parentNode.insertBefore(strip, root);
+    if (document.querySelector('[data-boot-copy="heal-strip"]')) strip.classList.add('heal-steady');
+    root.parentNode.insertBefore(strip, root.nextSibling); // 497.2: below the page
     strip.addEventListener('click', (e) => { if (e.target.closest('[data-heal-open]')) openHealer(w.length === 1 ? w[0].id : ''); });
   }
   const html = w.map(h => `<span><strong>${esc(h.title)}</strong> · ${num(h.count)} to heal</span>`).join('') +

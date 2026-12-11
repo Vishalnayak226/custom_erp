@@ -99,9 +99,8 @@ type healDef struct {
 }
 
 func dataHeals() []healDef {
-	// 472.6's cashierCustomersHeal() is held out of 0.41.0 (ask 497): its strip, pending
-	// on every fresh database, broke the phone-2G budget. It returns with 497.2.
-	return append([]healDef{itemAliasHeal(), printerNameHeal(), orderRouteHeal(), binCodeHeal(), discountTypesHeal(), grniHeal(), barcodeLengthHeal(), ledgerLocationHeal(), locationLevelHeal()},
+	return append([]healDef{itemAliasHeal(), printerNameHeal(), orderRouteHeal(), binCodeHeal(), discountTypesHeal(), grniHeal(), barcodeLengthHeal(), ledgerLocationHeal(), locationLevelHeal(),
+		cashierCustomersHeal()}, // 472.6, back with 497.2 (its strip no longer moves the page)
 		masterNameCaseHeals()...) // 380.3
 }
 

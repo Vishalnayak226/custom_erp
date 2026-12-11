@@ -259,6 +259,52 @@ func TestTransferLifecycleStage7317(t *testing.T) {
 		}
 	})
 
+	// 507.1 / 507.2 (ask 507: "TO will go to other store no approval"): with
+	// Simple transfers on, any role sends a transfer of its own store without a
+	// second approver or a value limit; another store's user is still refused.
+	// A transfer loaded from stock carries no more than is available.
+	t.Run("507: Simple transfers send without approval; loads are capped at stock", func(t *testing.T) {
+		const sku = "TF-SIMPLE"
+		item(sku, "", 0)
+		order("TO-TF-SIM", "Draft", []map[string]interface{}{{"sku": sku, "qty": 3}})
+		if _, err := ApproveTransferOrderDirect(tenantID, "TO-TF-SIM", "maker", "Cashier", from); code(err) != "STOCKT-0481" {
+			t.Fatalf("off: a cashier must not approve directly, got %v", err)
+		}
+		if err := SetSetting(tenantID, TransferSimpleSetting, "true", "system"); err != nil {
+			t.Fatalf("SetSetting: %v", err)
+		}
+		defer SetSetting(tenantID, TransferSimpleSetting, "false", "system")
+		if _, err := ApproveTransferOrderDirect(tenantID, "TO-TF-SIM", "maker", "Cashier", "LOC-ELSEWHERE"); code(err) != "STOCKT-0481" {
+			t.Fatalf("on: another store's user must still be refused, got %v", err)
+		}
+		if _, err := ApproveTransferOrderDirect(tenantID, "TO-TF-SIM", "maker", "Cashier", from); err != nil {
+			t.Fatalf("on: a simple transfer is sent without approval: %v", err)
+		}
+		if data, st := doc("TO-TF-SIM"); st != "Approved" || data["approval_mode"] != "Simple transfer" {
+			t.Fatalf("after a simple send: %s, mode %v", st, data["approval_mode"])
+		}
+
+		stock(sku, from, 4)
+		got, err := StockOnHandLines(tenantID, from)
+		if err != nil {
+			t.Fatalf("StockOnHandLines: %v", err)
+		}
+		found := false
+		for _, l := range got.Lines {
+			if l.SKU == sku {
+				found = l.Qty == 4
+			}
+		}
+		if !found || got.Store != from {
+			t.Fatalf("current stock at %s: %+v", from, got)
+		}
+		qty := map[string]int{sku: 10, "TF-NONE": 2}
+		kept, err := capToAvailable(schema, from, []string{sku, "TF-NONE"}, qty)
+		if err != nil || len(kept) != 1 || kept[0] != sku || qty[sku] != 4 {
+			t.Fatalf("capped: %v %v %v", kept, qty, err)
+		}
+	})
+
 	t.Run("D04: maker-checker by default, direct approval only below the limit", func(t *testing.T) {
 		const sku = "TF-APR"
 		item(sku, "", 10) // ₹10 standard cost

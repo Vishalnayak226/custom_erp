@@ -46,7 +46,7 @@ jobs:
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0 (pinned; see above)
         with:
-          go-version: '1.27.4' # exact patch, matching go.mod's `go 1.27.4` directive - see docs/security/dependency-ledger.json's "go" entry
+          go-version: '1.27.5' # exact patch, matching go.mod's `go 1.27.5` directive - see docs/security/dependency-ledger.json's "go" entry
 
       - name: Verify module integrity
         # `go mod verify` re-hashes every downloaded module against go.sum -
@@ -217,7 +217,7 @@ jobs:
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0 (pinned)
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
 
       - name: Verify module integrity
         run: go mod verify

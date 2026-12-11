@@ -122,7 +122,7 @@
       (snap.extras || []).forEach(function (x) {
         var t = document.createElement('template');
         t.innerHTML = x.html;
-        var el = t.content.firstElementChild, before = x.id === 'heal-strip' ? root : x.id === 'header-company' && brand ? brand.nextSibling : undefined;
+        var el = t.content.firstElementChild, before = x.id === 'heal-strip' ? root.nextSibling : x.id === 'header-company' && brand ? brand.nextSibling : undefined; // 497.2: the strip sits below the page
         if (!el || before === undefined || document.getElementById(x.id)) return;
         el.removeAttribute('id');
         el.setAttribute('data-boot-copy', x.id);

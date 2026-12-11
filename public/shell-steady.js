@@ -8,6 +8,8 @@
 //   inner scroll positions and focus, and only the parts whose text changed
 //   flash (renderView calls steadyMemo before the swap, steadyApply after).
 // - A list wider than its box keeps a sideways scrollbar on screen (439.11).
+// - A refresh keeps the screen itself: its boxes, ticks, the search last run,
+//   an open dialog, its scroll (513.1-513.3, keepApply at the end).
 // Loaded once signed in (app.js); exports land on window.
 
 const V = new URL(import.meta.url).search;
@@ -351,3 +353,354 @@ finePointer.addEventListener?.('change', dockQueue);
 const dockRoot = document.getElementById('view-root');
 if (dockRoot) new MutationObserver(() => { dockStale = true; dockQueue(); }).observe(dockRoot, { childList: true, subtree: true });
 dockQueue();
+
+// ---------------------------------------------------------------------------
+// 513.1-513.3: a refresh keeps the screen. As the page closes, what the screen
+// on view holds is kept in this tab: the boxes typed and choices picked, the
+// rows ticked, the search or report last run, a dialog opened from it, how far
+// it is scrolled. The first draw of that same screen after the reload puts it
+// back before it shows (app.js renderView waits on keepApply) and runs that
+// search again, so the figures are fresh. Used once, and only by that screen:
+// another screen, a closed dialog, a saved or finished document (its page goes
+// back to the list), sign-out, a closed tab or Reset (screenKeepClear) leaves
+// nothing for the next one. A table's lines are the screen's data and never
+// go back, only the ticks beside them. A part that keeps its own work
+// (data-keeps-work: the PO and the goods receipt, 446) or opts out
+// (data-no-keep), a switch that saves itself, and the till are left alone.
+const KEEP_SCREEN = 'erp_screen_keep';
+const KEEP_CTL = 'input, select, textarea';
+const KEEP_SKIP = /^(hidden|password|file|button|submit|reset|image)$/;
+// A button that only shows something: pressed again after the reload.
+const KEEP_RUN = /^(search|run|run report|apply|apply filters?|go|show|filter|load|find|fetch)$/i;
+const KEEP_CLICK = 'button, a, [role="button"], [role="menuitem"], input[type="button"], input[type="submit"]';
+const keepWho = () => `${localStorage.getItem('erp_tenant_id') || 'default'}:${localStorage.getItem('erp_username') || ''}`;
+// app.js's globals (a classic script): the screen drawn, its count of writes
+// (each one bumps it as it starts and ends), the reads still on their way.
+// The screen as shortcuts.js's screenKey names it: a record list by its type,
+// any other screen by its tab (currentDoctype outlives a record list).
+const keepScreen = () => { try { return `${currentView}:${currentView === 'doctype-table' ? currentDoctype : (currentViewTab || '')}`; } catch (e) { return ''; } };
+const keepWrites = () => { try { return apiWriteSeq; } catch (e) { return 0; } };
+const keepReads = () => { try { return inflightGets.size; } catch (e) { return 0; } };
+const keepHere = () => {
+  const path = location.hash.split('?')[0];
+  try { return `${decodeURIComponent(path)}|${keepScreen()}`; } catch (e) { return `${path}|${keepScreen()}`; }
+};
+// A screen that keeps its own work (446) keeps its New page; its list (the
+// landing pane) is this one's, like any other list.
+function keepOff(el) {
+  if (el.closest('[data-no-keep], .sc-draft, #custom-dialog-extra, .switch, [role="switch"], [data-pane].hidden')) return true;
+  const own = el.closest('[data-keeps-work]');
+  if (!own) return false;
+  const pane = el.closest('[data-pane]');
+  return !own.dataset.landing || (pane && own.contains(pane) ? pane.dataset.pane !== own.dataset.landing : !own.classList.contains('txn-on-landing'));
+}
+const keepLabel = el => (el.getAttribute('aria-label') || el.title || el.textContent || el.value || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+const keepWait = ms => new Promise(r => setTimeout(r, ms));
+
+let keepShown = '';     // the screen last drawn; a run or an opener belongs to it
+let keepRun = null;     // the search or report last run on it
+let keepOpener = null;  // the click that opened the dialog now open
+let keepClicks = 0;
+let keepPending = null; // a kept copy being put back: a second F5 meanwhile keeps it
+
+function keepDialog() {
+  const c = document.getElementById('custom-dialog-container');
+  if (c && !c.classList.contains('hidden')) return c;
+  const all = document.querySelectorAll('.modal-overlay.open, .modal-overlay.active, dialog[open]');
+  return all.length ? all[all.length - 1] : null;
+}
+const keepDialogId = d => `${d.id || d.className}|${(d.querySelector('h1, h2, h3, .modal-title')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60)}`;
+
+// A row is found again by its tick's label ("Select CC00001"), its own id, or
+// the text of its first cells.
+function keepRowKey(tr) {
+  const box = tr.querySelector('td:first-child input[type="checkbox"][aria-label]');
+  if (box) return `a=${box.getAttribute('aria-label')}`;
+  for (const k of ['id', 'key', 'name', 'docId']) if (tr.dataset[k]) return `${k}=${tr.dataset[k]}`;
+  return `t=${[...tr.cells].map(c => c.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 3).join('|').slice(0, 160)}`;
+}
+
+// Every box a person can set outside a table's lines, keyed so the same box
+// is found in a fresh draw: its name, id, label or hint, and which of those.
+function keepBoxes(host) {
+  const out = new Map(), seen = new Map();
+  if (!host) return out;
+  for (const f of host.querySelectorAll(KEEP_CTL)) {
+    if (KEEP_SKIP.test(f.type) || f.id === 'global-search' || f.closest('tbody, tfoot') || keepOff(f)) continue;
+    const label = f.getAttribute('aria-label');
+    const base = f.name ? `n:${f.name}${f.type === 'radio' ? `=${f.value}` : ''}` : f.id ? `i:${f.id}` : label ? `a:${label}` : f.placeholder ? `h:${f.placeholder}` : `p:${f.tagName}:${f.type}`;
+    const n = (seen.get(base) || 0) + 1;
+    seen.set(base, n);
+    out.set(`${base}#${n}`, f);
+  }
+  return out;
+}
+
+function keepFields(host) {
+  const out = [];
+  for (const [k, f] of keepBoxes(host)) {
+    if (f.disabled || f.readOnly) continue;
+    if (f.type === 'checkbox' || f.type === 'radio') out.push({ k, c: f.checked });
+    else if (f.multiple) out.push({ k, m: [...f.selectedOptions].map(o => o.value) });
+    else out.push({ k, v: f.value });
+    if (out.length >= 600) break;
+  }
+  return out;
+}
+
+function keepTicks(host) {
+  return [...host.querySelectorAll('tbody tr > td:first-child input[type="checkbox"]:checked')]
+    .filter(b => !keepOff(b)).slice(0, 500).map(b => keepRowKey(b.closest('tr')));
+}
+
+const keepFire = f => {
+  f.dispatchEvent(new Event('input', { bubbles: true }));
+  f.dispatchEvent(new Event('change', { bubbles: true }));
+};
+
+// Puts one box back the way a person would; false while it cannot be yet
+// (disabled, or its choices still on their way).
+function keepPut(f, s) {
+  if (f.disabled) return false;
+  if ('c' in s) {
+    if (f.checked !== s.c && (s.c || f.type !== 'radio')) f.click();
+    return true;
+  }
+  if ('m' in s) {
+    const want = new Set(s.m);
+    if ([...f.options].some(o => o.selected !== want.has(o.value))) {
+      [...f.options].forEach(o => { o.selected = want.has(o.value); });
+      keepFire(f);
+    }
+    return true;
+  }
+  if (f.value === s.v) return true;
+  if (f.tagName === 'SELECT' && ![...f.options].some(o => o.value === s.v)) return false;
+  f.value = s.v;
+  keepFire(f);
+  return true;
+}
+
+// Settles once the screen has stopped changing and its reads are in, or at
+// the cap; true when it changed meanwhile.
+function keepSettle(host, idle, cap) {
+  return new Promise(resolve => {
+    let changed = false, last = Date.now();
+    const end = last + Math.max(0, cap);
+    const mo = new MutationObserver(() => { changed = true; last = Date.now(); });
+    if (host) mo.observe(host, { childList: true, subtree: true, characterData: true });
+    const tick = () => {
+      const now = Date.now();
+      if (now >= end || (now - last >= idle && !keepReads())) { mo.disconnect(); resolve(changed); } else setTimeout(tick, 40);
+    };
+    setTimeout(tick, 40);
+  });
+}
+
+// Box by box, again after each change settles (a choice can draw the next
+// box); stops when a settled screen has no more of them.
+async function keepFill(hostOf, list, live, cap) {
+  const end = Date.now() + cap;
+  let left = list;
+  while (left.length && live()) {
+    const boxes = keepBoxes(hostOf()), before = left.length;
+    left = left.filter(s => { const f = boxes.get(s.k); return !(f && keepPut(f, s)); });
+    if (!left.length || Date.now() >= end) break;
+    const changed = await keepSettle(hostOf(), 200, end - Date.now());
+    if (!changed && left.length === before) break;
+  }
+}
+
+function keepDescribe(el, host) {
+  const tr = el.closest('tbody tr');
+  const scope = tr && host.contains(tr) ? tr : host;
+  const label = keepLabel(el);
+  const same = [...scope.querySelectorAll(KEEP_CLICK)].filter(b => keepLabel(b) === label);
+  return { row: scope === tr ? keepRowKey(tr) : '', label, i: Math.max(0, same.indexOf(el)) };
+}
+
+function keepFind(host, d) {
+  if (!host || !d) return null;
+  let scope = host;
+  if (d.row) {
+    scope = [...host.querySelectorAll('tbody tr')].find(tr => keepRowKey(tr) === d.row);
+    if (!scope) return null;
+  }
+  return [...scope.querySelectorAll(KEEP_CLICK)].filter(b => keepLabel(b) === d.label && !keepOff(b))[d.i] || null;
+}
+
+function keepPress(host, run) {
+  if (run.btn) {
+    const b = keepFind(host, run.btn);
+    if (!b || b.disabled) return false;
+    b.click();
+    return true;
+  }
+  const f = keepBoxes(host).get(run.enter);
+  if (!f || f.disabled || f.value !== run.value) return false;
+  const key = type => new KeyboardEvent(type, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true });
+  f.dispatchEvent(key('keydown'));
+  f.dispatchEvent(key('keyup'));
+  return true;
+}
+
+// A Search or Run pressed, or Enter in a box that keeps its text: run again
+// after a refresh. Never one that wrote anything.
+function keepNoteRun(run) {
+  const seq = keepWrites();
+  keepRun = run;
+  setTimeout(() => { if (keepRun === run && keepWrites() !== seq) keepRun = null; }, 2000);
+}
+
+document.addEventListener('click', e => {
+  if (!e.isTrusted || keepDialog()) return;
+  const root = document.getElementById('view-root');
+  const el = e.target.closest?.(KEEP_CLICK);
+  if (!root || !el || !root.contains(el) || root.getAttribute('aria-busy') || keepOff(el)) return;
+  keepOpener = null; // a click on the screen itself: any dialog before it has closed
+  const at = keepHere(), seq = keepWrites(), desc = keepDescribe(el, root);
+  if (KEEP_RUN.test(keepLabel(el))) keepNoteRun({ at, btn: desc, fields: keepFields(root) });
+  // A dialog that opens from this click, with nothing written on the way, is
+  // opened again by it after a refresh.
+  const mine = ++keepClicks;
+  const look = () => {
+    if (mine !== keepClicks || keepOpener || keepHere() !== at) return;
+    const d = keepDialog();
+    if (d && keepWrites() === seq) keepOpener = { at, click: desc, dialog: keepDialogId(d) };
+  };
+  for (const ms of [150, 600, 1500, 3000]) setTimeout(look, ms);
+}, true);
+
+document.addEventListener('keydown', e => {
+  if (!e.isTrusted || e.key !== 'Enter' || e.isComposing || keepDialog()) return;
+  const f = e.target, root = document.getElementById('view-root');
+  if (!root || f.tagName !== 'INPUT' || !root.contains(f) || /^(checkbox|radio)$/.test(f.type) || !f.value) return;
+  const key = [...keepBoxes(root)].find(([, b]) => b === f)?.[0];
+  if (key) keepNoteRun({ at: keepHere(), enter: key, value: f.value, fields: keepFields(root) });
+}, true);
+
+addEventListener('pagehide', () => {
+  try {
+    if (keepPending) { sessionStorage.setItem(KEEP_SCREEN, JSON.stringify(keepPending)); return; }
+    const app = document.getElementById('app-root'), root = document.getElementById('view-root');
+    if (!localStorage.getItem('erp_token')) { sessionStorage.removeItem(KEEP_SCREEN); return; } // signed out
+    // still starting (a second F5), or not drawn yet: a copy not yet put back stays for the next load
+    if (!app || app.classList.contains('hidden') || !root || root.getAttribute('aria-busy') || root.querySelector(':scope > .view-loading')) return;
+    const screen = keepScreen(), here = keepHere();
+    if (/^pos:/.test(screen)) { sessionStorage.removeItem(KEEP_SCREEN); return; } // the till keeps its own
+    const s = { who: keepWho(), hash: location.hash, screen, fields: keepFields(root), ticks: keepTicks(root), top: root.scrollTop, sc: scrollsOf(root) };
+    const run = keepRun && keepRun.at === here ? keepRun : null;
+    if (run && (run.btn || keepBoxes(root).get(run.enter)?.value === run.value)) s.run = { btn: run.btn, enter: run.enter, value: run.value, fields: run.fields };
+    const d = keepDialog();
+    if (d && keepOpener && keepOpener.at === here && keepOpener.dialog === keepDialogId(d)) {
+      s.dialog = { click: keepOpener.click, id: keepOpener.dialog, fields: d.id === 'custom-dialog-container' ? [] : keepFields(d) };
+    }
+    sessionStorage.setItem(KEEP_SCREEN, JSON.stringify(s));
+  } catch (e) { /* storage off or full: the refresh draws the screen fresh */ }
+});
+// Back to a page kept whole by the browser: nothing was redrawn, nothing to put back.
+addEventListener('pageshow', e => { if (e.persisted) try { sessionStorage.removeItem(KEEP_SCREEN); } catch (_) { /* storage off */ } });
+
+async function keepReopen(hostOf, d, live) {
+  const end = Date.now() + 4000;
+  let el = null;
+  while (live() && !(el = keepFind(hostOf(), d.click)) && Date.now() < end) await keepSettle(hostOf(), 150, 500);
+  if (!el || !live() || keepDialog()) return;
+  el.click();
+  let box = null;
+  for (const by = Date.now() + 3000; live() && !(box = keepDialog()) && Date.now() < by;) await keepWait(60);
+  if (!box) return;
+  keepOpener = { at: keepHere(), click: d.click, dialog: keepDialogId(box) };
+  if (keepDialogId(box) !== d.id || !d.fields?.length) return;
+  await keepSettle(box, 150, 2000);
+  await keepFill(() => box, d.fields, () => live() && keepDialog() === box, 2000);
+  box.querySelectorAll('.sc-draft').forEach(n => n.remove()); // what it held is back: no draft to offer
+}
+
+// As backMemoApply: each frame for a few seconds, until the person scrolls or acts.
+function keepScroll(hostOf, s, live) {
+  const until = Date.now() + 2500;
+  let theirs = false;
+  for (const t of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(t, e => { if (e.isTrusted) theirs = true; }, { once: true, capture: true, passive: true });
+  const step = () => {
+    const root = hostOf();
+    if (theirs || !live()) return;
+    if (!root || !root.isConnected || root.id !== 'view-root') { if (Date.now() < until) requestAnimationFrame(step); return; }
+    let done = true;
+    for (const x of s.sc || []) {
+      const el = atPath(root, x.p, x.tag);
+      if (el) { el.scrollTop = x.top; el.scrollLeft = x.left; }
+      if (!el || el.scrollTop < x.top - 2 || el.scrollLeft < x.left - 2) done = false;
+    }
+    if (s.top) { root.scrollTop = s.top; if (root.scrollTop < s.top - 2) done = false; }
+    if (!done && Date.now() < until) requestAnimationFrame(step);
+  };
+  step();
+}
+
+// Called by app.js renderView after every draw, before the draw is shown.
+// hostOf() is where the screen is now (drawn off screen, then #view-root);
+// alive() is false once another draw has started. Returns null, or a promise
+// that settles when the screen may show: its boxes back and its search run
+// again. The ticks, the dialog and the scroll follow on screen; anything the
+// person does meanwhile stops it.
+export function keepApply(hash, hostOf, alive) {
+  const here = keepHere();
+  if (here !== keepShown) { keepShown = here; keepRun = null; keepOpener = null; }
+  let s = null;
+  try { s = JSON.parse(sessionStorage.getItem(KEEP_SCREEN) || 'null'); sessionStorage.removeItem(KEEP_SCREEN); } catch (e) { /* storage off */ }
+  if (!s || s.who !== keepWho() || s.hash !== hash || s.screen !== keepScreen()) return null; // another screen: closed is closed
+  keepPending = s;
+  // A click or a key of the person's own ends it (a scroll ends only the
+  // scroll, keepScroll); so does another draw, or another screen.
+  let quit = false, ready;
+  const stop = e => { if (e.isTrusted) quit = true; };
+  const evs = ['pointerdown', 'keydown'];
+  evs.forEach(t => addEventListener(t, stop, { capture: true, passive: true }));
+  const screen = keepScreen();
+  const live = () => !quit && alive() && keepScreen() === screen;
+  const shown = new Promise(r => { ready = r; });
+  (async () => {
+    try {
+      await keepSettle(hostOf(), 120, 4000); // the screen's own first reads
+      if (s.run) {
+        await keepFill(hostOf, s.run.fields || [], live, 2000);
+        if (live() && keepPress(hostOf(), s.run)) {
+          keepRun = { ...s.run, at: here };
+          await keepSettle(hostOf(), 200, 8000);
+        }
+      }
+      await keepFill(hostOf, s.fields || [], live, 2000);
+      ready();
+      let ticks = s.ticks || [];
+      for (const end = Date.now() + 4000; ticks.length && live();) {
+        const host = hostOf(), want = new Set(ticks);
+        for (const tr of host.querySelectorAll('tbody tr')) {
+          const k = keepRowKey(tr), b = want.has(k) && tr.querySelector('td:first-child input[type="checkbox"]');
+          if (b && !b.disabled) { if (!b.checked) b.click(); want.delete(k); }
+        }
+        ticks = [...want];
+        if (!ticks.length || Date.now() > end) break;
+        await keepSettle(host, 150, 600);
+      }
+      if (s.dialog && live()) await keepReopen(hostOf, s.dialog, live);
+      keepScroll(hostOf, s, live);
+    } catch (e) {
+      // a screen that changed shape since: what could go back has
+    } finally {
+      ready();
+      keepPending = null;
+      evs.forEach(t => removeEventListener(t, stop, { capture: true }));
+    }
+  })();
+  return shown;
+}
+
+// Reset (app.js resetClientState) wipes it all.
+export function screenKeepClear() {
+  keepRun = null;
+  keepOpener = null;
+  keepPending = null;
+  keepShown = '';
+  try { sessionStorage.removeItem(KEEP_SCREEN); } catch (e) { /* storage off */ }
+}

@@ -189,8 +189,16 @@ func handleMoveStock(w http.ResponseWriter, r *http.Request) {
 func handleStockDocLines(w http.ResponseWriter, r *http.Request) {
 	tenantID := r.Header.Get("Resolved-Tenant-ID")
 	purpose, doctype, store := engines.StockDocForMove, "StockMove", ""
+	current := r.URL.Query().Get("current") == "1"
 	if r.URL.Query().Get("for") == engines.StockDocForTransfer {
 		purpose, doctype = engines.StockDocForTransfer, "TransferOrder"
+		// 507.2 ("TO can be load from current Stock"): ?current=1&store=<From>
+		// is everything that store has available now.
+		if current {
+			if store = strings.TrimSpace(r.URL.Query().Get("store")); store != "" && !requireStoreAccess(w, r, store) {
+				return
+			}
+		}
 	} else {
 		store = strings.TrimSpace(r.URL.Query().Get("store"))
 		if store == "" {
@@ -209,7 +217,12 @@ func handleStockDocLines(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, "GLOBAL-0011", "")
 		return
 	}
-	out, err := engines.StockDocLinesFor(tenantID, r.URL.Query().Get("doc"), store, purpose)
+	var out engines.StockDocLines
+	if current && purpose == engines.StockDocForTransfer {
+		out, err = engines.StockOnHandLines(tenantID, store)
+	} else {
+		out, err = engines.StockDocLinesFor(tenantID, r.URL.Query().Get("doc"), store, purpose)
+	}
 	if err != nil {
 		writeEngineError(w, r, err, http.StatusUnprocessableEntity)
 		return

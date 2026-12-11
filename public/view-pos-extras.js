@@ -1631,6 +1631,8 @@ async function posIssueGiftCard(p) {
   if (!res) return;
   if (!res.ok) { await showApiError(res, 'The gift card was not issued - nothing was charged to it.', 'Gift Card'); return; }
   const r = await res.json();
+  // 510.3: the card's sale may have opened the till by itself; show it.
+  if (till && !till.session) till.refreshSession().catch(() => {});
   posPrintGiftCardReceipt(r);
 }
 

@@ -30,7 +30,7 @@ export async function agentLogJob(entry) {
  *
  * @param jobType 'Shipping Label' | 'Sticker' | 'Receipt' | 'Invoice' | 'Purchase Order' | 'Document'
  * @param opts    { documentRef, printerCode, copies, skus, reprintReason,
- *                  dataBase64, docFormat, quiet }
+ *                  dataBase64, docFormat, quiet, paper, fix }
  *
  * `quiet` (31.1.9) suppresses the dialog when the server cannot prepare the
  * job, for the call sites that resolve a printer by *role* rather than by an
@@ -125,9 +125,17 @@ export async function agentTryPrint(jobType, opts = {}) {
   }
 
   await agentLogJob(entry(queue, 'Submitted', ''));
-  showToast(`Sent to ${queue}.`, { variant: 'success' });
+  // 506.2 / 506.4: a document print (opts.paper) asks how it came out the
+  // first time on this printer and paper, and its note carries a small Fix
+  // that opens Fix from photo; opts.fix(printer) is a sticker print's Fix.
+  const p = payload.printer;
+  const fix = opts.paper ? () => printCheck().then(m => m.openFixFromPhoto(p, null, { paper: opts.paper }))
+    : opts.fix ? () => opts.fix(p) : null;
+  showToast(`Sent to ${queue}.`, { variant: 'success', action: fix && (p.id || p.code) ? { label: 'Fix', onClick: fix } : null });
+  if (opts.paper) printCheck().then(m => m.askAfterPrint(p, null, opts.paper)).catch(() => {});
   return true;
 }
+const printCheck = () => import('./print-check.js' + new URL(import.meta.url).search);
 
 /**
  * Prints a marketplace-issued label or invoice exactly as the channel

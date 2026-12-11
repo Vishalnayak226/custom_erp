@@ -19,9 +19,33 @@ applies_to: source registries; not release acceptance
 
 # Release notes
 
-Generated from `docs/project_ledger.md`'s own Stage sections - the newest **229** of **469** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+Generated from `docs/project_ledger.md`'s own Stage sections - the newest **235** of **480** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+
+## 2026-12-11
+
+**"guide set upp the r2 for minn" / "Set r2 and operouter both in minn see which open router is business key and set up that one" - minn's image drive and AI Photos set up by Guide** *(ask 512, erp-0e; live config only, no repo code)*
+
+**"Refresh is not good ... it is wiping out everything ... Anything stays there" / "like mobile app" / "Once closed it will not get cache for next thing. nevre" / "reset wipes out - thats ok" - F5 keeps the screen** *(ask 513, erp-7f)*
+
+**"build next 20 itms" - every printer lined up like the stickers (ask 506), and a heal strip that no longer moves the page, with 472.6 back** *(ask 511, erp-e1)*
+
+**"Till session (cash opening)- no need to ask" / "Day-end close with a cash mismatch- no need as of now" / "POS-S00001-1796923591716 - approve it" / "if i want to delete few bills ..." - minn's till without questions, and the setting that opens the till at the first sale** *(ask 510, erp-8f)*
 
 ## 2026-12-10
+
+**"Read the new image of telegram and align the printer. DO if dev required 4x6 print YT printer what I set it up for sticker. Need that for the bill print in minn" - the till bill on 4x6 labels** *(ask 509, erp-71)*
+
+**"& TO has so many click, Need a feature to on off ..." / "TO can be load from current Stock GRn and ST and TI aslo ..." / "If advance is there, on/off in setting" / "for To/Ti for approavl and all mechanism. Don;t lose any feature" - Simple transfers** *(ask 507, erp-71)*
+
+**"Read telegram image aslo. Print in not coming correctly in MInn. Fix it" / "Change to 1899" - the bill's Shift right and I01087's MRP** *(ask 505, erp-71)*
+
+**"What is this, How to disable this" / "WHy it is asking, How to disable" / "Do all config for minn" / "Make it to never ask" - minn's till no longer asks why for a discount** *(ask 508, erp-8f)*
+
+**"Post GRNWH00037 and move it to HSR too" / "GRNWH00034 is waiting for someone to choose Keep or Return- Move" / "clear everything and move all to HSR. I want in Main lcoation do needful" - minn's last receipts posted and all stock in HSR Main** *(ask 504, erp-71)*
+
+**"Guide please move all item move to HSR in minn." / "& teach me how to do by myself quickly ?" / "ok" - minn's warehouse stock moved to BLR HSR** *(ask 503, erp-71)*
+
+**"Once all the current dev done, post the release. Push the next after all done" / "deploy" - release 0.42.0 live on app and minn** *(ask 501, erp-2b)*
 
 **"Start building next 20 items" / "All approved" - ask 495's last three finds, the PO preview after F5, an add-on's New secret, and nine release checks verified** *(ask 502, erp-84)*
 
@@ -532,24 +556,4 @@ Detail is in the tracker under each item id and the ask 178 run header.
 **"Recent not required in home. Home is for Dashboards Not shortcuts" - Home loses its Recent list and its quick-action tiles** *(code + guides, ask 180; NOT COMMITTED)*
 
 Detail is in the tracker: the ask 180 run header in the Asks log and 180.1 in *RPT › Dashboards & home*.
-
-**"Once all pushed and deployed start building all the open items" - FIN, TAX, HR, MFG, ASQ and RPT: the gaps left on ask 170, receivable and payable accounts by party group, a cash position, travel requests, corporate cards, field visits, help articles and instrument calibration, and every ask-170 item verified** *(code + tests + guides, session erp-57, ask 176; NOT COMMITTED)*
-
-Detail is in the tracker under each item id (now in the archive) and the ask 176 run header.
-
-**"Why it is taking so much time?" / "i need is 1 min all should be done" - the release suite moves to GitHub's machines and the click's own gates are cut** *(release scripts + CI + guides, session erp-5c, ask 177; NOT COMMITTED)*
-
-Detail is in the tracker: 177.1-177.7 in *OPS › Release pipeline & gates* and the ask 177 run header.
-
-**"Once al push and deployed start build" / "All open items" - TEN, SEC, PLAT, UI, OPS, QA and DOC: what 0.24.0 proves is closed, one decision batch with recommended answers, hidden fields kept off prints and filters, a consent-withdrawal test, and the budgets re-run on a quiet machine** *(code + tests + guides, session erp-70, ask 175; NOT COMMITTED)*
-
-Detail is in the tracker under each item id and the ask 175 run header.
-
-**"push & deploy all" - release 0.24.0 (bfd0ff0) and its deploy to app and minn** *(release + deploy, session erp-5c, ask 174)*
-
-Detail is in the tracker: 174.1 in *OPS › Release pipeline & gates* and the ask 174 run header.
-
-**"Start building next 20 item. Include from prev which was left in half way" - eight decisions built as recommended (a read-only mode, an encrypted evidence pack, buyer e-mails dropped after delivery, no takeover of an unrecorded command claim, the store cut on two old reports and the payroll export), the loyalty spend served by an index, PO and transfer-in line upload, security friction measured, a privacy-requests screen, and two more replayed commands in the E8 journey** *(code + tests + guides, session erp-2b, ask 173; NOT COMMITTED)*
-
-Detail is in the tracker: the ask 173 run header in the Asks log, and each item named below in its sub-module.
 

@@ -35,11 +35,16 @@ func offlineReplayOf(r *http.Request) *offlineReplay {
 
 // checkoutSession is the session a sale posts into: the cashier's open one,
 // or - for an offline sale being validated - the one it was held under.
+// 510.3: a live sale may open the till itself (pos.session.auto_open); a
+// replay never opens one for whoever validates it.
 func checkoutSession(r *http.Request, tenantID, location, cashier string) (string, error) {
-	if rp := offlineReplayOf(r); rp != nil && rp.session != "" {
-		return rp.session, nil
+	if rp := offlineReplayOf(r); rp != nil {
+		if rp.session != "" {
+			return rp.session, nil
+		}
+		return engines.GetOpenSessionForCashier(tenantID, location, cashier)
 	}
-	return engines.GetOpenSessionForCashier(tenantID, location, cashier)
+	return engines.SessionForSale(tenantID, location, cashier, r.Header.Get("Resolved-User-ID"))
 }
 
 // holdOfflineSale stores an offline-queued checkout (raw is its decoded
@@ -135,7 +140,8 @@ func holdOfflineSale(w http.ResponseWriter, r *http.Request, raw []byte) {
 		return
 	}
 	// The session it was rung up in - posted into when it is validated.
-	sessionID, err := engines.GetOpenSessionForCashier(tenantID, p.Location, cashier)
+	// 510.3: with pos.session.auto_open on, holding it opens the till.
+	sessionID, err := engines.SessionForSale(tenantID, p.Location, cashier, userID)
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusInternalServerError, "Failed to check cashier session")
 		return

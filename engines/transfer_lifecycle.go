@@ -32,6 +32,13 @@ import (
 // default) means every transfer goes through maker-checker.
 const TransferDirectApprovalLimitSetting = "inventory.transfer_direct_approval_limit"
 
+// TransferSimpleSetting (507.1, owner: "TO will go to other store no approval
+// and multiple button" / "If advance is there, on/off in setting" / "Don't
+// lose any feature"): on, Create Transfer approves and dispatches in one
+// click through ApproveTransferOrderDirect with no role or value limit,
+// logged as a simple transfer; off (the default), every step stays.
+const TransferSimpleSetting = "inventory.simple_transfers"
+
 // TransferDiscrepancyReasonCategory is the ReasonCode category every
 // transfer discrepancy and return-to-source must use.
 const TransferDiscrepancyReasonCategory = "Transfer Discrepancy"
@@ -51,6 +58,16 @@ func init() {
 		Min:         settingBound(0),
 		Description: "A stock transfer valued below this amount (at item cost) can be approved by a Store Manager of the sending or receiving store without a second person. 0 sends every transfer for approval by someone other than its creator.",
 	})
+	RegisterSetting(SettingDefinition{
+		Key: TransferSimpleSetting, Module: "Inventory",
+		Label: "Simple transfers", Type: SettingTypeBool, Default: "false",
+		Description: "On: Create Transfer sends the stock straight to the other store - no approval, no Pack or Dispatch step - and the other store receives it in one click. Off: every transfer is approved, then dispatched, then received.",
+	})
+}
+
+// SimpleTransfersOn reports whether 507.1's Simple transfers is on.
+func SimpleTransfersOn(tenantID string) bool {
+	return GetSettingBool(tenantID, TransferSimpleSetting)
 }
 
 type transferLotBalance struct {
@@ -1209,7 +1226,8 @@ func ApproveTransferOrderDirect(tenantID, transferOrderID, userID, role, userLoc
 	refuse := func(v TransferValue, msg string) (TransferValue, error) {
 		return v, &ValidationError{Code: "STOCKT-0481", Message: msg}
 	}
-	if !HasFullAccess(role) && CanonicalRole(role) != "Store Manager" {
+	simple := SimpleTransfersOn(tenantID)
+	if !simple && !HasFullAccess(role) && CanonicalRole(role) != "Store Manager" {
 		return refuse(TransferValue{}, "only a Store Manager can approve a transfer directly - submit it for approval instead")
 	}
 	schema, err := db.GetTenantSchema(tenantID)
@@ -1239,7 +1257,10 @@ func ApproveTransferOrderDirect(tenantID, transferOrderID, userID, role, userLoc
 		return TransferValue{}, err
 	}
 	v := transferValueOf(tenantID, lines)
+	mode, comment := "Direct (below limit)", fmt.Sprintf("Direct approval: ₹%.2f is below the ₹%.2f limit", v.Value, v.LimitValue)
 	switch {
+	case simple:
+		mode, comment = "Simple transfer", "Simple transfers is on: sent without approval"
 	case v.LimitValue <= 0:
 		return refuse(v, "direct approval of transfers is switched off for this business - submit it for approval")
 	case !v.Complete:
@@ -1249,16 +1270,15 @@ func ApproveTransferOrderDirect(tenantID, transferOrderID, userID, role, userLoc
 	}
 	data["status"] = "Approved"
 	data["total_amount"] = v.Value
-	data["transfer_value_complete"] = true
+	data["transfer_value_complete"] = v.Complete // 507.1: a simple transfer may carry an uncosted item
 	data["approved_by"] = userID
-	data["approval_mode"] = "Direct (below limit)"
+	data["approval_mode"] = mode
 	updatedBytes, _ := json.Marshal(data)
 	if _, err := tx.Exec(fmt.Sprintf(
 		`UPDATE %s.documents SET data = $1, status = 'Approved', updated_at = CURRENT_TIMESTAMP WHERE doctype = 'TransferOrder' AND id = $2`, schema),
 		updatedBytes, transferOrderID); err != nil {
 		return v, err
 	}
-	comment := fmt.Sprintf("Direct approval: ₹%.2f is below the ₹%.2f limit", v.Value, v.LimitValue)
 	if _, err := tx.Exec(fmt.Sprintf(`
 		INSERT INTO %s.approval_log (doctype, document_id, action, actor_user_id, actor_role, amount, comment)
 		VALUES ('TransferOrder', $1, 'Approved', $2, $3, $4, $5)`, schema),

@@ -533,10 +533,24 @@ func handleReceiveTransferOrder(w http.ResponseWriter, r *http.Request) {
 		KeepOpen        bool                          `json:"keep_open"`
 		ReceiptKey      string                        `json:"receipt_key"`
 		StockTo         string                        `json:"stock_to"` // Stage 106.5
+		// 507.3: every unit still in transit, received as good, in one click.
+		All bool `json:"all"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.TransferOrderID == "" {
 		writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Field 'transfer_order_id' is required")
 		return
+	}
+	if req.All && len(req.ReceivedItems) == 0 {
+		open, _, err := engines.TransferOpenLines(tenantID, req.TransferOrderID)
+		if err != nil {
+			writeEngineError(w, r, err, http.StatusUnprocessableEntity)
+			return
+		}
+		if len(open) == 0 {
+			writeAPIErrorGeneric(w, r, http.StatusUnprocessableEntity, "Nothing on this transfer is in transit")
+			return
+		}
+		req.ReceivedItems, req.KeepOpen = open, true
 	}
 	res, err := engines.ReceiveTransferOrderLines(tenantID, req.TransferOrderID, userID, engines.TransferReceiptRequest{
 		Lines: req.ReceivedItems, KeepOpen: req.KeepOpen, ReceiptKey: req.ReceiptKey, StockTo: req.StockTo})

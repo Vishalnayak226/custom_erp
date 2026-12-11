@@ -113,7 +113,8 @@ func handleIssueGiftCard(w http.ResponseWriter, r *http.Request) {
 	if !requireStoreAccess(w, r, req.Location) {
 		return
 	}
-	sessionID, err := engines.GetOpenSessionForCashier(tenantID, req.Location, cashier)
+	// 510.3: with pos.session.auto_open on, the card's sale opens the till.
+	sessionID, err := engines.SessionForSale(tenantID, req.Location, cashier, r.Header.Get("Resolved-User-ID"))
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusInternalServerError, "Failed to check cashier session")
 		return

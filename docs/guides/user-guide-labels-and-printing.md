@@ -32,6 +32,7 @@ Part 5 of 9 of the [User Guide](user-guide.md). Previous: [Receiving goods and m
 | Print a row again | **Print history** → **Reprint** on the row, then **Print** in the preview |
 | Move the print sideways on the tags | **Printer preset** → **Line up**, **Print**, then tap the letter of the best row (§7A.6) |
 | Fix a print that came out off | **Bit off** or **Bad** when asked *How did it print?*, then a photo of the check label (§7A.7) |
+| Fix a bill or document that came out off | **Fix** on the *Sent to ...* note, then a photo of the check page (§7A.7) |
 
 > **Before your first print run you need one Printer record.** Setup → Printing → **Printer**, Active, one record per physical label printer. Without one, the Printer dropdown on this screen is empty and printing stops with "Select a printer first." (On this screen you always pick the printer yourself, so **Default For** = `Sticker` is not required here — it is what makes the *other* print screens one-click.) Getting labels to come out *silently* — straight to a **TSC (TSPL)** or **Zebra (ZPL)** thermal printer with no browser dialog — is a separate one-time per-PC setup covered in **[Silent Printing Setup](silent-printing-setup.md)**; the Printer record needs its **Printer Language** (TSPL or ZPL), **Printer DPI** and **OS Printer Name** filled in. Until that is done, printing still works, it just opens the normal browser print dialog (as roll-sized pages or an A4 sticker sheet — §7A.2, *Label tab*).
 
@@ -228,7 +229,7 @@ The ERP reads how far the print is off from a phone photo and fixes the printer 
 
 | Tap | What happens |
 | --- | --- |
-| **Perfect** | Nothing to fix. It is kept on the printer for that roll, so no computer asks again. (A role that may not change printers keeps it on that computer only.) The answer says which: *Saved for this roll* or *Kept on this computer*. |
+| **Perfect** | Nothing to fix. It is kept on the printer for that roll, so no computer asks again. (A role that may not change printers keeps it on that computer only.) The answer says which: *Saved for this roll* (for a document, *Saved for this paper*) or *Kept on this computer*. |
 | **Bit off** or **Bad** | **Fix from photo** opens (below). |
 | **×** | Asks again in your next session. |
 
@@ -257,6 +258,15 @@ No check label printed? A photo of a **Line up** strip, an **Alignment test** or
 
 No photo handy? **Line up** in the same box prints the **A** to **E** rows (§7A.6 step 4); tap the best row.
 
+**Bills, challans and other documents (506).** A printer that prints bills, TO / TI challans, GRNs, POs or invoices through PrintBridge is lined up the same way, once per paper (an 80 mm roll, a 4x6 label, A5, A4). Its first print on a paper asks **How did it print?**; **Bit off** or **Bad** opens **Fix from photo** with **Print check page**: one page with a frame and a corner dot. Photo the whole page from above on a dark table, then **Apply**. The shift is the printer's own, the same one its stickers use. A bill roll moves left and right only (*A roll moves left and right only*).
+
+| The box says | Do this |
+| --- | --- |
+| *Check page not found* / *Paper edges not clear* | Photo the whole page again, from above, on a dark table. |
+| *The paper reads ... mm wide* | The printer's **Label Width** is not the paper loaded. Correct it on the Printer. |
+
+**Fix after every print.** The *Sent to ...* note after a print through PrintBridge has a small **Fix**. It opens **Fix from photo** for that printer, for stickers and documents alike.
+
 ## 7B. Printing POs, GRNs, Transfers and Notes — and Designing Their Layout
 
 ### 7B.1 Printing a document
@@ -269,7 +279,7 @@ If your administrator has set a **print profile** for a document (Stage 127.4), 
 **More standard prints** (Stage 130.17): a **payment proposal** prints as the **Payment Advice** (each bill it pays), a **production order** as the **Material Issue Slip** (each BOM component for the order quantity, with a column to sign), a **material issue** (§5.7) as its slip (asked / issued / returned), a **physical inventory** as the **Count Sheet** (bins and items with an empty *Counted* box - no system quantity, so the count is blind), a **purchase requisition** and an **RFQ** in their own layouts (the RFQ with a *Your rate* column for the vendor). On **Financial Accounting → Sales Invoice** and **Vendor Invoices**, open an invoice's **Payments** and click **Voucher** beside any receipt or payment for its **Receipt Voucher** / **Payment Voucher**; **Statement** at the top asks for a customer (or vendor) code and prints their **Statement of Account** - every invoice and receipt (bill and payment) in date order with the running and closing balance.
 
 - **Print as** — for a PO: **Purchase Order** or **Vendor PO** (the vendor's copy, with item pictures); for a GRN: **Goods Receipt Note** or **Vendor Copy**; for a transfer: **Transfer Out** or **Transfer In**.
-- **Paper** — A4, A5, Letter, and for a till sale or sales invoice the **80 mm roll (3 inch)** and **58 mm roll (2 inch)**. It starts on the paper your administrator's print profile sets for this document, this kind of customer (B2B with a GSTIN, or B2C) and you; otherwise on the template's own paper. Pick another paper and the best template drawn for it is chosen for you (Stage 213.1).
+- **Paper** — A4, A5, Letter, and for a till sale or sales invoice the **80 mm roll (3 inch)**, **58 mm roll (2 inch)** and **4 inch roll (4x6 label)**, the bill on a 4-inch label printer's 4x6 labels (509.1). It starts on the paper your administrator's print profile sets for this document, this kind of customer (B2B with a GSTIN, or B2C) and you; otherwise on the template's own paper. Pick another paper and the best template drawn for it is chosen for you (Stage 213.1).
 - **Template** — the best-matching designed template is chosen for you (marked "best match"); pick another, or **Standard layout (built-in)**. Picking a template sets the paper it is drawn for. A till sale or sales invoice also offers **Roll bill (built-in)**, which prints on the roll paper; printing a roll layout goes to the till's receipt printer (§4.3).
 - **Generating store** — the store the print is issued from. It starts as the document's own store; pick another and its name, address, state and GSTIN go in the store block. Once a document has been printed, every later print (and its CSV / Excel) is that first copy, store included, so the box is locked and reads "(as first printed)".
 - The **preview** shows every page exactly as it will print.

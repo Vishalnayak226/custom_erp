@@ -9,7 +9,10 @@
 // prints again and asks again. A photo with no check frame (a Line up, the
 // alignment test, the label's own print) is read from the tags instead
 // (257.1): sideways only. Loaded only when a print asks, or from
-// Printer preset's Fix from photo.
+// Printer preset's Fix from photo. 506: a document printer (bills, challans,
+// GRN, PO, invoices) is asked and fixed the same way per paper, with a check
+// page in place of the check label; the shift is the printer's, one for
+// stickers and documents alike.
 const Q = new URL(import.meta.url).search;
 const A = await import('./print-align.js' + Q);
 const E = await import('./sticker-engine.js' + Q);
@@ -19,6 +22,7 @@ const num = v => Number(v) || 0;
 const r1 = v => Math.round(v * 10) / 10;
 const mm = v => r1(Number(v));
 const PHOTO_MAX_PX = 1600; // the long side the photo is read at
+const DOC_PHOTO_MAX_PX = 2400; // 506.3: an A5 or A4 check page
 const NO_ROLE = 'Your role cannot change printers';
 // saidAs: a preset change in words - "right 1.6 mm", or with the values it
 // replaced "right -0.5 → 1.6 mm" (275.1).
@@ -30,6 +34,29 @@ const SKEW_MIN_DEG = 0.5;  // a short frame reads about 0.2° of noise
 // rollKey names a roll as align_confirmed stores it: one label's size, the
 // labels across, v for a vertical print - the same tag roll whatever design.
 export const rollKey = t => `${mm(t.w)}x${mm(t.h)}x${t.settings.per_row}${t.settings.direction === 'vertical' ? 'v' : ''}`;
+
+// 506.2: a document printer's paper (trade-docs.js says which) - { w, h,
+// roll } in mm: a bill roll by its width (its length follows the bill), a
+// 4x6 label or a sheet by both. docKey names it in align_confirmed, apart
+// from the sticker rolls.
+export const docKey = paper => `doc${mm(paper.w)}${paper.roll ? '' : `x${mm(paper.h)}`}`;
+const CHECK_ROLL_MM = 50; // the check page's length on a bill roll
+const checkHeight = paper => (paper.roll ? CHECK_ROLL_MM : num(paper.h));
+
+// checkPage (506.3) is the check page as a page trade-docs.js prints like a
+// bill: the frame and its corner dot, drawn in mm.
+function checkPage(geo) {
+  const r = geo.rect, s = geo.stroke, d = geo.dot;
+  const page = document.createElement('div');
+  page.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${geo.w}mm" height="${geo.h}mm" viewBox="0 0 ${geo.w} ${geo.h}">` +
+    `<rect x="${r.x0 + s / 2}" y="${r.y0 + s / 2}" width="${r.x1 - r.x0 - s}" height="${r.y1 - r.y0 - s}" fill="none" stroke="#000" stroke-width="${s}"/>` +
+    `<rect x="${d.x}" y="${d.y}" width="${d.s}" height="${d.s}" fill="#000"/></svg>`;
+  return page;
+}
+async function printDocCheck(p, paper, geo) {
+  const T = await import('./trade-docs.js' + Q);
+  return T.printCheckPage(p, paper, checkPage(geo));
+}
 
 const getKey = (kind, k) => { try { return window[kind].getItem(k) || ''; } catch { return ''; } };
 const setKey = (kind, k, v) => { try { window[kind].setItem(k, v); } catch { /* private window: asked again later */ } };
@@ -71,7 +98,7 @@ async function markPerfect(p, key) {
   setKey('localStorage', localKey(p), keysOf(getKey('localStorage', localKey(p))).concat(key).join(','));
   return 'computer';
 }
-const perfectSaid = where => (where === 'printer' ? ['Saved for this roll.', 'success'] : ['Kept on this computer.', 'info']);
+const perfectSaid = (where, doc = false) => (where === 'printer' ? [doc ? 'Saved for this paper.' : 'Saved for this roll.', 'success'] : ['Kept on this computer.', 'info']);
 
 // The faces: drawn here, not the system emoji font, so they look the same
 // on every computer and phone.
@@ -98,11 +125,12 @@ const facesHTML = () => `<div class="pc-faces">${FACES.map(f =>
 
 // askAfterPrint: after a real print (sticker-engine.js printStickersNoDialog)
 // the first time on this printer and roll. Asked once a session until
-// answered; Perfect ends it for good.
+// answered; Perfect ends it for good. 506.2: a document's print passes its
+// paper instead of a roll (print-agent-flow.js agentTryPrint).
 let asking = false;
-export async function askAfterPrint(p, t) {
-  if (!p || !(p.id || p.code) || !t || asking) return;
-  const key = rollKey(t);
+export async function askAfterPrint(p, t, paper = null) {
+  if (!p || !(p.id || p.code) || !(t || paper) || asking) return;
+  const key = paper ? docKey(paper) : rollKey(t);
   const seen = `erp.printAsk.${p.id || p.code}.${key}`;
   if (confirmed(p, key) || getKey('sessionStorage', seen)) return;
   setKey('sessionStorage', seen, '1');
@@ -127,26 +155,30 @@ export async function askAfterPrint(p, t) {
     document.body.classList.remove('pc-asking');
     asking = false;
     if (face === 'perfect') {
-      const [msg, variant] = perfectSaid(await markPerfect(p, key));
+      const [msg, variant] = perfectSaid(await markPerfect(p, key), !!paper);
       window.showToast?.(`${msg} Won't ask again.`, { variant });
     } else if (face !== 'close') {
-      openFixFromPhoto(p, t);
+      openFixFromPhoto(p, t, paper ? { paper } : {});
     }
   });
 }
 
 // openFixFromPhoto: print the check label, add a photo of it, Apply the fix.
 // roll is the template the printer prints this roll with; onSaved runs after
-// each saved change.
-export async function openFixFromPhoto(p, roll, { onSaved } = {}) {
+// each saved change. 506.3: with paper (a document printer's, see docKey) it
+// prints a check page at the paper's size instead, and a bill roll, which has
+// no fixed top, takes Shift right only.
+export async function openFixFromPhoto(p, roll, { onSaved, paper = null } = {}) {
   await E.stickerStylesReady;
-  const plan = await E.checkLabelPlan(roll);
-  const t = plan.t, key = rollKey(t);
-  if (t.settings.sheet.mode === 'a4') { await window.showCustomAlert?.('Fix from photo is for label rolls.', 'Fix from photo'); return; }
+  const doc = !!paper;
+  const plan = doc ? { geo: A.docCheckGeometry(num(paper.w), checkHeight(paper)) } : await E.checkLabelPlan(roll);
+  const t = plan.t, key = doc ? docKey(paper) : rollKey(t);
+  if (!doc && t.settings.sheet.mode === 'a4') { await window.showCustomAlert?.('Fix from photo is for label rolls.', 'Fix from photo'); return; }
   await freshen(p);
   const lang = String(p.printer_language || '').toUpperCase();
-  const canSkew = lang === 'TSPL' || lang === 'ZPL';
+  const canSkew = !doc && (lang === 'TSPL' || lang === 'ZPL');
   const may = mayUpdate(p);
+  const what = doc ? 'check page' : 'check label';
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   overlay.innerHTML = `
@@ -155,19 +187,19 @@ export async function openFixFromPhoto(p, roll, { onSaved } = {}) {
         <button type="button" class="modal-close" aria-label="Close dialog" data-f="close">×</button></div>
       <div class="modal-body">
         <ol class="pc-steps">
-          <li><span>Print the check label</span><button type="button" class="btn btn-outline" data-f="print">Print check label</button></li>
-          <li><span>Photo it from above</span><label class="btn btn-outline pc-file">Add photo<input type="file" accept="image/*" hidden></label></li>
+          <li><span>Print the ${what}</span><button type="button" class="btn btn-outline" data-f="print">Print ${what}</button></li>
+          <li><span>${doc ? 'Photo it from above, on a dark table' : 'Photo it from above'}</span><label class="btn btn-outline pc-file">Add photo<input type="file" accept="image/*" hidden></label></li>
         </ol>
         <div class="pc-drop" data-f="drop"><span>Drop or paste the photo here</span><canvas class="pc-shot" hidden></canvas></div>
         <div class="pc-saved" aria-live="polite" hidden></div>
         <div class="pc-result" aria-live="polite"></div>
         <div class="pc-again" hidden><span class="pc-again-title">How is it now?</span>${facesHTML()}</div>
-        <div class="form-group pc-lineup" hidden><span class="form-label">Best row</span>
-          <div class="flex-row-gap">${E.LINE_UP_STEPS_MM.map((s, i) => `<button type="button" class="btn btn-outline" data-pick="${i}">${String.fromCharCode(65 + i)}</button>`).join('')}</div></div>
+        ${doc ? '' : `<div class="form-group pc-lineup" hidden><span class="form-label">Best row</span>
+          <div class="flex-row-gap">${E.LINE_UP_STEPS_MM.map((s, i) => `<button type="button" class="btn btn-outline" data-pick="${i}">${String.fromCharCode(65 + i)}</button>`).join('')}</div></div>`}
         <div class="login-error hidden pc-error"></div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-outline" data-f="lineup">Line up</button>
+        ${doc ? '' : '<button type="button" class="btn btn-outline" data-f="lineup">Line up</button>'}
         <button type="button" class="btn btn-outline" data-f="close">Cancel</button>
         <button type="button" class="btn btn-primary" data-f="apply" disabled title="${may ? 'Add a photo first' : NO_ROLE}">Apply</button>
       </div>
@@ -252,7 +284,8 @@ export async function openFixFromPhoto(p, roll, { onSaved } = {}) {
     let img, ctx;
     try {
       const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-      const k = Math.min(1, PHOTO_MAX_PX / Math.max(bmp.width, bmp.height));
+      // 506.3: a sheet is photographed from further off, so it is read larger.
+      const k = Math.min(1, (doc && plan.geo.w > 120 ? DOC_PHOTO_MAX_PX : PHOTO_MAX_PX) / Math.max(bmp.width, bmp.height));
       shot.width = Math.round(bmp.width * k);
       shot.height = Math.round(bmp.height * k);
       ctx = shot.getContext('2d', { willReadFrequently: true });
@@ -268,7 +301,8 @@ export async function openFixFromPhoto(p, roll, { onSaved } = {}) {
     drop.classList.add('has-shot');
     await new Promise(r => setTimeout(r, 30)); // let "Reading" paint
     let res = A.detectAlignment(img, plan.geo);
-    if (!res.ok && res.why === 'frame') {
+    if (doc && paper.roll && res.ok) res.down = null; // a bill roll has no fixed top
+    if (!doc && !res.ok && res.why === 'frame') {
       const cell = E.cellSize(t), r = A.readTags(img, { w: cell.w, pitch: cell.w + num(t.settings.gap_h_mm), perRow: t.settings.per_row }, tagCandidates());
       res = r.ok ? { ok: true, right: r.shift - num(p.shift_right_mm), down: null, skew: null, gap: r.gap, labels: r.labels, picks: r.picks } : r;
     }
@@ -276,20 +310,24 @@ export async function openFixFromPhoto(p, roll, { onSaved } = {}) {
     if (!res.ok) {
       resultEl.innerHTML = '';
       setApply('Apply', may ? 'Photo not read' : NO_ROLE);
-      say({
+      say((doc ? {
+        frame: 'Check page not found. Photo the whole check page from above.',
+        edges: 'Paper edges not clear. Put the page on a dark table and photo again.',
+        size: `The paper reads ${res.width} mm wide; this printer is set to ${mm(plan.geo.w)} mm. Check its paper width.`
+      } : {
         tags: 'No labels found. Photo the roll from above, on a dark table.',
         print: 'Print not known. Photo a check label, Line up or alignment test.',
         edges: 'Label edges not clear. Put a dark sheet behind the roll and photo again.',
         size: `The label reads ${res.width} mm wide; the roll says ${mm(plan.geo.w)} mm. Check the roll set on this printer.`
-      }[res.why] || 'Could not read the photo.');
+      })[res.why] || 'Could not read the photo.');
       return;
     }
     fix = changesFor(res);
     const notes = [];
     if (res.skew !== null && Math.abs(res.skew) >= SKEW_MIN_DEG) notes.push(canSkew ? `Slant ${Math.abs(res.skew).toFixed(1)}° fixed too` : `Slant ${Math.abs(res.skew).toFixed(1)}°, not fixable here`);
-    if (res.gap !== null) notes.push(`Gap across is ${mm(t.settings.gap_h_mm + res.gap)} mm on the roll, ${mm(t.settings.gap_h_mm)} mm in the template`);
+    if (!doc && res.gap !== null) notes.push(`Gap across is ${mm(t.settings.gap_h_mm + res.gap)} mm on the roll, ${mm(t.settings.gap_h_mm)} mm in the template`);
     if (res.picks) notes.push(readFrom(res.picks));
-    if (res.down === null) notes.push('Up and down not read');
+    if (res.down === null) notes.push(doc && paper.roll ? 'A roll moves left and right only' : 'Up and down not read');
     const same = Math.abs(res.right) < 0.25 && (res.down === null || Math.abs(res.down) < 0.25) && !fix.skew_deg;
     fixText = saidAs(fix);
     resultEl.innerHTML = `<div class="pc-advice${same ? ' ok' : ''}">${esc(A.adviceText(res))}</div>
@@ -328,14 +366,14 @@ export async function openFixFromPhoto(p, roll, { onSaved } = {}) {
   // 275.2: Print check label reads Printing… while its print runs, whoever
   // started it (the button, Apply, a Line up row).
   const printCheck = async () => {
-    lineupEl.hidden = true;
+    if (lineupEl) lineupEl.hidden = true;
     printBtn.disabled = true;
     printBtn.textContent = 'Printing…';
     try {
-      if (await E.printCheckLabel(plan, p)) { again.hidden = false; reveal(again); }
+      if (await (doc ? printDocCheck(p, paper, plan.geo) : E.printCheckLabel(plan, p))) { again.hidden = false; reveal(again); }
     } finally {
       printBtn.disabled = false;
-      printBtn.textContent = 'Print check label';
+      printBtn.textContent = `Print ${what}`;
     }
   };
 
@@ -348,7 +386,7 @@ export async function openFixFromPhoto(p, roll, { onSaved } = {}) {
     if (act === 'close') { close(); return; }
     if (act === 'face') {
       if (face === 'perfect') {
-        const [msg, variant] = perfectSaid(await markPerfect(p, key));
+        const [msg, variant] = perfectSaid(await markPerfect(p, key), doc);
         close();
         window.showToast?.(`Lovely. ${msg}`, { variant });
       } else {
@@ -356,7 +394,7 @@ export async function openFixFromPhoto(p, roll, { onSaved } = {}) {
         resultEl.innerHTML = '';
         shot.hidden = true;
         drop.classList.remove('has-shot');
-        say('Photo the new check label.');
+        say(`Photo the new ${what}.`);
       }
       return;
     }

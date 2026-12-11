@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (pinned)
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0 (pinned)
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
       # 177.6: this database is thrown away when the job ends, so it need not
       # survive a crash - no flush to disk on each commit or checkpoint.
       - name: Database tuned for a throwaway run
@@ -92,7 +92,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (pinned)
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0 (pinned)
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
       # 177.6: this database is thrown away when the job ends, so it need not
       # survive a crash - no flush to disk on each commit or checkpoint.
       - name: Database tuned for a throwaway run
@@ -131,7 +131,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (pinned)
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0 (pinned)
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
       # 177.6: this database is thrown away when the job ends, so it need not
       # survive a crash - no flush to disk on each commit or checkpoint.
       - name: Database tuned for a throwaway run
@@ -204,7 +204,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (pinned)
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0 (pinned)
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
       - name: Start the candidate on a throwaway database
         id: start
         continue-on-error: true
@@ -270,7 +270,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (pinned)
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0 (pinned)
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
       - name: Last run's evidence (first-pass day)
         continue-on-error: true
         env:
@@ -365,7 +365,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (pinned)
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0 (pinned)
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
       - name: Last run's evidence (first-pass day)
         continue-on-error: true
         env:

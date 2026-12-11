@@ -57,26 +57,110 @@ async function pageToJPEG(page, widthMM, heightMM, css) {
   return { bytes, w, h };
 }
 
+// escposArea (505.2) is where a page's raster sits across an ESC-POS head:
+// `printable` dots of the page from `left` (the paper less 4 mm a side, a
+// whole number of bytes, taken from the middle), after `pad` blank dots.
+// shiftMM is the printer's Shift right, at most 20 mm either way as on its
+// preset. A raster prints from the head's left edge, so a 4-inch head with an
+// 80 mm roll centred on it (minn's Y468BT) needs about 18 mm or the bill's
+// left side falls off the paper. A negative shift drops dots from the left.
+// 509.2: a 4-inch paper (a 4x6 label) prints edge to edge, and nothing goes
+// past the widest head - maxDots, else 4.1 inches - so a shift right trims the
+// page's right margin instead.
+export function escposArea(pageDots, paperMM, dpi, shiftMM = 0, maxDots = 0) {
+  const dotsPerMM = dpi / 25.4;
+  const widest = maxDots || Math.floor(4.1 * dpi / 8) * 8;
+  const head = paperMM >= 100 ? widest : Math.floor(Math.max(paperMM - 8, 20) * dotsPerMM / 8) * 8;
+  let printable = Math.min(Math.floor(pageDots / 8) * 8, head);
+  let left = Math.max(0, Math.floor((pageDots - printable) / 2));
+  const mm = Math.max(-20, Math.min(20, Number(shiftMM) || 0));
+  const shift = Math.round(mm * dotsPerMM / 8) * 8;
+  if (shift < 0) {
+    const cut = Math.min(-shift, printable - 8);
+    left += cut;
+    printable -= cut;
+  }
+  const pad = Math.max(0, Math.min(shift, widest - 8));
+  return { left, printable: Math.min(printable, widest - pad), pad };
+}
+
+// tsplLabels (509.2) is a drawn page as TSPL for a label printer, the way a
+// sticker goes (sticker-engine.js buildTSPL): cut into label-height pieces,
+// each a BITMAP on its own label, so a bill on 4x6 labels starts on a new
+// label and a long one runs onto the next. px is the page's RGBA at the
+// printer's dots (w x h). The Printer's Shift right / Shift down move the
+// picture; a trailing label with nothing on it is not printed. TSPL prints a
+// 0 bit, so the bits go out inverted.
+export function tsplLabels(px, w, h, { labelMM = 101.6, labelHeightMM = 152.4, gapMM = 3, dpi = 203, shiftMM = 0, downMM = 0, density = '', speed = '' } = {}) {
+  const dotsPerMM = dpi / 25.4;
+  const { left, printable, pad } = escposArea(w, labelMM, dpi, shiftMM, Math.floor(labelMM * dotsPerMM / 8) * 8);
+  const down = Math.round(Math.max(0, Math.min(20, Number(downMM) || 0)) * dotsPerMM);
+  const per = Math.max(8, Math.floor(labelHeightMM * dotsPerMM) - down);
+  const rowBytes = printable / 8;
+  const mmText = (v) => String(Math.round(v * 10) / 10);
+  const enc = new TextEncoder();
+  const parts = [];
+  const text = (s) => parts.push(enc.encode(s));
+  text(`SIZE ${mmText(labelMM)} mm,${mmText(labelHeightMM)} mm\r\nGAP ${mmText(gapMM)} mm,0 mm\r\nDIRECTION 1\r\nREFERENCE 0,0\r\n`);
+  if (density !== '' && density != null && !isNaN(Number(density))) text(`DENSITY ${Math.max(0, Math.min(15, Math.round(Number(density))))}\r\n`);
+  if (speed !== '' && speed != null && !isNaN(Number(speed))) text(`SPEED ${Number(speed)}\r\n`);
+  for (let y0 = 0; y0 < h; y0 += per) {
+    const rows = Math.min(per, h - y0);
+    const bits = new Uint8Array(rowBytes * rows).fill(0xff);
+    let inked = false;
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < printable; x++) {
+        const i = ((y0 + y) * w + left + x) * 4;
+        if (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114 < 160) {
+          bits[y * rowBytes + (x >> 3)] &= ~(0x80 >> (x & 7));
+          inked = true;
+        }
+      }
+    }
+    if (!inked && y0 > 0) continue;
+    text(`CLS\r\nBITMAP ${pad},${down},${rowBytes},${rows},0,`);
+    parts.push(bits);
+    text('\r\nPRINT 1,1\r\n');
+  }
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+
+// pageToTSPL (509.2) is a page as tsplLabels for the printer, base64.
+export async function pageToTSPL(page, widthMM, heightMM, opts = {}) {
+  const css = await tradeCSS();
+  if (document.fonts?.ready) await document.fonts.ready;
+  const dpi = opts.dpi || 203;
+  const { canvas, w, h } = await pageToCanvas(page, widthMM, heightMM, css, dpi);
+  const bytes = tsplLabels(canvas.getContext('2d').getImageData(0, 0, w, h).data, w, h, { ...opts, dpi });
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
 // pageToESCPOS (Stage 106.3) is a page as ESC-POS raster commands for a
 // receipt printer: drawn at the printer's own dots, cut to its printable width
 // (paper less 4 mm a side, a whole number of bytes), turned black-and-white,
-// sent as GS v 0 bands, then fed and cut. Returned as base64.
-export async function pageToESCPOS(page, widthMM, heightMM, { paperMM = 80, dpi = 203 } = {}) {
+// sent as GS v 0 bands, then fed and cut. Returned as base64. shiftMM is the
+// printer's Shift right (505.2).
+export async function pageToESCPOS(page, widthMM, heightMM, { paperMM = 80, dpi = 203, shiftMM = 0 } = {}) {
   const css = await tradeCSS();
   if (document.fonts?.ready) await document.fonts.ready;
   const { canvas, w, h } = await pageToCanvas(page, widthMM, heightMM, css, dpi);
-  const dotsPerMM = dpi / 25.4;
-  const printable = Math.min(w, Math.floor(Math.max(paperMM - 8, 20) * dotsPerMM / 8) * 8);
-  const left = Math.max(0, Math.floor((w - printable) / 2));
+  const { left, printable, pad } = escposArea(w, paperMM, dpi, shiftMM);
   const px = canvas.getContext('2d').getImageData(left, 0, printable, h).data;
-  const rowBytes = printable / 8;
+  const padBytes = pad / 8;
+  const rowBytes = padBytes + printable / 8;
   const out = [0x1b, 0x40];
   const BAND = 128;
   for (let y0 = 0; y0 < h; y0 += BAND) {
     const rows = Math.min(BAND, h - y0);
     out.push(0x1d, 0x76, 0x30, 0, rowBytes & 0xff, rowBytes >> 8, rows & 0xff, rows >> 8);
     for (let y = y0; y < y0 + rows; y++) {
-      for (let bx = 0; bx < rowBytes; bx++) {
+      for (let bx = 0; bx < padBytes; bx++) out.push(0);
+      for (let bx = 0; bx < rowBytes - padBytes; bx++) {
         let byte = 0;
         for (let bit = 0; bit < 8; bit++) {
           const i = (y * printable + bx * 8 + bit) * 4;
@@ -125,8 +209,18 @@ async function pageToCanvas(page, widthMM, heightMM, css, dpi) {
   return { canvas, w, h };
 }
 
+// pageContent (506.1) draws a page's picture over the whole page, moved by
+// the printer's Shift right / Shift down (mm, at most 20 either way, as on its
+// preset). A PDF's y runs up, so down is a negative move; what moves off the
+// page is cut, as on paper.
+export function pageContent(widthMM, heightMM, { shiftMM = 0, downMM = 0 } = {}) {
+  const pt = (mm) => (mm * 72 / 25.4).toFixed(2);
+  const lim = (v) => Math.max(-20, Math.min(20, Number(v) || 0));
+  return `q ${pt(widthMM)} 0 0 ${pt(heightMM)} ${pt(lim(shiftMM))} ${pt(-lim(downMM))} cm /Im Do Q`;
+}
+
 // buildPDF writes one JPEG per page at the page's size in points.
-function buildPDF(images, widthMM, heightMM) {
+function buildPDF(images, widthMM, heightMM, place = {}) {
   const enc = new TextEncoder();
   const chunks = [];
   const offsets = [];
@@ -148,7 +242,7 @@ function buildPDF(images, widthMM, heightMM) {
       push(im.bytes);
       push('\nendstream');
     });
-    const content = `q ${wPt} 0 0 ${hPt} 0 0 cm /Im${i} Do Q`;
+    const content = pageContent(widthMM, heightMM, place).replace('/Im ', `/Im${i} `);
     obj(contentN, () => push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
   });
   const total = 3 + n * 3;
@@ -160,13 +254,14 @@ function buildPDF(images, widthMM, heightMM) {
 }
 
 // pagesToPDF turns rendered print pages (trade-docs.js renderPages) into a
-// PDF Blob, page size in mm.
-export async function pagesToPDF(pages, widthMM, heightMM) {
+// PDF Blob, page size in mm. place (506.1): { shiftMM, downMM }, the
+// printer's alignment, for a silent print only - a downloaded PDF is not moved.
+export async function pagesToPDF(pages, widthMM, heightMM, place = {}) {
   const css = await tradeCSS();
   if (document.fonts?.ready) await document.fonts.ready;
   const images = [];
   for (const p of pages) images.push(await pageToJPEG(p, widthMM, heightMM, css));
-  return buildPDF(images, widthMM, heightMM);
+  return buildPDF(images, widthMM, heightMM, place);
 }
 
 // canvasesToPDF (Stage 127.2) is already-drawn pages - sticker labels at the

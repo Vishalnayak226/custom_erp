@@ -406,7 +406,7 @@ const loadedViewModules = new Map();
 const viewModuleLoadAttempts = new Map();
 // 53.17: VIEW_MODULE_VERSION busts lazy view modules' cache after a deploy (the release bumps it
 // with index.html's app.js?v=); viewModuleCacheBust is set by Reset so it re-fetches them too.
-const VIEW_MODULE_VERSION = '117';
+const VIEW_MODULE_VERSION = '118';
 let viewModuleCacheBust = '';
 function loadViewModule(src) {
   if (loadedViewModules.has(src)) return loadedViewModules.get(src);
@@ -644,17 +644,27 @@ function showToast(message, opts = {}) {
   msgEl.className = 'toast-message';
   msgEl.textContent = message;
   toast.appendChild(msgEl);
+  // 506.4: opts.action { label, onClick } - a small button on the toast (a
+  // print's "Sent to ..." carries Fix); such a toast stays a little longer.
+  if (opts.action && opts.action.label) {
+    const act = document.createElement('button');
+    act.type = 'button';
+    act.className = 'toast-action';
+    act.textContent = opts.action.label;
+    act.addEventListener('click', (e) => { e.stopPropagation(); dismiss(); opts.action.onClick(); });
+    msgEl.appendChild(act);
+  }
 
   container.appendChild(toast);
   requestAnimationFrame(() => toast.classList.add('toast-visible'));
 
-  const dismiss = () => {
+  function dismiss() {
     toast.classList.remove('toast-visible');
     setTimeout(() => toast.remove(), 300);
-  };
+  }
   // 297.3: opts.onClick - a finished task's toast opens the Tasks panel.
   toast.addEventListener('click', () => { if (opts.onClick) opts.onClick(); dismiss(); });
-  setTimeout(dismiss, opts.ms || 5000);
+  setTimeout(dismiss, opts.ms || (opts.action ? 10000 : 5000));
 }
 
 // Copy-to-clipboard affordance (Stage 26 P2 UI pass, 2026-07-26) - wraps a
@@ -5940,7 +5950,7 @@ function setupEventListeners() {
   // Stage 139: the top box is the Ctrl+K box only; a record list searches in
   // its own box (handleTableSearch), so typing here no longer redraws a list.
   loadViewModule('./shortcuts.js').catch(e => console.error('[139] shortcuts', e));
-  loadViewModule('./shell-steady.js').catch(() => {}); // 152
+  shellSteady = loadViewModule('./shell-steady.js').catch(() => null); // 152
 
   // Refresh (Stage 53.17: was labelled "Sync"). Re-fetches the two things that
   // go stale when an administrator changes a label or a doctype field, and
@@ -6010,6 +6020,7 @@ async function resetClientState() {
   //     cannot write it back as the page hides.
   keepReaders.clear();
   clearTimeout(keepTimer);
+  window.screenKeepClear?.(); // 513.3: and the screen a refresh would put back
   try {
     const mine = `${KEEP_PREFIX}${keepWho()}:`;
     const keys = [];
@@ -6878,6 +6889,7 @@ async function restoreLastView() {
 // restoreLastView all call it), so viewRenderToken lets a stale call clean up
 // its own placeholder but never touch #view-root once a newer call has started.
 let viewRenderToken = 0;
+let shellSteady = null; // 513.1: shell-steady.js, loaded at sign-in; each draw asks it for a refresh's kept screen
 
 // Stage 120: tab title = the highlighted screen (not its module) | Wholeops.
 function syncDocumentTitle() {
@@ -6932,6 +6944,12 @@ async function renderView(view, keep) {
   document.body.prepend(scratch);
   try {
     await renderViewContent(view, scratch);
+    // 513.1: after a refresh, what this screen held goes back in before it
+    // shows - its boxes, its ticks, its search run again (shell-steady.js).
+    const keptBy = Date.now() + 2500;
+    const kept = myToken === viewRenderToken && shellSteady
+      ? shellSteady.then(m => m && m.keepApply(location.hash, () => (scratch.isConnected ? scratch : root), () => myToken === viewRenderToken))
+      : null;
     // 488.2: a redraw in place (F5's copy, Refresh, a store switch) swaps in
     // with its names and its title's star, so a code never flashes where a
     // name was; capped, and what is still out arrives on the screen as before.
@@ -6939,6 +6957,7 @@ async function renderView(view, keep) {
       const favs = loadViewModule('./shortcuts.js').then(m => m.shortcutFavsReady);
       await Promise.race([Promise.all([sweepLinkNames(scratch), favs, ...viewSwapWaits.splice(0)]).catch(() => {}), new Promise(r => setTimeout(r, 1000))]);
     }
+    if (kept) await Promise.race([kept, new Promise(r => setTimeout(r, Math.max(0, keptBy - Date.now())))]);
   } finally {
     // finally, not after the await: a renderer that throws must not leave a
     // permanent "Loading..." on screen, which would be a worse lie than the

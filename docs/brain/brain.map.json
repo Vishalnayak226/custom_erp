@@ -1150,6 +1150,7 @@
         "public/print-routing.js",
         "public/print-align.js",
         "public/print-align.test.mjs",
+        "public/print-pdf.test.mjs",
         "public/print-routing.test.mjs",
         "public/print-agent.test.mjs",
         "public/print-check.js",

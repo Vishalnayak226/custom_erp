@@ -435,7 +435,10 @@ async function refreshPOSSessionStatus() {
     openBtn.classList.add('hidden');
     closeBtn.classList.remove('hidden');
   } else {
-    statusEl.textContent = `No open session at ${shown} - open one before selling.`;
+    // 510.3: with Open the till at the first sale on, nothing to do first.
+    statusEl.textContent = data.auto_open
+      ? `Till at ${shown} opens with the first sale.`
+      : `No open session at ${shown} - open one before selling.`;
     openBtn.classList.remove('hidden');
     closeBtn.classList.add('hidden');
   }
@@ -1486,6 +1489,8 @@ async function submitPOSCheckoutInner() {
       }
       return;
     }
+    // 510.3: the first sale may have opened the till by itself; show it.
+    if (!posOpenSessionId) refreshPOSSessionStatus().catch(() => {});
 
     // Stage 20.10: a discount above the configured threshold doesn't
     // complete the sale here - it's now Pending Approval and will finalize

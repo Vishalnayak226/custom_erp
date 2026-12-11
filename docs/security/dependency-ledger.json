@@ -28,7 +28,7 @@
       "name": "go",
       "type": "go_toolchain",
       "grandfathered": "in the ledger when the architecture gate opened (2026-10-27, Stage 47.18.4)",
-      "version": "1.27.4",
+      "version": "1.27.5",
       "checksum": "n/a - toolchain integrity is verified by GOSUMDB during `go install`/toolchain download, not a single static hash recorded here",
       "owner": "infrastructure",
       "purpose": "Compiler and stdlib used to build, vet and test the application, and to build cmd/releasemanifest itself.",
@@ -54,7 +54,7 @@
       "version": "v5.6.0",
       "checksum": "40f1582b2485089dde7abd97c1529aa768e1baff",
       "owner": "CI/infrastructure",
-      "purpose": "Installs the pinned Go toolchain (go-version: 1.27.4, matching go.mod's `go` directive exactly) for build/vet/test.",
+      "purpose": "Installs the pinned Go toolchain (go-version: 1.27.5, matching go.mod's `go` directive exactly) for build/vet/test.",
       "license": "MIT",
       "provenance": "Official actions/ GitHub org. Pinned to a full commit SHA."
     },

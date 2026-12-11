@@ -49,6 +49,21 @@ export function checkGeometry(w, h, box) {
   return { w, h, rect: { x0, y0, x1, y1 }, stroke: STROKE_MM, dot: { x: x0 + STROKE_MM + gap, y: y0 + STROKE_MM + gap, s } };
 }
 
+// docCheckGeometry (506.3): the check page of a document printer - a bill
+// roll, a 4x6 label, an A5 or A4 sheet - w x h mm. The frame is the smallest
+// checkGeometry draws (the middle 30%), so a print that sits far off still
+// lands on the paper, and the edges are looked for that far out (search). A
+// sheet is photographed from further away, so its lines are thicker.
+export function docCheckGeometry(w, h) {
+  const box = { x0: w * 0.35, y0: h * 0.35, x1: w * 0.65, y1: h * 0.65 };
+  const geo = checkGeometry(w, h, box);
+  geo.stroke = Math.max(STROKE_MM, Math.min(1, w / 200));
+  geo.dot.x = geo.rect.x0 + geo.stroke + (geo.dot.x - geo.rect.x0 - STROKE_MM);
+  geo.dot.y = geo.rect.y0 + geo.stroke + (geo.dot.y - geo.rect.y0 - STROKE_MM);
+  geo.search = Math.max(SEARCH_MM, Math.min(w, h) * 0.35 + 2);
+  return geo;
+}
+
 // checkElements: the check label as template elements in the design's
 // frame, for the sticker engine to print like any label.
 export function checkElements(geo, vertical, designH) {
@@ -347,6 +362,7 @@ function findFrames(comps, geo) {
 // not its full width (a tail tag's tail, a notch) is left out.
 function measureLabel(fr, geo, at) {
   const { rect, w: W, h: Hh } = geo;
+  const search = geo.search || SEARCH_MM; // 506.3: a document's check page looks further
   const mm = (x, y) => { const p = fr.H(x, y); return at(p[0], p[1]); };
   const across = (x, y) => mm(x, y), along = (y, x) => mm(x, y);
   const fy = rect.y1 - rect.y0;
@@ -354,8 +370,8 @@ function measureLabel(fr, geo, at) {
   const bands = [];
   for (let i = 0; i < ys.length; i += BAND) {
     const set = ys.slice(i, i + BAND);
-    const L = edgeAlong(across, rect.x0 - 0.3, -SEARCH_MM, set);
-    const R = edgeAlong(across, rect.x1 + 0.3, W + SEARCH_MM, set);
+    const L = edgeAlong(across, rect.x0 - 0.3, -search, set);
+    const R = edgeAlong(across, rect.x1 + 0.3, W + search, set);
     if (L !== null && R !== null) bands.push({ y: median(set), L, R });
   }
   const tolW = Math.max(1.2, W * 0.08);
@@ -383,7 +399,7 @@ function measureLabel(fr, geo, at) {
     const m = median(hits);
     return hits.every(v => Math.abs(v - m) <= 0.4) ? m : null;
   };
-  let top = end(rect.y0 - 0.3, -SEARCH_MM), bottom = end(rect.y1 + 0.3, Hh + SEARCH_MM);
+  let top = end(rect.y0 - 0.3, -search), bottom = end(rect.y1 + 0.3, Hh + search);
   if (top !== null && bottom !== null && Math.abs(bottom - top - Hh) > Math.max(1, Hh * 0.03)) { top = null; bottom = null; }
   if (top !== null && bottom !== null) out.down = r2((top + bottom) / 2 - Hh / 2);
   else if (top !== null) out.down = r2(top);

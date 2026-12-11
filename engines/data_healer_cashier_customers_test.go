@@ -13,7 +13,6 @@ import (
 // heal is Done after. A client that changed the Cashier's customer rights
 // itself has nothing to heal.
 func TestDataHealCashierAddsCustomers(t *testing.T) {
-	t.Skip("472.6 is held out of dataHeals() until 497.2 stops the heal strip's late jump")
 	tenant, schema := healTestTenant(t)
 	exec := func(q string, args ...interface{}) {
 		t.Helper()

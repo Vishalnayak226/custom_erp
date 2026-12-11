@@ -79,6 +79,8 @@ func handleGetProfile(w http.ResponseWriter, r *http.Request) {
 		// Ask 346.14: the till suggests as the cashier types unless the client
 		// turned it off. Admin settings are not readable by a cashier.
 		"pos_suggest": engines.GetSettingBool(tenantID, engines.SettingPOSSuggest),
+		// 507.1: the transfer screen shows one Send and one Receive when on.
+		"simple_transfers": engines.SimpleTransfersOn(tenantID),
 	})
 }
 

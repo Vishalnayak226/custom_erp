@@ -1653,6 +1653,7 @@ async function printThermal(segments, printer, jobRef, { ask = true } = {}) {
   if (lang !== 'ZPL' && lang !== 'TSPL') return false;
   if (!osPrinterName(printer) || typeof window.agentTryConnect !== 'function' || !window.PrintAgent || !window.loadViewModule) return false;
   if (!await window.agentTryConnect()) return false;
+  const roll = segments[0] && segments[0].t;
   segments = tuned(segments, printer);
   const dpi = printerDPI(printer, segments[0].t);
   const items = buildThermalItems(segments, lang, dpi);
@@ -1677,12 +1678,19 @@ async function printThermal(segments, printer, jobRef, { ask = true } = {}) {
     }
   }
   if (window.agentLogJob) await window.agentLogJob(Object.assign({ status: 'Submitted', error_detail: '' }, entry));
-  if (window.showToast) window.showToast(`Sent to ${entry.os_printer_name}.`, { variant: 'success' });
+  if (window.showToast) window.showToast(`Sent to ${entry.os_printer_name}.`, { variant: 'success', action: fixAction(roll, jobRef)(printer) });
   sentTo = printer;
   return true;
 }
 // 251.2: the printer the last print reached, for the ask after it.
 let sentTo = null;
+
+// fixAction (506.4): the small Fix on a print's "Sent to" note, which opens
+// Fix from photo for that printer and roll; none for an A4 sheet, nor for a
+// test, line-up or check print (Fix from photo prints those itself).
+const fixAction = (roll, jobRef) => (printer) => (roll && roll.settings.sheet.mode !== 'a4' && jobRef !== 'Test print' && printer && (printer.id || printer.code)
+  ? { label: 'Fix', onClick: () => import('./print-check.js' + new URL(import.meta.url).search).then(m => m.openFixFromPhoto(printer, roll)).catch(() => {}) }
+  : null);
 
 // Browser print: every label is rendered by the same drawLabel to a PNG and
 // laid out either as roll pages (one print per page, page sized to the roll -
@@ -1928,9 +1936,11 @@ async function printStickersSilently(segments, formPrinter, jobRef, why) {
   if (!printer) { Object.assign(why, { setup: true, reason: 'No sticker printer is chosen for this computer. Retry to choose one.' }); return false; }
   if (await printThermal(segments, printer, jobRef, { ask: false })) return true;
   const dpi = Number(printer.dpi) || Number(formPrinter && formPrinter.dpi) || 0;
+  const fixFor = fixAction(segments[0] && segments[0].t, jobRef);
   for (const dataBase64 of await stickerPDFs(tuned(segments, printer), dpi)) {
     if (!await window.agentTryPrint('Document', { documentRef: jobRef || 'Stickers', dataBase64, docFormat: 'pdf',
-      printKind: 'Sticker', printerCode: printer.code, location, quiet: true, why })) return false;
+      printKind: 'Sticker', printerCode: printer.code, location, quiet: true, why,
+      fix: fixFor(printer) ? (p) => fixFor(p)?.onClick() : null })) return false;
   }
   sentTo = printer;
   return true;

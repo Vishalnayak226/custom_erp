@@ -1867,7 +1867,8 @@ func handlePOSSessionCurrent(w http.ResponseWriter, r *http.Request) {
 		writeAPIErrorGeneric(w, r, http.StatusInternalServerError, "Failed to look up session")
 		return
 	}
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{"session_id": id, "open": id != ""})
+	// 510.3: auto_open tells the till its first sale opens the session.
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"session_id": id, "open": id != "", "auto_open": engines.POSSessionAutoOpen(tenantID)})
 }
 
 func handleTrialBalance(w http.ResponseWriter, r *http.Request) {

@@ -4,7 +4,8 @@
 // Seznik tail tags. Run: node --test public/print-align.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkGeometry, checkElements, contentBox, detectAlignment, homography, adviceText, readTags, TAG_STEP } from './print-align.js';
+import { checkGeometry, checkElements, contentBox, detectAlignment, docCheckGeometry, homography, adviceText, readTags, TAG_STEP } from './print-align.js';
+import { pageContent } from './print-pdf.js';
 
 // scene: what the paper looks like at (x, y) mm. Labels sit where the roll
 // really has them (gapA across); the print lands at the template's places
@@ -291,4 +292,52 @@ test('no tags in the photo', () => {
   const res = readTags(blank, { w: 14.3, pitch: 17.5, perRow: 3 }, [candidate('A', 0, 14.3, 30, lineUpInk(0, 14.3, 30))]);
   assert.equal(res.ok, false);
   assert.equal(res.why, 'tags');
+});
+
+// 506.3 / 506.5: a document printer's check page - an A4 sheet, a bill roll,
+// a 4x6 label - read from a photo the same way, and the page PDF a silent
+// print sends moved by the printer's shift (506.1).
+test('506 check page: the frame sits in the middle 30% and the edges are looked for far out', () => {
+  for (const [w, h] of [[210, 297], [80, 50], [101.6, 152.4]]) {
+    const geo = docCheckGeometry(w, h);
+    near(geo.rect.x0, w * 0.35, 0.01, `${w} frame left`);
+    near(geo.rect.x1, w * 0.65, 0.01, `${w} frame right`);
+    assert.ok(geo.dot.x > geo.rect.x0 + geo.stroke && geo.dot.x + geo.dot.s < geo.rect.x1, `${w}: dot inside the frame`);
+    assert.ok(geo.search >= Math.min(w, h) * 0.35, `${w}: search ${geo.search}`);
+  }
+  assert.equal(docCheckGeometry(210, 297).stroke, 1, 'a sheet takes a thicker line');
+  assert.equal(docCheckGeometry(80, 50).stroke, 0.4, 'a roll the label line');
+});
+
+test('506 A4 check page: shift right and down, photographed from far off', () => {
+  const geo = docCheckGeometry(210, 297);
+  const img = photo(scene({ W: 210, H: 297, rows: [0], err: { x: -3.4, y: 2.2 }, geo }), { x0: -15, y0: -15, x1: 225, y1: 312 }, 1150, 1500, { seed: 9 });
+  const res = detectAlignment(img, geo);
+  assert.equal(res.ok, true, brief(res));
+  near(res.right, 3.4, 0.4, 'right');
+  near(res.down, -2.2, 0.4, 'down');
+  assert.equal(adviceText(res), 'Move 3.4 mm right, 2.2 mm up');
+});
+
+test('506 bill roll: a print 14 mm off is still read (a sticker frame would leave the paper)', () => {
+  const geo = docCheckGeometry(80, 50);
+  const img = photo(scene({ W: 80, H: 50, rows: [0], err: { x: -14, y: 0 }, geo }), { x0: -8, y0: -8, x1: 88, y1: 58 }, 1300, 900, { seed: 4 });
+  const res = detectAlignment(img, geo);
+  assert.equal(res.ok, true, brief(res));
+  near(res.right, 14, 0.3, 'right');
+});
+
+test('506 4x6 label, photo upside down: both ways read', () => {
+  const geo = docCheckGeometry(101.6, 152.4);
+  const img = photo(scene({ W: 101.6, H: 152.4, rows: [-1, 0, 1], err: { x: 2.5, y: -1.8 }, geo }), { x0: -10, y0: -10, x1: 112, y1: 162 }, 1000, 1400, { turn: 2, seed: 6 });
+  const res = detectAlignment(img, geo);
+  assert.equal(res.ok, true, brief(res));
+  near(res.right, -2.5, 0.3, 'right');
+  near(res.down, 1.8, 0.3, 'down');
+});
+
+test('506.1 a silent page PDF is drawn moved by the printer shift, at most 20 mm', () => {
+  assert.equal(pageContent(210, 297), 'q 595.28 0 0 841.89 0.00 0.00 cm /Im Do Q');
+  assert.equal(pageContent(210, 297, { shiftMM: 2.5, downMM: 1 }), 'q 595.28 0 0 841.89 7.09 -2.83 cm /Im Do Q');
+  assert.equal(pageContent(80, 100, { shiftMM: 35, downMM: -40 }), 'q 226.77 0 0 283.46 56.69 56.69 cm /Im Do Q');
 });

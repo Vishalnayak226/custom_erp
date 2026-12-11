@@ -229,7 +229,7 @@ Two buttons sit together at the top right of every screen. They are not two stre
 
 **Reloading the page in your browser is not the same as Reset**, and this is the part that catches people out. Pressing F5 restarts the app against the *same* stored copies, so whatever was stale comes straight back. Reset is the only thing that drops those copies first.
 
-**Neither Refresh nor F5 moves anything.** The left menu stays as it was (same section open, same scroll), the screen stays where you were scrolled, a list keeps its own scroll, and only a value that actually changed tints briefly so you can see it.
+**Neither Refresh nor F5 moves anything.** The left menu stays as it was (same section open, same scroll), the screen stays where you were scrolled, a list keeps its own scroll, and only a value that actually changed tints briefly so you can see it. F5 also brings back the screen's own filters, typed boxes, ticked rows, the report or search you ran (run again for fresh figures) and an open dialog. Reset wipes all of that, and so does closing the screen (item 513).
 
 **What Reset never touches:**
 

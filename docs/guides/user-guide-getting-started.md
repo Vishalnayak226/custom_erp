@@ -121,6 +121,8 @@ The POS till is the exception: it opens ready to sell, and its **Sale** / **Retu
 
 A reload (F5) keeps you where you were: every screen opens on the tab you had open (the till's **Return** or **Advance**, an E-way bills or E-invoice tab, a GRN inbox tab), and a **+ New** page stays on New.
 
+It also keeps the screen itself, the way an app on a phone does (item 513). The boxes you typed and the choices you picked come back, with the rows you ticked, the report or search you ran, a dialog you had open (with what you typed in it) and how far down you were. The report or search runs again, so its figures are fresh. Only the screen on view is kept, and only until you close it. Open another screen, cancel or close the dialog, save or finish the document, sign out, close the tab or press **Reset**, and nothing comes back. The till's sale in progress is not kept this way. Lines typed into a document's table are not kept either, except on a purchase order and a goods receipt (they keep their own work).
+
 | Sidebar entry | What lives inside |
 |---|---|
 | **Home** | Opens directly. This is where you land when you first sign in — see "Home, your landing screen" below. |

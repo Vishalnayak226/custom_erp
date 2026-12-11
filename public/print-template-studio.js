@@ -661,7 +661,8 @@ function bindInspector(box, el) {
       const toRoll = k === 'size' && T.isRollPage({ size: inp.value }) && !T.isRollPage(S.layout.page) && T.offersRollBill(S.txn);
       const relay = toRoll && await window.showCustomConfirm('Lay the page out as the 3-inch bill? Your current elements are replaced; Undo brings them back.', 'Roll paper');
       commit(() => {
-        if (relay) S.layout = { ...T.rollBillLayout(S.txn), page: { ...T.rollBillLayout(S.txn).page, size: inp.value } };
+        // 509.1: the bill laid out for the roll picked (58 mm, 80 mm, 4x6).
+        if (relay) { const roll = T.rollBillLayout(S.txn, inp.value); S.layout = { ...roll, page: { ...roll.page, size: inp.value } }; }
         else S.layout.page = { ...(S.layout.page || {}), [k]: k === 'margin' ? Number(inp.value) || 0 : inp.value };
       });
     }));

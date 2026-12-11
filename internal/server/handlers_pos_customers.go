@@ -82,7 +82,8 @@ func tillSession(w http.ResponseWriter, r *http.Request, store string) (string, 
 	if !requireStoreAccess(w, r, store) {
 		return "", false
 	}
-	id, err := engines.GetOpenSessionForCashier(r.Header.Get("Resolved-Tenant-ID"), store, r.Header.Get("Resolved-Username"))
+	// 510.3: with pos.session.auto_open on, the advance opens the till.
+	id, err := engines.SessionForSale(r.Header.Get("Resolved-Tenant-ID"), store, r.Header.Get("Resolved-Username"), r.Header.Get("Resolved-User-ID"))
 	if err != nil {
 		writeAPIErrorGeneric(w, r, http.StatusInternalServerError, "Failed to check cashier session")
 		return "", false

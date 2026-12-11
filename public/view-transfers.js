@@ -90,12 +90,13 @@ async function renderTransfersView(container) {
         <button class="btn btn-outline" id="transfer-add-line-btn" type="button">Add Line</button>
         <!-- Stage 85.E8: lines from a CSV (Barcode, Qty). -->
         <button class="btn btn-outline" id="transfer-upload-btn" type="button">Upload lines</button>
-        <!-- 432.2: send on what a GRN or TI received. -->
+        <!-- 432.2: send on what a GRN or TI received. 507.2: an ST too, or the From store's current stock. -->
         <div class="form-group">
           <label class="form-label" for="transfer-doc">By transaction</label>
-          <input type="text" id="transfer-doc" class="form-input" placeholder="GRN or TO number" autocomplete="off">
+          <input type="text" id="transfer-doc" class="form-input" placeholder="GRN, ST or TO number" autocomplete="off">
         </div>
         <button class="btn btn-outline" id="transfer-doc-btn" type="button">Load items</button>
+        <button class="btn btn-outline" id="transfer-stock-btn" type="button" title="Everything the From store has available">Current stock</button>
       </div>
       <div class="txn-grid"><div id="transfer-lines-list"></div></div>
     </div>
@@ -162,18 +163,22 @@ async function renderTransfersView(container) {
   document.getElementById('transfer-from').addEventListener('change', syncFrom);
   // 432.2: a GRN's or TI's items become the lines, from the store that
   // received them and the location the receipt put them in.
-  const loadDoc = async () => {
+  // 507.2: each line is capped at what that store has available now.
+  const loadDoc = async (current) => {
     const input = document.getElementById('transfer-doc');
     const number = input.value.trim();
-    if (!number) return;
-    const res = await apiFetch(`/api/v1/stock-locations/doc-lines?for=transfer&doc=${encodeURIComponent(number)}`);
+    const fromNow = document.getElementById('transfer-from').value.trim();
+    if (current && !fromNow) { showToast('Choose From first.', { variant: 'danger' }); return; }
+    if (!current && !number) return;
+    const res = await apiFetch(current ? `/api/v1/stock-locations/doc-lines?for=transfer&current=1&store=${encodeURIComponent(fromNow)}`
+      : `/api/v1/stock-locations/doc-lines?for=transfer&doc=${encodeURIComponent(number)}`);
     if (!res) return;
     if (!res.ok) { await showApiError(res, 'The items were not loaded.'); return; }
     const out = await res.json();
     const fromEl = document.getElementById('transfer-from');
     const from = fromEl.value.trim();
     if (from && from !== out.store && transferLineItems.length) {
-      showToast(`${out.number} was received at ${out.store}; this transfer is from ${from}.`, { variant: 'danger' });
+      showToast(`${out.number} is at ${out.store}; this transfer is from ${from}.`, { variant: 'danger' });
       return;
     }
     fromEl.value = out.store;
@@ -181,13 +186,14 @@ async function renderTransfersView(container) {
       const existing = transferLineItems.find(x => x.sku === l.sku);
       if (existing) existing.qty += l.qty; else transferLineItems.push({ sku: l.sku, qty: l.qty });
     });
-    input.value = '';
+    if (!current) input.value = '';
     renderTransferLinesList();
     await syncFrom();
     const side = screen.querySelector('select[data-stock-side="stock_from"]');
     if (side && [...side.options].some(o => o.value === out.from_location)) side.value = out.from_location;
   };
-  document.getElementById('transfer-doc-btn').addEventListener('click', () => guardAgainstDoubleSubmit(document.getElementById('transfer-doc-btn'), 'Loading...', loadDoc));
+  document.getElementById('transfer-doc-btn').addEventListener('click', () => guardAgainstDoubleSubmit(document.getElementById('transfer-doc-btn'), 'Loading...', () => loadDoc(false)));
+  document.getElementById('transfer-stock-btn').addEventListener('click', () => guardAgainstDoubleSubmit(document.getElementById('transfer-stock-btn'), 'Loading...', () => loadDoc(true)));
   document.getElementById('transfer-doc').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('transfer-doc-btn').click(); } });
   // 432.3: receive by TO number.
   const receiveByNumber = async () => {
@@ -208,6 +214,9 @@ async function renderTransfersView(container) {
       return;
     }
     input.value = '';
+    // 507.3: Simple transfers - everything in transit is received as good in
+    // one go; the row's Receive keeps the form for damaged, lost or extra.
+    if (simpleTransfers()) { await receiveAllTransfer(t); return; }
     receiveTransferOrder(t.id);
   };
   document.getElementById('transfer-receive-btn').addEventListener('click', receiveByNumber);
@@ -323,7 +332,40 @@ async function createTransferOrderInner() {
     return;
   }
   txnDone('transfer-screen');
+  // 507.1: Simple transfers - approved and sent in the same click.
+  if (simpleTransfers() && (data.id || data.name)) {
+    await sendSimpleTransfer(data.id || data.name, true);
+    return;
+  }
   renderView('transfers');
+}
+
+// simpleTransfers (507.1) is the business's Simple transfers setting: a
+// transfer is sent the moment it is made, with no approval or pack step.
+const simpleTransfers = () => !!(state.profile && state.profile.simple_transfers);
+
+// sendSimpleTransfer approves a Draft without a second approver and
+// dispatches it; serial or lot lines and short stock still ask, as Dispatch does.
+async function sendSimpleTransfer(id, fresh) {
+  const msg = await postTransfer('/api/v1/transfer/approve-direct', { transfer_order_id: id });
+  if (msg) {
+    await showCustomAlert(fresh ? `Saved as Draft: ${msg}` : msg, 'Send Failed');
+    renderView(transferHostView());
+    return;
+  }
+  if (fresh) await renderView('transfers');
+  await dispatchTransferOrder(id, true);
+}
+
+// receiveAllTransfer (507.3) receives everything still in transit as good.
+async function receiveAllTransfer(t) {
+  const n = transferBalance(t).reduce((sum, b) => sum + Math.max(0, openQty(b)), 0);
+  if (n <= 0) { await showCustomAlert('Nothing is still in transit on this transfer.', 'Receive'); return; }
+  if (!(await showCustomConfirm(`Receive all ${n} in transit on ${t.transfer_number || t.id} as good?`, 'Receive'))) return;
+  const msg = await postTransfer('/api/v1/transfer/receive', { transfer_order_id: t.id, all: true, receipt_key: newKey() });
+  if (msg) { await showCustomAlert(`${msg}\n\nUse Receive on the transfer's row to enter the counts.`, 'Receive Failed'); return; }
+  showToast(`${t.transfer_number || t.id} received.`);
+  renderView(transferHostView());
 }
 
 export {
@@ -337,6 +379,7 @@ export {
   packTransferOrderWithCartonization,
   approveTransferOrder,
   submitTransferOrder,
+  sendSimpleTransfer,
   decideTransferOrder,
   dispatchTransferOrder,
   receiveTransferOrder,
@@ -368,6 +411,11 @@ function transferBtn(fn, id, label, danger) {
 
 function renderTransferStageActions(t) {
   const cancel = transferBtn('cancelTransferOrder', t.id, 'Cancel', true);
+  // 507.1: Simple transfers - Send, then the other store receives.
+  if (simpleTransfers()) {
+    if (t.status === 'Draft') return `${transferBtn('sendSimpleTransfer', t.id, 'Send')} ${cancel}`;
+    if (t.status === 'Approved' || t.status === 'Packed') return `${transferBtn('dispatchTransferOrder', t.id, 'Dispatch')} ${cancel}`;
+  }
   switch (t.status) {
     case 'Draft':
       return `${transferBtn('approveTransferOrder', t.id, 'Approve now')} ${transferBtn('submitTransferOrder', t.id, 'Send for approval')} ${cancel}`;
@@ -653,7 +701,7 @@ async function packTransferOrderWithCartonization(id) {
 // Dispatch: serial numbers for serial-tracked items; lots for batch-tracked
 // ones are picked earliest-expiry-first from the bins unless named here.
 // ---------------------------------------------------------------------------
-async function dispatchTransferOrder(id) {
+async function dispatchTransferOrder(id, quiet) {
   const detail = await loadTransferDetail(id);
   const tracked = (detail?.lines || []).filter(l => /Serial|Batch/.test(l.tracking_mode || ''));
   // Stage 146.3.13: the source cannot fill every line and the policy ships what is there.
@@ -675,9 +723,10 @@ async function dispatchTransferOrder(id) {
     return;
   }
   if (tracked.length === 0) {
-    if (!(await showCustomConfirm('Dispatch this transfer? Stock will move from the source location into transit.', 'Dispatch Transfer'))) return;
+    if (quiet !== true && !(await showCustomConfirm('Dispatch this transfer? Stock will move from the source location into transit.', 'Dispatch Transfer'))) return;
     const msg = await postTransfer('/api/v1/transfer/dispatch', { transfer_order_id: id });
-    if (msg) { await showCustomAlert(msg, 'Dispatch Failed'); return; }
+    if (msg) { await showCustomAlert(msg, 'Dispatch Failed'); renderView(transferHostView()); return; }
+    if (quiet === true) showToast('Sent.');
     renderView(transferHostView());
     return;
   }

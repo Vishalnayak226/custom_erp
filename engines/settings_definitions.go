@@ -397,6 +397,12 @@ func registerStage282Settings() {
 		Min:         settingBound(0),
 		Description: "Counted-vs-expected cash difference a cashier may close a session with before a written variance reason becomes mandatory (POSOFF-0240).",
 	})
+	// Item 510.3: the till opens at the first sale instead of asking.
+	RegisterSetting(SettingDefinition{
+		Key: SettingPOSSessionAutoOpen, Module: "Point of Sale",
+		Label: "Open the till at the first sale", Type: SettingTypeBool, Default: "false",
+		Description: "When on, the cashier's first sale at a store opens the till by itself, with no opening cash, instead of asking for the opening cash first. Close it at day end as usual.",
+	})
 	// Stage 47.2 (audit A-02). Assisted is the default deliberately: every
 	// tenant on this product today prices entirely at the till - Item.sale_price
 	// did not exist before this stage - so defaulting to strict would stop all

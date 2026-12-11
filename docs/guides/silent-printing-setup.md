@@ -204,6 +204,33 @@ Go to **Setup → Printing → Printer** and create one record per printer:
 Not sure? Start with `PDF` — it works through the normal Windows driver on
 anything. Switch to `ZPL` later if labels look soft or print slowly.
 
+**Bill cut on the left?** An `ESC-POS` bill prints from the left edge of the
+print head. On a printer whose head is wider than its roll, such as an 80 mm
+roll in a 4-inch label printer like the Y468BT, the roll sits in the middle
+and the bill's left side falls off it. Set **Shift right (mm)** on that
+Printer to move the bill onto the paper: about `18` for an 80 mm roll on a
+4-inch head. Print one bill and adjust 1-2 mm at a time (at most 20). A
+receipt printer whose head matches its roll needs no shift.
+Or click **Fix** on the *Sent to ...* note after the bill: **Fix from photo**
+prints a check page, reads a photo of it and sets the shift itself (ask 506).
+
+**Bills on 4x6 labels (ask 509).** A 4-inch label printer such as the Y468BT
+can print the till bill on its 4x6 sticker labels, one bill a label:
+
+1. On **Setup → Printing → Printer**, open the printer and set **Printer
+   Language** `TSPL`, **Label Width** `101.6`, **Label Height** `152.4` and
+   **Printer DPI** `203`.
+2. On **Setup → Printing → Print Profiles**, give the till's **Tax Invoice**
+   (for that store) the **Paper** `4 inch roll (4x6 label)`. The bill is then
+   laid out 4 inches wide.
+3. Print one bill. Each bill starts on a new label, and a long one runs onto
+   the next. If it sits off to one side, set **Shift right (mm)** (and **Shift
+   down (mm)**) on the printer and print again, 1-2 mm at a time.
+
+A label printer left on `ESC-POS` still prints the 4-inch bill across its
+whole width, but cannot find the label gaps, so the next bill does not start
+on a new label.
+
 When a PC picks its own sticker printer (its first sticker print), the record
 it makes fills this in by name: `ZPL` for a Zebra, `TSPL` for TSC / TVS /
 Xprinter / Gprinter / Y468 printers, and `PDF` for any other printer, such

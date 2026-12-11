@@ -51,7 +51,10 @@ function qrHTML(text) {
 
 // Stage 106.3: a roll (till receipt paper) is one page whose length follows
 // the bill - the height here is only the designer's canvas.
-export const PAGE_SIZES = { A4: [210, 297], A5: [148, 210], Letter: [215.9, 279.4], '80 mm roll (3 inch)': [80, 200], '58 mm roll (2 inch)': [58, 200] };
+// 509.1: a 4x6 label roll for the till bill - a roll, so the bill is as long
+// as it needs (a TSPL printer cuts it into labels, 509.2).
+export const PAGE_SIZES = { A4: [210, 297], A5: [148, 210], Letter: [215.9, 279.4], '80 mm roll (3 inch)': [80, 200], '58 mm roll (2 inch)': [58, 200],
+  '4 inch roll (4x6 label)': [101.6, 152.4] };
 export const PX_PER_MM = 96 / 25.4;
 export const isRollPage = (page) => /roll/i.test(page?.size || '');
 
@@ -373,6 +376,17 @@ export function rollBillLayout(txn, paper = '') {
     wide.elements = wide.elements.map(el => ({ ...el, x: X + (el.x - X) * k, w: el.w * k, fontSize: (el.fontSize || 7.5) * 0.9,
       columns: el.columns && el.columns.map(cl => ({ ...cl, width: cl.width * k })) }));
     return wide;
+  }
+  // 509.1: a 4x6 label roll - the same receipt, 88 mm of print across the
+  // 101.6 mm label (6.8 mm a side), type and spacing 15% larger.
+  if (/^4 inch/.test(String(paper))) {
+    const k = 88 / 72, v = 1.15, X4 = 6.8;
+    const four = rollBillLayout(txn);
+    four.page.size = '4 inch roll (4x6 label)';
+    four.elements = four.elements.map(el => ({ ...el, x: X4 + (el.x - X) * k, w: el.w * k, y: el.y * v,
+      h: el.type === 'line' ? el.h : el.h * v, fontSize: (el.fontSize || 7.5) * v,
+      columns: el.columns && el.columns.map(cl => ({ ...cl, width: cl.width * k })) }));
+    return four;
   }
   return {
     version: 1,
@@ -833,7 +847,7 @@ async function fetchPrintData(txn, id, store, images, quiet = false) {
 // each template on its paper, the built-in standard layout and, on a bill,
 // the built-in roll in both widths; the Print Profile says which it starts on.
 
-const ROLL_PAPERS = ['80 mm roll (3 inch)', '58 mm roll (2 inch)'];
+const ROLL_PAPERS = ['80 mm roll (3 inch)', '58 mm roll (2 inch)', '4 inch roll (4x6 label)'];
 // paperOf is a layout's paper: one of PAGE_SIZES, A4 when it names none.
 const paperOf = (layout) => (PAGE_SIZES[layout?.page?.size] ? layout.page.size : 'A4');
 
@@ -893,6 +907,7 @@ function extraPrints(data, txn) {
     let c = null;
     if (/^roll\s*-?\s*80/.test(key)) c = choices.find(x => x.id === ROLL_TEMPLATE_ID && x.paper === ROLL_PAPERS[0]);
     else if (/^roll\s*-?\s*58/.test(key)) c = choices.find(x => x.id === ROLL_TEMPLATE_ID && x.paper === ROLL_PAPERS[1]);
+    else if (/^roll\s*-?\s*(4\b|4x6|101)/.test(key)) c = choices.find(x => x.id === ROLL_TEMPLATE_ID && x.paper === ROLL_PAPERS[2]);
     else if (key === 'standard') c = choices.find(x => x.id === '');
     else c = choices.find(x => x.id && x.id !== ROLL_TEMPLATE_ID && (x.id.toLowerCase() === key || String(x.name).toLowerCase() === key));
     if (c) out.push({ name: c.id === ROLL_TEMPLATE_ID ? `Roll bill (${c.paper})` : c.name, templateId: c.id, paper: c.paper, copies });
@@ -1205,12 +1220,20 @@ export function renderCopies(layout, doc) {
   return labels.flatMap(label => renderPages(marked, { ...doc, copy_label: label }));
 }
 
-export async function layoutPDF(layout, doc) {
+// place (506.1): the printer's { shiftMM, downMM } for a silent print.
+export async function layoutPDF(layout, doc, place = {}) {
   await qrEncoderReady(layout);
   const [w] = pageDims(layout.page);
   const pages = renderCopies(layout, doc);
-  return (await pdfModule()).pagesToPDF(pages, w, renderedHeightMM(pages[0], layout));
+  return (await pdfModule()).pagesToPDF(pages, w, renderedHeightMM(pages[0], layout), place);
 }
+
+// placeOf (506.1) is a Printer record's alignment for a page: Shift right and
+// Shift down, one shift per printer, the same its stickers take. A roll takes
+// Shift right only - it has no fixed top.
+const numOr = (v, d) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : d);
+const placeOf = (printer, roll = false) => (printer
+  ? { shiftMM: numOr(printer.shift_right_mm, 0), downMM: roll ? 0 : numOr(printer.shift_down_mm, 0) } : {});
 
 // printLayout (Stage 127.2) prints a layout over print data the way every
 // print does: silently when this computer is set up for that kind, the
@@ -1221,10 +1244,11 @@ export async function layoutPDF(layout, doc) {
 export async function printLayout(txn, layout, doc, opts = {}) {
   await qrEncoderReady(layout);
   if (isRollPage(layout.page)) return printRollBill(layout, doc, opts);
-  const make = async () => ({ blob: await layoutPDF(layout, doc), name: printFileName(doc, 'pdf') });
+  const make = async (place) => ({ blob: await layoutPDF(layout, doc, place), name: printFileName(doc, 'pdf') });
   const r = await window.loadViewModule('./print-routing.js');
+  const [pw, ph] = pageDims(layout.page);
   return r.printNoDialog(r.printKindFor(txn), doc.store?.code || '',
-    (why) => printSilently(txn, doc, make, why, opts.printer),
+    (why) => printSilently(txn, doc, make, why, opts.printer, { w: pw, h: ph }),
     () => printPages(renderCopies(layout, doc), layout));
 }
 
@@ -1249,16 +1273,44 @@ async function pdfOrExplain(make) {
 // this computer's printer for its kind - chosen once (print-routing.js) - as
 // the PDF of these pages. false: no tray, or no printer was chosen; the
 // caller opens the browser's print dialog as before. printer: this print's
-// own Printer record (213.1), else the kind's.
-async function printSilently(txn, doc, make, why = {}, printer = null) {
+// own Printer record (213.1), else the kind's. 506.1: the page is drawn moved
+// by that printer's alignment; paper ({ w, h } mm) is what the first print
+// asks about and the Fix after it checks (print-check.js).
+async function printSilently(txn, doc, make, why = {}, printer = null, paper = null) {
   if (!window.PrintAgent || !window.agentTryPrint || !await window.agentTryConnect()) { why.reason = 'PrintBridge is not reachable.'; return false; }
-  const out = await pdfOrExplain(make);
-  if (!out) { why.reason = 'The PDF could not be made.'; return false; }
   const r = await window.loadViewModule('./print-routing.js');
+  const kind = r.printKindFor(txn), store = doc.store?.code || '';
+  const target = printer || await r.chosenPrinter(kind, store).catch(() => null);
+  const out = await pdfOrExplain(() => make(placeOf(target)));
+  if (!out) { why.reason = 'The PDF could not be made.'; return false; }
   return window.agentTryPrint('Document', {
     documentRef: doc.number || out.name, dataBase64: await (await pdfModule()).blobToBase64(out.blob), docFormat: 'pdf',
-    printKind: r.printKindFor(txn), printerCode: printer?.code, location: doc.store?.code || '', quiet: true, why
+    printKind: kind, printerCode: printer?.code, location: store, quiet: true, why,
+    paper: paper && { ...paper, kind, store }
   });
+}
+
+// printCheckPage (506.3) prints Fix from photo's check page on a document
+// printer, the way that printer's documents go: a bill roll or a 4x6 label
+// like the bill (ESC-POS, TSPL or PDF), a sheet as a PDF moved by the
+// printer's alignment. true when PrintBridge took it.
+export async function printCheckPage(printer, paper, page) {
+  const r = await window.loadViewModule('./print-routing.js');
+  const store = paper.store || (window.erpWorkingStore || {}).code || '';
+  const w = numOr(paper.w, 80), h = paper.roll ? 50 : numOr(paper.h, 297);
+  const browserPrint = async () => { await window.showCustomAlert?.('The check page prints through PrintBridge only.', 'Fix from photo'); };
+  if (paper.roll || paper.label) {
+    await rollToReceipt([page], w, h, 'Check page', store, browserPrint, printer, true);
+  } else {
+    const kind = paper.kind || 'Other Documents';
+    await r.printNoDialog(kind, store, async (why) => {
+      if (!window.PrintAgent || !window.agentTryPrint || !await window.agentTryConnect()) { why.reason = 'PrintBridge is not reachable.'; return false; }
+      const pdf = await pdfModule();
+      return window.agentTryPrint('Document', { documentRef: 'Check page', dataBase64: await pdf.blobToBase64(await pdf.pagesToPDF([page], w, h, placeOf(printer))),
+        docFormat: 'pdf', printKind: kind, printerCode: printer.code, location: store, quiet: true, why });
+    }, browserPrint);
+  }
+  return r.lastPrint.channel === 'agent';
 }
 
 // printRollBill prints a roll layout (Stage 106.3). With PrintBridge running it
@@ -1280,8 +1332,10 @@ export async function printRollBill(layout, doc, opts = {}) {
 // PDF. browserPrint only when this computer is not set up for receipts, or
 // the user picks it after a failure. Handled either way: a print the user
 // gave up on must not fall through to another path that opens the dialog.
-// override (213.1): this print's own printer.
-async function rollToReceipt(pages, w, h, ref, store, browserPrint, override = null) {
+// override (213.1): this print's own printer. 506.2: each bill carries its
+// paper for the ask after the first print and the Fix after every one; a
+// check page (Fix from photo's own print) does not.
+async function rollToReceipt(pages, w, h, ref, store, browserPrint, override = null, check = false) {
   const r = await window.loadViewModule('./print-routing.js');
   const trySilent = async (why) => {
     if (!window.PrintAgent || !window.agentTryPrint || !window.agentTryConnect || !await window.agentTryConnect()) { why.reason = 'PrintBridge is not reachable.'; return false; }
@@ -1290,12 +1344,22 @@ async function rollToReceipt(pages, w, h, ref, store, browserPrint, override = n
     const printer = override || await r.chosenPrinter('Receipt', store) || await r.choosePrinter('Receipt', store);
     if (!printer) { Object.assign(why, { setup: true, reason: 'No receipt printer is chosen for this computer. Retry to choose one.' }); return false; }
     const pdf = await pdfModule();
-    const escpos = /ESC-?POS/i.test(printer.printer_language || '');
+    const lang = String(printer.printer_language || '');
+    const escpos = /ESC-?POS/i.test(lang), tspl = /^TSPL$/i.test(lang.trim());
+    const num = (v, d) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : d);
+    const paperMM = num(printer.label_width_mm, w), dpi = num(printer.dpi, 203), shiftMM = num(printer.shift_right_mm, 0);
+    // 509.2: a TSPL label printer (the 4x6 Y468BT) gets the bill as labels,
+    // each starting on a new one, the way a sticker goes.
     const dataBase64 = escpos
-      ? await pdf.pageToESCPOS(pages[0], w, h, { paperMM: parseFloat(printer.label_width_mm) || w, dpi: parseFloat(printer.dpi) || 203 })
-      : await pdf.blobToBase64(await pdf.pagesToPDF(pages, w, h));
-    return window.agentTryPrint('Document', { documentRef: ref, dataBase64, docFormat: escpos ? 'ESC-POS' : 'pdf',
-      printKind: 'Receipt', printerCode: printer.code, location: store, quiet: true, why });
+      ? await pdf.pageToESCPOS(pages[0], w, h, { paperMM, dpi, shiftMM })
+      : tspl
+        ? await pdf.pageToTSPL(pages[0], w, h, { labelMM: paperMM, labelHeightMM: num(printer.label_height_mm, 152.4), dpi, shiftMM,
+          downMM: num(printer.shift_down_mm, 0), density: printer.darkness ?? '', speed: printer.print_speed ?? '' })
+        : await pdf.blobToBase64(await pdf.pagesToPDF(pages, w, h, placeOf(printer, true)));
+    const paper = tspl ? { w: paperMM, h: num(printer.label_height_mm, 152.4), label: true } : { w: escpos ? paperMM : w, roll: true };
+    return window.agentTryPrint('Document', { documentRef: ref, dataBase64, docFormat: escpos ? 'ESC-POS' : tspl ? 'TSPL' : 'pdf',
+      printKind: 'Receipt', printerCode: printer.code, location: store, quiet: true, why,
+      paper: check ? null : { ...paper, kind: 'Receipt', store } });
   };
   return r.printNoDialog('Receipt', store, trySilent, browserPrint);
 }

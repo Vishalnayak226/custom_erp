@@ -18,7 +18,7 @@
 # AUDIT_SIGNING_KEY for the audit-evidence check. docs/operations/railway-staging.md
 # has the runbook.
 
-FROM golang:1.27.4-bookworm AS builder
+FROM golang:1.27.5-bookworm AS builder
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

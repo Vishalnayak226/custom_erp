@@ -1,6 +1,7 @@
 package engines
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -44,6 +45,12 @@ func GetOpenSessionForCashier(tenantID, location, cashier string) (string, error
 // second concurrent Open session for the same cashier (any location) or the
 // same location (any cashier) - one till, one active operator at a time.
 func OpenPOSSession(tenantID, posProfile, location, cashier, userID string, openingCash float64) (string, error) {
+	return openPOSSession(tenantID, posProfile, location, cashier, userID, openingCash, false)
+}
+
+// openPOSSession is OpenPOSSession; autoOpened marks a session the first sale
+// opened (510.3), so the close and the session list can tell it apart.
+func openPOSSession(tenantID, posProfile, location, cashier, userID string, openingCash float64, autoOpened bool) (string, error) {
 	schema, err := db.GetTenantSchema(tenantID)
 	if err != nil {
 		return "", err
@@ -84,6 +91,9 @@ func OpenPOSSession(tenantID, posProfile, location, cashier, userID string, open
 		"opening_cash": openingCash,
 		"status":       "Open",
 	}
+	if autoOpened {
+		data["auto_opened"] = true
+	}
 	marshaled, err := json.Marshal(data)
 	if err != nil {
 		return "", err
@@ -94,6 +104,53 @@ func OpenPOSSession(tenantID, posProfile, location, cashier, userID string, open
 	if err != nil {
 		return "", err
 	}
+	return id, nil
+}
+
+// SettingPOSSessionAutoOpen (item 510.3) lets the first sale open the till:
+// with it on, a sale, gift card, advance or held offline sale that finds no
+// open session for its cashier at that store opens one with no opening cash
+// instead of refusing with POSOFF-0238. Off as shipped.
+const SettingPOSSessionAutoOpen = "pos.session.auto_open"
+
+// POSSessionAutoOpen reports whether this tenant's till opens at the first sale.
+func POSSessionAutoOpen(tenantID string) bool {
+	return GetSettingBool(tenantID, SettingPOSSessionAutoOpen)
+}
+
+// SessionForSale is the cashier's open session at location for something that
+// moves money. With pos.session.auto_open on and none open, it opens one (no
+// opening cash, marked auto_opened) and returns it. It still returns "" where
+// opening is refused - another cashier holds this till, this cashier holds one
+// at another store, or the store does not sell - so the caller answers
+// POSOFF-0238 as before. One lock per store and cashier keeps two first sales
+// arriving together from opening two sessions.
+func SessionForSale(tenantID, location, cashier, userID string) (string, error) {
+	id, err := GetOpenSessionForCashier(tenantID, location, cashier)
+	if err != nil || id != "" || location == "" || cashier == "" || !POSSessionAutoOpen(tenantID) {
+		return id, err
+	}
+	ctx := context.Background()
+	conn, err := db.DB.Conn(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer conn.Close()
+	key := tenantID + ":pos-session-auto-open:" + location + ":" + cashier
+	if _, err := conn.ExecContext(ctx, `SELECT pg_advisory_lock(hashtext($1))`, key); err != nil {
+		return "", err
+	}
+	defer conn.ExecContext(ctx, `SELECT pg_advisory_unlock(hashtext($1))`, key)
+	// A first sale that waited on the lock finds the session the other opened.
+	if id, err = GetOpenSessionForCashier(tenantID, location, cashier); err != nil || id != "" {
+		return id, err
+	}
+	id, err = openPOSSession(tenantID, "", location, cashier, userID, 0, true)
+	if err != nil {
+		log.Printf("pos: till not opened by itself at %s for %s: %v", location, cashier, err)
+		return "", nil
+	}
+	LogAuditEvent(tenantID, cashier, "POS_SESSION", "OPENED", fmt.Sprintf("Session %s opened at %s by the first sale (no opening cash)", id, location))
 	return id, nil
 }
 
