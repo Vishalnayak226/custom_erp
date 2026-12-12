@@ -2,7 +2,7 @@
   "schema_version": 1,
   "generator": "cmd/genkb",
   "generator_version": "stage48-v1",
-  "release": "0.43.0",
+  "release": "0.44.0",
   "scope": "repository registries; not deployed-release or tenant assurance",
   "schema": "source registries",
   "tenant": "none",
@@ -127,7 +127,7 @@
     },
     {
       "path": "internal/kb/content/articles/error-code-reference-3.html",
-      "sha256": "b2a8bf5ad7c1221077932fc3f9fbbac8ff1914dc26d2843aa47a8d6717838b80",
+      "sha256": "a2a44bc116b8bd4852c367ec3ecac691fabc9189628115494f1922a334cc1fa1",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -145,7 +145,7 @@
     },
     {
       "path": "internal/kb/content/articles/error-code-reference.html",
-      "sha256": "c07536e4073b2e98823b05275a84b0ef6675aab659c9692856e43dd01093f389",
+      "sha256": "844868972a3fc1fda5cdac34229050bbc21b324fb32423836dc26ee9fbf4c1a1",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -325,7 +325,7 @@
     },
     {
       "path": "internal/kb/content/articles/keyboard-shortcuts.html",
-      "sha256": "7a3d1a61ad0b310fa868c25e3bf2ca4ccd621d7b1910b20fcea743a04ba1ebbb",
+      "sha256": "3e8019d2d8b79a09440c45f7f8b7ea2c6721d83654ae059099fd70a005443789",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -451,7 +451,7 @@
     },
     {
       "path": "internal/kb/content/articles/public-api-actions-reports-webhooks.html",
-      "sha256": "4404312f8401f876133cf3bf21f6afdd6d14189f52ae07e649b380b504361603",
+      "sha256": "bcf18b2b602fbe23c761263ddfd118da226fe953afe51d4b8268ff101b129077",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -496,7 +496,7 @@
     },
     {
       "path": "internal/kb/content/articles/release-notes.html",
-      "sha256": "5dc88c0b3f67351f72698f5e18a94785877dcd0510d47b8f82828045bebe4fcb",
+      "sha256": "1a93682b97be4bf4a087662511b14cb8068e922600eb82e4e367e2a19b93cb62",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -856,7 +856,7 @@
     },
     {
       "path": "internal/kb/content/index.json",
-      "sha256": "b36040dc22e4c9e2ed2ae26c472352513eda930ef8efaeb6d70b447683f8d614",
+      "sha256": "88d8013ed393513babcd989d69883b8886ad6fb466234e7f173af334108e4ece",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",
@@ -865,7 +865,7 @@
     },
     {
       "path": "internal/kb/content/search.json",
-      "sha256": "1a2b5a8cbb0082770ac8a76acccf301aee0ae04ce905e5ae39eb274ebb258734",
+      "sha256": "5804f4725b1bb7d2efbe08b5196c9dc22de4bc66a740351ffe1464276091881e",
       "sources": [
         "docs/kb/**/*.md",
         "internal/kb/*.go",

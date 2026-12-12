@@ -2,10 +2,10 @@
 //  - renderAIPhotosSetup: PIM › AI Photos (admin) - keys, model, size, the
 //    standard instructions with their bucket folders, the balance with
 //    Recharge, and this month's usage.
-//  - renderAIDrafts: PIM › AI Drafts - photos waiting for approval, and Make
-//    photos for many designs or items at once.
-//  - attachAIPhotos: the Design / Item form's Images section - make photos
-//    for that record, approve or reject its drafts.
+//  - renderAIDrafts: PIM › AI Drafts - photos made before 499.2 waiting for
+//    approval, and Make photos for many designs or items at once.
+//  - attachAIPhotos: the Design / Item form's Images section - each kind's
+//    own slot (499.1): Make, Make again, Remove; old drafts to approve.
 //  - aiHomeTiles: PIM Home - photos waiting and the balance.
 // Server side: engines/pim_ai_photos.go, internal/server/handlers_pim_ai_photos.go.
 
@@ -431,36 +431,80 @@ export async function renderAIDrafts(container) {
 
 // --- the Design / Item form ------------------------------------------------------------
 
-export async function attachAIPhotos(section, doctype, code, onApproved) {
+// slotTile (499.1): one kind's slot - its photo with Make again and Remove, or
+// an empty slot with Make. A made photo is an ordinary image, so its thumbnail,
+// viewer and Remove are the Images section's own (data-img-*).
+function slotTile(kind, photo, code, making) {
+  const label = `${code} · ${kind.name}`;
+  const make = making
+    ? '<span class="img-none">Making…</span>'
+    : `<button type="button" class="btn btn-outline btn-sm" data-ai-slot="${esc(kind.key)}"${kind.off ? ' disabled' : ''}>${photo ? 'Make again' : 'Make'}</button>`;
+  const remove = photo ? `<button type="button" class="btn btn-outline btn-sm" data-img-remove="${esc(photo.id)}" data-img-ai="1">Remove</button>` : '';
+  const view = photo
+    ? `<button type="button" class="img-tile-view" data-img-view="${esc(photo.id)}" data-img-label="${esc(label)}" aria-label="Open ${esc(label)}"><img data-img-id="${esc(photo.id)}" alt="${esc(label)}"></button><span class="img-tile-badge">AI</span>`
+    : `<div class="ai-slot-empty">Empty</div>`;
+  return `<figure class="img-tile ai-slot${photo ? '' : ' is-empty'}">
+      ${view}
+      <figcaption class="ai-cap"><span>${esc(kind.name)}</span></figcaption>
+      <div class="img-tile-actions">${make}${remove}</div>
+    </figure>`;
+}
+
+// attachAIPhotos: the Design / Item form's AI photo slots (499.1, 499.2). Each
+// switched-on kind has its own slot; a made photo goes straight in, making it
+// again replaces it, Remove deletes it. Drafts made before 499.2 still show
+// here to approve or reject. Returns { paint(images) } for the Images section
+// to call after each load, or null while AI photos are off.
+export async function attachAIPhotos(section, doctype, code, reload, fillThumbs) {
   const status = await getJSON(`${API}/status`);
-  if (!section || !section.isConnected || !status || !status.enabled) return;
+  if (!section || !section.isConnected || !status || !status.enabled) return null;
   const box = document.createElement('div');
   box.className = 'ai-record';
   section.appendChild(box);
+  let images = [];
+  const making = new Set();
+  const kinds = () => {
+    const list = (status.instructions || []).map(k => ({ key: k.key, name: k.name }));
+    for (const m of images) { // a kind switched off since keeps its photo until removed
+      if (m.ai_kind && !list.some(k => k.key === m.ai_kind)) list.push({ key: m.ai_kind, name: m.ai_kind, off: true });
+    }
+    return list;
+  };
   const paint = async () => {
     const drafts = (await getJSON(`${API}/drafts?code=${encodeURIComponent(code)}&limit=50`)) || [];
     if (!box.isConnected) return;
-    box.innerHTML = `<div class="ai-row"><span class="img-kind">AI photos</span>${instructionChecks(status.instructions)}
-        <button type="button" class="btn btn-outline btn-sm" data-ai-make>Make</button></div>
-      ${drafts.length ? `<div class="img-strip">${drafts.map(d => draftTile(d, false)).join('')}</div>` : ''}`;
+    const list = kinds();
+    const empty = list.filter(k => !k.off && !making.has(k.key) && !images.some(m => m.ai_kind === k.key));
+    box.innerHTML = `<div class="ai-row"><span class="img-kind">AI photos</span>
+        ${empty.length > 1 ? '<button type="button" class="btn btn-outline btn-sm" data-ai-fill>Make all empty</button>' : ''}</div>
+      <div class="img-strip">${list.map(k => slotTile(k, images.find(m => m.ai_kind === k.key), code, making.has(k.key))).join('')}</div>
+      ${drafts.length ? `<div class="ai-row"><span class="img-kind">Waiting from before</span></div><div class="img-strip">${drafts.map(d => draftTile(d, false)).join('')}</div>` : ''}`;
+    if (fillThumbs) fillThumbs(box);
     loadDraftThumbs(box);
   };
+  const make = async keys => {
+    keys.forEach(k => making.add(k));
+    await paint();
+    const jobID = await startRun([{ doctype, code }], keys, status.unknown);
+    if (!jobID) { keys.forEach(k => making.delete(k)); await paint(); return; }
+    whenRunEnds(jobID, box, async () => { keys.forEach(k => making.delete(k)); await reload(); });
+  };
   box.addEventListener('click', async e => {
-    const el = e.target.closest('[data-ai-make],[data-ai-view],[data-ai-approve],[data-ai-reject]');
+    const el = e.target.closest('[data-ai-slot],[data-ai-fill],[data-ai-view],[data-ai-approve],[data-ai-reject]');
     if (!el) return;
-    if (el.dataset.aiMake !== undefined) {
-      const kinds = pickedInstructions(box);
-      if (!kinds.length) { showToast('Tick a kind of photo.', { variant: 'warning' }); return; }
-      el.disabled = true;
-      const jobID = await startRun([{ doctype, code }], kinds, status.unknown);
-      el.disabled = false;
-      whenRunEnds(jobID, box, paint);
+    if (el.dataset.aiSlot) {
+      const key = el.dataset.aiSlot;
+      const kind = kinds().find(k => k.key === key);
+      if (images.some(m => m.ai_kind === key) && !await showCustomConfirm(`Make ${kind ? kind.name : key} again? The photo in its slot is replaced.`, 'Make again')) return;
+      await make([key]);
+    } else if (el.dataset.aiFill !== undefined) {
+      await make(kinds().filter(k => !k.off && !making.has(k.key) && !images.some(m => m.ai_kind === k.key)).map(k => k.key));
     } else if (el.dataset.aiView) {
       openDraft(el.dataset.aiView, el.dataset.aiLabel);
     } else if (el.dataset.aiApprove) {
       el.disabled = true;
-      if (await decide('approve', el.dataset.aiApprove) && onApproved) await onApproved();
-      await paint();
+      if (await decide('approve', el.dataset.aiApprove)) await reload();
+      else await paint();
     } else if (el.dataset.aiReject) {
       if (!await showCustomConfirm('Reject this photo? Its file is deleted.', 'Reject photo')) return;
       el.disabled = true;
@@ -468,7 +512,7 @@ export async function attachAIPhotos(section, doctype, code, onApproved) {
       await paint();
     }
   });
-  await paint();
+  return { paint: list => { images = (list || []).filter(m => m.ai_kind); return paint(); } };
 }
 
 // --- PIM Home ------------------------------------------------------------------------

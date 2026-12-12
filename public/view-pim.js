@@ -56,6 +56,9 @@ async function renderPIMView(container) {
 
   if (currentPIMTab === 'dashboard') {
     await renderPIMDashboardTab(container);
+  } else if (currentPIMTab === 'products') {
+    // ask 500: every received design in the order it needs work, and one product's page
+    await (await loadViewModule('/view-pim-products.js' + new URL(import.meta.url).search)).renderPIMProducts(container);
   } else if (currentPIMTab === 'workbench') {
     await renderPIMWorkbenchTab(container);
   } else if (currentPIMTab === 'reports') {
@@ -333,6 +336,8 @@ async function renderPIMDashboardTab(container) {
   panel.innerHTML = `<div class="s-34d8d3">${cards.map(([key, label, target]) => `<button class="table-panel pim-dashboard-card s-d5a21b" data-pim-dashboard-target="${target}"><div class="text-muted s-6cb285">${label}</div><div class="s-de7088">${stats[key] ?? 0}</div></button>`).join('')}</div>`;
   container.appendChild(panel);
   await renderPIMDashboardTaskCards(panel.firstElementChild);
+  // ask 500: designs at each stage of the Products list; not awaited
+  loadViewModule('/view-pim-products.js' + new URL(import.meta.url).search).then(pp => pp.productHomeTiles(panel.firstElementChild)).catch(() => {});
   // ask 413: AI photos waiting and the portal balance, only when AI photos are on; not awaited, the balance may be slow
   loadViewModule('/view-pim-ai-photos.js' + new URL(import.meta.url).search).then(ai => ai.aiHomeTiles(panel.firstElementChild)).catch(() => {});
   panel.querySelectorAll('[data-pim-dashboard-target]').forEach(card => card.addEventListener('click', () => {

@@ -19,7 +19,7 @@ applies_to: source registries; not release acceptance
 
 # Error code reference
 
-Every refusal in this application carries a code. There are **1081** of them,
+Every refusal in this application carries a code. There are **1082** of them,
 across **86** areas. This page is produced from the running catalog, so it
 cannot describe a code the application does not have, or miss one it does.
 
@@ -94,7 +94,7 @@ open the right page.
 - [Observability / Incident](error-code-reference-3.md#observability-incident) - 3 codes
 - [Omnichannel / OMS](error-code-reference-3.md#omnichannel-oms) - 5 codes
 - [Order Management](error-code-reference-3.md#order-management) - 12 codes
-- [PIM](error-code-reference-3.md#pim) - 66 codes
+- [PIM](error-code-reference-3.md#pim) - 67 codes
 - [PIM / Product Publishing](error-code-reference-3.md#pim-product-publishing) - 8 codes
 - [POS / Billing](error-code-reference-3.md#pos-billing) - 53 codes
 - [POS / Offline & Cash Drawer](error-code-reference-3.md#pos-offline-cash-drawer) - 8 codes

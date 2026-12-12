@@ -406,7 +406,7 @@ const loadedViewModules = new Map();
 const viewModuleLoadAttempts = new Map();
 // 53.17: VIEW_MODULE_VERSION busts lazy view modules' cache after a deploy (the release bumps it
 // with index.html's app.js?v=); viewModuleCacheBust is set by Reset so it re-fetches them too.
-const VIEW_MODULE_VERSION = '118';
+const VIEW_MODULE_VERSION = '119';
 let viewModuleCacheBust = '';
 function loadViewModule(src) {
   if (loadedViewModules.has(src)) return loadedViewModules.get(src);
@@ -4679,6 +4679,7 @@ const MENU_PERMISSION_MAP = {
   'menu-pim-drift': { doctypes: ['Item'] },
   'menu-pim-category-rules': { doctypes: ['CategoryAttributeRule'] },
   'menu-pim-ai-photos': { doctypes: ['ProductMedia'], adminOnly: true }, // ask 413: keys and setup
+  'menu-pim-products': { doctypes: ['ProductFamily'] }, // 500.2: the Products list reads designs
   'menu-pim-ai-drafts': { doctypes: ['ProductMedia'], update: ['ProductFamily', 'Item'] }, // ask 413: approve or reject is an owner update
   // 163.3: the reports read content, media and attribute values; any one of them shows the page.
   'menu-pim-reports': { doctypes: ['ProductContent', 'ProductMedia', 'ProductAttributeValue'] },

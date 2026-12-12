@@ -100,7 +100,9 @@ type healDef struct {
 
 func dataHeals() []healDef {
 	return append([]healDef{itemAliasHeal(), printerNameHeal(), orderRouteHeal(), binCodeHeal(), discountTypesHeal(), grniHeal(), barcodeLengthHeal(), ledgerLocationHeal(), locationLevelHeal(),
-		cashierCustomersHeal()}, // 472.6, back with 497.2 (its strip no longer moves the page)
+		cashierCustomersHeal(), // 472.6, back with 497.2 (its strip no longer moves the page)
+		pimProductsHeal(),      // 500.3: designs received before the Products list
+		masterIDsHeal()},       // 517.1: old Master ids move to their codes, by choice
 		masterNameCaseHeals()...) // 380.3
 }
 

@@ -510,6 +510,8 @@ var routeCapabilities = map[string]RouteClassification{
 	"POST /api/v1/admin/ai-photos":                               {LevelAdmin, "admin.ai_photos"},        // ask 413
 	"POST /api/v1/admin/ai-photos/test":                          {LevelAdmin, "admin.ai_photos"},        // ask 413
 	"GET /api/v1/admin/ai-photos/models":                         {LevelAdmin, "admin.ai_photos"},        // ask 413
+	"GET /api/v1/pim/products":                                   {LevelAuthenticated, "pim.default"},    // 500.2
+	"GET /api/v1/pim/products/{design}":                          {LevelAuthenticated, "pim.default"},    // 500.4
 	"GET /api/v1/pim/ai-photos/status":                           {LevelAuthenticated, "pim.default"},    // ask 413
 	"GET /api/v1/pim/ai-photos/usage":                            {LevelAuthenticated, "pim.default"},    // ask 413
 	"POST /api/v1/pim/ai-photos/runs":                            {LevelAuthenticated, "images.default"}, // ask 413: the owner's update permission

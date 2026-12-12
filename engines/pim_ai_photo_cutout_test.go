@@ -194,7 +194,7 @@ func TestAIPhotosCloudflareCutout(t *testing.T) {
 		t.Fatalf("save with a blank token must keep the stored one: %+v %v", view, err)
 	}
 
-	// The run: one Draft, the cut-out laid on white in a square.
+	// The run: one photo, the cut-out laid on white in a square.
 	p := aiPhotoRunPayload{TenantID: "default", Owners: []AIPhotoRunOwner{{Doctype: "Item", Code: item}}, Instructions: []string{"white"}}
 	res, err := runAIPhotos(ctx, p, "AIP427-JOB1", "system", nil)
 	if err != nil || res.Made != 1 || res.Failed != 0 || res.Stopped != "" {
@@ -203,21 +203,31 @@ func TestAIPhotosCloudflareCutout(t *testing.T) {
 	if cf.last["model"] != cutoutModel || !strings.HasPrefix(stringAt(cf.last, "input", "image"), "data:image/jpeg;base64,") {
 		t.Fatalf("Cloudflare was not sent the model and the source photo: %v", cf.last)
 	}
-	drafts, err := ListAIPhotoDrafts("default", item, 0)
-	if err != nil || len(drafts) != 1 {
-		t.Fatalf("drafts: %+v %v", drafts, err)
+	// 499.1/499.2: the cut-out goes straight into the white slot - Active, filed
+	// as Gallery, never the Main Image - with the cut-out model and its price.
+	list, err := ListMediaForItem("default", item)
+	if err != nil {
+		t.Fatal(err)
 	}
-	d := drafts[0]
-	if d.Model != cutoutModel || d.CostUSD != cutoutListPriceUSD || d.MediaRole != mainImageRole {
-		t.Fatalf("the draft must record the cut-out model, its price and the Main Image role: %+v", d)
+	var d ProductMediaAsset
+	for _, m := range list {
+		if m.AIKind == "white" {
+			d = m
+		}
 	}
-	b, fileType, err := ReadAIPhotoDraft("default", d.ID, false)
+	var cost float64
+	var model string
+	_ = db.DB.QueryRow("SELECT COALESCE((data->>'ai_cost_usd')::float8, 0), COALESCE(data->>'ai_model', '') FROM "+schema+".documents WHERE id = $1", d.ID).Scan(&cost, &model)
+	if d.ID == "" || d.Status != "Active" || d.MediaRole != extraImageRole || model != cutoutModel || cost != cutoutListPriceUSD {
+		t.Fatalf("the cut-out must fill the white slot with its model and price: %+v %q %v", d, model, cost)
+	}
+	b, fileType, _, err := ReadMediaFile("default", d.ID)
 	if err != nil || fileType != "image/jpeg" {
-		t.Fatalf("read the draft: %s %v", fileType, err)
+		t.Fatalf("read the photo: %s %v", fileType, err)
 	}
 	pic, err := jpeg.Decode(bytes.NewReader(b))
 	if err != nil {
-		t.Fatalf("the draft is not a JPEG: %v", err)
+		t.Fatalf("the photo is not a JPEG: %v", err)
 	}
 	if got := pic.Bounds(); got.Dx() != 50 || got.Dy() != 50 {
 		t.Fatalf("a 40-pixel product filling 80%% of a square is 50 × 50, got %v", got)

@@ -444,6 +444,7 @@ Your administrator can switch codes off for the company (**Configuration ▸ Nav
 | Making | `SCAR` | Supplier Actions |
 | Making | `MNT` | Maintenance Orders |
 | Products | `PIM` | PIM home |
+| Products | `PPRD` | PIM Products |
 | Products | `PWB` | PIM Workbench |
 | Products | `PMW` | PIM My Work |
 | Products | `PWR` | PIM Workflow runs |

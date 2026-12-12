@@ -1,0 +1,34 @@
+/* Ask 500: PIM › Products and one product's page (view-pim-products.js).
+   The list bar comes from txn-screen.css; image tiles from view-images.css. */
+.pp-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.pp-table th { text-align: left; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--border-color); white-space: nowrap; }
+.pp-table td { padding: 6px 8px; border-bottom: 1px solid var(--border-color); vertical-align: top; }
+.pp-table tr[data-pp-open] { cursor: pointer; }
+.pp-table tr[data-pp-open]:hover, .pp-table tr[data-pp-open]:focus-visible { background: var(--surface-subtle); }
+.pp-empty, .pp-done { margin: 12px 0; color: var(--text-muted); font-size: 13.5px; }
+.pp-stage { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; background: var(--surface-subtle); border: 1px solid var(--border-color); }
+.pp-stage[data-stage="To fill"] { background: var(--warning-soft-bg); border-color: var(--warning-soft-border); }
+.pp-stage[data-stage="Ready"], .pp-stage[data-stage="Published"] { background: var(--success-soft-bg); border-color: var(--success-color); }
+.pp-head-stage { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pp-next { color: var(--text-muted); font-size: 13.5px; }
+.pp-body { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.pp-section-body { padding: 8px 0; overflow-x: auto; }
+.pp-field { padding: 10px 0; border-bottom: 1px solid var(--border-color); }
+.pp-field-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.pp-scope { color: var(--text-muted); font-size: 12px; }
+.pp-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pp-inline .form-input, .pp-inline .form-select { width: auto; min-width: 160px; max-width: 100%; }
+.pp-content { display: flex; flex-direction: column; gap: 6px; max-width: 720px; }
+/* .table-panel has no padding of its own (a table fills it): the bars bring theirs. */
+.pp-list > .page-section-bar { padding: 12px 12px 0; gap: 8px; }
+.pp-list > .txn-list-bar { padding: 8px 12px; }
+.pp-list > .pp-empty { padding: 0 12px; }
+/* One title per combination, the codes in one column so the boxes line up. */
+.pp-titles { display: grid; grid-template-columns: minmax(80px, max-content) minmax(0, 1fr); align-items: center; gap: 4px 8px; }
+.pp-title-row { display: contents; font-size: 13.5px; }
+.pp-title-row span { color: var(--text-muted); font-size: 13.5px; overflow-wrap: anywhere; }
+.pp-lab { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--text-muted); }
+.pp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pp-link { padding: 0; border: 0; background: none; color: var(--primary-color); cursor: pointer; font: inherit; text-decoration: underline; }
+.pp-ready { margin-top: 8px; font-size: 13.5px; }
+.pp-missing { margin: 6px 0 0; padding-left: 18px; }

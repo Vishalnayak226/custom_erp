@@ -164,6 +164,7 @@
     { "code": "MNT", "name": "Maintenance Orders", "area": "Making", "menu": "menu-mfg-maintenance" },
 
     { "code": "PIM", "name": "PIM home", "area": "Products", "menu": "menu-pim" },
+    { "code": "PPRD", "name": "PIM Products", "area": "Products", "menu": "menu-pim-products" },
     { "code": "PWB", "name": "PIM Workbench", "area": "Products", "menu": "menu-pim-workbench" },
     { "code": "PMW", "name": "PIM My Work", "area": "Products", "menu": "menu-pim-my-work" },
     { "code": "PWR", "name": "PIM Workflow runs", "area": "Products", "menu": "menu-pim-workflow-runs" },

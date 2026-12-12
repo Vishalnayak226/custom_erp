@@ -112,7 +112,10 @@ func RunReportWithControlTotals(ctx context.Context, tenantID, reportID, role, u
 	if onePage {
 		runCtx = WithReportPage(runCtx, &ReportPage{})
 	}
-	def, rawRows, _, err := RunReportContext(runCtx, tenantID, reportID, RoleSuperAdmin, userID, params)
+	// 515.2/515.3: the totals tie the whole report; column filters and sort
+	// shape only the rows shown, after masking for the caller below.
+	view, whole := takeReportView(params, reportRegistry[reportID].Columns)
+	def, rawRows, _, err := RunReportContext(runCtx, tenantID, reportID, RoleSuperAdmin, userID, whole)
 	if err != nil {
 		// Too big to total. A report that pages in its own query still opens,
 		// without the totals panel.
@@ -123,7 +126,7 @@ func RunReportWithControlTotals(ctx context.Context, tenantID, reportID, role, u
 		}
 		return nil, nil, false, nil, err
 	}
-	totals, terr := fn(tenantID, params, rawRows)
+	totals, terr := fn(tenantID, whole, rawRows)
 	if terr != nil {
 		totals = &ReportControlTotals{Notes: []string{"Control totals could not be computed: " + terr.Error()}}
 	} else if totals != nil && !totals.Tied {
@@ -133,10 +136,13 @@ func RunReportWithControlTotals(ctx context.Context, tenantID, reportID, role, u
 			fmt.Sprintf("detail %.2f vs summary %.2f (diff %.2f)%s", totals.DetailTotal, totals.SummaryTotal, totals.DetailVsSummary, ledgerDiffText(totals)))
 	}
 	masked := reportMasked(def.Columns, role)
-	if onePage {
+	if onePage && !view.active() {
 		rawRows = slicePage(rawRows, def.Columns, masked, page)
 	}
 	rows := maskContactColumns(tenantID, def.Columns, maskSensitiveColumns(def.Columns, rawRows, role), role)
+	if view.active() {
+		rows = cutReportView(rows, def.Columns, masked, page, view)
+	}
 	if masked && totals != nil {
 		totals.hideAmounts()
 	}

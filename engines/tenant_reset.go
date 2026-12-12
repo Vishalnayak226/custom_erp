@@ -106,6 +106,7 @@ var tenantResetClear = map[string]string{
 	"ask_unread":                        "questions Ask could not read (474.7)",
 	"purchase_jobs":                     "Purchase to Store jobs (474.8)",
 	"ai_photo_attempts":                 "AI photo calls and paid photos not yet saved (481.1c)",
+	"pim_products":                      "designs on PIM's Products list (500.3)",
 	"bin_allocation":                    "bin stock",
 	"bin_stock":                         "bin stock",
 	"bin_stock_batch":                   "bin stock",

@@ -803,6 +803,7 @@ async function renderReportCatalogPanel(panel) {
 
   document.getElementById('rc-report-select').addEventListener('change', (e) => {
     reportCatalogSelectedId = e.target.value;
+    reportCatalogView = { filters: {}, sort: '' }; // 515.2: another report, other columns
     renderReportCatalogParams();
     loadReportCatalogSavedFilters();
     initReportCatalogColumns();
@@ -857,6 +858,48 @@ let reportCatalogLastParams = {};
 // 157.4b: a report opens a page at a time; the server counts and totals it all.
 const REPORT_PAGE_SIZE = 500;
 let reportCatalogFetchSeq = 0;
+// 515.2/515.3: the column filter boxes and the column sorted on, for the
+// report on screen. Sent as col.<key>=<text> and sort=<key> (or -<key>); the
+// server works them on every row, so pages, totals, export and saved filters agree.
+let reportCatalogView = { filters: {}, sort: '' };
+let reportCatalogViewTimer = null;
+
+// Only a column on screen filters or sorts: a hidden one would cut rows for no visible reason.
+function reportCatalogViewParams() {
+  const shown = reportCatalogColumnState.length ? new Set(reportCatalogColumnState.filter(s => s.visible).map(s => s.key)) : null;
+  const out = {};
+  Object.entries(reportCatalogView.filters).forEach(([k, v]) => {
+    if (String(v).trim() && (!shown || shown.has(k))) out[`col.${k}`] = String(v).trim();
+  });
+  const sortKey = reportCatalogView.sort.replace(/^-/, '');
+  if (sortKey && (!shown || shown.has(sortKey))) out.sort = reportCatalogView.sort;
+  return out;
+}
+
+// A saved filter carries its column filters and sort with the report's own.
+function reportCatalogViewFrom(params) {
+  const view = { filters: {}, sort: '' };
+  Object.entries(params || {}).forEach(([k, v]) => {
+    if (k.startsWith('col.')) view.filters[k.slice(4)] = String(v);
+    else if (k === 'sort') view.sort = String(v);
+  });
+  return view;
+}
+
+// A filter typed or a title clicked runs the report again from page one, with
+// the filters of the last run.
+async function rerunReportCatalogView() {
+  clearTimeout(reportCatalogViewTimer);
+  const def = currentReportCatalogDef();
+  const resultsEl = document.getElementById('rc-results');
+  if (!def || !resultsEl || !reportCatalogLastResult) return;
+  const params = reportCatalogLastParams;
+  const result = await fetchReportCatalogPage(def, params, 0, resultsEl);
+  if (!result) return;
+  renderReportRunSummary(def, params, result);
+  renderReportControlTotals(result.control_totals);
+  renderReportCatalogResultTable(resultsEl, result, params);
+}
 
 function initReportCatalogColumns() {
   const def = currentReportCatalogDef();
@@ -1134,7 +1177,13 @@ function renderReportRunSummary(def, params, result) {
   const el = document.getElementById('rc-run-summary');
   if (!el) return;
   const labelOf = k => ((def.params || []).find(p => p.key === k) || {}).label || k;
-  const filters = Object.entries(params).map(([k, v]) => `${labelOf(k)}: ${v}`).join(' · ') || 'no filters';
+  // 515.2/515.3: the column filters and sort are part of what was run.
+  const colOf = k => ((def.columns || []).find(c => c.key === k) || {}).label || k;
+  const view = reportCatalogViewParams();
+  const parts = Object.entries(params).map(([k, v]) => `${labelOf(k)}: ${v}`);
+  Object.entries(view).forEach(([k, v]) => { if (k.startsWith('col.')) parts.push(`${colOf(k.slice(4))}: ${v}`); });
+  if (view.sort) parts.push(`sorted by ${colOf(view.sort.replace(/^-/, ''))} ${view.sort.startsWith('-') ? '↓' : '↑'}`);
+  const filters = parts.join(' · ') || 'no filters';
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   el.textContent = `${def.number ? `${def.number} ` : ''}${def.label} - ${filters} - ${result.paging ? result.paging.total : (result.rows || []).length} row(s) - run ${formatDateTime(new Date())} (${tz}) - amounts in INR`;
 }
@@ -1520,7 +1569,7 @@ async function runReportCatalogReport() {
 // meanwhile, or if the user has moved to another report.
 async function fetchReportCatalogPage(def, params, offset, resultsEl) {
   const seq = ++reportCatalogFetchSeq;
-  const filters = reportCatalogQueryString(params);
+  const filters = reportCatalogQueryString({ ...params, ...reportCatalogViewParams() });
   const res = await apiFetch(`/api/v1/reports/run/${def.id}?${filters ? `${filters}&` : ''}page_size=${REPORT_PAGE_SIZE}&page_offset=${offset}`);
   const stale = () => seq !== reportCatalogFetchSeq || currentReportCatalogDef()?.id !== def.id;
   if (!res || stale()) return null;
@@ -1562,6 +1611,11 @@ function reportCellText(val) {
 }
 
 function renderReportCatalogResultTable(container, result, params) {
+  // 515.2: a filter box or sort title in use keeps its focus (and caret) across the redraw.
+  const active = document.activeElement;
+  const refocus = active && container.contains(active) && (active.dataset.rcFilter || active.dataset.rcSort)
+    ? { attr: active.dataset.rcFilter ? 'data-rc-filter' : 'data-rc-sort', key: active.dataset.rcFilter || active.dataset.rcSort, at: active.selectionStart }
+    : null;
   reportCatalogLastResult = result;
   reportCatalogLastParams = params;
   const columns = effectiveReportColumns(result.columns || []);
@@ -1582,7 +1636,16 @@ function renderReportCatalogResultTable(container, result, params) {
   const canDismiss = result.id === 'order-to-cash';
   const extraCols = (result.has_drill_down ? 1 : 0) + (canAssign ? 1 : 0) + (canMerge ? 1 : 0) + (canDismiss ? 1 : 0);
   let html = `<table><thead><tr>`;
-  columns.forEach(c => { html += `<th>${escapeHTMLText(c.label)}</th>`; });
+  // 515.2/515.3: a title sorts its column (up, down, off); the box under it filters it.
+  const sortKey = reportCatalogView.sort.replace(/^-/, ''), sortDown = reportCatalogView.sort.startsWith('-');
+  columns.forEach(c => {
+    if (c.type === 'image') { html += `<th>${escapeHTMLText(c.label)}</th>`; return; }
+    const key = escapeHTMLText(c.key), label = escapeHTMLText(c.label), typed = reportCatalogView.filters[c.key] || '';
+    const sorted = sortKey === c.key;
+    html += `<th${sorted ? ` aria-sort="${sortDown ? 'descending' : 'ascending'}"` : ''}>`
+      + `<button type="button" class="rc-sort" data-rc-sort="${key}">${label}<span class="rc-sort-mark" aria-hidden="true">${sorted ? (sortDown ? '▼' : '▲') : ''}</span></button>`
+      + `<input type="text" class="rc-col-filter${typed.trim() ? ' rc-col-filter-on' : ''}" data-rc-filter="${key}" value="${escapeHTMLText(typed)}" aria-label="Filter ${label}" title="Text · 5 · &gt;5 · &lt;=5 · 1..9 · Jul · 2026-12-01..2026-12-31 · = blank" autocomplete="off" spellcheck="false"></th>`;
+  });
   if (result.has_drill_down) html += `<th>Details</th>`;
   if (canAssign) html += `<th>Task</th>`;
   if (canMerge) html += `<th>Merge</th>`;
@@ -1651,6 +1714,34 @@ function renderReportCatalogResultTable(container, result, params) {
   container.innerHTML = html;
   loadReportThumbnails(container);
   container.dataset.params = JSON.stringify(params);
+  container.querySelectorAll('[data-rc-sort]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const k = button.dataset.rcSort, now = reportCatalogView.sort;
+      reportCatalogView.sort = now === k ? `-${k}` : now === `-${k}` ? '' : k;
+      rerunReportCatalogView();
+    });
+  });
+  container.querySelectorAll('[data-rc-filter]').forEach((box) => {
+    box.addEventListener('input', () => {
+      reportCatalogView.filters[box.dataset.rcFilter] = box.value;
+      box.classList.toggle('rc-col-filter-on', !!box.value.trim());
+      clearTimeout(reportCatalogViewTimer);
+      reportCatalogViewTimer = setTimeout(rerunReportCatalogView, 450);
+    });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); rerunReportCatalogView(); }
+    });
+  });
+  if (refocus) {
+    const el = container.querySelector(`[${refocus.attr}="${CSS.escape(refocus.key)}"]`);
+    if (el) {
+      el.focus({ preventScroll: true });
+      if (refocus.attr === 'data-rc-filter') {
+        const at = Math.min(refocus.at ?? el.value.length, el.value.length);
+        el.setSelectionRange(at, at);
+      }
+    }
+  }
   container.querySelectorAll('[data-rc-page]').forEach((button) => {
     button.addEventListener('click', () => flipReportCatalogPage(Number(button.dataset.rcPage)));
   });
@@ -1760,6 +1851,7 @@ function applyReportCatalogSavedFilter(presetId) {
     const preset = await res.json();
     let params = {};
     try { params = JSON.parse(preset.params || '{}'); } catch (e) { /* ignore */ }
+    reportCatalogView = reportCatalogViewFrom(params); // 515.2: used on the next Run
     Object.entries(params).forEach(([k, v]) => {
       const input = document.querySelector(`#rc-params [data-param-key="${k}"]`);
       if (input) input.value = v;
@@ -1779,7 +1871,7 @@ async function saveReportCatalogFilter() {
   if (!def) return;
   const name = await showCustomPrompt('Name this saved filter:', '', 'Save Filter');
   if (!name) return;
-  const params = collectReportCatalogParams();
+  const params = { ...collectReportCatalogParams(), ...reportCatalogViewParams() }; // 515.2: with its column filters and sort
   // 424.4: a chosen period is saved instead of its dates, so "Last month"
   // stays last month whenever the filter is used.
   reportDatePairs(def).forEach(([fk, tk]) => {
@@ -1812,7 +1904,7 @@ async function exportReportCatalogReport() {
   const def = currentReportCatalogDef();
   const statusEl = document.getElementById('rc-export-status');
   if (!def || !statusEl) return;
-  const params = collectReportCatalogParams();
+  const params = { ...collectReportCatalogParams(), ...reportCatalogViewParams() }; // 515.2: the file matches the screen
   const res = await apiFetch('/api/v1/reports/export', {
     method: 'POST',
     body: JSON.stringify({ report_id: def.id, params })

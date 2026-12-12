@@ -902,7 +902,9 @@
         "public/view-market-harvest.css",
         "internal/server/handlers_pim_ai_photos.go",
         "public/view-pim-ai-photos.css",
-        "internal/server/handlers_pim_markdown_aged.go"
+        "internal/server/handlers_pim_markdown_aged.go",
+        "internal/server/handlers_pim_products.go",
+        "public/view-pim-products.css"
       ]
     },
     {

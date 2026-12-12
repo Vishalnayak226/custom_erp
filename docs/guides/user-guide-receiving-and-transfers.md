@@ -115,18 +115,19 @@ Once a PO is saved, add the product photos for what it orders: images for each *
 
 **Who can.** Anyone who can edit designs or items, and who sees **Purchase Order** in the menu.
 
-**AI photos (PIM → AI Drafts).** When your administrator has switched AI photos on (Admin Guide §B.3.5d), the AI makes a white-background photo and creative photos (studio, on a model, festive, flat lay) from a design's or item's own photo. The white photo can instead be the product cut out of its real photo and laid on white, when your administrator sets that up. Each one waits as a **Draft**, not shown on channels, labels, reports or PIM pages, until someone approves it.
+**AI photos (each kind in its own slot, 499.1).** When your administrator has switched AI photos on (Admin Guide §B.3.5d), the AI makes photos from a design's or item's own photo: as shipped, a **White background** photo and a **Model** photo; your administrator can switch on more kinds (Creative, Festive, Flat lay). The white photo can instead be the product cut out of its real photo and laid on white, when your administrator sets that up. Each kind has one slot on the record, and a made photo goes straight into it: there is nothing to approve. An AI photo is never the **Main Image**; the main image is always a real photo.
 
-1. **For one design or item:** on its form, the **Images** section has an **AI photos** row. Tick the kinds you want and click **Make**. The photos appear under the row when they are ready (each can take a minute or two), and the Tasks bar shows the run.
-2. **For many at once:** open **PIM → AI Drafts** (shortcut `AID`) and click **Make photos**. Choose **Design** or **Item**, type or paste the codes one per line, tick the kinds and click **Start**. The line under the buttons shows the run, then how many were made, skipped and failed; **Not made** lists each failure with its reason.
-3. **Approve or reject:** click a photo to see it full size. **Approve** adds it to the record: a white-background photo becomes the **Main Image** (the old main photo stays as an extra photo), a creative one becomes **Lifestyle**. **Reject** deletes the photo. To do many at once on AI Drafts, tick them (or **All**) and use **Approve** or **Reject** at the top.
+1. **For one design or item:** on its form, the **Images** section shows a tile for each kind. An empty slot has **Make**; **Make all empty** makes every empty slot at once. The photo appears in its slot when it is ready (each can take a minute or two), and the Tasks bar shows the run.
+2. **Make again** makes a new photo for that slot and asks first: the new photo replaces the one in the slot, whose file is deleted. **Remove** empties the slot and deletes its file. An AI photo has no **Make main** (code PIM-9410 if it is tried another way).
+3. **For many at once:** open **PIM → Setup → AI Drafts** (shortcut `AID`) and click **Make photos**. Choose **Design** or **Item**, type or paste the codes one per line, tick the kinds and click **Start**. The line under the buttons shows the run, then how many were made, skipped and failed; **Not made** lists each failure with its reason.
+4. **Photos made before slots** wait on **AI Drafts** and under **Waiting from before** on the record. **Approve** puts one in its kind's slot (replacing what is there); **Reject** deletes it.
 
 What to know:
 
-- The AI works from the record's own main photo, never from an AI one. A design or item with no photo yet is listed under **Not made** (code PIM-9404): add a photo first.
+- The AI works from the record's own main photo, never from an AI one. A design or item with no photo yet is listed under **Not made** (code PIM-9404): add a photo first. Removing the main photo makes another real photo the main one, never an AI photo.
 - If your administrator ticked **Make on first upload**, adding the first photo to a design or item makes its photos by itself.
-- **PIM Home** shows **AI photos waiting** and the **AI balance**. When the balance runs out the run stops (code PIM-9406); ask your administrator to recharge.
-- While AI photos are switched off, **AI Drafts** still lists the photos already made, so they can be approved or rejected.
+- **PIM Home** shows **AI photos waiting** (made before slots) and the **AI balance**. When the balance runs out the run stops (code PIM-9406); ask your administrator to recharge.
+- While AI photos are switched off, **AI Drafts** still lists the photos made before slots, so they can be approved or rejected.
 - **A photo that was paid for but not saved is never lost.** If saving fails, the photo is listed under **Not made**. Click **Make** again for the same design or item and kind: the waiting photo is saved, with no second charge.
 - **Outcome unknown.** A photo whose making was cut off, for example by a server restart, is listed as *Outcome unknown - check the portal's usage*. It may already have been charged, so it is not made again by itself. When you click **Make** for it, the page asks first, because making it again may charge again. Ask your administrator if you are not sure (481.1c).
 

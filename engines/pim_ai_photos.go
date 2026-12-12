@@ -27,12 +27,15 @@ import (
 // festive, flat lay). One key reaches many AI makers, and the model is a
 // setting, so the client can move from one AI to another without a release.
 //
-// Every AI photo lands as a Draft ProductMedia on the client's image drive,
-// in its own AI folder. A Draft is invisible to PIM, channels, print and
-// reports (they all read Active photos only) until someone approves it:
-// Approve makes a white-background photo the Main Image (the old main stays
-// as an extra photo) and a creative one Lifestyle; Reject deletes the file
-// from the drive and keeps the record, so the month's spend stays counted.
+// Each kind of AI photo has its own slot on the design or item (499.1): a
+// made photo goes straight into its slot as an Active ProductMedia on the
+// client's image drive, in the kind's own folder, with no Draft and no
+// Approve (499.2). Making that kind again replaces it; Remove deletes it. The
+// old file is deleted from the drive and its record kept (Inactive), so the
+// month's spend stays counted. The real photo stays the Main Image: an AI
+// photo is Gallery or Lifestyle, never Main Image. Drafts made before 499.2
+// stay on PIM › AI Drafts, where Approve files one into its slot the same way
+// and Reject deletes it.
 //
 // The keys and settings are one encrypted channel_credentials entry
 // ("ai_photos"), like the image drive's; no key is ever sent back to the
@@ -131,23 +134,34 @@ type AIPhotoView struct {
 	CutoutTokenSet   bool                 `json:"cutout_token_set"`
 }
 
-// The standard instruction set (413.4), shipped and editable per client. Each
-// kind has its own bucket folder (the owner's layout, 2026-12-01).
-const aiPhotoStandardRule = "Keep the product exactly as it is in the reference photo: the same shape, colour, stones, engraving, pattern, size and every detail. " +
-	"No text, logo or watermark. Show only this one product - no second product."
+// The standard instruction set, shipped and editable per client. Each kind has
+// its own bucket folder (the owner's layout, 2026-12-01). 499.3: the jewellery
+// wording tried on app's D00011 (2026-12-10) - copy the piece exactly, leave
+// out hands, cards, tags and stands, a pair stays a pair, Model places it by
+// type. White background and Model are on; the other kinds wait to be ticked,
+// so a received design makes two photos, not five (500.1 D4).
+const aiPhotoStandardRule = "Reproduce the jewellery in the reference photo exactly as it is: the same design, shape and proportions, the same metal colour and finish, " +
+	"the same number, cut, size and arrangement of stones, and every engraving, filigree and pattern. Add nothing, remove nothing, redesign nothing. " +
+	"Show only this one product - leave out hands, fingers, cards, tags, price labels, boxes, stands and any other product. No text, logo or watermark."
 
 func aiPhotoStandardInstructions() []AIPhotoInstruction {
 	return []AIPhotoInstruction{
-		{Key: "white", Name: "White background", Role: mainImageRole, Folder: "white background", On: true, Auto: true,
-			Prompt: "Catalogue photo of the exact product in the reference image on a pure white (#FFFFFF) seamless background. Soft, even studio light and a soft natural shadow under the product. Centred, filling about 80% of a square frame, sharp focus, true-to-life colour."},
-		{Key: "creative", Name: "Creative", Role: "Lifestyle", Folder: "Creative", On: true,
-			Prompt: "Premium creative studio photo shoot of the exact product in the reference image on a soft neutral backdrop with a gentle gradient. Warm key light, subtle reflections, a few elegant props kept to the side and out of focus. Square frame, magazine quality."},
+		{Key: "white", Name: "White background", Role: extraImageRole, Folder: "white background", On: true, Auto: true,
+			Prompt: "E-commerce catalogue photo of the jewellery on a pure white (#FFFFFF) seamless background, front view as a customer sees it in the shop; a pair of earrings stands side by side. " +
+				"Soft, even studio light, crisp sparkle on every stone, true metal colour, a faint natural shadow below. Centred, filling about 75% of a square frame, everything in sharp focus."},
+		{Key: "creative", Name: "Creative", Role: "Lifestyle", Folder: "Creative",
+			Prompt: "Premium studio photo of the jewellery on a soft neutral backdrop with a gentle gradient, like a luxury jewellery advertisement. Warm key light, subtle reflections, sparkle on every stone; " +
+				"at most one or two simple props, kept to the side and out of focus. The jewellery centred and in sharp focus, square frame."},
 		{Key: "model", Name: "Model", Role: "Lifestyle", Folder: "Model", On: true,
-			Prompt: "Photo of the exact product in the reference image worn or held naturally by a model, framed so the product is the clear focus at its real size and shape. Soft daylight, clean modern setting, square frame."},
-		{Key: "festive", Name: "Festive", Role: "Lifestyle", Folder: "Festive", On: true,
-			Prompt: "Festive Indian celebration scene with the exact product in the reference image as the hero: warm diyas, marigold flowers and soft bokeh lights behind it, rich warm colours. Square frame, the product in sharp focus."},
-		{Key: "flatlay", Name: "Flat lay", Role: extraImageRole, Folder: "Flat lay", On: true,
-			Prompt: "Top-down flat lay of the exact product in the reference image on a textured fabric or stone surface, with a few small matching accessories around it. Soft diffused daylight, square frame, the product centred and in sharp focus."},
+			Prompt: "Close-up photo of the jewellery worn by an Indian woman model, placed by its type: earrings on the earlobe, a ring on a finger, a necklace or pendant at the neckline, " +
+				"a bangle or bracelet on the wrist, a nose pin on the nose. At its real size. The jewellery is the sharp focus; the face cropped or softly out of focus, natural skin, " +
+				"plain neutral clothing, soft daylight, clean light background. Square frame."},
+		{Key: "festive", Name: "Festive", Role: "Lifestyle", Folder: "Festive",
+			Prompt: "Festive Indian celebration scene with the jewellery as the hero: warm diyas, marigold petals and soft bokeh lights behind it, rich warm colours. " +
+				"The jewellery in front, centred and in sharp focus, nothing covering it. Square frame."},
+		{Key: "flatlay", Name: "Flat lay", Role: extraImageRole, Folder: "Flat lay",
+			Prompt: "Top-down flat lay of the jewellery on a textured fabric or stone surface, with a few small matching accessories around it, none touching it. " +
+				"Soft diffused daylight, the jewellery centred and in sharp focus, square frame."},
 	}
 }
 
@@ -155,8 +169,18 @@ var (
 	aiPhotoKeyRe       = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,19}$`)
 	aiPhotoModelRe     = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._:-]*$`)
 	aiPhotoResolutions = []string{"512", "768", "1K", "1.5K", "2K"}
-	aiPhotoRoles       = []string{mainImageRole, "Lifestyle", extraImageRole}
+	aiPhotoRoles       = []string{extraImageRole, "Lifestyle"} // 499.1: never Main Image
 )
+
+// aiSlotRole is the role an AI photo is filed under: never Main Image (the
+// real photo keeps that), so settings saved before 499.1 with a Main Image
+// kind file it as Gallery.
+func aiSlotRole(role string) string {
+	if role = strings.TrimSpace(role); role == "" || role == mainImageRole {
+		return extraImageRole
+	}
+	return role
+}
 
 // --- settings -----------------------------------------------------------------
 
@@ -188,6 +212,9 @@ func loadAIPhotos(tenantID string) (*AIPhotoSettings, error) {
 			Bucket: f["bucket"], Model: f["model"], Resolution: f["resolution"], AutoOnUpload: f["auto_on_upload"] == "yes", Rule: f["rule"],
 			CutoutAccountID: f["cutout_account_id"], CutoutToken: f["cutout_token"]}
 		_ = json.Unmarshal([]byte(f["instructions"]), &s.Instructions)
+		for i := range s.Instructions {
+			s.Instructions[i].Role = aiSlotRole(s.Instructions[i].Role)
+		}
 	}
 	aiPhotoCache.Store(tenantID, aiPhotoCacheEntry{settings: s, at: time.Now()})
 	return s, nil
@@ -328,7 +355,7 @@ func tidyAIPhotoInstructions(in []AIPhotoInstruction) ([]AIPhotoInstruction, err
 	seen := map[string]bool{}
 	out := make([]AIPhotoInstruction, 0, len(in))
 	for _, i := range in {
-		i.Key, i.Name, i.Prompt, i.Role, i.Model = strings.ToLower(strings.TrimSpace(i.Key)), strings.TrimSpace(i.Name), strings.TrimSpace(i.Prompt), strings.TrimSpace(i.Role), strings.TrimSpace(i.Model)
+		i.Key, i.Name, i.Prompt, i.Role, i.Model = strings.ToLower(strings.TrimSpace(i.Key)), strings.TrimSpace(i.Name), strings.TrimSpace(i.Prompt), aiSlotRole(i.Role), strings.TrimSpace(i.Model)
 		i.Maker = strings.ToLower(strings.TrimSpace(i.Maker))
 		cutout := i.Maker == aiPhotoMakerCutout
 		if cutout {
@@ -354,7 +381,7 @@ func tidyAIPhotoInstructions(in []AIPhotoInstruction) ([]AIPhotoInstruction, err
 		case (!cutout && len(i.Prompt) < 10) || len(i.Prompt) > 2000:
 			return nil, aiPhotoInvalid("Instructions", fmt.Sprintf("instruction %q needs what to make, 10-2000 characters", i.Name))
 		case !slices.Contains(aiPhotoRoles, i.Role):
-			return nil, aiPhotoInvalid("Instructions", fmt.Sprintf("instruction %q becomes %s when approved", i.Name, strings.Join(aiPhotoRoles, ", ")))
+			return nil, aiPhotoInvalid("Instructions", fmt.Sprintf("instruction %q is filed as %s", i.Name, strings.Join(aiPhotoRoles, " or ")))
 		case i.Model != "" && !aiPhotoModelRe.MatchString(i.Model):
 			return nil, aiPhotoInvalid("Instructions", fmt.Sprintf("instruction %q names a model that is not a model id - pick it from the list", i.Name))
 		}
@@ -1076,7 +1103,7 @@ func generateAIPhoto(ctx context.Context, tenantID, userID, jobID string, s *AIP
 		return nil, &ValidationError{Code: "PIM-9407", Message: "the AI portal's photo is not a usable image: " + err.Error()}
 	}
 	fileType = allowedMediaExtensions[ext]
-	asset, err := saveAIPhotoDraft(tenantID, userID, jobID, schema, s, drive, owner, in, sourceID, model, month, fileType, ext, img, att)
+	asset, err := saveAIPhoto(tenantID, userID, jobID, schema, s, drive, owner, in, sourceID, model, month, fileType, ext, img, att)
 	if err != nil {
 		att.unsaved(false, err) // paid: the photo waits for the next Make
 		LogAuditEvent(tenantID, userID, "AI_PHOTO", "FAILED", fmt.Sprintf("%s %s with %s: paid, not saved: %v", owner.Code, in.Key, model, err))
@@ -1085,9 +1112,11 @@ func generateAIPhoto(ctx context.Context, tenantID, userID, jobID string, s *AIP
 	return asset, nil
 }
 
-// saveAIPhotoDraft puts a made photo on the drive and writes its Draft,
-// marking its attempt saved in the same transaction.
-func saveAIPhotoDraft(tenantID, userID, jobID, schema string, s *AIPhotoSettings, drive *s3Client, owner AIPhotoRunOwner, in AIPhotoInstruction, sourceID, model, month, fileType, ext string, img openRouterImage, att *aiPhotoAttempt) (*ProductMediaAsset, error) {
+// saveAIPhoto puts a made photo on the drive and files it in its kind's slot
+// (499.1, 499.2), marking its attempt saved in the same transaction. The
+// kind's earlier photo is retired once the new one is in, so a failed save
+// never leaves the slot empty.
+func saveAIPhoto(tenantID, userID, jobID, schema string, s *AIPhotoSettings, drive *s3Client, owner AIPhotoRunOwner, in AIPhotoInstruction, sourceID, model, month, fileType, ext string, img openRouterImage, att *aiPhotoAttempt) (*ProductMediaAsset, error) {
 	ownBucket := ""
 	if b := drive.inBucket(s.Bucket); b != drive {
 		ownBucket, drive = s.Bucket, b
@@ -1110,10 +1139,15 @@ func saveAIPhotoDraft(tenantID, userID, jobID, schema string, s *AIPhotoSettings
 	}
 	checksum := checksumOf(img.Bytes)
 	mediaID := generateMediaID(owner.Code, "ai-"+in.Key, checksum)
+	role := aiSlotRole(in.Role)
+	version, err := nextMediaVersion(tenantID, owner.Code, role)
+	if err != nil {
+		return nil, err
+	}
 	data := map[string]interface{}{
 		"id": mediaID, "code": mediaID, "item": owner.Code, "owner_doctype": owner.Doctype,
-		"media_role": in.Role, "file_path": "", "file_type": fileType, "checksum": checksum,
-		"version_no": 0, "sort_order": 0, "status": "Draft", "alt_text": "", "expiry_date": "",
+		"media_role": role, "file_path": "", "file_type": fileType, "checksum": checksum,
+		"version_no": version, "sort_order": 0, "status": "Active", "alt_text": "", "expiry_date": "",
 		"has_thumbnail": hasThumb, "tags": "AI",
 		"storage": "drive", "object_key": key, "drive_bucket": drive.bucket(),
 		"ai_generated": "Yes", "ai_instruction": in.Key, "ai_instruction_name": in.Name, "ai_model": model,
@@ -1140,7 +1174,7 @@ func saveAIPhotoDraft(tenantID, userID, jobID, schema string, s *AIPhotoSettings
 	}
 	defer tx.Rollback()
 	if _, err := tx.Exec(fmt.Sprintf(`INSERT INTO %s.documents (id, doctype, data, status, created_by)
-		VALUES ($1, 'ProductMedia', $2, 'Draft', $3) ON CONFLICT (id) DO NOTHING`, schema), mediaID, raw, userID); err != nil {
+		VALUES ($1, 'ProductMedia', $2, 'Active', $3) ON CONFLICT (id) DO NOTHING`, schema), mediaID, raw, userID); err != nil {
 		return nil, err
 	}
 	if err := att.savedTx(tx, mediaID); err != nil {
@@ -1150,8 +1184,53 @@ func saveAIPhotoDraft(tenantID, userID, jobID, schema string, s *AIPhotoSettings
 		return nil, err
 	}
 	LogAuditEvent(tenantID, userID, "AI_PHOTO", "MADE", fmt.Sprintf("%s %s with %s, %d tokens, cost %.4f USD", owner.Code, in.Key, model, img.Tokens, img.CostUSD))
-	return &ProductMediaAsset{ID: mediaID, Item: owner.Code, MediaRole: in.Role, FileType: fileType, Checksum: checksum,
-		Status: "Draft", HasThumbnail: hasThumb == "Yes", Tags: "AI"}, nil
+	retireOtherAIPhotos(tenantID, userID, owner.Code, in.Key, mediaID)
+	return &ProductMediaAsset{ID: mediaID, Item: owner.Code, MediaRole: role, FileType: fileType, Checksum: checksum,
+		VersionNo: version, Status: "Active", HasThumbnail: hasThumb == "Yes", Tags: "AI", AIKind: in.Key}, nil
+}
+
+// retireOtherAIPhotos empties a kind's slot of every photo but keep: each
+// one's file is deleted from the drive and its record kept Inactive, so the
+// spend stays counted. Logged, never returned: the new photo is already in.
+func retireOtherAIPhotos(tenantID, userID, code, kind, keep string) {
+	list, err := ListMediaForItem(tenantID, code)
+	if err != nil {
+		LogSystemError(tenantID, "", "WARN", "AIPhotoSlot", fmt.Sprintf("%s %s: the earlier photo could not be read: %v", code, kind, err), "")
+		return
+	}
+	for _, m := range list {
+		if m.AIKind != kind || m.ID == keep {
+			continue
+		}
+		if err := retireAIPhoto(tenantID, m.ID); err != nil {
+			LogSystemError(tenantID, "", "WARN", "AIPhotoSlot", fmt.Sprintf("%s %s: the earlier photo %s stays: %v", code, kind, m.ID, err), "")
+			continue
+		}
+		LogAuditEvent(tenantID, userID, "AI_PHOTO", "REPLACED", fmt.Sprintf("%s %s: %s replaced by %s", code, kind, m.ID, keep))
+	}
+}
+
+// retireAIPhoto takes an Active AI photo out of its slot: the file (and its
+// thumbnail) leave the drive, the record stays Inactive.
+func retireAIPhoto(tenantID, mediaID string) error {
+	data, err := activeMediaRecord(tenantID, mediaID)
+	if err != nil {
+		return err
+	}
+	if mediaOnDrive(data) {
+		drive, err := driveForMedia(tenantID, data)
+		if err != nil {
+			return err
+		}
+		key := strField(data, "object_key")
+		if err := drive.delete(key); err != nil {
+			return err
+		}
+		if strField(data, "has_thumbnail") == "Yes" {
+			_ = drive.delete(mediaDerivedKey(key, "thumb"))
+		}
+	}
+	return DeactivateMedia(tenantID, mediaID)
 }
 
 // --- runs -----------------------------------------------------------------------
@@ -1544,8 +1623,8 @@ func updateAIPhoto(tenantID, mediaID, status string, data map[string]interface{}
 	return nil
 }
 
-// ApproveAIPhoto makes a waiting AI photo a real one: a Main Image one becomes
-// the main photo (the old main stays as an extra), any other takes its role.
+// ApproveAIPhoto files a draft made before 499.2 in its kind's slot, as a new
+// photo is: never the Main Image, and the kind's earlier photo is retired.
 func ApproveAIPhoto(tenantID, userID, mediaID string) (*ProductMediaAsset, error) {
 	_, code, err := AIPhotoDraftOwner(tenantID, mediaID)
 	if err != nil {
@@ -1557,25 +1636,23 @@ func ApproveAIPhoto(tenantID, userID, mediaID string) (*ProductMediaAsset, error
 	if err != nil {
 		return nil, err
 	}
-	role := firstNonEmpty(strField(data, "media_role"), extraImageRole)
-	if role == mainImageRole {
-		if err := demoteMainToExtra(tenantID, code); err != nil {
-			return nil, err
-		}
-	}
+	role := aiSlotRole(strField(data, "media_role"))
 	version, err := nextMediaVersion(tenantID, code, role)
 	if err != nil {
 		return nil, err
 	}
+	data["media_role"] = role
 	data["version_no"] = version
 	data["ai_approved_by"] = userID
 	data["ai_approved_at"] = time.Now().UTC().Format(time.RFC3339)
 	if err := updateAIPhoto(tenantID, mediaID, "Active", data); err != nil {
 		return nil, err
 	}
-	LogAuditEvent(tenantID, userID, "AI_PHOTO", "APPROVED", fmt.Sprintf("%s %s as %s", code, strField(data, "ai_instruction"), role))
+	kind := strField(data, "ai_instruction")
+	LogAuditEvent(tenantID, userID, "AI_PHOTO", "APPROVED", fmt.Sprintf("%s %s as %s", code, kind, role))
+	retireOtherAIPhotos(tenantID, userID, code, kind, mediaID)
 	return &ProductMediaAsset{ID: mediaID, Item: code, MediaRole: role, FileType: strField(data, "file_type"), Checksum: strField(data, "checksum"),
-		VersionNo: version, Status: "Active", HasThumbnail: strField(data, "has_thumbnail") == "Yes", Tags: "AI"}, nil
+		VersionNo: version, Status: "Active", HasThumbnail: strField(data, "has_thumbnail") == "Yes", Tags: "AI", AIKind: kind}, nil
 }
 
 // RejectAIPhoto deletes a waiting AI photo's file from the drive. The record

@@ -11,13 +11,13 @@ Stage 135.5. Each front-end file, the screens the shell routes to it, and each A
 
 | Count | |
 |---|---|
-| Front-end files with screens or API calls | 162 |
+| Front-end files with screens or API calls | 163 |
 | Screens in the shell registry | 91 |
-| File-to-route actions | 1455 |
-| Registered `/api` routes | 1258 |
-| Routes no front-end file calls | 251 |
+| File-to-route actions | 1464 |
+| Registered `/api` routes | 1260 |
+| Routes no front-end file calls | 252 |
 | Calls matching no route | 5 |
-| Routes no test reaches | 146 |
+| Routes no test reaches | 144 |
 
 ## Screens and front-end files
 
@@ -54,7 +54,7 @@ Owners: Shared contract across M01–M30. Live inspection: not recorded.
 | ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
 | ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | GET | `/api/v1/grn-steps` | `handleGRNStepsInbox` | procurement | signed-in: procurement.default | every signed-in role | `GRNStepAllowed`, `ListGRNInbox` +1 | `engines/grn_inbox_stage148_49_test.go` +10 |
-| GET | `/api/v1/heals` | `handleListHeals` |  | signed-in: master.data-healer | every signed-in role | `ListHeals`, `IsSuperAdmin` | `internal/server/handlers_data_healer_test.go` +9 |
+| GET | `/api/v1/heals` | `handleListHeals` |  | signed-in: master.data-healer | every signed-in role | `ListHeals`, `IsSuperAdmin` | `internal/server/handlers_data_healer_test.go` +11 |
 | GET | `/api/v1/health` | `handleHealth` |  | public: health.default | anyone | - | `internal/server/pool_exhaustion_49105_test.go` |
 | GET | `/api/v1/images` | `handleListOwnerImages` |  | signed-in: images.default | every signed-in role | `ImageOwnerDoctype`, `ItemImagesOrDesign` +1 | `engines/image_drive_test.go` +1 |
 | POST | `/api/v1/images` | `handleUploadOwnerImage` |  | signed-in: images.default | every signed-in role | `ImageOwnerDoctype`, `SaveOwnerImage` | `engines/pim_ai_photo_attempts_test.go` +2 |
@@ -502,7 +502,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 
 ### `public/view-admin.js`
 
-Screens: Prefix Configurations (`#/view/prefix-configs`; help: Settings and configuration, verified 2026-11-16; A day as an administrator, verified 2026-11-24), Approval Rules (`#/view/approval-rules`; help: Security, Roles & Approvals, verified 2026-11-15; A day as an administrator, verified 2026-11-24), Dynamic Labels (`#/view/dynamic-labels`; help: Settings and configuration, verified 2026-11-16; A day as an administrator, verified 2026-11-24), Extension Hooks (`#/view/extension-hooks`; help: Settings and configuration, verified 2026-11-16; A day as an administrator, verified 2026-11-24), API access (`#/view/api-access`; help: Settings and configuration, verified 2026-11-16; Actions, reports and webhooks through the API, verified 2026-11-17; Authenticating against the public API, verified 2026-11-16; Reading and writing records through the API, verified 2026-11-16), Extension Hook Log (`#/view/extension-hook-log`; help: Settings and configuration, verified 2026-11-16; A day as an administrator, verified 2026-11-24), Integration Logs (`#/view/audit-logs`; help: Security, Roles & Approvals, verified 2026-11-15; A day as an administrator, verified 2026-11-24), Configuration (`#/view/configuration`; help: Your first sign-in, verified 2026-11-14; CRM & Loyalty, verified 2026-11-15; Finance & Tax, verified 2026-11-15; Product Information Management, verified 2026-12-03; Point of Sale, verified 2026-11-16; Procurement, verified 2026-12-03; Settings and configuration, verified 2026-11-16; Country codes and phone number rules, verified 2026-09-10; A day as an administrator, verified 2026-11-24), System Status (`#/view/system-status`; help: Backup & Restore, verified 2026-12-03; Incident Response & Alerting, verified 2026-12-03; Settings and configuration, verified 2026-11-16; A day as an administrator, verified 2026-11-24), Tenant Entitlements (`#/view/tenant-entitlements`; help: Control Panel and Data Console (platform operators), verified 2026-10-18; A day as an administrator, verified 2026-11-24), Tenant Usage (`#/view/tenant-usage`; help: Control Panel and Data Console (platform operators), verified 2026-10-18; A day as an administrator, verified 2026-11-24), Data Console (`#/view/platform-console`; help: Control Panel and Data Console (platform operators), verified 2026-10-18).  
+Screens: Prefix Configurations (`#/view/prefix-configs`; help: Settings and configuration, verified 2026-11-16; A day as an administrator, verified 2026-11-24), Approval Rules (`#/view/approval-rules`; help: Security, Roles & Approvals, verified 2026-11-15; A day as an administrator, verified 2026-11-24), Dynamic Labels (`#/view/dynamic-labels`; help: Settings and configuration, verified 2026-11-16; A day as an administrator, verified 2026-11-24), Extension Hooks (`#/view/extension-hooks`; help: Settings and configuration, verified 2026-11-16; A day as an administrator, verified 2026-11-24), API access (`#/view/api-access`; help: Settings and configuration, verified 2026-11-16; Actions, reports and webhooks through the API, verified 2026-12-11; Authenticating against the public API, verified 2026-11-16; Reading and writing records through the API, verified 2026-11-16), Extension Hook Log (`#/view/extension-hook-log`; help: Settings and configuration, verified 2026-11-16; A day as an administrator, verified 2026-11-24), Integration Logs (`#/view/audit-logs`; help: Security, Roles & Approvals, verified 2026-11-15; A day as an administrator, verified 2026-11-24), Configuration (`#/view/configuration`; help: Your first sign-in, verified 2026-11-14; CRM & Loyalty, verified 2026-11-15; Finance & Tax, verified 2026-11-15; Product Information Management, verified 2026-12-03; Point of Sale, verified 2026-11-16; Procurement, verified 2026-12-03; Settings and configuration, verified 2026-11-16; Country codes and phone number rules, verified 2026-09-10; A day as an administrator, verified 2026-11-24), System Status (`#/view/system-status`; help: Backup & Restore, verified 2026-12-03; Incident Response & Alerting, verified 2026-12-03; Settings and configuration, verified 2026-11-16; A day as an administrator, verified 2026-11-24), Tenant Entitlements (`#/view/tenant-entitlements`; help: Control Panel and Data Console (platform operators), verified 2026-10-18; A day as an administrator, verified 2026-11-24), Tenant Usage (`#/view/tenant-usage`; help: Control Panel and Data Console (platform operators), verified 2026-10-18; A day as an administrator, verified 2026-11-24), Data Console (`#/view/platform-console`; help: Control Panel and Data Console (platform operators), verified 2026-10-18).  
 Owners: M01, M30. Live inspection: not recorded.
 
 | Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
@@ -920,9 +920,9 @@ Owners: not in the plan's table. Live inspection: not recorded.
 |---|---|---|---|---|---|---|---|
 | POST | `/api/v1/heals/past-names/apply` | `handlePastRenameApply` |  | admin: master.data-healer | Super Admin, Admin | `PastRenameApply` | `internal/server/handlers_data_healer_test.go` +1 |
 | POST | `/api/v1/heals/past-names/preview` | `handlePastRenamePreview` |  | admin: master.data-healer | Super Admin, Admin | `PastRenamePreviewFor` | `internal/server/handlers_data_healer_test.go` +1 |
-| GET | `/api/v1/heals/{id}/records` | `handleHealRecords` |  | signed-in: master.data-healer | every signed-in role | `HealRecords` | `internal/server/handlers_data_healer_test.go` +8 |
-| POST | `/api/v1/heals/{id}/run` | `handleRunHeal` |  | signed-in: master.data-healer | every signed-in role | `RunHeal` | `internal/server/handlers_data_healer_test.go` +8 |
-| GET | `/api/v1/heals` | `handleListHeals` |  | signed-in: master.data-healer | every signed-in role | `ListHeals`, `IsSuperAdmin` | `internal/server/handlers_data_healer_test.go` +9 |
+| GET | `/api/v1/heals/{id}/records` | `handleHealRecords` |  | signed-in: master.data-healer | every signed-in role | `HealRecords` | `internal/server/handlers_data_healer_test.go` +10 |
+| POST | `/api/v1/heals/{id}/run` | `handleRunHeal` |  | signed-in: master.data-healer | every signed-in role | `RunHeal` | `internal/server/handlers_data_healer_test.go` +10 |
+| GET | `/api/v1/heals` | `handleListHeals` |  | signed-in: master.data-healer | every signed-in role | `ListHeals`, `IsSuperAdmin` | `internal/server/handlers_data_healer_test.go` +11 |
 
 ### `public/view-data-quality.js`
 
@@ -1224,10 +1224,10 @@ Owners: M14, M27. Live inspection: not recorded.
 | POST | `/api/v1/admin/image-drive` | `handleSaveImageDrive` |  | admin: admin.image_drive | Super Admin, Admin | `SaveImageDrive` | `engines/image_drive_copy_test.go` +4 |
 | GET | `/api/v1/images/drop` | `handleGetDropImages` |  | signed-in: images.default | every signed-in role | `ImageStorage` | **none** |
 | POST | `/api/v1/images/drop` | `handleDropImage` |  | signed-in: images.default | every signed-in role | `MatchCatalogImage`, `SaveOwnerImage` | `engines/owner_images_test.go` +3 |
-| POST | `/api/v1/images/main` | `handleOwnerImageAction` |  | signed-in: images.default | every signed-in role | `MediaOwner`, `SetMainImage` +1 | **none** |
-| POST | `/api/v1/images/remove` | `handleOwnerImageAction` |  | signed-in: images.default | every signed-in role | `MediaOwner`, `SetMainImage` +1 | **none** |
-| GET | `/api/v1/images/{id}/file` | `handleImageFile` |  | signed-in: images.default | every signed-in role | `ReadMediaFile` | `engines/image_drive_copy_test.go` +3 |
-| GET | `/api/v1/images/{id}/thumbnail` | `handleImageThumbnail` |  | signed-in: images.default | every signed-in role | `ReadMediaThumbnail`, `ReadMediaFile` | `engines/image_drive_copy_test.go` +3 |
+| POST | `/api/v1/images/main` | `handleOwnerImageAction` |  | signed-in: images.default | every signed-in role | `MediaOwner`, `SetMainImage` +1 | `engines/pim_ai_photos_test.go` |
+| POST | `/api/v1/images/remove` | `handleOwnerImageAction` |  | signed-in: images.default | every signed-in role | `MediaOwner`, `SetMainImage` +1 | `engines/pim_ai_photos_test.go` |
+| GET | `/api/v1/images/{id}/file` | `handleImageFile` |  | signed-in: images.default | every signed-in role | `ReadMediaFile` | `engines/image_drive_copy_test.go` +4 |
+| GET | `/api/v1/images/{id}/thumbnail` | `handleImageThumbnail` |  | signed-in: images.default | every signed-in role | `ReadMediaThumbnail`, `ReadMediaFile` | `engines/image_drive_copy_test.go` +4 |
 | GET | `/api/v1/images` | `handleListOwnerImages` |  | signed-in: images.default | every signed-in role | `ImageOwnerDoctype`, `ItemImagesOrDesign` +1 | `engines/image_drive_test.go` +1 |
 | POST | `/api/v1/images` | `handleUploadOwnerImage` |  | signed-in: images.default | every signed-in role | `ImageOwnerDoctype`, `SaveOwnerImage` | `engines/pim_ai_photo_attempts_test.go` +2 |
 | GET | `/api/v1/procurement/purchase-order/{id}/images` | `handleGetPOImages` | procurement | signed-in: procurement.default | every signed-in role | `GetPOImages` | `engines/image_drive_test.go` |
@@ -1268,7 +1268,7 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | GET | `/api/v1/data-quality` | `handleListDataQuality` |  | signed-in: master.data-quality | every signed-in role | `ListDataQualityIssues` | `engines/data_quality_queue_test.go` |
 | GET | `/api/v1/doc-find` | `handleDocFind` |  | signed-in: doc.default | every signed-in role | - | `internal/server/doc_find_test.go` +1 |
 | GET | `/api/v1/grn-steps` | `handleGRNStepsInbox` | procurement | signed-in: procurement.default | every signed-in role | `GRNStepAllowed`, `ListGRNInbox` +1 | `engines/grn_inbox_stage148_49_test.go` +10 |
-| GET | `/api/v1/heals` | `handleListHeals` |  | signed-in: master.data-healer | every signed-in role | `ListHeals`, `IsSuperAdmin` | `internal/server/handlers_data_healer_test.go` +9 |
+| GET | `/api/v1/heals` | `handleListHeals` |  | signed-in: master.data-healer | every signed-in role | `ListHeals`, `IsSuperAdmin` | `internal/server/handlers_data_healer_test.go` +11 |
 | GET | `/api/v1/health` | `handleHealth` |  | public: health.default | anyone | - | `internal/server/pool_exhaustion_49105_test.go` |
 | GET | `/api/v1/images` | `handleListOwnerImages` |  | signed-in: images.default | every signed-in role | `ImageOwnerDoctype`, `ItemImagesOrDesign` +1 | `engines/image_drive_test.go` +1 |
 | POST | `/api/v1/images` | `handleUploadOwnerImage` |  | signed-in: images.default | every signed-in role | `ImageOwnerDoctype`, `SaveOwnerImage` | `engines/pim_ai_photo_attempts_test.go` +2 |
@@ -1724,10 +1724,10 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | GET | `/api/v1/admin/ai-photos` | `handleGetAIPhotos` | pim | admin: admin.ai_photos | Super Admin, Admin | `GetAIPhotos` | `internal/server/handlers_pim_ai_photos_test.go` +1 |
 | POST | `/api/v1/admin/ai-photos` | `handleSaveAIPhotos` | pim | admin: admin.ai_photos | Super Admin, Admin | `SaveAIPhotos` | `internal/server/handlers_pim_ai_photos_test.go` +3 |
 | POST | `/api/v1/pim/ai-photos/drafts/{id}/approve` | `handleApproveAIPhoto` | pim | signed-in: images.default | every signed-in role | `AIPhotoDraftOwner`, `ApproveAIPhoto` | `internal/server/handlers_pim_ai_photos_test.go` +1 |
-| GET | `/api/v1/pim/ai-photos/drafts/{id}/file` | `handleAIPhotoDraftFile` | pim | signed-in: images.default | every signed-in role | `AIPhotoDraftOwner`, `ReadAIPhotoDraft` | `engines/pim_ai_photo_cutout_test.go` +1 |
+| GET | `/api/v1/pim/ai-photos/drafts/{id}/file` | `handleAIPhotoDraftFile` | pim | signed-in: images.default | every signed-in role | `AIPhotoDraftOwner`, `ReadAIPhotoDraft` | `engines/pim_ai_photos_test.go` |
 | POST | `/api/v1/pim/ai-photos/drafts/{id}/reject` | `handleRejectAIPhoto` | pim | signed-in: images.default | every signed-in role | `AIPhotoDraftOwner`, `RejectAIPhoto` | `internal/server/handlers_pim_ai_photos_test.go` +1 |
-| GET | `/api/v1/pim/ai-photos/drafts/{id}/thumbnail` | `handleAIPhotoDraftFile` | pim | signed-in: images.default | every signed-in role | `AIPhotoDraftOwner`, `ReadAIPhotoDraft` | `engines/pim_ai_photo_cutout_test.go` +1 |
-| GET | `/api/v1/pim/ai-photos/drafts` | `handleListAIPhotoDrafts` | pim | signed-in: images.default | every signed-in role | `ListAIPhotoDrafts` | `internal/server/handlers_pim_ai_photos_test.go` +2 |
+| GET | `/api/v1/pim/ai-photos/drafts/{id}/thumbnail` | `handleAIPhotoDraftFile` | pim | signed-in: images.default | every signed-in role | `AIPhotoDraftOwner`, `ReadAIPhotoDraft` | `engines/pim_ai_photos_test.go` |
+| GET | `/api/v1/pim/ai-photos/drafts` | `handleListAIPhotoDrafts` | pim | signed-in: images.default | every signed-in role | `ListAIPhotoDrafts` | `internal/server/handlers_pim_ai_photos_test.go` +1 |
 | GET | `/api/v1/pim/ai-photos/runs/{id}` | `handleAIPhotoRun` | pim | signed-in: pim.default | every signed-in role | `AIPhotoRun` | **none** |
 | POST | `/api/v1/pim/ai-photos/runs` | `handleStartAIPhotoRun` | pim | signed-in: images.default | every signed-in role | `ImageOwnerDoctype`, `StartAIPhotoRun` | `internal/server/handlers_pim_ai_photos_test.go` +1 |
 | GET | `/api/v1/pim/ai-photos/status` | `handleAIPhotoStatus` | pim | signed-in: pim.default | every signed-in role | `AIPhotoBalanceFor`, `GetAIPhotoStatus` | `engines/pim_ai_photo_attempts_test.go` +1 |
@@ -1772,6 +1772,21 @@ Owners: not in the plan's table. Live inspection: not recorded.
 | ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
 | POST | `/api/v1/pim/items/merge` | `handlePIMItemMerge` | pim | signed-in: pim.default | every signed-in role | `MayMergeItems`, `PreviewItemMerge` +1 | `engines/pim_item_merge_test.go` |
 | GET | `/api/v1/pim/live-on/{itemCode}` | `handlePIMLiveOn` | pim | signed-in: pim.default | every signed-in role | `ItemLiveOn` | `engines/pim_slices_test.go` |
+
+### `public/view-pim-products.js`
+
+Owners: not in the plan's table. Live inspection: not recorded.
+
+| Method | Route | Handler | Gate | Capability | Roles | Command | Tests |
+|---|---|---|---|---|---|---|---|
+| POST | `/api/v1/approval/submit` | `handleSubmitApproval` |  | signed-in: approval.default | every signed-in role | `SupplierCodeForUser`, `LoadAttachmentParents` +2 | `internal/server/dast_workflow_abuse_test.go` +39 |
+| GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
+| ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
+| ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
+| GET | `/api/v1/pim/completeness/{itemCode}` | `handlePIMCompleteness` | pim | signed-in: pim.default | every signed-in role | `CalculateCompleteness`, `CheckPublishReadiness` | `engines/pim_category_rules_test.go` +4 |
+| GET | `/api/v1/pim/content-assist/{itemCode}` | `handlePIMContentAssist` | pim | signed-in: pim.default | every signed-in role | `GenerateContentSuggestion` | `engines/pim_content_assist_test.go` |
+| GET | `/api/v1/pim/products` | `handleListPIMProducts` | pim | signed-in: pim.default | every signed-in role | `ListPIMProducts` | `engines/pim_products_test.go` |
+| POST | `/api/v1/pim/publish` | `handlePIMPublish` | pim | signed-in: pim.default | every signed-in role | `QueuePublish`, `GetPublishJobStatus` | **none** |
 
 ### `public/view-pim-range.js`
 
@@ -1847,11 +1862,12 @@ Owners: M14, M27. Live inspection: not recorded.
 | GET | `/api/v1/pim/media/search` | `handlePIMMediaSearch` | pim | signed-in: pim.default | every signed-in role | `SearchMedia` | `engines/pim_dam_test.go` |
 | POST | `/api/v1/pim/media/upload` | `handlePIMMediaUpload` | pim | signed-in: pim.default | every signed-in role | `SaveMediaFile` | `engines/dependency_failure_test.go` +3 |
 | POST | `/api/v1/pim/media/{id}/deactivate` | `handlePIMMediaDeactivate` | pim | signed-in: pim.default | every signed-in role | `DeactivateMedia` | **none** |
-| GET | `/api/v1/pim/media/{id}/file` | `handlePIMMediaFile` | pim | signed-in: pim.default | every signed-in role | `ReadMediaFile` | `engines/image_drive_copy_test.go` +3 |
+| GET | `/api/v1/pim/media/{id}/file` | `handlePIMMediaFile` | pim | signed-in: pim.default | every signed-in role | `ReadMediaFile` | `engines/image_drive_copy_test.go` +4 |
 | POST | `/api/v1/pim/media/{id}/metadata` | `handlePIMMediaUpdateMetadata` | pim | signed-in: pim.default | every signed-in role | `UpdateMediaMetadata` | `engines/pim_dam_test.go` |
 | GET | `/api/v1/pim/media/{id}/thumbnail` | `handlePIMMediaThumbnail` | pim | signed-in: pim.default | every signed-in role | `ReadMediaThumbnail` | `engines/image_drive_copy_test.go` +2 |
 | GET | `/api/v1/pim/media/{id}/transform/{preset}` | `handlePIMMediaTransform` | pim | signed-in: pim.default | every signed-in role | `ReadMediaTransform` | `engines/image_drive_test.go` +1 |
-| GET | `/api/v1/pim/media` | `handlePIMMediaList` | pim | signed-in: pim.default | every signed-in role | `ListMediaForItem` | `engines/pim_ai_photos_test.go` |
+| GET | `/api/v1/pim/media` | `handlePIMMediaList` | pim | signed-in: pim.default | every signed-in role | `ListMediaForItem` | `engines/pim_ai_photo_cutout_test.go` +1 |
+| GET | `/api/v1/pim/products` | `handleListPIMProducts` | pim | signed-in: pim.default | every signed-in role | `ListPIMProducts` | `engines/pim_products_test.go` |
 | GET | `/api/v1/pim/publish-log` | `handlePIMPublishLog` | pim | signed-in: pim.default | every signed-in role | `ListPublishLogForItem` | **none** |
 | GET | `/api/v1/pim/publish-preview` | `handlePIMPublishPreview` | pim | signed-in: pim.default | every signed-in role | `PreviewChannelDiff`, `CheckChannelListing` | `engines/connector_amazon_listing_test.go` |
 | POST | `/api/v1/pim/publish` | `handlePIMPublish` | pim | signed-in: pim.default | every signed-in role | `QueuePublish`, `GetPublishJobStatus` | **none** |
@@ -1913,8 +1929,8 @@ Owners: M05, M06, M19. Live inspection: not recorded.
 | GET | `/api/v1/doc/{doctype}/meta` | `handleGetDocTypeMeta` |  | signed-in: doc.default | every signed-in role | `GetDocTypeMeta`, `FilterFieldMetaForRole` +3 | `internal/server/action_only_status_test.go` +51 |
 | ANY | `/api/v1/doc/{doctype}/{id}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +226 |
 | ANY | `/api/v1/doc/{doctype}` | `handleGenericDoc` |  | signed-in: doc.default | every signed-in role | `SupplierCodeForUser`, `ModuleForDoctype` +110 | `internal/server/action_only_status_test.go` +228 |
-| GET | `/api/v1/images/{id}/file` | `handleImageFile` |  | signed-in: images.default | every signed-in role | `ReadMediaFile` | `engines/image_drive_copy_test.go` +3 |
-| GET | `/api/v1/images/{id}/thumbnail` | `handleImageThumbnail` |  | signed-in: images.default | every signed-in role | `ReadMediaThumbnail`, `ReadMediaFile` | `engines/image_drive_copy_test.go` +3 |
+| GET | `/api/v1/images/{id}/file` | `handleImageFile` |  | signed-in: images.default | every signed-in role | `ReadMediaFile` | `engines/image_drive_copy_test.go` +4 |
+| GET | `/api/v1/images/{id}/thumbnail` | `handleImageThumbnail` |  | signed-in: images.default | every signed-in role | `ReadMediaThumbnail`, `ReadMediaFile` | `engines/image_drive_copy_test.go` +4 |
 | GET | `/api/v1/images` | `handleListOwnerImages` |  | signed-in: images.default | every signed-in role | `ImageOwnerDoctype`, `ItemImagesOrDesign` +1 | `engines/image_drive_test.go` +1 |
 | POST | `/api/v1/images` | `handleUploadOwnerImage` |  | signed-in: images.default | every signed-in role | `ImageOwnerDoctype`, `SaveOwnerImage` | `engines/pim_ai_photo_attempts_test.go` +2 |
 | POST | `/api/v1/pos/bills/{id}/cancel` | `handleCancelPOSBill` | oms | signed-in: pos.default | every signed-in role | `CancelPOSBillBy` | `engines/pos_bill_cancel_test.go` |
@@ -2954,6 +2970,7 @@ Integration, device, webhook or customer-link routes, calls built in a way the s
 | POST | `/api/v1/pim/market-harvest/reparse` | `handlePIMMarketHarvestReparse` | pim | signed-in: pim.default | every signed-in role | `ReparseMyntraHarvest` | `engines/pim_market_harvest_test.go` |
 | POST | `/api/v1/pim/market-harvest/runs` | `handlePIMMarketHarvestRun` | pim | signed-in: pim.default | every signed-in role | `EnqueueMyntraHarvest` | `engines/pim_market_harvest_test.go` |
 | GET | `/api/v1/pim/media/transform-presets` | `handlePIMMediaTransformPresets` | pim | signed-in: pim.default | every signed-in role | `ListPIMMediaTransformPresets` | **none** |
+| GET | `/api/v1/pim/products/{design}` | `handleGetPIMProduct` | pim | signed-in: pim.default | every signed-in role | `GetPIMProduct` | `engines/pim_products_test.go` |
 | GET | `/api/v1/pim/publish/{jobID}` | `handlePIMPublishJobStatus` | pim | signed-in: pim.default | every signed-in role | `GetPublishJobStatus` | **none** |
 | POST | `/api/v1/pim/workflow-runs/bulk` | `handlePIMWorkflowRunBulk` | pim | signed-in: pim.default | every signed-in role | `BulkPIMWorkflowRunAction` | **none** |
 | POST | `/api/v1/pinelabs/reconcile` | `handlePineLabsReconcile` |  | signed-in: pinelabs.default | every signed-in role | `ReconcilePineLabsTransactions` | `engines/bld031_provider_extension_contract_test.go` |

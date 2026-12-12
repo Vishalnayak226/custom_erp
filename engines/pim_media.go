@@ -67,6 +67,7 @@ type ProductMediaAsset struct {
 	ExpiryDate   string `json:"expiry_date,omitempty"`
 	HasThumbnail bool   `json:"has_thumbnail,omitempty"`
 	Tags         string `json:"tags,omitempty"`
+	AIKind       string `json:"ai_kind,omitempty"` // 499.1: the AI photo kind whose slot this fills; "" for a real photo
 }
 
 // generateThumbnail decodes a jpg/png upload and produces a nearest-
@@ -570,7 +571,8 @@ func ListMediaForItem(tenantID, itemCode string) ([]ProductMediaAsset, error) {
 	}
 	rows, err := db.DB.Query(fmt.Sprintf(`
 		SELECT id, COALESCE(data->>'media_role', ''), COALESCE(data->>'file_type', ''), COALESCE(data->>'checksum', ''), status,
-			COALESCE(NULLIF(data->>'version_no', '')::int, 1), COALESCE(data->>'alt_text', ''), COALESCE(data->>'expiry_date', ''), COALESCE(data->>'has_thumbnail', '') = 'Yes'
+			COALESCE(NULLIF(data->>'version_no', '')::int, 1), COALESCE(data->>'alt_text', ''), COALESCE(data->>'expiry_date', ''), COALESCE(data->>'has_thumbnail', '') = 'Yes',
+			CASE WHEN data->>'ai_generated' = 'Yes' THEN COALESCE(data->>'ai_instruction', '') ELSE '' END
 		FROM %s.documents
 		WHERE doctype = 'ProductMedia' AND data->>'item' = $1 AND status = 'Active' AND deleted_at IS NULL
 		ORDER BY id`, schema), itemCode)
@@ -582,7 +584,7 @@ func ListMediaForItem(tenantID, itemCode string) ([]ProductMediaAsset, error) {
 	var out []ProductMediaAsset
 	for rows.Next() {
 		var m ProductMediaAsset
-		if err := rows.Scan(&m.ID, &m.MediaRole, &m.FileType, &m.Checksum, &m.Status, &m.VersionNo, &m.AltText, &m.ExpiryDate, &m.HasThumbnail); err != nil {
+		if err := rows.Scan(&m.ID, &m.MediaRole, &m.FileType, &m.Checksum, &m.Status, &m.VersionNo, &m.AltText, &m.ExpiryDate, &m.HasThumbnail, &m.AIKind); err != nil {
 			return nil, err
 		}
 		m.Item = itemCode

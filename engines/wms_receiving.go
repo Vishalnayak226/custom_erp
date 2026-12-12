@@ -439,6 +439,7 @@ func postGRNReceiptPartTx(tx *sql.Tx, tenantID, schema, locationCode string, ite
 	}
 	after := func() {
 		emitGRNPutawayTasks(tenantID, locationCode, grnID, userID, acceptedItems) // 146.3.3, only with wms.work_queue on
+		addPIMProductsFromReceipt(tenantID, grnID, userID, acceptedItems)         // 500.3: logged, never undoes the receipt
 		if len(qcSplits) > 0 {
 			LogAuditEvent(tenantID, userID, "WMS_GRN_QC_SPLIT", "SUCCESS",
 				fmt.Sprintf("Routed QC-sampled receipt qty to qc_hold/damaged buckets at %s for %d line(s)", locationCode, len(qcSplits)))

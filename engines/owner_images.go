@@ -117,8 +117,9 @@ func SaveOwnerImage(tenantID, ownerDoctype, code, userID string, fileBytes []byt
 		return nil, err
 	}
 	sum := checksumOf(fileBytes)
-	hasMain := false
+	hasMain, firstReal := false, true
 	for _, m := range existing {
+		firstReal = firstReal && m.AIKind != "" // 499.1: AI photos in their slots are not real photos
 		if m.Checksum == sum {
 			if asMain && m.MediaRole != mainImageRole {
 				if err := SetMainImage(tenantID, m.ID); err != nil {
@@ -138,7 +139,7 @@ func SaveOwnerImage(tenantID, ownerDoctype, code, userID string, fileBytes []byt
 		}
 	}
 	saved, err := saveOwnedMediaFile(tenantID, ownerDoctype, fileBytes, filename, code, role, userID, "", "")
-	if err == nil && len(existing) == 0 {
+	if err == nil && firstReal {
 		queueAIPhotosOnFirstUpload(tenantID, userID, ownerDoctype, code) // ask 413: only when its auto switch is on
 	}
 	return saved, err
@@ -195,6 +196,13 @@ func MediaOwner(tenantID, mediaID string) (doctype, code string, err error) {
 // SetMainImage makes an image its owner's main one; the old main stays as an
 // extra image.
 func SetMainImage(tenantID, mediaID string) error {
+	data, err := activeMediaRecord(tenantID, mediaID)
+	if err != nil {
+		return err
+	}
+	if strField(data, "ai_generated") == "Yes" { // 499.1: an AI photo stays in its own slot
+		return &ValidationError{Code: "PIM-9410", Message: "an AI photo stays in its own slot - the main image is a real photo"}
+	}
 	_, code, err := MediaOwner(tenantID, mediaID)
 	if err != nil {
 		return err
@@ -206,24 +214,35 @@ func SetMainImage(tenantID, mediaID string) error {
 }
 
 // RemoveOwnerImage takes an image off its design or item (marked Inactive,
-// never deleted - DeactivateMedia). Removing the main image makes the next
-// one the main.
+// never deleted - DeactivateMedia). An AI photo's file also leaves the drive
+// (499.2: Remove deletes it; the record keeps the spend). Removing the main
+// image makes the next real photo the main - never an AI photo (499.1).
 func RemoveOwnerImage(tenantID, mediaID string) error {
 	data, err := activeMediaRecord(tenantID, mediaID)
 	if err != nil {
 		return err
 	}
-	if err := DeactivateMedia(tenantID, mediaID); err != nil {
+	if strField(data, "ai_generated") == "Yes" {
+		err = retireAIPhoto(tenantID, mediaID)
+	} else {
+		err = DeactivateMedia(tenantID, mediaID)
+	}
+	if err != nil {
 		return err
 	}
 	if strField(data, "media_role") != mainImageRole {
 		return nil
 	}
 	rest, err := ListOwnerImages(tenantID, strField(data, "item"))
-	if err != nil || len(rest) == 0 {
+	if err != nil {
 		return err
 	}
-	return setMediaRole(tenantID, rest[0].ID, mainImageRole)
+	for _, m := range rest {
+		if m.AIKind == "" {
+			return setMediaRole(tenantID, m.ID, mainImageRole)
+		}
+	}
+	return nil
 }
 
 // --- the PO's Images page ---------------------------------------------------

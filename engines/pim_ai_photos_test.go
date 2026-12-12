@@ -172,7 +172,29 @@ func TestAIPhotosMakeApproveReject(t *testing.T) {
 		t.Fatalf("status when off: %+v %v", st, err)
 	}
 
-	on := AIPhotoSettings{Enabled: true, APIKey: "sk-or-good", ManagementKey: "mk-good", Model: aiTestModel}
+	// 499.3: the shipped set is the jewellery wording, White background (made
+	// on a first photo) and Model on, the rest waiting to be ticked; 499.1: no
+	// kind is ever the Main Image.
+	for _, i := range aiPhotoStandardInstructions() {
+		wantOn := i.Key == "white" || i.Key == "model"
+		if i.On != wantOn || i.Auto != (i.Key == "white") || i.Role == mainImageRole || i.Folder == "" {
+			t.Fatalf("standard instruction %s: %+v", i.Key, i)
+		}
+	}
+	if !strings.Contains(aiPhotoStandardRule, "Reproduce the jewellery") || !strings.Contains(aiPhotoStandardRule, "leave out hands") {
+		t.Fatalf("standard rule: %s", aiPhotoStandardRule)
+	}
+	if ins, err := tidyAIPhotoInstructions([]AIPhotoInstruction{{Key: "white", Name: "White", Prompt: "A white background photo", Role: mainImageRole, Folder: "White"}}); err != nil || ins[0].Role != extraImageRole {
+		t.Fatalf("a Main Image kind saved before 499.1 is filed as Gallery: %+v %v", ins, err)
+	}
+	allOn := func() []AIPhotoInstruction {
+		ins := aiPhotoStandardInstructions()
+		for i := range ins {
+			ins[i].On = true
+		}
+		return ins
+	}
+	on := AIPhotoSettings{Enabled: true, APIKey: "sk-or-good", ManagementKey: "mk-good", Model: aiTestModel, Instructions: allOn()}
 	// Switching on needs the image drive.
 	_, err = SaveAIPhotos(ctx, "default", on)
 	wantAIPhotoCode(t, "drive off", err, "PIM-9403")
@@ -197,7 +219,7 @@ func TestAIPhotosMakeApproveReject(t *testing.T) {
 	_, err = SaveAIPhotos(ctx, "default", bad)
 	wantAIPhotoCode(t, "refused management key", err, "PIM-9405")
 	bad = on
-	bad.Instructions = aiPhotoStandardInstructions()
+	bad.Instructions = allOn()
 	bad.Instructions[1].Folder = ""
 	_, err = SaveAIPhotos(ctx, "default", bad)
 	wantAIPhotoCode(t, "no folder", err, "PIM-9401")
@@ -243,7 +265,9 @@ func TestAIPhotosMakeApproveReject(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// One run, two kinds: each lands in its own folder as a Draft.
+	// One run, two kinds: each lands in its own folder and goes straight into
+	// its own slot on the item (499.1, 499.2) - no draft, and the real photo
+	// stays the main.
 	p := aiPhotoRunPayload{TenantID: "default", Owners: []AIPhotoRunOwner{{Doctype: "Item", Code: item}}, Instructions: []string{"white", "creative"}}
 	res, err := runAIPhotos(ctx, p, "AIP413-JOB1", "system", nil)
 	if err != nil || res.Made != 2 || res.Failed != 0 || res.Stopped != "" {
@@ -255,7 +279,7 @@ func TestAIPhotosMakeApproveReject(t *testing.T) {
 		}
 	}
 	if portal.last["model"] != aiTestModel || portal.last["resolution"] != "1K" || portal.last["aspect_ratio"] != "1:1" ||
-		!strings.Contains(fmt.Sprint(portal.last["prompt"]), "Keep the product exactly") ||
+		!strings.Contains(fmt.Sprint(portal.last["prompt"]), "Reproduce the jewellery") ||
 		!strings.Contains(fmt.Sprint(portal.last["input_references"]), "data:image/jpeg;base64,") {
 		t.Fatalf("the portal was not sent the model, size, rule and reference photo: %v", portal.last)
 	}
@@ -265,99 +289,117 @@ func TestAIPhotosMakeApproveReject(t *testing.T) {
 		t.Fatalf("rerun of the same job: %+v %v", res, err)
 	}
 
-	drafts, err := ListAIPhotoDrafts("default", item, 0)
-	if err != nil || len(drafts) != 2 {
-		t.Fatalf("drafts: %+v %v", drafts, err)
+	if drafts, err := ListAIPhotoDrafts("default", item, 0); err != nil || len(drafts) != 0 {
+		t.Fatalf("a made photo must not wait as a draft: %+v %v", drafts, err)
 	}
-	var white, creative AIPhotoDraft
-	for _, d := range drafts {
-		switch d.Instruction {
-		case "white":
-			white = d
-		case "creative":
-			creative = d
+	// slots is the item's Active photos by slot: an AI kind, or real:<role>.
+	slots := func() map[string]ProductMediaAsset {
+		t.Helper()
+		list, err := ListMediaForItem("default", item)
+		if err != nil {
+			t.Fatal(err)
 		}
+		out := map[string]ProductMediaAsset{}
+		for _, m := range list {
+			key := m.AIKind
+			if key == "" {
+				key = "real:" + m.MediaRole
+			}
+			if _, dup := out[key]; dup {
+				t.Fatalf("two photos in slot %s: %+v", key, list)
+			}
+			out[key] = m
+		}
+		return out
 	}
-	if white.MediaRole != mainImageRole || creative.MediaRole != "Lifestyle" || white.CostUSD != 0.039 || white.Model != aiTestModel || !white.HasThumbnail {
-		t.Fatalf("draft details: %+v / %+v", white, creative)
+	mainKey := "real:" + mainImageRole
+	s := slots()
+	white, creative := s["white"], s["creative"]
+	if len(s) != 3 || s[mainKey].ID == "" || white.MediaRole != extraImageRole || creative.MediaRole != "Lifestyle" || white.Status != "Active" || !white.HasThumbnail {
+		t.Fatalf("slots after the run: %+v", s)
 	}
-	if list, _ := ListMediaForItem("default", item); len(list) != 1 || list[0].MediaRole != mainImageRole {
-		t.Fatalf("a draft must not show among the item's photos: %+v", list)
+	var cost float64
+	var model string
+	_ = db.DB.QueryRow("SELECT (data->>'ai_cost_usd')::float8, data->>'ai_model' FROM "+schema+".documents WHERE id = $1", white.ID).Scan(&cost, &model)
+	if cost != 0.039 || model != aiTestModel {
+		t.Fatalf("the photo's cost and model: %v %q", cost, model)
 	}
-	if b, _, err := ReadAIPhotoDraft("default", white.ID, false); err != nil || !bytes.Equal(b, made) {
-		t.Fatalf("read the draft: %v", err)
-	}
-	if b, ft, err := ReadAIPhotoDraft("default", white.ID, true); err != nil || len(b) == 0 || ft != "image/jpeg" {
-		t.Fatalf("read the draft's thumbnail: %v", err)
+	if b, _, _, err := ReadMediaFile("default", white.ID); err != nil || !bytes.Equal(b, made) {
+		t.Fatalf("read the made photo: %v", err)
 	}
 
-	// Another client sees nothing of these drafts: not listed, not read, not
-	// approved, not rejected - and its own AI photos stay off.
+	// Another client sees nothing of these photos, cannot remove them, and its
+	// own AI photos stay off.
 	otherTenant, otherSchema := uniqueLifecycleTenant(t)
 	defer dropLifecycleTenant(otherTenant, otherSchema)
 	if _, err := ProvisionTenantSchema(otherTenant, otherSchema, "0.1.0-test"); err != nil {
 		t.Fatalf("ProvisionTenantSchema: %v", err)
 	}
-	if list, err := ListAIPhotoDrafts(otherTenant, "", 0); err != nil || len(list) != 0 {
-		t.Fatalf("another client listed these drafts: %+v %v", list, err)
+	if list, err := ListMediaForItem(otherTenant, item); err != nil || len(list) != 0 {
+		t.Fatalf("another client listed these photos: %+v %v", list, err)
 	}
-	_, _, err = ReadAIPhotoDraft(otherTenant, white.ID, false)
-	wantAIPhotoCode(t, "another client reads a draft", err, "GLOBAL-0004")
-	_, err = ApproveAIPhoto(otherTenant, "system", white.ID)
-	wantAIPhotoCode(t, "another client approves a draft", err, "GLOBAL-0004")
-	wantAIPhotoCode(t, "another client rejects a draft", RejectAIPhoto(otherTenant, "system", creative.ID), "GLOBAL-0004")
+	if _, _, _, err := ReadMediaFile(otherTenant, white.ID); err == nil {
+		t.Fatal("another client read an AI photo")
+	}
+	if err := RemoveOwnerImage(otherTenant, white.ID); err == nil {
+		t.Fatal("another client removed an AI photo")
+	}
 	if st, err := GetAIPhotoStatus(ctx, otherTenant, false); err != nil || st.Enabled {
 		t.Fatalf("another client's AI photos must stay off: %+v %v", st, err)
 	}
-	if again, _ := ListAIPhotoDrafts("default", item, 0); len(again) != 2 {
-		t.Fatalf("the drafts must be untouched after another client's tries: %+v", again)
+	if again := slots(); len(again) != 3 || again["white"].ID != white.ID {
+		t.Fatalf("the photos must be untouched after another client's tries: %+v", again)
 	}
 
-	// Approve a white-background photo: it becomes the main photo and the old
-	// main stays as an extra.
-	got, err := ApproveAIPhoto("default", "system", white.ID)
-	if err != nil || got.MediaRole != mainImageRole || got.Status != "Active" {
-		t.Fatalf("approve: %+v %v", got, err)
-	}
-	list, _ := ListMediaForItem("default", item)
-	mains, extras := 0, 0
-	for _, m := range list {
-		switch {
-		case m.MediaRole == mainImageRole && m.ID == white.ID:
-			mains++
-		case m.MediaRole == mainImageRole:
-			t.Fatalf("two main photos after approve: %+v", list)
-		case m.MediaRole == extraImageRole:
-			extras++
-		}
-	}
-	if mains != 1 || extras != 1 {
-		t.Fatalf("want the AI photo main and the old main an extra: %+v", list)
-	}
-	_, err = ApproveAIPhoto("default", "system", white.ID)
-	wantAIPhotoCode(t, "approve twice", err, "PIM-9408")
+	// An AI photo is never made the main image (499.1).
+	wantAIPhotoCode(t, "AI photo as main", SetMainImage("default", white.ID), "PIM-9410")
 
-	// Reject: the file leaves the drive, the record stays (its cost is counted).
-	if err := RejectAIPhoto("default", "system", creative.ID); err != nil {
-		t.Fatalf("reject: %v", err)
+	// Making a kind again replaces its photo: the old file leaves the drive,
+	// its record stays Inactive (its cost is counted).
+	made2 := tinyTestJPEG(t, 66, 64)
+	portal.mu.Lock()
+	portal.img = made2
+	portal.mu.Unlock()
+	if res, err := runAIPhotos(ctx, aiPhotoRunPayload{TenantID: "default", Owners: p.Owners, Instructions: []string{"white"}}, "AIP413-JOB1B", "system", nil); err != nil || res.Made != 1 {
+		t.Fatalf("make white again: %+v %v", res, err)
+	}
+	s = slots()
+	if len(s) != 3 || s["white"].ID == white.ID || s[mainKey].ID == "" {
+		t.Fatalf("slots after making white again: %+v", s)
+	}
+	if _, ok := drive.object("white background/AIP413-ITEM/AIP413-ITEM.jpg"); ok {
+		t.Fatalf("the replaced photo must leave the drive: %v", drive.keys())
+	}
+	if b, _, _, err := ReadMediaFile("default", s["white"].ID); err != nil || !bytes.Equal(b, made2) {
+		t.Fatalf("read the new white photo: %v", err)
+	}
+	var status string
+	_ = db.DB.QueryRow("SELECT status FROM "+schema+".documents WHERE id = $1", white.ID).Scan(&status)
+	if status != "Inactive" {
+		t.Fatalf("want the replaced record kept Inactive, got %q", status)
+	}
+	white = s["white"]
+	portal.mu.Lock()
+	portal.img = made
+	portal.mu.Unlock()
+
+	// Remove deletes an AI photo: the file leaves the drive, the record stays.
+	if err := RemoveOwnerImage("default", creative.ID); err != nil {
+		t.Fatalf("remove: %v", err)
 	}
 	for _, k := range drive.keys() {
 		if strings.HasPrefix(k, "Creative/") {
-			t.Fatalf("a rejected photo must leave the drive, %s is still there", k)
+			t.Fatalf("a removed AI photo must leave the drive, %s is still there", k)
 		}
 	}
-	var status string
 	_ = db.DB.QueryRow("SELECT status FROM "+schema+".documents WHERE id = $1", creative.ID).Scan(&status)
-	if status != "Rejected" {
-		t.Fatalf("want the rejected record kept as Rejected, got %q", status)
+	if _, ok := slots()["creative"]; ok || status != "Inactive" {
+		t.Fatalf("want the removed record kept Inactive and its slot empty, got %q", status)
 	}
-	wantAIPhotoCode(t, "reject twice", RejectAIPhoto("default", "system", creative.ID), "PIM-9408")
-	_, _, err = ReadAIPhotoDraft("default", creative.ID, false)
-	wantAIPhotoCode(t, "read a rejected photo", err, "PIM-9408")
 
 	after, _ := AIPhotoUsageFor("default", "")
-	if after.Images-before.Images != 2 || after.Approved-before.Approved != 1 || after.Rejected-before.Rejected != 1 ||
-		after.Tokens-before.Tokens != 5160 || math.Abs(after.CostUSD-before.CostUSD-0.078) > 1e-9 {
+	if after.Images-before.Images != 3 || after.Drafts != before.Drafts || after.Rejected != before.Rejected ||
+		after.Tokens-before.Tokens != 7740 || math.Abs(after.CostUSD-before.CostUSD-0.117) > 1e-9 {
 		t.Fatalf("usage: before %+v after %+v", before, after)
 	}
 
@@ -376,8 +418,8 @@ func TestAIPhotosMakeApproveReject(t *testing.T) {
 	if err != nil || res.Made != 0 || res.Failed != 1 || res.Stopped == "" || portal.photoCalls() != calls+1 {
 		t.Fatalf("empty balance: %+v %v", res, err)
 	}
-	if d, _ := ListAIPhotoDrafts("default", item, 0); len(d) != 1 {
-		t.Fatalf("a refused photo must save nothing, drafts %+v", d)
+	if s := slots(); s["model"].ID != "" || s["flatlay"].ID != "" {
+		t.Fatalf("a refused photo must save nothing: %+v", s)
 	}
 
 	// Their own bucket: same drive keys, every read goes back to that bucket.
@@ -398,26 +440,85 @@ func TestAIPhotosMakeApproveReject(t *testing.T) {
 			t.Fatal("a photo for their own bucket must not land in the drive's bucket")
 		}
 	}
-	d, _ := ListAIPhotoDrafts("default", item, 0)
-	var flat string
-	for _, x := range d {
-		if x.Instruction == "flatlay" {
-			flat = x.ID
-		}
-	}
+	flat := slots()["flatlay"].ID
 	var raw string
 	_ = db.DB.QueryRow("SELECT data FROM "+schema+".documents WHERE id = $1", flat).Scan(&raw)
 	if !strings.Contains(raw, `"object_bucket": "ai-photos"`) && !strings.Contains(raw, `"object_bucket":"ai-photos"`) {
 		t.Fatalf("want object_bucket on the record, got %s", raw)
 	}
-	if _, err := ApproveAIPhoto("default", "system", flat); err != nil {
-		t.Fatalf("approve from their own bucket: %v", err)
-	}
 	if b, _, _, err := ReadMediaFile("default", flat); err != nil || !bytes.Equal(b, made) {
-		t.Fatalf("an approved photo is read from their own bucket: %v", err)
+		t.Fatalf("a photo is read from their own bucket: %v", err)
 	}
 	if b, err := ReadMediaThumbnail("default", flat); err != nil || len(b) == 0 {
 		t.Fatalf("its thumbnail too: %v", err)
+	}
+
+	// A draft made before 499.2: Approve files it in its kind's slot (never the
+	// main) and retires the kind's photo there; Reject deletes its file.
+	oldDraft := func(kind, role, key string) string {
+		t.Helper()
+		drive.mu.Lock()
+		drive.objects[key], drive.types[key] = made, "image/jpeg"
+		drive.mu.Unlock()
+		id := "AIP413-OLD-" + kind
+		raw, _ := json.Marshal(map[string]interface{}{"id": id, "code": id, "item": item, "owner_doctype": "Item", "media_role": role, "file_type": "image/jpeg",
+			"checksum": "old-" + kind, "status": "Draft", "has_thumbnail": "No", "tags": "AI", "storage": "drive", "object_key": key, "drive_bucket": "erp-images",
+			"ai_generated": "Yes", "ai_instruction": kind, "ai_instruction_name": kind, "ai_model": aiTestModel, "ai_month": "2026-01"})
+		if _, err := db.DB.Exec("INSERT INTO "+schema+".documents (id, doctype, data, status, created_by) VALUES ($1, 'ProductMedia', $2, 'Draft', 'system')", id, raw); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	oldWhite := oldDraft("white", mainImageRole, "white background/AIP413-ITEM/old.jpg")
+	oldModel := oldDraft("model", "Lifestyle", "Model/AIP413-ITEM/old.jpg")
+	if d, err := ListAIPhotoDrafts("default", item, 0); err != nil || len(d) != 2 {
+		t.Fatalf("old drafts: %+v %v", d, err)
+	}
+	if list, err := ListAIPhotoDrafts(otherTenant, "", 0); err != nil || len(list) != 0 {
+		t.Fatalf("another client listed these drafts: %+v %v", list, err)
+	}
+	_, _, err = ReadAIPhotoDraft(otherTenant, oldWhite, false)
+	wantAIPhotoCode(t, "another client reads a draft", err, "GLOBAL-0004")
+	_, err = ApproveAIPhoto(otherTenant, "system", oldWhite)
+	wantAIPhotoCode(t, "another client approves a draft", err, "GLOBAL-0004")
+	wantAIPhotoCode(t, "another client rejects a draft", RejectAIPhoto(otherTenant, "system", oldModel), "GLOBAL-0004")
+	if b, _, err := ReadAIPhotoDraft("default", oldWhite, false); err != nil || !bytes.Equal(b, made) {
+		t.Fatalf("read an old draft: %v", err)
+	}
+	got, err := ApproveAIPhoto("default", "system", oldWhite)
+	if err != nil || got.MediaRole != extraImageRole || got.Status != "Active" || got.AIKind != "white" {
+		t.Fatalf("approve an old draft: %+v %v", got, err)
+	}
+	s = slots()
+	if s["white"].ID != oldWhite || s[mainKey].ID == "" || s[mainKey].ID == oldWhite {
+		t.Fatalf("an approved old draft takes its slot, the real photo stays the main: %+v", s)
+	}
+	_ = db.DB.QueryRow("SELECT status FROM "+schema+".documents WHERE id = $1", white.ID).Scan(&status)
+	if status != "Inactive" {
+		t.Fatalf("the slot's earlier photo must be retired, got %q", status)
+	}
+	_, err = ApproveAIPhoto("default", "system", oldWhite)
+	wantAIPhotoCode(t, "approve twice", err, "PIM-9408")
+	if err := RejectAIPhoto("default", "system", oldModel); err != nil {
+		t.Fatalf("reject: %v", err)
+	}
+	if _, ok := drive.object("Model/AIP413-ITEM/old.jpg"); ok {
+		t.Fatal("a rejected photo must leave the drive")
+	}
+	_ = db.DB.QueryRow("SELECT status FROM "+schema+".documents WHERE id = $1", oldModel).Scan(&status)
+	if status != "Rejected" {
+		t.Fatalf("want the rejected record kept as Rejected, got %q", status)
+	}
+	wantAIPhotoCode(t, "reject twice", RejectAIPhoto("default", "system", oldModel), "PIM-9408")
+	_, _, err = ReadAIPhotoDraft("default", oldModel, false)
+	wantAIPhotoCode(t, "read a rejected photo", err, "PIM-9408")
+
+	// Removing the real main never makes an AI photo the main (499.1).
+	if err := RemoveOwnerImage("default", slots()[mainKey].ID); err != nil {
+		t.Fatalf("remove the main: %v", err)
+	}
+	if s := slots(); s[mainKey].ID != "" || s["white"].MediaRole != extraImageRole {
+		t.Fatalf("an AI photo became the main: %+v", s)
 	}
 
 	// Switched off: a queued run stops without calling the portal.
@@ -533,21 +634,21 @@ func TestAIPhotosQueueAndAutoOnUpload(t *testing.T) {
 	_, err = StartAIPhotoRun("default", "system", []AIPhotoRunOwner{{Doctype: "Item", Code: item}}, []string{"nope"}, "")
 	wantAIPhotoCode(t, "unknown instruction", err, "PIM-9401")
 	both := []AIPhotoRunOwner{{Doctype: "Item", Code: item}, {Doctype: "Item", Code: item2}}
-	_, err = StartAIPhotoRun("default", "system", both, []string{"creative"}, "some-photo")
+	_, err = StartAIPhotoRun("default", "system", both, []string{"model"}, "some-photo")
 	wantAIPhotoCode(t, "a chosen photo for two owners", err, "PIM-9401")
 	if _, err := StartAIPhotoRun("default", "system", []AIPhotoRunOwner{{Doctype: "Item", Code: "AIP413-NONE"}}, []string{"white"}, ""); err == nil {
 		t.Fatal("a run for an item that does not exist must be refused")
 	}
-	if _, err := StartAIPhotoRun("default", "system", both, []string{"creative"}, ""); err != nil {
+	if _, err := StartAIPhotoRun("default", "system", both, []string{"model"}, ""); err != nil {
 		t.Fatalf("bulk run: %v", err)
 	}
-	_, err = StartAIPhotoRun("default", "system", both, []string{"festive"}, "")
+	_, err = StartAIPhotoRun("default", "system", both, []string{"white"}, "")
 	wantAIPhotoCode(t, "a second bulk run", err, "PIM-9409")
 	// One design or item at a time is never held up by a bulk run.
-	if _, err := StartAIPhotoRun("default", "system", both[:1], []string{"festive"}, ""); err != nil {
+	if _, err := StartAIPhotoRun("default", "system", both[:1], []string{"white"}, ""); err != nil {
 		t.Fatalf("a single run during a bulk run: %v", err)
 	}
-	if st, err := GetAIPhotoStatus(ctx, "default", false); err != nil || !st.Enabled || !st.DriveOn || len(st.Instructions) != 5 || st.Instructions[0].Prompt != "" || st.LastRun == nil {
+	if st, err := GetAIPhotoStatus(ctx, "default", false); err != nil || !st.Enabled || !st.DriveOn || len(st.Instructions) != 2 || st.Instructions[0].Prompt != "" || st.LastRun == nil {
 		t.Fatalf("status: %+v %v", st, err)
 	}
 }

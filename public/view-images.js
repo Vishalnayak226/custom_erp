@@ -84,12 +84,13 @@ function optionsText(options) {
 
 function tileHtml(m, label, editable) {
   const main = m.media_role === MAIN;
+  const ai = !!m.ai_kind; // 499.1: an AI photo stays in its own slot, never the main
   const actions = editable
-    ? `<div class="img-tile-actions">${main ? '' : `<button type="button" class="btn btn-outline btn-sm" data-img-main="${esc(m.id)}">Make main</button>`}<button type="button" class="btn btn-outline btn-sm" data-img-remove="${esc(m.id)}">Remove</button></div>`
+    ? `<div class="img-tile-actions">${main || ai ? '' : `<button type="button" class="btn btn-outline btn-sm" data-img-main="${esc(m.id)}">Make main</button>`}<button type="button" class="btn btn-outline btn-sm" data-img-remove="${esc(m.id)}"${ai ? ' data-img-ai="1"' : ''}>Remove</button></div>`
     : '';
   return `<figure class="img-tile${main ? ' is-main' : ''}">
       <button type="button" class="img-tile-view" data-img-view="${esc(m.id)}" data-img-label="${esc(label)}" aria-label="Open image of ${esc(label)}"><img data-img-id="${esc(m.id)}" alt="${esc(label)}"></button>
-      ${main ? '<span class="img-tile-badge">Main</span>' : ''}${actions}
+      ${main ? '<span class="img-tile-badge">Main</span>' : ai ? '<span class="img-tile-badge">AI</span>' : ''}${actions}
     </figure>`;
 }
 
@@ -215,7 +216,8 @@ function wireStrips(root, api) {
       await api.action('main', id);
     } else if (el.dataset.imgRemove) {
       const id = el.dataset.imgRemove;
-      if (!await showCustomConfirm('Remove this image? It is kept in the image history, not deleted.', 'Remove image')) return;
+      const text = el.dataset.imgAi ? 'Remove this AI photo? Its file is deleted.' : 'Remove this image? It is kept in the image history, not deleted.';
+      if (!await showCustomConfirm(text, el.dataset.imgAi ? 'Remove AI photo' : 'Remove image')) return;
       await api.action('remove', id);
     }
   });
@@ -485,8 +487,14 @@ export async function attachRecordImages(body, doctype, record) {
   body.appendChild(section);
   const host = section.querySelector('.img-record-body');
   const owner = { doctype, code, images: [] };
+  let aiSlots = null; // 499.1: with AI photos on, AI photos sit in their own slots, not in this strip
 
-  const paint = () => { host.innerHTML = stripHtml(owner, true); fillThumbs(host); };
+  const paint = () => {
+    const shown = aiSlots ? { ...owner, images: owner.images.filter(m => !m.ai_kind) } : owner;
+    host.innerHTML = stripHtml(shown, true);
+    fillThumbs(host);
+    if (aiSlots) aiSlots.paint(owner.images);
+  };
   const reload = async () => {
     const res = await apiFetch(`/api/v1/images?doctype=${encodeURIComponent(doctype)}&code=${encodeURIComponent(code)}`);
     if (!res || !res.ok) { host.innerHTML = '<span class="img-none">Images could not be loaded.</span>'; return; }
@@ -515,8 +523,11 @@ export async function attachRecordImages(body, doctype, record) {
     }
   });
   await reload();
-  // ask 413: make AI photos for this record and approve its drafts; shows nothing while AI photos are off
-  loadViewModule('/view-pim-ai-photos.js' + QUERY).then(ai => ai.attachAIPhotos(section, doctype, code, reload)).catch(() => {});
+  // ask 413 / 499.1: each AI photo kind's slot for this record; shows nothing while AI photos are off
+  loadViewModule('/view-pim-ai-photos.js' + QUERY)
+    .then(ai => ai.attachAIPhotos(section, doctype, code, reload, fillThumbs))
+    .then(slots => { if (slots && section.isConnected) { aiSlots = slots; paint(); } })
+    .catch(() => {});
 }
 
 // --- Configuration -> Integrations -> Image drive ----------------------------

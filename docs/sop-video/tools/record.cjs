@@ -12,6 +12,34 @@ const base = new URL(process.env.SOP_BASE_URL || 'http://127.0.0.1:8111');
 if (base.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(base.hostname)) throw new Error('Recorder refuses non-loopback ERP URLs.');
 const authPath = process.env.SOP_STORAGE_STATE;
 if (!authPath || !fs.existsSync(authPath)) throw new Error('Set SOP_STORAGE_STATE to a private local Playwright storage-state file.');
+
+// 468.6: a recording is a heavy job (a browser driving the server), so it takes its turn with
+// the ready check, the release, the map redraw and Guide (468.5). Unless a turn holder started
+// it (ERP_HEAVY_HOLDER), it waits for the turn (release/board), reruns itself inside it and
+// frees the lock after - the same steps as Invoke-InHeavyTurn in BoardCommon.ps1.
+function heavyTurnNeeded() {
+  if (process.env.CI || process.env.GITHUB_ACTIONS) return false;
+  const holder = Number(process.env.ERP_HEAVY_HOLDER || 0);
+  if (holder) { try { process.kill(holder, 0); return false; } catch { /* holder gone: wait like anyone else */ } }
+  return true;
+}
+const boardCommon = path.resolve(root, '..', '..', 'release', 'scripts', 'BoardCommon.ps1');
+if (heavyTurnNeeded() && fs.existsSync(boardCommon)) {
+  const turn = `. '${boardCommon.replace(/'/g, "''")}'
+$why = $null
+Wait-BoardHeavyTurn -By 'sop-video' -Deadline (Get-Date).AddMinutes(90) -GaveUp ([ref]$why) -HoldMinutes 120 | Out-Host
+if ($why) { Write-Host "sop-video did not start: no heavy-job turn within 90 min ($why). Run it again; it keeps its place in line for 60 min."; exit 3 }
+$lock = Join-Path $script:BoardDir 'heavy.lock'
+try { $a = @($env:ERP_SOP_ARGV | ConvertFrom-Json); & node $a; exit $LASTEXITCODE }
+finally {
+  $owner = $null; try { $owner = Get-Content -LiteralPath $lock -Raw -ErrorAction Stop | ConvertFrom-Json } catch { }
+  if ($owner -and "$($owner.pid)" -eq "$PID") { Remove-Item -LiteralPath $lock -Force -ErrorAction SilentlyContinue }
+}`;
+  const run = require('node:child_process').spawnSync('pwsh', ['-NoProfile', '-EncodedCommand', Buffer.from(turn, 'utf16le').toString('base64')],
+    { stdio: 'inherit', env: { ...process.env, ERP_SOP_ARGV: JSON.stringify(process.argv.slice(1)) } });
+  if (!run.error) process.exit(run.status ?? 1);
+  console.warn(`No heavy-job turn (pwsh: ${run.error.message}); recording without one.`);
+}
 const outputDir = path.resolve(process.env.SOP_OUTPUT_DIR || path.join(process.env.TEMP || '.', 'erp-sop-video'));
 const fixtureDir = path.resolve(process.env.SOP_FIXTURE_DIR || outputDir);
 if (outputDir.startsWith(root + path.sep) || fixtureDir.startsWith(root + path.sep)) throw new Error('Generate recordings and fixture state outside the project, then review/copy in.');

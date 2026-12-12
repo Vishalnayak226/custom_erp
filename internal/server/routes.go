@@ -1670,6 +1670,8 @@ func registerRoutes() {
 	http.HandleFunc("POST /api/v1/admin/ai-photos", apiMiddleware(moduleGate("pim", handleSaveAIPhotos)))
 	http.HandleFunc("POST /api/v1/admin/ai-photos/test", apiMiddleware(moduleGate("pim", handleTestAIPhotos)))
 	http.HandleFunc("GET /api/v1/admin/ai-photos/models", apiMiddleware(moduleGate("pim", handleAIPhotoModels)))
+	http.HandleFunc("GET /api/v1/pim/products", apiMiddleware(moduleGate("pim", handleListPIMProducts)))        // 500.2
+	http.HandleFunc("GET /api/v1/pim/products/{design}", apiMiddleware(moduleGate("pim", handleGetPIMProduct))) // 500.4
 	http.HandleFunc("GET /api/v1/pim/ai-photos/status", apiMiddleware(moduleGate("pim", handleAIPhotoStatus)))
 	http.HandleFunc("GET /api/v1/pim/ai-photos/usage", apiMiddleware(moduleGate("pim", handleAIPhotoUsage)))
 	http.HandleFunc("POST /api/v1/pim/ai-photos/runs", apiMiddleware(moduleGate("pim", commandKeyed("pim.ai_photos.run", handleStartAIPhotoRun))))

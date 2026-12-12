@@ -6,7 +6,7 @@ summary: Run a reviewed screen action, pull a report as JSON or CSV, and get tol
 audience: integrator
 screens: [api-access]
 public: true
-last_verified: 2026-11-17
+last_verified: 2026-12-11
 doc_id: DOC-357E9EDA67
 type: procedure
 status: draft
@@ -56,6 +56,27 @@ An action needs an `Idempotency-Key` header. One that is not on the list
 answers 404 **APIKEY-0516**; one in a module the key lacks answers 403
 **APIKEY-0503**. Money, POS, period, finance and manufacturing actions are not
 open to keys.
+
+## Add-on notes
+
+An add-on never changes a record; it writes its own note on one, with its
+key:
+
+```
+PUT /api/public/v1/addon-notes/{type}/{id}
+{"status": "Passed", "summary": "Packaging intact", "url": "https://...", "event_id": "..."}
+```
+
+`status` is `Pending`, `Passed` or `Failed`; `summary` is at most 200
+characters; `url` must be https. Send an `Idempotency-Key` header. The record
+shows the note under the add-on's placement title to anyone who can open it.
+One note per add-on per record: writing again replaces it, so a replayed event
+leaves one note. The key needs only read on the record's module and the record
+must be one its owner can read. A key that is not an active add-on's, or whose
+add-on has no placement on that type, answers **APIKEY-0522**; a note that
+breaks the rules answers **APIKEY-0523**. The first use is a packaging check on
+a goods receipt: on `procurement.GRN.updated`, check the receipt and write
+Passed or Failed. Receiving never waits for the add-on.
 
 ## Reports
 

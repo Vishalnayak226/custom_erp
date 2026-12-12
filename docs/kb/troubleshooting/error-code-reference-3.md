@@ -20,7 +20,7 @@ applies_to: source registries; not release acceptance
 # Error code reference (part 3)
 
 This page continues the [error code reference](error-code-reference.md), which
-lists every area and explains how to read a code. It holds **295** codes, from
+lists every area and explains how to read a code. It holds **296** codes, from
 Inventory / Warehouse to Procurement / RFQ.
 
 ## Contents
@@ -35,7 +35,7 @@ Inventory / Warehouse to Procurement / RFQ.
 - [Observability / Incident](#observability-incident) - 3 codes
 - [Omnichannel / OMS](#omnichannel-oms) - 5 codes
 - [Order Management](#order-management) - 12 codes
-- [PIM](#pim) - 66 codes
+- [PIM](#pim) - 67 codes
 - [PIM / Product Publishing](#pim-product-publishing) - 8 codes
 - [POS / Billing](#pos-billing) - 53 codes
 - [POS / Offline & Cash Drawer](#pos-offline-cash-drawer) - 8 codes
@@ -307,6 +307,7 @@ Inventory / Warehouse to Procurement / RFQ.
 | `PIM-9407` | AI portal could not make the photo | The AI could not make this photo. | Try again, or choose another model. | Medium | 502 |
 | `PIM-9408` | AI photo already approved or rejected | This AI photo is already done. | Refresh the list. | Low | 409 |
 | `PIM-9409` | Bulk AI photo run already going | A bulk AI run is still going. | Wait for it to finish. | Low | 409 |
+| `PIM-9410` | AI photo chosen as the main image | An AI photo stays in its own slot. | Make a real photo the main image. | Low | 422 |
 
 ## PIM / Product Publishing
 

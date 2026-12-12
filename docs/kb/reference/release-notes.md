@@ -19,9 +19,19 @@ applies_to: source registries; not release acceptance
 
 # Release notes
 
-Generated from `docs/project_ledger.md`'s own Stage sections - the newest **235** of **480** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+Generated from `docs/project_ledger.md`'s own Stage sections - the newest **237** of **484** entries as of this build. Each excerpt is that section's own opening paragraph, not a rewritten summary, so it reads like an engineering build log because that is what it is. Older entries, and the full detail behind any entry, including what was verified and how, are in the ledger itself.
+
+## 2026-12-12
+
+**"back fill required" / "not mandatory" / "on off" - old Master ids move to their codes, by each client's choice** *(ask 517, Next 20 items build)*
 
 ## 2026-12-11
+
+**"build next 20 items" - PIM's Products list from GRN to publish, AI photo slots, and checks of earlier work** *(ask 516, Next 20 items build)*
+
+**"Is pagination good or infinite scroll of report? & I want filter in all the column in report & Sort where required" - a filter box and click-to-sort on every report column** *(ask 515, Report pagination or infinite scroll [85996b])*
+
+**"if all done push all and releae there shpuld be in to publish" / "0*" / "yes" - release 0.43.0 live on app and minn, Go 1.27.5** *(ask 514, erp-2b)*
 
 **"guide set upp the r2 for minn" / "Set r2 and operouter both in minn see which open router is business key and set up that one" - minn's image drive and AI Photos set up by Guide** *(ask 512, erp-0e; live config only, no repo code)*
 
@@ -548,12 +558,4 @@ The roadmap records the POS cancellation retry and legacy-bin Heal attribution f
 **"C is getting filled. See what we can clean up" - C: from 22.6 GB to 48.7 GB free** *(machine clean-up, no code, ask 181)*
 
 **"I got the new printer, guide test in now" - the new label printer does not take TSPL** *(test only, no code, ask 182)*
-
-**"all recommended" / "Build all don't ask/wait for approval" / "Complete al" - ask 175's decision batch built as recommended: the shipped bootstrap accounts closed, ten screen and save fixes, approval delegation and reminders for every document, the capability checks filed, and every stock ledger line keeping its UOM, cost, price and tax** *(code + tests + migrations + guides, session erp-70, ask 178; NOT COMMITTED)*
-
-Detail is in the tracker under each item id and the ask 178 run header.
-
-**"Recent not required in home. Home is for Dashboards Not shortcuts" - Home loses its Recent list and its quick-action tiles** *(code + guides, ask 180; NOT COMMITTED)*
-
-Detail is in the tracker: the ask 180 run header in the Asks log and 180.1 in *RPT › Dashboards & home*.
 

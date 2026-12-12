@@ -554,15 +554,22 @@
             </svg>
           </a>
           <ul class="menu-flyout">
+            <!-- 500.5: the everyday pages first; the rest under Setup. -->
             <li><a class="menu-item" id="menu-pim" data-go="pim:dashboard"><span>Home</span></a></li>
-            <li><a class="menu-item" id="menu-pim-workbench" data-go="pim:workbench" data-like="menu-pim"><span>Workbench</span></a></li>
-            <li><a class="menu-item" id="menu-pim-my-work" data-go="pim:my-work" data-like="menu-pim"><span>My Work</span></a></li>
-            <li><a class="menu-item" id="menu-pim-workflow-runs" data-go="pim:workflow-runs" data-like="menu-pim-my-work"><span>Workflow runs</span></a></li>
-            <li><a class="menu-item" id="menu-pim-media" data-go="pim:media-library" data-like="menu-pim"><span>Media Library</span></a></li>
-            <li><a class="menu-item" id="menu-pim-ai-drafts" data-go="pim:ai-drafts" data-like="menu-pim"><span>AI Drafts</span></a></li>
+            <li><a class="menu-item" id="menu-pim-products" data-go="pim:products" data-like="menu-pim"><span>Products</span></a></li>
             <li><a class="menu-item" id="menu-pim-ai-photos" data-go="pim:ai-photos" data-like="menu-pim"><span>AI Photos</span></a></li>
-            <li><a class="menu-item" id="menu-pim-submissions" data-go="doctype-table" data-doctype="SupplierSubmission"><span>Supplier Submissions</span></a></li>
-            <li><a class="menu-item" id="menu-pim-design-values" data-go="pim:design-values" data-like="menu-pim"><span>Design Values</span></a></li>
+            <li><a class="menu-item" id="menu-pim-reports" data-go="pim:reports" data-like="menu-pim"><span>PIM Reports</span></a></li>
+            <li class="has-subflyout"><a class="menu-item submenu-parent">Setup</a><ul class="menu-subflyout">
+              <li><a class="menu-item" id="menu-pim-workbench" data-go="pim:workbench" data-like="menu-pim"><span>Workbench</span></a></li>
+              <li><a class="menu-item" id="menu-pim-my-work" data-go="pim:my-work" data-like="menu-pim"><span>My Work</span></a></li>
+              <li><a class="menu-item" id="menu-pim-workflow-runs" data-go="pim:workflow-runs" data-like="menu-pim-my-work"><span>Workflow runs</span></a></li>
+              <li><a class="menu-item" id="menu-pim-media" data-go="pim:media-library" data-like="menu-pim"><span>Media Library</span></a></li>
+              <li><a class="menu-item" id="menu-pim-ai-drafts" data-go="pim:ai-drafts" data-like="menu-pim"><span>AI Drafts</span></a></li>
+              <li><a class="menu-item" id="menu-pim-submissions" data-go="doctype-table" data-doctype="SupplierSubmission"><span>Supplier Submissions</span></a></li>
+              <li><a class="menu-item" id="menu-pim-design-values" data-go="pim:design-values" data-like="menu-pim"><span>Design Values</span></a></li>
+              <li><a class="menu-item" id="menu-pim-range" data-go="pim:range" data-like="menu-pim"><span>Range</span></a></li>
+              <li><a class="menu-item" id="menu-pim-markdown" data-go="pim:markdown" data-like="menu-pim"><span>Markdowns</span></a></li>
+            </ul></li>
             <!-- 373.2: channel pages and data-quality pages fold into groups. -->
             <li class="has-subflyout"><a class="menu-item submenu-parent">Channels</a><ul class="menu-subflyout">
               <li><a class="menu-item" id="menu-pim-catalogs" data-go="doctype-table" data-doctype="PIMCatalog"><span>Catalogs</span></a></li>
@@ -575,9 +582,6 @@
               <li><a class="menu-item" id="menu-pim-category-rules" data-go="pim:category-rules" data-like="menu-pim"><span>Category Rules</span></a></li>
               <li><a class="menu-item" id="menu-pim-checklists" data-go="pim:checklists" data-like="menu-pim"><span>Checklists</span></a></li>
             </ul></li>
-            <li><a class="menu-item" id="menu-pim-range" data-go="pim:range" data-like="menu-pim"><span>Range</span></a></li>
-            <li><a class="menu-item" id="menu-pim-markdown" data-go="pim:markdown" data-like="menu-pim"><span>Markdowns</span></a></li>
-            <li><a class="menu-item" id="menu-pim-reports" data-go="pim:reports" data-like="menu-pim"><span>PIM Reports</span></a></li>
           </ul>
         </li>
 
@@ -995,11 +999,11 @@
   <div id="bol-print-area"></div>
 
   <!-- 297.1: db.js carries the view-module version, bumped with app.js?v= at release (G4). -->
-  <script src="/db.js?v=118"></script>
+  <script src="/db.js?v=119"></script>
   <!-- 21.14: this app's first Web Component - plain <script>, no build
        step, registers <erp-typeahead> globally before app.js runs. -->
   <script src="/components/erp-typeahead.js?v=2"></script>
-  <script src="/app.js?v=118"></script>
+  <script src="/app.js?v=119"></script>
   <!-- 234.5: print-agent.js loads from app.js -->
 </body>
 </html>

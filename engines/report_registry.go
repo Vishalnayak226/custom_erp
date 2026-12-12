@@ -450,6 +450,8 @@ func RunReportContext(ctx context.Context, tenantID, reportID, role, userID stri
 	if !ReportAllowedForRole(d, role) {
 		return nil, nil, false, reportRefused(d)
 	}
+	// 515.2/515.3: column filters and sort are worked below, on every row.
+	view, params := takeReportView(params, d.Columns)
 	for _, p := range d.Params {
 		if p.Required && params[p.Key] == "" {
 			return nil, nil, false, fmt.Errorf("param %q is required", p.Key)
@@ -490,12 +492,13 @@ func RunReportContext(ctx context.Context, tenantID, reportID, role, userID stri
 	if storeLimited {
 		storeKey = reportStoreKey(d)
 	}
-	sqlPaged := onePage && d.RunPage != nil
+	// 515.2: a filtered or sorted run reads every row, so its page is cut here.
+	sqlPaged := onePage && d.RunPage != nil && !view.active()
 	runDef := d
 	sqlTotal := 0
 	if d.RunPage != nil {
 		req := ReportPage{Limit: limit + 1}
-		if onePage {
+		if sqlPaged {
 			req = *page
 		}
 		if storeKey != "" {
@@ -509,7 +512,7 @@ func RunReportContext(ctx context.Context, tenantID, reportID, role, userID stri
 	}
 	// 329.8: a run that is only totalled reads the whole book in one pass.
 	totalsOnly, _ := ctx.Value(reportTotalsKey{}).(bool)
-	summed := totalsOnly && d.EachRow != nil && !onePage && storeKey == ""
+	summed := totalsOnly && d.EachRow != nil && !onePage && storeKey == "" && !view.active()
 	if summed {
 		runDef.Run = func(t string, p map[string]string) ([]map[string]interface{}, error) {
 			row, n, serr := sumReportRows(d.EachRow, t, p)
@@ -564,7 +567,7 @@ func RunReportContext(ctx context.Context, tenantID, reportID, role, userID stri
 	masked = reportMasked(d.Columns, role)
 	if sqlPaged {
 		page.Total = sqlTotal
-	} else if onePage {
+	} else if onePage && !view.active() {
 		rows = slicePage(rows, d.Columns, masked, page)
 	}
 	// 49.11.1: a report with a sensitive column read unmasked is a security
@@ -576,6 +579,10 @@ func RunReportContext(ctx context.Context, tenantID, reportID, role, userID stri
 	logSensitiveReportRead(ctx, tenantID, userID, readRole, reportID, d.Columns, len(rows), params)
 	rows = maskSensitiveColumns(d.Columns, rows, role)
 	rows = maskContactColumns(tenantID, d.Columns, rows, role)
+	if view.active() {
+		// 515.2/515.3: after masking, so a hidden value is neither found nor ranked.
+		rows = cutReportView(rows, d.Columns, masked, page, view)
+	}
 	return &d, rows, masked, nil
 }
 
