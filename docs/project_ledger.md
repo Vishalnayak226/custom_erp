@@ -44,6 +44,13 @@ Started as a static, client-side HTML dashboard. Brand/Style data lived in a moc
 > This file carries the project genesis/architecture sections plus SS 63 onward.
 > Append new Stage sections here as usual.
 
+## 646. "release & push all" / "Release" - release 0.44.0 live on app and minn (2026-12-13, ask 518, Release and push all [cd5b8e])
+
+- **Ready.** No live session was building and `hold.txt` was empty. The board listed 35 asks green, among them 515 (report column filters and sort), 516 (PIM Products list, 468.6, 370.16/19/20, 359.1) and 517 (heal `master-ids-to-codes`).
+- **Release** 17:30 on 12-12, one click: G0-G13 green, guard tests plus 1,876 changed tests on the laptop (1,008 s), commit 6a094ce, pushed to candidate/0.44.0, 21 files synced, 0 left in the tree. GitHub run 48974603756 passed every job and moved main. The local `gh run watch` dropped out (exit 4) before the end; `gh run view` showed the run green.
+- **Deploy** 00:45 on 12-13: no client data change, so no YES. Backup `wholeops_erp_20261212T191601Z.dump.enc` (sha256 OK), rollback copy `/opt/erp/rollback_20261213_004610`. One migration, `migrations_stage500_3_pim_products.sql` (new table). app and minn answer 0.44.0 (6a094cee); disk 37% after cleanup. minn's certificate has 30 days left (Let's Encrypt renews it).
+- Item ids: micro_checklist 518.1 and the ask 518 run header.
+
 ## 645. "back fill required" / "not mandatory" / "on off" - old Master ids move to their codes, by each client's choice (2026-12-12, ask 517, Next 20 items build)
 
 - **Asked.** At first *"All recommended approved"* took 51.1a's recommendation of no backfill. The owner then wrote *"back fill required"*, *"not mandatory"* and *"on off"*. 51.1a came back out of the archive, and 517.1 was recorded. The form was asked about; no answer came in 5 minutes, so the recommended Heal was taken.
